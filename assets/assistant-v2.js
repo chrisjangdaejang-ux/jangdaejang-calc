@@ -546,6 +546,7 @@
       /* 법정동 사전을 미리(도구들이 동 이름 '둔산동'을 시·군·구로 — 화면 캐시라 두 번째부터는 바로) */
       if (E.bjd && !root.JDJ_BJD) { try { const B = await E.bjd(); if (B) root.JDJ_BJD = B; } catch (e) { /* 없으면 구 이름만 */ } }
       { const hq = hereAsk(t, info, text, hst); if (hq) return hq; }
+      { const TL0 = root.JDJ_TLIST; if (TL0 && TL0.riMap && /[가-힣]리(?![가-힣])|[가-힣\d]리(?=에|의|은|는|쪽|근처)/.test(t)) { try { await TL0.riMap(); } catch (e) { /* 없으면 읍·면 뒤에 붙은 리만 */ } } }
       const turns = (info.turns || []).filter(x => x && x.t).map(x => ({ r: x.r === 'u' ? 'u' : 'b', t: mask(String(x.t)), f: x.f, k: x.k }));
       /* 조각 입력('가평에.') 되묻기 규칙(FRAG)은 v2 정상 경로에서 쓰지 않음 — 대표 12/26 '질문 가로채기 완전히 제거': 짧은 말도 AI 가 앞 대화와 함께 이해하고 필요하면 AI 가 되물음(FRAG 는 AI 장애 때 v1 에서만) */
       /* 대화 상태(ChatGPT 12/24 18:33 반례 — '좌동 4억 아파트' 뒤 '전세 끼고 사면 얼마 필요해?'가 빌라로 바뀜): 최근 비서 답 2개는 길게(f:1)
@@ -580,6 +581,8 @@
       uSents.noPlace = !placesInT().length;
       const condOfSrc = (name, args) => (AREQ && AREQ.condSource ? AREQ.condSource(name, args, t, { money: MNY, prev: turns.slice(-24).reverse().map(x => String(x.t || '')).concat(uAll.slice(-24).reverse()), strip: stripPK, places: placesInT(), won: won0, months: PERH.filter(h => !h.neg).map(h => h.v), other: !!(APER && APER.read && APER.read(t).other) || /(올해|작년|지난해|재작년|지난\s*(해|달)|이번\s*달|분기|반기|전체\s*기간|\d{4}\s*년)/.test(t), last: PREV[0] || null, hasPlace: placesInT().length > 0 || (!!args.name && String(t || '').replace(/\s/g, '').indexOf(String(args.name).replace(/\s/g, '')) >= 0), made: madeOf(), more: PERH.some(h => !h.neg && +args.months !== h.v && used.some(u => u.tool === name && u.r && u.r.ok && +u.args.months === h.v && u.args.region === args.region && (u.args.dong || '') === (args.dong || ''))), areaBy: !!((T.TOOLS[name] || {}).args || {}).area_under, cand: candArea(name, args), tries: used.filter(u => u.tool === name && u.r && u.r.why === 'cond_src').length }) : { kept: [] });
       /* 이번 질문에 말했는데 AI 가 빠뜨렸거나 다르게 넣은 조건을 한데 모아 한 번만 돌려줌(왕복 수가 정해져 있어 하나씩 돌려주지 않음). 코드가 대신 넣지 않음 — 넣을지는 AI 가 정함 */
+      /** 글 x(없으면 이번 질문)에서 region 의 시·군·구 안 읍·면·동·리 */
+      const emdOf = (region, x) => { const G0 = GC2(), B = BJDX(); if (!AREQ || !AREQ.emdSaid || !B || !G0 || !G0.extract) return []; let e = null; try { e = G0.extract(String(region || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }); } catch (err) { e = null; } const c = e && e.region && e.region.code ? [String(e.region.code)] : []; return c.length ? AREQ.emdSaid(x == null ? t : x, c, B, root.JDJ_RI) : []; };
       const missOf = (name, args, kept) => { const G0 = GC2(), TA = (T.TOOLS[name] || {}).args || {}, out = [], set = {}, put = (o, say, hard) => { if (told && !hard) return; Object.assign(set, o); out.push(say); }; out.set = set; const q = String(t || ''), cx = { sgg: E.sggList || [], sido: E.sidoList || [] }; if (!G0 || !G0.moneys) return out; const told = used.some(u => u.tool === name && u.r && u.r.miss && stable(u.args) === stable(args));   // 같은 호출을 다시 하면(질문 뜻이 다르다는 AI 의 판단) 그대로 실행. 단 이번 질문에 또렷이 말한 금액은 되풀이해도 통과시키지 않음
         const fx = x => (G0.spokenFix ? G0.spokenFix(String(x || '')).text : String(x || '')), s0 = fx(q);
         /* 금액: 말 바로 뒤에 이하·이상이 붙은 금액 · '4억대' 가격대 */
@@ -595,7 +598,10 @@
         /* 단지 이름만으로 찾으면 다른 지역의 같은 이름 단지가 나옴(d14) */
         if (name === 'danji_find' && !args.region && E.sggList) { const u0 = uSents.map(x => G0.extract(fx(x), cx)).find(e => e && (e.region || e.sido)); if (u0) put({ region: u0.region ? `${u0.region.sido || ''} ${u0.region.name || ''}`.trim() : String(u0.sido || '') }, `region '${u0.region ? `${u0.region.sido || ''} ${u0.region.name || ''}`.trim() : String(u0.sido || '')}'(대화에서 말한 지역 — 다른 곳이면 그 지역)`); }
         /* 이번 질문이 동까지 말했는데 시·군·구만 넣음(성북동·해운대구 좌동) */
-        if (TA.dong && TA.region && typeof args.region === 'string' && !args.dong) { const eR = G0.extract(String(args.region), cx), rc = eR && eR.region ? String(eR.region.code) : ''; let dn = '';
+        /* 말한 동·읍·면·리까지 좁히지 않은 조회는 되돌림(asst-req emdSaid 한 곳). 비교하려고 더 넓은 곳을 함께 보는 것은 그 동을 이미 받은 뒤에만 */
+        const SAID = TA.dong && TA.region && typeof args.region === 'string' ? emdOf(args.region) : [], LEFT = SAID.length && !SAID.some(x => AREQ.emdIn(x, args)) && !/(?:시|군|구|도)\s*(?:전체|전역|평균)/.test(q) ? SAID.filter(x => !used.some(u => u.tool === name && u.r && u.r.ok && AREQ.emdIn(x, u.args))) : [];
+        if (LEFT.length) put(LEFT.length === 1 ? { dong: LEFT[0].dong } : {}, LEFT.length === 1 ? `dong '${LEFT[0].dong}'(이번 질문에 말한 곳 — ${args.region} 전체가 아니에요)` : `dong 에 ${LEFT.map(x => `'${x.dong}'`).join(' 또는 ')}(이번 질문에 말한 곳마다 따로)`, 1);
+        else if (!SAID.length && TA.dong && TA.region && typeof args.region === 'string' && !args.dong) { const eR = G0.extract(String(args.region), cx), rc = eR && eR.region ? String(eR.region.code) : ''; let dn = '';
           for (const tk of (q.match(/(?:^|\s)([가-힣]{2,6}\d?가?동)(?=\s|$|[,.?!]|에|의|은|는|쪽|근처|에서)/g) || []).map(x => x.trim())) { if (String(args.region).indexOf(tk) >= 0) continue; const e1 = G0.extract(tk, cx); if (rc && e1 && e1.region && String(e1.region.code) === rc) { dn = tk; break; } }
           if (!dn) { const B = BJDX(), MK = root.JDJ_AMKT || (typeof require === 'function' ? (() => { try { return require('./asst-market.js'); } catch (e) { return null; } })() : null), R = B && MK && MK.regionFind ? MK.regionFind(t, B) : null; if (R && R.dong && R.codes && R.codes.length === 1) { const gn = String((B.g || {})[R.codes[0]] || ''); if (gn && String(args.region).replace(/\s+/g, '').indexOf(gn.split(' ').pop()) >= 0) dn = R.dong; } }
           if (dn) put({ dong: dn }, `dong '${dn}'`); }
@@ -661,7 +667,7 @@
             if (fix && !used.some(u => u.tool === name && u.r && u.r.why === 'region_miss')) { const r0 = { ok: false, why: 'region_miss', value: { set: { region: fix }, msg: `'${ex0.cityChoice.name}'은(는) 여러 곳이 있어요 — 대화에서 말한 곳이 맞으면 region '${fix}' 으로, 다른 곳이면 그 시·도까지 넣어 다시 부르세요` } }; used.push({ tool: name, args, r: r0 }); return r0; }
             else { const opts = ex0.cityChoice.gj || /^광주시?$/.test(String(ex0.cityChoice.name || '')) ? ['광주광역시', '경기 광주시'] : (ex0.cityChoice.lab || []).slice(0, 5); const o = { ok: false, why: 'need', need: ['region'], value: { said: args.region, options: opts }, ask: { key: 'region', t: `‘${ex0.cityChoice.name}’은(는) ${opts.join(' · ')} 여러 곳이 있어요. 어느 곳인가요?`, why: '이걸 여쭤보는 이유: 같은 이름이라도 곳마다 거래 자료와 시세가 완전히 달라서, 한 곳으로 짐작하면 숫자가 틀려져요' } }; used.push({ tool: name, args, r: o }); return o; } } }
         if (T.TOOLS[name].args && T.TOOLS[name].args.region && typeof args.region === 'string') {
-          const rf = regionFix(args.region); if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
+          const rr = AREQ && AREQ.emdSaid ? emdOf(args.region, args.region).find(x => x.ri) : null, rf = regionFix(args.region); if (rf && rr) rf.dong = rr.dong;   /* '애월읍 하귀1리'에서 리를 떼지 않음 */ if (rf) { args.region = rf.region; if (T.TOOLS[name].args.dong && !args.dong) args.dong = rf.dong; else if (!T.TOOLS[name].args.dong) args.region = rf.region + ' ' + rf.dong; }
         }
         // 청약 가점 범위(14~76점 등)도 사용자가 대충을 원할 때만 — 아니면 빠진 항목을 물음(ChatGPT 18:33 반례)   // '경우별 비교'(1·2·3주택 표)는 가정이 아니라 비교 — 통과
         /* 주소 번지: 서버가 AI 에 보내기 전 번지를 ○로 가림(개인정보) → 조회는 이 기기에서 사용자가 쓴 원래 주소로(v1 과 같은 방식 · 12/24 v2 매트릭스 '회진리 산 23번지'가 '주소를 찾지 못했어요') */
@@ -1038,7 +1044,7 @@
       /* 핵심 숫자 보장(8회차 숫자 결합 10턴 — s120·s161 '적당한 가격이야?'·c0-1 '시세 어때?': 표에는 지역 대표값이 있는데 AI 글 첫 문단에 기간 가운데값·거래 수가 없음):
          가격 판단(price_check 지역 비교)·시세 질문 흐름(region_rep) 결과의 맨 위 기간 줄(거래 수·거래가 가운데값·실제 날짜)이 첫 문단에 없으면 그 줄을 한 문장으로 첫 문단 뒤에(값은 도구 표 그대로 — 지어낸 숫자 없음) */
       { const AF1 = root.JDJ_FACTS || (typeof require === 'function' ? (() => { try { return require('./asst-facts.js'); } catch (e) { return null; } })() : null);
-        let key = null;
+        let key = null, keyAuto = false;
         const presaleOnly = PK && PK.show.length === 1 && PK.show[0].args.kind === 'presale';   // AI 가 분양권 실거래로 답함
         if (AF1 && AF1.factsOf) for (const x of (r.results || used)) { if (!x || !x.r || !x.r.ok || !x.r.value || hidden(x)) continue;
           if (((x.tool === 'price_check' && x.r.value.fallback === 'area') || (x.tool === 'area_trades' && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(String(t || '')) && !PERIOD_SAID.test(String(t || ''))) || (presaleOnly && x === PK.show[0])) && Array.isArray(x.r.tradeTables)) {   // 분양권 실거래 질문도(10회차 qa0110·qa0810 — 첫 문단이 '나눠 봤어요'뿐)   // 지역 실거래 표(area_trades)로 답한 시세·가격 판단도(8회차 LOCAL s161 — 같은 질문이 area_trades 경로로도 감)
@@ -1057,14 +1063,18 @@
         if (aiGot && !narrowQ && !(key && key.length) && !noTools && !OTHERQ && !AREAQ && !BANDQ && AF1 && AF1.factsOf && /(시세|얼마|가격|적당|싼\s*거|비싼|어때|나왔는데)/.test(Q4) && !PERIOD_SAID.test(Q4) && !(r.results || used).some(x => x && /^(danji_find|recent_trades|danji_compare)$/.test(x.tool))) {
           const KK = { apt: 'apt', villa: 'villa', offi: 'offi', house: 'house', shop: 'shop', comm: 'shop', building: 'building', bldg: 'building', land: 'land', factory: 'factory' }, kd0 = KK[(typesIn(Q4, '') || [])[0]], kd1 = RENTQ && !/^(apt|villa|offi|house)$/.test(String(kd0 || '')) ? '' : kd0;   // 상가(comm)·통건물(bldg) 낱말도(원래 반례 — 통건물·상가 시세에 보장이 0번)
           const G1k = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), ur1 = G1k ? userRegion([t].concat(uSents.slice(1, 4)), G1k, x => (G1k.spokenFix ? G1k.spokenFix(String(x || '')).text : String(x || ''))) : null, rg1 = ur1 && ur1.codes && ur1.codes.length === 1 ? ur1.said : '';
-          const dg1 = (() => { if (!rg1 || !G1k || !G1k.extract) return ''; const cx = { sgg: E.sggList || [], sido: E.sidoList || [] }, e0 = G1k.extract(rg1, cx), rc = e0 && e0.region ? String(e0.region.code) : ''; for (const m of Q4.matchAll(/(?:^|\s)([가-힣]{1,6}\d?가?(?:동|읍|면))(?=\s|$|[,.?!]|에|의|은|는|쪽|근처|에서)/g)) { const e1 = G1k.extract(m[1], cx); if (rc && e1 && e1.region && String(e1.region.code) === rc && rg1.indexOf(m[1]) < 0) return m[1]; } return ''; })();
-          if (kd1 && rg1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: Object.assign({ kind: kd1, deal: RENTQ ? 'rent' : 'sale', region: rg1 }, dg1 ? { dong: dg1 } : {}) }, EV); } catch (e) { r4 = null; }
+          /* 덧붙이는 조회도 이번 말의 동까지: AI 가 같은 시·군·구로 부른 동이 있으면 그것, 없으면 말한 동(한 곳일 때만). 말한 곳이 여럿이면 덧붙이지 않음 */
+          const sd1 = rg1 ? emdOf(rg1) : [], ai1 = results.find(x => x && !x.auto && x.r && x.r.ok && x.args && x.args.dong && typeof x.args.dong === 'string'), dg1 = sd1.length === 1 ? sd1[0].dong : !sd1.length && ai1 ? ai1.args.dong : '', many1 = sd1.length > 1;
+          if (kd1 && rg1 && !many1) { let r4 = null; try { r4 = await T.run({ id: 'v2key', tool: 'area_trades', args: Object.assign({ kind: kd1, deal: RENTQ ? 'rent' : 'sale', region: rg1 }, dg1 ? { dong: dg1 } : {}) }, EV); } catch (e) { r4 = null; }
             const st = r4 && r4.ok && Array.isArray(r4.tradeTables) ? r4.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length) : null;
-            if (st) { const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
+            if (st) { keyAuto = true; const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); key = AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); } } }
         const nz = z => String(z || '').replace(/[\s,]/g, '');
-        const senOf = ky => { const med = ky && ky.find(f => /거래가 가운데값$/.test(f.t)), cnt = ky && ky.find(f => /거래 수$/.test(f.t)); if (!med) return null;
+        /* 말한 동·읍·면·리의 값이 아니면 덧붙이지 않음 — 덧붙는 문장이 모두 지나는 한 곳(1/2: '북구 금곡동 가장 비싼 상가'에 북구 전체 가운데값이 붙던 것) */
+        const saidE = (() => { const L = new Map(); (r.results || used).forEach(x => { if (x && x.args && typeof x.args.region === 'string') emdOf(x.args.region).forEach(z => L.set(z.code + z.dong, z)); }); return [...L.values()]; })();
+        const scopeOk = f => !saidE.length || saidE.some(z => AREQ.emdIn(z, { dong: String((f && f.kind) || '') }));
+        const senOf = ky => { const med = ky && ky.find(f => /거래가 가운데값$/.test(f.t)), cnt = ky && ky.find(f => /거래 수$/.test(f.t)); if (!med) return null; const wideE = scopeOk(med) ? '' : saidE.map(z => z.dong).join('·'); if (wideE && keyAuto) return null;   // 화면이 덧붙인 조회의 넓은 값은 쓰지 않음. AI 가 그 동으로 불렀는데 자료가 구까지뿐이면 그 동만의 값이 아님을 밝힘
           const lab = med.t.replace(/\s*거래가 가운데값$/, ''), sp = (/(\d{4}\.\d{2}\.\d{2}~\d{4}\.\d{2}\.\d{2} 계약)/.exec(med.s) || [])[1] || '', nb = (/([\d,]+건)/.exec(med.s) || [])[1] || '', kd = String(med.kind || '').replace(/\s+·\s+/g, ' ').trim();
-          return { v: med.v, sen: `${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.` }; };
+          return { v: med.v, sen: `${wideE ? `${wideE}만 따로 나온 값이 없어 더 넓은 지역으로 봤어요. ` : ''}${kd ? kd + ' ' : ''}${lab}${sp ? `(${sp})` : ''} 거래는 ${cnt ? cnt.v : nb}이고, 거래가 가운데값은 ${med.v}${nb && cnt && nz(nb) !== nz(cnt.v) ? `(${nb} 기준)` : ''}이에요.` }; };
         const topOf = x => { const st = AF1 && AF1.factsOf && x.r.tradeTables.find(g => g && Array.isArray(g.months) && Array.isArray(g.rows) && g.rows.length); if (!st) return null;
           const lab = String(st.rows[0][0] || '').split('\n')[0].trim(); return AF1.factsOf('area_trades', { ok: true, tradeTables: [Object.assign({}, st, { rows: [st.rows[0]] })] }).filter(f => f.t.indexOf(lab) === 0); };
         /* 분양권과 다른 종류 표를 나란히 붙이는 답: 종류마다 이름·지역·기간을 붙인 한 줄씩(본문에 그 가운데값이 없을 때만) — 한쪽 값만 말해 다른 쪽 값처럼 읽히지 않게(#919) */
