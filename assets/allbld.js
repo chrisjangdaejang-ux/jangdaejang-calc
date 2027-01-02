@@ -299,10 +299,11 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     async function spotsOf(g) {
       const t0 = Date.now(), late = () => Date.now() - t0 > 45000; if (!boot) begin(); while (boot === 'wait' && !late()) await nap(60); if (boot !== 'ok') return null;
       const v = SRC.v + '|' + SRC.g, h = LS.get(g); if (h && h.v === v) return h.m;
-      for (;;) {
+      /* 받은 색인(X)은 직접 쥐고 기다림 — 찾기 창고(휴대폰은 한 칸)에서 밀려나도 다시 받지 않음. 찾기가 이 색인을 끊었을 때만 찾기가 끝난 뒤 다시 */
+      for (let X = null; ;) {
         if (late()) return null;
-        const o = [...IX].find(([k, x]) => k !== g && x.st === 'wait'); if (o) { await nap(120); continue; }
-        const X = index(g); if (X.st === 'err') return null; if (X.st !== 'ok') { await nap(120); continue; }
+        if (!X || X.ac.signal.aborted && X.st !== 'ok') { X = null; if ([...IX].some(([k, x]) => k !== g && x.st === 'wait')) { await nap(120); continue; } X = index(g); }
+        if (X.st === 'err') return null; if (X.st !== 'ok') { await nap(60); continue; }
         if (SRC.v + '|' + SRC.g !== v) return null;
         const m = C.lotSpots(X.s); LS.delete(g); LS.set(g, { v, m }); while (LS.size > (phone ? 1 : 2)) LS.delete(LS.keys().next().value); return m;
       }

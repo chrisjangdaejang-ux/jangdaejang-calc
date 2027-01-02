@@ -21,6 +21,11 @@ const VP = { pc: { viewport: { width: 1366, height: 768 } }, ph: { viewport: { w
   /* 글씨가 칸 밖으로 잘리거나(가로 넘침) 화면을 벗어나는 곳 */
   const cut = (p, sel) => p.evaluate(s => [...document.querySelectorAll(s)].filter(e => e.offsetParent && (e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline' || e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().left < -1)).map(e => e.className + ':' + e.innerText.slice(0, 40)), sel);
 
+  /* 휴대폰은 색인을 한 구만 쥠: 강남구 찾기 목록을 띄운 채 은평구 지번 자리를 물어도 서로 밀어내며 되풀이해 받지 않음(Codex #1084) */
+  { const s = await F.serve({ on: true, n: 20 }), p = await view('ph', s, `?lat=${F.AT.lat}&lng=${F.AT.lng}&z=17`); await p.waitForFunction(() => window.__AB && __AB.stat().n > 5 && !__AB.stat().wait, null, { timeout: 20000 }).catch(() => {});
+    await p.fill('#q', '강남구 청담동 9003'); await p.waitForFunction(() => document.querySelector('#sres [data-ab-i]'), null, { timeout: 15000 }).catch(() => {}); const h0 = s.hits.length;
+    const z = await p.evaluate(async () => { const t0 = Date.now(), a = await Promise.all([['11380', '신사동', '9003'], ['11680', '청담동', '9001'], ['11380', '신사동', '9999']].map(([code, dong, jibun]) => JDJ_LOTXY({ code, dong, jibun }))); return { ms: Date.now() - t0, a: a.map(x => x && x.length) }; }); await sleep(1500);
+    const n = s.hits.slice(h0).filter(x => /\/s\/\d{5}\.json\.gz/.test(x)); t('ph 찾기를 띄운 채 다른 구 지번 자리: 답이 바로 오고 색인을 되풀이해 받지 않음', JSON.stringify(z.a) === '[1,3,0]' && z.ms < 8000 && n.length <= 5, [z, n]); await p.context().close(); s.close(); if (process.env.ONLY === 'lot') { await br.close(); console.log(`lot: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); } }
   for (const k of ['pc', 'ph']) {
     /* 꺼짐: 새 파일·자료 요청 0, 화면에 흔적 0 */
     { const s = await F.serve({ on: false }), p = await view(k, s); await sleep(2500); const r = await p.evaluate(() => ({ ab: typeof __AB, n: document.querySelectorAll('#abNote,.ab-cv').length, ph: document.getElementById('q').placeholder }));
