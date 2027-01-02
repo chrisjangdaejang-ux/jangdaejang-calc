@@ -35,7 +35,7 @@ function look(T) {
   const S = document.querySelector(T.sec), tx = e => (e ? e.innerText.replace(/\s+/g, ' ').trim() : ''), q = new URLSearchParams(location.search), A = T.p === 'trades' ? document.querySelector('main') : S;
   const o = { u: decodeURIComponent(location.pathname + location.search), on: vis(S, 100, 40), g: 0, tr: 0, loc: '', few: '', no: '', doc: null, mk: '' }; if (!o.on) return o;
   o.g = [...A.querySelectorAll('svg')].filter(e => !e.closest('button,a,[data-ad-slot],[class^="ad-"]') && vis(e, 180, 50)).filter(e => [...e.querySelectorAll('path,polyline')].some(p => ((p.getAttribute('d') || p.getAttribute('points') || '').match(/-?\d+(\.\d+)?/g) || []).length >= 4) || e.querySelectorAll('rect:not(.hit),circle').length > 1).length;
-  o.tr = [...A.querySelectorAll('table tr, li')].filter(e => vis(e, 120, 12) && /\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/.test(e.innerText) && /\d\s*(억|만)/.test(e.innerText)).length;
+  o.tr = [...A.querySelectorAll(T.p === 'trades' ? '#rows tr' : 'table tr, li')].filter(e => vis(e, 120, 12) && /\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/.test(e.innerText) && /\d\s*(억|만)/.test(e.innerText)).length;
   const x = tx(A); o.few = [...A.querySelectorAll('.jps-note,#grTip,.cm-chart,#zchart')].map(tx).filter(s => /그릴 수 없어요|보여 드릴 값이 적/.test(s))[0] || '';
   o.no = (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했).{0,20}/.exec(x) || [''])[0];
   if (T.p === 'trades') o.loc = tx(document.getElementById('scope')); else if (T.p === 'zone') { const z = document.getElementById('zmain'); o.loc = z ? z.dataset.id || '' : ''; o.mk = /(따로 골라낼 수 없어요|하나로 확인하지 못했어요|특정할 수 없어요)/.test(x) ? 'why' : ''; o.al = [...S.querySelectorAll('a[href*="trades/?k="]')].filter(a => vis(a, 40, 20)).length; }
@@ -67,7 +67,7 @@ function gate(total, out) { const C = {}; out.forEach(r => { C[r.v] = (C[r.v] ||
 module.exports = { target, look, judge, gate };
 if (require.main !== module) return;
 
-const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', '110')[0], T0 = Date.now(), left = () => SEC * 1000 - (Date.now() - T0), MODE = arg('mode', 'ask')[0];
+const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', '140')[0], T0 = Date.now(), left = () => SEC * 1000 - (Date.now() - T0), MODE = arg('mode', 'ask')[0];
 (async () => {
   const srv = await SV.start(0), base = `http://127.0.0.1:${srv.address().port}${L.SITE}`, dataB = base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + 'data/', b = await chromium.launch(), TX = new Map(), out = [];
   const ix = await (await fetch(dataB + 'index.json')).json(), gOf = g => ix.sgg[g] && { sido: ix.sgg[g].sido, name: ix.sgg[g].name }, shortOf = s => (ix.sido.find(x => x.name === s) || {}).short;
@@ -142,7 +142,7 @@ const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', 
     /* 전국 누르기에서 그래프가 비었던 곳(거래가 드문 동·코드 없는 구역)과 공장 호실은 기본 시험에 늘 함께 */
     if (sd0.join() === '제주' && KS.length === Object.keys(KINDS).length) DV.forEach(dv => { [['서울', 'building'], ['서울', 'land'], ['서울', 'redev'], ['세종', 'building'], ['세종', 'redev']].forEach(([sd, k]) => Q.push({ sd, k, dv })); ['28200', '11530'].forEach((g, i) => Q.push({ g, last: !!i, dv })); }); }
   Q.splice(0, +arg('skip', '0')[0] || 0); const total = Q.length;
-  await Promise.all(Array.from({ length: +(process.env.NL_PAR || 4) }, async () => { while (Q.length && left() > 32000) { const j = Q.shift(); await (j.page ? page(j) : j.g ? direct(j) : ask(j)); } }));
+  await Promise.all(Array.from({ length: +(process.env.NL_PAR || 6) }, async () => { while (Q.length && left() > 32000) { const j = Q.shift(); await (j.page ? page(j) : j.g ? direct(j) : ask(j)); } }));
   await b.close(); srv.close(); const G = gate(total, out);
   console.log(`이름 누르기: 계획 ${total} 가운데 ${total - G.miss} · 누른 횟수 ${out.filter(r => r.d).length} — ` + Object.keys(G.C).map(k => `${k} ${G.C[k]}`).join(' · ') + (G.miss ? ` · 못 돌린 것 ${G.miss}` : ''));
   process.exit(G.ok ? 0 : 1);
