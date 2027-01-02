@@ -357,7 +357,7 @@
       const inv = deal === 'sale' ? `${r.jeon ? ` · 같은 평형 전세 ${r.jeon.v != null ? `신규 계약 중간값 ${won(r.jeon.v)}(${r.jeon.n}건${r.jeon.n < 3 ? ' — 참고' : ''}) · 매매−전세(신규 기준) ${won(r.price - r.jeon.v)}` : r.jeon.one ? `신규 계약 1건뿐(${ymdKo(r.jeon.one.date)} 보증금 ${won(r.jeon.one.dep)} — 대표값 아님, 차액 계산 안 함)` : '신규 계약 없음'}${r.jeon.rn ? ` · 갱신 ${won(r.jeon.renew)}(${r.jeon.rn}건)` : ''}${r.jeon.un ? ` · 구분 미기재 ${r.jeon.un}건` : ''}(계약일 ${ymdKo(r.jeon.from)}~${ymdKo(r.jeon.to)})` : ''}${r.jr ? ` · 전세가율 약 ${Math.round(r.jr * 100)}%(전세 어림 ${won(Math.round(r.price * r.jr))} · 갭 ${won(Math.round(r.price * (1 - r.jr)))})` : ''}${r.rz ? ` · 정비사업: ${r.rz}` : ''}` : '';
       return `${base} — ${pr} (${basis}${r.thin ? ' · 거래 적어 참고용' : ''})${cm}${vx}${inv}`;
     };
-    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = aptHref(d, r.band, deal); r.href = href; r.map = r.ro ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; links.push({ t: `${r.apt} 단지 상세`, href }); });
+    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = aptHref(d, r.band, deal); r.href = href; r.map = r.ro ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; { const PL = root.JDJ_PLINK || req('./place-link.js'); if (PL) r.map = PL.safe(r.map); } if (href) links.push({ t: `${r.apt} 단지 상세`, href }); });
 
     const miss = [];
     if (F) { if (farCommute) miss.push(`통근 ${cmax}분을 넘는 단지 ${farCommute}곳 제외`); if (noStn) miss.push(`직선 1km 안에 지하철역이 없는 단지 ${noStn}곳은 통근 시간을 계산하지 못해 제외(버스 이용은 반영 안 함)`); if (noXy) miss.push(`위치 자료가 없는 단지 ${noXy}곳 제외`); }
@@ -687,7 +687,7 @@
           if (kind === 'apt') return aptHref({ code: r.g, dong: r.dong, jibun: r.jibun, apt: r.name }, r.band, deal);
           if (!r.jibun) return '';
           /* 오피스텔·빌라: 같은 전월세 실거래 파일로 그리는 전월세 시세 화면의 그 건물(jeonse/ 는 동|지번|이름 열쇠로 바로 펼침 — 매매 기록이 없는 건물도 열림) */
-          return `jeonse/?k=${K.k}&g=${r.g}&d=${en([r.dong, r.jibun, r.name].join('|'))}&from=asst`; }),
+          const h = `jeonse/?k=${K.k}&g=${r.g}&d=${en([r.dong, r.jibun, r.name].join('|'))}&from=asst`, PL = root.JDJ_PLINK || req('./place-link.js'); return PL ? PL.safe(h) : h; }),
         rows: top.map(r => [r.dongLvl ? r.name : `${r.dong} ${r.name}`, `${r.area}㎡`, deal === 'wolse' ? `${won(r.dep)} / ${num(r.rent)}만` : won(r.dep), r.dongLvl ? `3년 ${r.n}건` : `${r.n}건`].concat(F ? [r.cm ? `약 ${r.cm.min}분` : '-'] : tblHead.length > 4 ? [r.stn ? `${r.stn} ${r.walk}분${r.approx ? '(어림)' : ''}` : '-'] : [])) },
       quick: [].concat(!ALL && list.length > N ? [[`~${cond}, 전체 ${list.length}곳 보여 줘`, `전체 ${list.length}곳 보기`]] : [], sibQ.slice(0, 2),
         sort !== 'area' ? [['~같은 조건에서 넓은 면적 순으로 보여 줘', '넓은 면적순']] : [],

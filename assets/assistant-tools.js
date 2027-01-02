@@ -1648,10 +1648,11 @@
   /** 시·군·구 없이 동·읍·면 이름만 옴(1/2): 같은 공식 이름이 여러 시·군·구에 있으면 되묻기(널리 쓰는 곳을 첫 후보로). 목동·창동은 서울로 보고 그렇다고 밝힘. 한 곳뿐이면 그 시·군·구 */
   function bareFix(name, a, E) {
     const sp = (TOOLS[name] || {}).args || {}, PR = root.JDJ_PLACE || req('./place-read.js'); if (!sp.region || !a || a.code || !PR || !PR.bare || (!a.region && !a.dong) || /,/.test(String(a.dong || '') + String(a.region || ''))) return null;
-    const txt = [a.region, a.dong].filter(Boolean).join(' '), b = PR.bare(txt, E); W = b && b.gu && PR.scan ? PR.scan(txt, E).find(h => h.stem.length) : null; if (!b) return null;   // '영동·하동'처럼 꼬리 뗀 시·군·구와도 같은 이름이면 정하지 않고 물음(그 시·군·구가 첫 후보 — 총괄 1/2)
+    const txt = [a.region, a.dong].filter(Boolean).join(' '), b = PR.bare(txt, E), W = b && b.gu && PR.scan ? PR.scan(txt, E).find(h => h.stem.length) : null; if (!b) return null;   // '영동·하동'처럼 꼬리 뗀 시·군·구와도 같은 이름이면 정하지 않고 물음(그 시·군·구가 첫 후보 — 총괄 1/2)
     const sl = (E && E.sggList) || [], ix = (E && E.ix) || {}, SS = c => { const g = sl.find(x => x.code === c), q = (ix.sgg || {})[c], s = g || (q && Object.assign({ short: ((ix.sido || []).find(z => z.name === q.sido) || {}).short }, q)); return s ? (/^세종/.test(s.name) ? '세종특별자치시' : `${s.short || s.sido} ${s.name}`) : ''; };
     const L = b.codes.map(c => [c, SS(c)]).filter(x => x[1]), put = c => ({ region: SS(c), dong: b.name }), G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), al = b.sido || !G || !G.PLACE_ALIAS ? null : G.PLACE_ALIAS.find(P => P.w.indexOf(b.name) >= 0), ao = al ? al.o.filter(o => SS(o.code)).map(o => `${SS(o.code)} ${o.dongs.join('·')}(흔히 '${b.name}'이라고 부르는 곳)`) : [];
     const st = W ? W.stem.map(SS).filter(Boolean) : []; if (!L.length || (!sp.dong && !st.length)) return null;
+    { const g1 = W && W.stem.indexOf((PR.GU1 || {})[b.name]) >= 0 ? SS(PR.GU1[b.name]) : ''; if (g1) { const A = Object.assign({}, a, { region: g1 }); delete A.dong; return { args: A, note: `'${b.name}'은 ${g1} 전체로 봤어요 — 같은 이름의 동(${L.map(x => `${x[1]} ${b.name}`).join(' · ')})을 찾으셨으면 시·군·구를 함께 말해 주세요` }; } }
     if (L.length === 1 && !ao.length && !st.length) return { args: Object.assign({}, a, put(L[0][0])), note: '' };
     const se = (PR.SEOUL || {})[b.name]; if (se && !b.sido && SS(se)) return { args: Object.assign({}, a, put(se)), note: `'${b.name}'은 전국 ${L.length}곳에 있어요 — ${SS(se)} ${b.name}으로 봤어요. 다른 곳이면 시·군·구를 함께 말해 주세요` };
     const f = (PR.FIRST || {})[b.name], opts = st.concat(ao, L.sort((x, y) => (y[0] === f) - (x[0] === f)).map(x => `${x[1]} ${b.name}`)).slice(0, 10), t = `'${b.name}'은 전국 여러 곳에 있어요. 어느 곳인가요? (${opts.join(' / ')})`;
@@ -1742,7 +1743,7 @@
       if (r && typeof r === 'object' && ck.adj && ck.adj.length) { const LAB = { months: m => `${m}개월`, n: m => `${m}곳`, limit: m => `${m}곳` }, say = ck.adj.map(x => x.to == null ? `'${x.k}: ${x.from}' 조건은 이 자료에 없는 값이라 빼고 계산했어요` : `요청하신 ${(LAB[x.k] || String)(x.from)} 대신 이 자료의 최대인 ${(LAB[x.k] || String)(x.to)} 기준으로 계산했어요`).join(' · ');
         r.arg_adjusted = { say, items: ck.adj, use: '답 글에 이 바뀐 조건(실제 기간·날짜 범위)을 꼭 밝히세요 — 말없이 기간을 바꾼 것처럼 쓰지 않기' + (ck.call.tool === 'trade_volume' && ck.adj.some(x => x.k === 'months' && x.from > 12) && TOOLS.area_trades && AREA_K[ck.call.args.kind === 'off' ? 'offi' : ck.call.args.kind === 'building' ? 'building' : ck.call.args.kind] ? ` · 요청하신 ${ck.adj.find(x => x.k === 'months').from}개월 흐름은 area_trades(같은 kind, months ${Math.min(120, ck.adj.find(x => x.k === 'months').from)})로 기간별 거래 수를 함께 보여 줄 수 있어요` : '') };
         if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ arg_adjusted: say }, r.value); r.assume = [say].concat(r.assume || []); }
-      { const PL = PLK(); if (PL && r && r.ok) { try { PL.wire(r); } catch (e) { /* 연결이 안 돼도 답은 그대로 */ } } }   // 표 줄 → 그 부동산 상세 화면(assets/place-link.js 한 곳)
+      { const PL = PLK(); if (PL && r) { try { if (r.ok) PL.wire(r); PL.seal(r); } catch (e) { /* 연결이 안 돼도 답은 그대로 */ } } }   // 표 줄 → 그 부동산 상세 화면(assets/place-link.js 한 곳)
       return Object.assign({ tool: ck.call.tool }, r);
     }
     catch (e) { return { ok: false, why: 'fail', tool: ck.call.tool }; }
@@ -1758,8 +1759,8 @@
     if (d.sd && /^s\d{2}$/.test(String(d.sd))) q.push('sd=' + d.sd);
     q.push('d=' + encodeURIComponent([String(d.code), d.dong || '', d.jibun || '', d.apt].join('|')));
     if (band) q.push('b=' + encodeURIComponent(String(band)));
-    q.push('from=asst');
-    return 'mine/?' + q.join('&');
+    q.push('from=asst'); const h = 'mine/?' + q.join('&'), PL = PLK();
+    return PL ? PL.safe(h) : h;   // 어느 리인지 모르는 읍·면의 단지는 잇지 않음
   }
 
   /* 빠진 입력이 하나뿐일 때 경우별 결과(도구 안 — 12/26 구조 정리: v2 코드가 같은 도구를 여러 번 돌려 표 재료를 만들던 것을 각 도구의 cases 로).

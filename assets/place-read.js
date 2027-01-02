@@ -95,6 +95,8 @@
   }
   /* 여러 곳에 있는 이름: SEOUL 은 서울로 보고 그렇다고 밝힘(총괄 1/2), FIRST 는 되물을 때 첫 후보(서면 = 부산 부전동·전포동) */
   const SEOUL = { 목동: '11470', 창동: '11320' }, FIRST = { 금호동: '11200', 서면: '26230' };
+  /* 꼬리 뗀 시·군·구와 읍·면·동이 같은 이름(전국 7개: 성동·강동·안동·남동·일산동·영동·하동) — 이 셋은 시·군·구로 답하고 그 기준을 밝힘, 나머지는 되묻되 시·군·구가 첫 후보(총괄 1/2) */
+  const GU1 = { 안동: '47170', 강동: '11740', 성동: '11200' };
   /** 시·군·구를 말하지 않은 글의 읍·면·동(리)이 가리키는 곳 — 한 곳이면 { code, words, a, b, sido, emd, ri }(one 과 같은 모양), 여러 곳이면 { amb: [코드…], name, a, b }, 해당 없으면 null.
       시·군·구를 어디든 말했으면(꼬리 뗀 이름도) null — 그쪽 규칙이 정함. '평창동 시세'를 평창군으로, '개포면 황산리'를 강남구로 읽던 것(1/2) */
   function where(text, o) {
@@ -103,7 +105,9 @@
     const rest = raw.split('').map((c, i) => (H.some(h => i >= h.a && i < h.b) ? ' ' : c)).join('').split(SEP).filter(Boolean);
     if (!D.B2) { D.B2 = [...new Set([].concat(...D.gu.map(g => g.bare)))]; } if (rest.some(w => D.B2.some(n => w.startsWith(n) && TAIL.test(w.slice(n.length)) && !(D.E.get(n) && WORD1.test(n))))) return null;
     let cs = F[0].codes; F.slice(1).forEach(h => { cs = cs.filter(c => h.codes.indexOf(c) >= 0); }); if (!cs.length) return null;
+    { const z = H.map(h => h.sido).find(Boolean); if (z) { cs = cs.filter(c => c.slice(0, 2) === z); if (!cs.length) return null; } }   // 말한 시·도에 없는 이름('부산 서면')은 여기서 정하지 않음
     const f = F[0], sd = F.map(h => h.sido).find(Boolean) || '', name = f.ri ? `${f.emd} ${f.ri}` : f.emd, stem = F.length === 1 ? f.stem : [], hit = c => ({ words: F.map(h => raw.slice(h.a, h.b)).join(' ').split(/\s+/), code: c, a: f.a, b: f.b, sido: sd, emd: F.length === 1 ? f.emd : '', ri: F.length === 1 ? f.ri : '' });
+    if (stem.length && stem.indexOf(GU1[name]) >= 0) return Object.assign(hit(GU1[name]), { emd: '', ri: '', gu1: name });
     if (!stem.length && cs.length === 1) return hit(cs[0]); if (!sd && F.length === 1 && cs.indexOf(SEOUL[name]) >= 0) return hit(SEOUL[name]);
     const f1 = sd || F.length > 1 ? '' : FIRST[name] || ''; return { amb: [...new Set([].concat(stem, f1 ? [f1] : [], cs))], stem, name, a: f.a, b: f.b };
   }
@@ -119,6 +123,6 @@
       return { P, w }; }
     return null;
   }
-  const API = { official, one, areas, bare, scan, where, SEOUL, FIRST, alias }; root.JDJ_PLACE = API;
+  const API = { official, one, areas, bare, scan, where, SEOUL, FIRST, GU1, alias }; root.JDJ_PLACE = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

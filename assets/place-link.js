@@ -55,9 +55,18 @@
   /** 도구가 미리 만든 주소도 같은 규칙: 주소 속 동이 읍·면뿐인데 지번·단지까지 가리키면 true */
   function noRiHref(h, pa) {
     if (h === 'parcel/') return /(^|\s)[가-힣0-9]+(읍|면)\s+(산\s*)?\d/.test(S(pa));
-    const m = /^(mine|jeonse|trades)\/\?(.*)$/.exec(S(h)); if (!m) return false; let Q; try { Q = new URLSearchParams(m[2]); } catch (e) { return false; }
+    const m = /^(?:\.\.\/)*(mine|jeonse|trades|map)\/\?(.*)$/.exec(S(h)); if (!m) return false; let Q; try { Q = new URLSearchParams(m[2]); } catch (e) { return false; }
     if (m[1] === 'trades') return EMD1.test(S(Q.get('d'))) && !!(Q.get('j') || (Q.get('n') && Q.get('x')));
     return ['d', 'ob', 'vb', 'cb'].some(k => { const A = S(Q.get(k)).split('|'); return A.length > 1 && EMD1.test(G5.test(A[0]) ? A[1] : A[0]); });
+  }
+  /** 상세 주소를 직접 만드는 함수들이 마지막에 거치는 곳: 리를 모르는 읍·면의 물건이면 '' (주소를 만드는 규칙은 여기 하나) */
+  const safe = h => (noRiHref(h) ? '' : h);
+  /** 도구 결과 전체(바로가기·항목의 상세·지도)에 남은 그런 주소를 비움 — 표가 아닌 칸으로 새던 것(1/2 #1069 예산 찾기·갈아타기 추천) */
+  function seal(x, n) {
+    if (!x || typeof x !== 'object' || (n = n || 0) > 7) return x;
+    if (Array.isArray(x)) { for (let i = x.length - 1; i >= 0; i--) { const v = x[i]; if (v && typeof v === 'object') { if (v.t && typeof v.href === 'string' && noRiHref(v.href, v.paddr)) x.splice(i, 1); else seal(v, n + 1); } } return x; }
+    for (const k of Object.keys(x)) { const v = x[k]; if (typeof v === 'string') { if (/^(href|detail|map|url|u|mine)$/.test(k) && noRiHref(v, x.paddr)) x[k] = ''; } else if (v && typeof v === 'object' && !/^(places|places_more|hrefs|paddrs)$/.test(k)) seal(v, n + 1); }
+    return x;
   }
   function link0(p) {
     const no = { href: '' }; if (!p || typeof p !== 'object') return no;
@@ -198,7 +207,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { noRiHref, mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { noRiHref, safe, seal, mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

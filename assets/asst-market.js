@@ -541,7 +541,8 @@
     if(result&&result.rows.length>5)card.ex+=' 최신 5건만 표시했어요.';
     if(result&&!result.rows.length&&result.latest)card.ex2=[['기간 이전 가장 최근 확인 거래 · '+item(result.latest),value(result.latest)]];
     const url='mine/?sd='+encodeURIComponent(d.sd||'')+'&d='+encodeURIComponent([d.code,d.dong,d.jibun||'',d.apt].join('|'));
-    return {card,links:d.sd?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
+    const PLm=root.JDJ_PLINK||(typeof window==='undefined'&&typeof require==='function'?require('./place-link.js'):null),ok=!PLm||PLm.safe(url);
+    return {card,links:d.sd&&ok?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
   }
 
   const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer, sparseAnswer, SPARSE_MIN };

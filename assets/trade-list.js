@@ -313,7 +313,7 @@
      tx/<종류>/<구>/<연도>.json.gz — 고른 기간의 연도 파일만 받아(기본 최근) 같은 거래 줄로 바꿈. 검색·비서·리포트가 이 함수 하나를 씀. */
   const TXC = {};                     // '종류|구|연도' → 거래 줄 배열(한 번 받은 연도는 다시 안 받음)
   /** 연도별 원자료 한 줄. f = 그 파일의 칸 이름(파일마다 판이 다를 수 있음). 새 파일은 맨 뒤 'ri' 칸에 리 이름('' = 동 지역이거나 원자료에도 리가 없음), 예전 파일은 칸이 없어 r.ri 도 없음(= 모름) */
-  function txRow(kind, t, f) { const r = txRow0(kind, t), k = r && Array.isArray(f) ? f.indexOf('ri') : -1; if (k >= 0) setRi(r, d1(t[k])); return r; }
+  function txRow(kind, t, f) { const r = txRow0(kind, t), k = r && Array.isArray(f) ? f.indexOf('ri') : -1; if (k >= 0) { setRi(r, d1(t[k])); if (r.by && r.by === t[k]) r.by = ''; } return r; }   // 단독·다가구 전월세는 준공 연도 칸이 없어 그 자리에 리가 읽히던 것
   /** 리를 아는 줄은 동 이름 자체를 '읍·면 리'로(1/2 ChatGPT #1069 — 건물 묶기·고르기·상세 주소가 저마다 r.dong 을 쓰므로 읽을 때 한 번만 정함). 리가 빈 읍·면 줄만 ri='' 로 남김(= 모름) */
   function setRi(r, ri) { const d = d1(r.dong); if (!EMD.test(d)) return r; if (ri) { r.dong = `${d} ${ri}`; delete r.ri; } else r.ri = ''; return r; }
   function txRow0(kind, t) {
