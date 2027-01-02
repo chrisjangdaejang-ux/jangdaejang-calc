@@ -44,6 +44,26 @@
   /** 시·군·구와 읍·면·동(리)까지 이어 말했고 한 곳으로 정해지면 { code, emd, ri } — 지역을 읽는 함수들이 맨 먼저 봄. 아니면 null(시·군·구까지만 말한 것·여러 곳은 부르는 쪽 규칙대로) */
   function one(text, o) { const H = official(text, o).filter(h => h.emd), cs = [...new Set(H.map(h => h.codes.join()))]; if (!H.length || cs.length !== 1 || H[0].codes.length !== 1) return null;
     const others = official(text, o).filter(h => !h.emd && h.gu && h.codes.indexOf(H[0].codes[0]) < 0); return others.length ? null : { words: H.map(h => String(text).slice(h.a, h.b)).join(' ').split(/\s+/), code: H[0].codes[0], a: H[0].a, b: H[0].b, sido: H[0].sido, emd: H.length === 1 ? H[0].emd : '', ri: H.length === 1 ? H[0].ri : '' }; }
+  /** 여러 곳을 한 번에 말한 글('제주시 애월읍 하귀1리와 하귀2리'·'제주시 애월읍 하귀1리, 서귀포시 대정읍 신도리') → [{ codes, emd, ri }] 말한 차례대로. 뒤에 시·군·구나 읍·면을 빼고 이어 말한 것은 앞 것을 이어받음 */
+  function areas(text, o) {
+    const D = dict(o), t = String(text || ''), H = D ? official(t, o).filter(h => h.emd) : []; if (!H.length) return [];
+    const out = [], J = new RegExp(`(?:${JO})$`), W = s => s.split(SEP).filter(Boolean);
+    H.forEach((h, i) => { out.push({ codes: h.codes, emd: h.emd, ri: h.ri }); let last = h; const ws = W(t.slice(h.b, i + 1 < H.length ? H[i + 1].a : t.length));
+      for (let k = 0; k < ws.length; k++) { const E = h.codes.length === 1 ? emds(D, h.codes[0]) : [], hit = w => { const e = E.find(x => x.e === w); if (e) { const n = ws[k + 1] && [ws[k + 1], ws[k + 1].replace(J, '')].find(z => e.ri.indexOf(z) >= 0); if (n) k++; return { emd: w, ri: n || '' }; } const p = E.find(x => x.e === last.emd); return p && p.ri.indexOf(w) >= 0 ? { emd: last.emd, ri: w } : null; };
+        const r = hit(ws[k]) || hit(ws[k].replace(J, '')); if (r) { last = r; out.push({ codes: h.codes, emd: r.emd, ri: r.ri }); continue; }
+        /* 말한 시·군·구에 없는 이름('장안구 정자동 영통동'의 영통동)도 빠뜨리지 않음 — 같은 시에 있으면 그곳만 */
+        const b = /[가-힣0-9]{2,}(동|읍|면|가)$/.test(ws[k].replace(J, '')) ? bare(ws[k], o) || bare(ws[k].replace(J, ''), o) : null; if (b && !b.sido) { const ct = c => String(D.b.g[c] || '').split(' '), near = h.codes.length === 1 && ct(h.codes[0]).length > 1 ? b.codes.filter(c => ct(c)[0] === ct(h.codes[0])[0]) : []; out.push({ codes: near.length ? near : b.codes, emd: b.emd, ri: b.ri }); } } });
+    const seen = new Set(); return out.filter(x => { const k = [x.codes.join(), x.emd, x.ri].join('|'); return !seen.has(k) && seen.add(k); });
+  }
+  /** 시·군·구를 말하지 않고 읍·면·동(리) 이름만 온 짧은 글('신사동'·'서울 신사동'·'서면') → { name, emd, ri, sido, codes } | null. '금호동'은 '금호동1가'처럼 가로 나뉜 곳도 같은 이름으로 봄. 글 전체가 이름일 때만(문장에는 쓰지 않음) */
+  function bare(text, o) {
+    const D = dict(o), t0 = N(text); if (!D || !t0) return null;
+    const find = (t, sd) => { const codes = []; let emd = '', ri = ''; for (const g of D.gu) { if (sd && g.c.slice(0, 2) !== sd) continue; for (const x of emds(D, g.c)) { const r = x.ri.find(y => x.e + y === t); if (x.e === t || r || (/동$/.test(t) && x.e.startsWith(t) && /^\d+가$/.test(x.e.slice(t.length)))) { codes.push(g.c); emd = r ? x.e : t; ri = r || ''; break; } } }
+      return codes.length ? { name: ri ? `${emd} ${ri}` : emd, emd, ri, sido: sd, codes, gu: D.gu.some(g => g.bare.indexOf(t) >= 0) } : null; };   // gu: 시·군·구 이름이기도 함('영동'=영동군)
+    const w = find(t0, ''); if (w) return w;   // 글 전체가 이름인 것 먼저('대구면'을 대구 + 면으로 자르지 않게)
+    for (const [c, L] of D.sd) for (const n of L) if (t0.startsWith(n) && t0.length > n.length) { const r = find(t0.slice(n.length), c); if (r) return r; }
+    return null;
+  }
   /** 별칭 표 T([{ w:[…], o:[{code}], no, old, map }])에서 글에 있는 것 하나 → { P, w } | null. ctx: map 별칭은 뒤 글이 이 꼴일 때만 */
   function alias(text, T, o, ctx) {
     const raw = String(text || ''), whole = (w, i) => { const pre = raw.slice(0, i), post = raw.slice(i + w.length); return (!pre || SEP.test(pre[pre.length - 1]) || /(^|[^가-힣])(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre)) && (!post || SEP.test(post[0]) || TAIL.test((/^[가-힣A-Za-z0-9]+/.exec(post) || [''])[0])); };
@@ -56,6 +76,6 @@
       return { P, w }; }
     return null;
   }
-  const API = { official, one, alias }; root.JDJ_PLACE = API;
+  const API = { official, one, areas, bare, alias }; root.JDJ_PLACE = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

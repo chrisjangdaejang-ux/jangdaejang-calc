@@ -367,7 +367,7 @@
     $('vlCB').innerHTML = `각 달 값 = 그 달까지 3개월 실거래 ㎡당 가격 중간값 × 전용 ${CUR.area}㎡.${h.jl ? ` 전세는 월세 없는 순수 전세만 써요. 이 건물 ${esc(h.jl.band)} 평형(전용 ${h.jl.area}㎡) 계약의 3개월 보증금 중간값을 전용 ${CUR.area}㎡로 환산했어요.` : ''}${gu ? ` 회색 점선은 ${esc(gu.name)} 전체의 3개월 매매 ㎡당 가격 중간값을 같은 전용으로 환산한 값이에요(거래가 충분한 달만).` : ''}`;
   }
   /** 파일이 없다는 답(404)만으로는 잠깐의 장애인지 정말 자료가 없는 곳인지 모름 → 공개 색인(rent/index)에 그 시·군·구가 있고 빌라 건수(k.v)가 없을 때만 '자료 없음'(전국에서 울릉군 한 곳, 1/2 ChatGPT #1069). 색인을 못 받았거나 건수가 있으면 '못 불러옴'이라 다음에 다시 받음 */
-  const noRent = g => getJ('rent/index.json').then(I => { const x = I && I.sgg && I.sgg[g]; const k = x && x.k, n = k && typeof k === 'object' && !Array.isArray(k) ? Object.values(k) : []; return n.length > 0 && n.every(v => Number.isInteger(v) && v >= 0) && !(k.v > 0); }).catch(() => false);
+  const noRent = g => getJ('rent/index.json').then(I => { const x = I && I.sgg && I.sgg[g]; const k = x && x.k, n = k && typeof k === 'object' && !Array.isArray(k) ? Object.values(k) : []; return n.length > 0 && Object.keys(k).every(x => /^[avod]$/.test(x)) && n.every(v => Number.isInteger(v) && v >= 0) && !(k.v > 0); }).catch(() => false);
   /** 전월세 자료(구 파일이 커서 건물을 고른 뒤 받음) → 전월세 칸·차트 전세 선 다시 그림 */
   async function loadRent(b) {
     if (RD) return;

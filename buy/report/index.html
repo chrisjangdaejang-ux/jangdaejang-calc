@@ -590,6 +590,8 @@ function r100(m){ return Math.round(m/100)*100; }
 function esc(s){ return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 /* 단지 '시세 흐름 보기' 단추 (assets/price-sheet.js 공용 시트) */
 function WS(x){ return window.JDJ_WATCH ? JDJ_WATCH.star({sd:x.sd||sdIdOf(x.code), code:x.code, dong:x.dong, jibun:x.jb||'', apt:x.apt, band:x.band}, {small:true}) : ''; }   /* 관심 별(assets/watch.js) */
+/* 까닭 글 속의 '동 대장 단지(이름)'도 이음 — 같은 동에서 그 이름이 지번 하나일 때만(place-link mark) */
+function markReasons(xs){ if(!window.JDJ_PLINK||!JDJ_PLINK.mark) return; const R=(xs||[]).filter(x=>x&&x.fx&&x.fx.ln).map(x=>({g:x.code,d:x.dong,n:x.fx.ln})); document.querySelectorAll('#report .reasons, #report .ctbl td').forEach(e=>JDJ_PLINK.mark(e,R,JB.DATA+'data/','../../')); }
 /* 단지 이름 → 그 단지 상세(거래·그래프, 대표 1/2 — assets/place-link.js) */
 function PN(x, at){ const t=esc(x.apt); return window.JDJ_PLINK ? JDJ_PLINK.a({k:'apt', g:x.code, d:x.dong, j:x.jb, n:x.apt, b:x.band, sd:x.sd||sdIdOf(x.code)}, t, '../../', at) : t; }
 function PB(x, at, cls, apt){ return window.JDJ_PRICE ? JDJ_PRICE.btn({sd:x.sd||sdIdOf(x.code), sgg:x.code, dong:x.dong, apt:apt||x.apt, band:x.band, jibun:apt?'':x.jb}, at, {cls:cls||''}) : ''; }
@@ -1167,7 +1169,7 @@ async function renderCompare(){
     <a class="btn primary" data-consult="cmp" data-track="cmp_consult" href="${esc(cmpUrl)}" target="_blank" rel="noopener">상담 신청</a></div>
     <div class="sec"><p class="src">실거래가: 국토교통부 아파트 매매·전월세 실거래가, 단지 정보: 공동주택관리정보시스템(K-apt)·건축물대장. 추정 시세는 같은 단지·평형의 최근 3개월 실거래 중간값이며 호가와 다를 수 있어요. 대출 한도와 세금은 금융기관·세무 전문가에게 확인하세요.</p></div>
   </div>`;
-  $('report').innerHTML=h; wireCompare();
+  $('report').innerHTML=h; wireCompare(); markReasons(items);
   $('cmpEdit').onclick=e=>{e.preventDefault(); $('settings').classList.add('open'); window.scrollTo(0,0);};
   fillAgents(items).catch(e=>console.warn('agents',e));
   JDJ.track('cmp_render',{n:items.length});
@@ -1432,7 +1434,7 @@ async function render(){
   ${FVP ? `<p class="premlink noprint" style="text-align:center"><a href="${JB.SITE}premium/#freepaid" data-track="report_to_premium">무료로 쓰는 기능 · 유료 기능(미래가치 상세 리포트) 안내 ›</a></p>` : ''}
   </div>`;
 
-  $('report').innerHTML = h;
+  $('report').innerHTML = h; markReasons(picked);
   { const t=$('rkTop'); if(t){ t.innerHTML = rkTop; t.hidden = !rkTop; } }
   if (top.length) drawMap(top).catch(e=>console.warn('map',e));
   wireSortBar();

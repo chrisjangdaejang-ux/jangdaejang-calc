@@ -15,10 +15,12 @@
   /* 엔진과 같은 면적대 칸(전용㎡) — 거래 한 건의 면적으로 상세 화면의 평형을 고름 */
   const BINS = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대'], [1e9, '150㎡ 이상']];
   const bandOf = a => (+a > 0 ? BINS.find(b => +a < b[0])[1] : '');
+  /** 읍·면까지만 알고 어느 리인지 모르는 줄(ri='' 또는 리 칸이 없는 예전 자료)은 건물로 잇지 않음 — 다른 리에 같은 지번·이름이 있을 수 있음(1/2 #1069) */
+  const noRi = (kind, r) => r.ri === '' || (/^(apt|offi|villa|rent|orent|vrent)$/.test(kind) && /^[가-힣0-9]+(읍|면)$/.test(S(r.dong)));
   const RK = { rent: 'apt', orent: 'offi', vrent: 'villa', hrent: 'house' };
   /** 거래 목록(trade-list rowsOf)의 한 줄 → 그 부동산 상세 주소. 전월세 줄은 전월세 상세로. 이을 수 없으면 '' */
   function rowHref(kind, r, g, gu) {
-    if (!r) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
+    if (!r || noRi(kind, r)) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
     return (l.href || '').replace(/&from=asst$/, '');
   }
   /** 화면에 적은 부동산 이름 → 그 부동산 상세로 가는 이름(이을 수 없으면 글자 그대로). html 은 이미 글자 처리한 이름, base 는 사이트 처음 주소('../' 등) */
@@ -30,8 +32,16 @@
   const PF = {};
   function fill(box, data, base) {
     const L = [...box.querySelectorAll('[data-plq]:not([data-pls])')]; if (!L.length || typeof fetch !== 'function') return;
-    const go = el => { const [g, d, b, n] = el.getAttribute('data-plq').split('|'); (PF[g] = PF[g] || fetch(data + 'price/' + g + '.json').then(r => (r.ok ? r.json() : Promise.reject(r.status))).catch(e => { delete PF[g]; throw e; })).then(j => { const k = oneJibun(j && j.units, d, n), u = k && j.units.find(x => x[1] === d && S(x[8]) === k), h = k ? (linkOf({ k: 'apt', g, d, j: k, n: u[2], b }).href || '').replace(/&from=asst$/, '') : ''; if (!h || !el.isConnected) return; const A = document.createElement('a'); A.className = 'plk'; A.href = (base || '') + h; A.setAttribute('data-track', 'name_fill'); while (el.firstChild) A.appendChild(el.firstChild); el.replaceWith(A); }).catch(() => { el.removeAttribute('data-pls'); }); };
+    const go = el => { const [g, d, b, n] = el.getAttribute('data-plq').split('|'); (PF[g] = PF[g] || fetch(data + 'price/' + g + '.json').then(r => (r.ok ? r.json() : Promise.reject(r.status))).catch(e => { delete PF[g]; throw e; })).then(j => { const k = oneJibun(j && j.units, d, n), u = k && j.units.find(x => x[1] === d && S(x[8]) === k), h = k ? (linkOf({ k: 'apt', g, d, j: k, n: u[2], b }).href || '').replace(/&from=asst$/, '') : ''; if (!h || !el.isConnected) { el.setAttribute('data-pls', '2'); return; } const A = document.createElement('a'); A.className = 'plk'; A.href = (base || '') + h; A.setAttribute('data-track', 'name_fill'); while (el.firstChild) A.appendChild(el.firstChild); el.replaceWith(A); }).catch(() => { el.removeAttribute('data-pls'); }); };
     const io = root.IntersectionObserver ? new root.IntersectionObserver(Z => Z.forEach(z => { if (z.isIntersecting) { io.unobserve(z.target); go(z.target); } }), { rootMargin: '250px' }) : null; L.forEach(el => { el.setAttribute('data-pls', '1'); io ? io.observe(el) : go(el); });
+  }
+  /** 글(요약 한 줄·추천 까닭) 속에 나오는 단지 이름을 잇기: rows = 그 화면이 이미 아는 단지들 [{g, d, n, j?, b?}]. 긴 이름부터, 글마다 한 번, 이미 눌리는 곳은 그대로. 같은 이름이 다른 동에 또 있으면 잇지 않음 */
+  function mark(box, rows, data, base) {
+    if (!box || typeof document === 'undefined') return; const by = new Map(); (rows || []).forEach(r => { const n = S(r && r.n); if (n.length < 2 || !r.g || !r.d) return; const k = r.g + '|' + r.d; if (!by.has(n)) by.set(n, { k, r }); else if (by.get(n).k !== k || (by.get(n).r && r.j && by.get(n).r.j && S(r.j) !== S(by.get(n).r.j))) by.get(n).r = null; else if (by.get(n).r && r.j && !by.get(n).r.j) by.get(n).r = r; });
+    const L = [...by.entries()].filter(x => x[1].r).sort((x, y) => y[0].length - x[0].length); if (!L.length) return;
+    const w = document.createTreeWalker(box, 4), T = []; let t; while ((t = w.nextNode())) if (t.parentElement && !t.parentElement.closest('a,button,[data-plq],script,style')) T.push(t);
+    T.forEach(t => { const s = t.nodeValue, h = L.find(([n]) => { const i = s.indexOf(n); return i >= 0 && !/[가-힣A-Za-z0-9]/.test(s[i - 1] || ' ') && !/[0-9A-Za-z]/.test(s[i + n.length] || ' '); }); if (!h) return; const n = h[0], i = s.indexOf(n), r = h[1].r, e = n.replace(/&/g, '&amp;').replace(/</g, '&lt;'), x = document.createElement('span'); x.innerHTML = r.j ? a({ k: r.k || 'apt', g: r.g, d: r.d, j: r.j, n, b: r.b }, e, base, 'name_in_text') : nameTag({ g: r.g, d: r.d, n, b: r.b }, e); const m = t.splitText(i); m.nodeValue = s.slice(i + n.length); m.parentNode.insertBefore(x, m); });
+    fill(box, data, base);
   }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
@@ -52,7 +62,8 @@
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
     if (/^(comm|shop)$/.test(k) && open(j) && d) return { href: 'mine/?' + q({ t: 'c', cg: g, cb: d + '|' + j, from: 'asst' }) };   // 상가 건물: 공개 자료로 그 건물 거래·그래프(대장·토지는 그 화면 단추로)
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
-    if (!tk || !T || !T.href || !T.KINDS[tk]) return no;
+    if (k === 'hrent') return { href: '', why: '지번 비공개', area: T && T.href && T.KINDS.hrent && d && T.href('hrent', { g, gu: S(p.gu).split(' ').pop(), dong: d }) || '' };   // 단독·다가구 전월세는 정부가 지번을 공개하지 않음(1/2 세종 반례: 이름도 까닭도 없는 줄)
+    if (!tk || !T || !T.href || !T.KINDS[tk]) return k ? { href: '', why: '단지 화면 없음' } : no;   // 아직 모르는 종류도 말없이 비우지 않음
     const gu = S(p.gu).split(' ').pop(), h = T.href(tk, { g, gu, dong: /^[가-힣0-9· ]{1,20}$/.test(d) ? d : '', name: k === 'presale' ? n : '', exact: k === 'presale' ? 1 : 0, from: p.from, to: p.to });
     if (open(j) && d && /^(house|bldg|indu|land)$/.test(tk)) { const hj = T.href(tk, { g, gu, dong: d, j }); if (hj) return { href: hj }; }   // 지번이 공개된 공장·창고 등: 그 지번 거래만 거른 목록·그래프(기간은 전체 — 거래가 드묾)
     if (k === 'presale' && n && d && h) return { href: h };   // 분양권: 그 단지 이름으로 거른 거래·그래프 화면(지번 자료 없음)
@@ -172,7 +183,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

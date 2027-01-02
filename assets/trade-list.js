@@ -652,6 +652,8 @@
   const dongAsk = (region, dong) => ({ ok: false, why: 'nomatch', value: { dong_none: dong, head: `${region}에서 '${dong}'이라는 지역 이름을 찾지 못했어요`, msg: `지역 이름을 알아듣지 못했어요 — 숫자를 내지 말고, 어느 동(읍·면·리)인지 다시 물어보세요` } });
   /** 넓은 지역 기간표 → 참고 표. months·sum 을 두지 않음: 답의 첫 숫자를 고르는 곳들이 months 있는 표만 보므로 참고 표가 답으로 뽑히지 않음 */
   function refTable(g, area) { return { cap: refCap(area, String(g.cap || '').replace(/기간별 거래 수/, '기간별 건수')), head: g.head, rows: g.rows, note: `물은 동의 값이 아니라 ${area} 전체 값이에요`, fold: g.fold, foldLabel: g.foldLabel, ref: area, refMonths: g.months }; }
+  /** 답 글에 물은 동의 사실(0건·마지막 거래일)이 빠졌으면 맨 앞에 붙임 — 넓은 지역 값만 남지 않게. results: 도구 결과 묶음 */
+  function factFirst(text, results) { const t = String(text || ''), F = (results || []).map(x => x && x.r && x.r.ok && x.r.value && x.r.value.dong_fact).filter(Boolean).filter((f, i, A) => A.indexOf(f) === i && t.indexOf(f) < 0 && !/(?<![\d,])0건/.test(t)); return F.length ? F.slice(0, 3).join('\n') + '\n\n' + t : t; }
   function groups(kind, rows, q) { return rows.length ? [statsTable(kind, rows, q), table(kind, rows, q)] : [table(kind, rows, q)]; }
 
   /* ---------- 표 HTML(길잡이·입력폼 답 guide.js 가 씀 — 내 비서 답은 answer-render.js tblH 가 같은 규칙으로) ----------
@@ -751,7 +753,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { riFill, refCap, refUse, refTable, dongAsk, ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txPath, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { factFirst, riFill, refCap, refUse, refTable, dongAsk, ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txPath, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -31,7 +31,7 @@ const call = a => TL.run({ id: 'b', tool: 'budget_search', args: a }, E);
   const jd = await call({ deal: 'sale', max: 30000, region: '부산 해운대구 좌동', n: 'all' });
   check('부산 해운대구 좌동 3억: 좌동 단지만', jd.ok && jd.value.items.every(x => x.dong === '좌동' && x.price <= 30000) && jd.value.items.length >= 3, jd.value && jd.value.head);
   const am = await call({ deal: 'sale', max: 30000, region: '중동' });
-  check("같은 이름 동(중동)은 시·군·구를 되물음", !am.ok && am.why === 'need' && /여러 지역/.test(am.ask.t), am);
+  check("같은 이름 동(중동)은 시·군·구를 되물음", !am.ok && am.why === 'need' && /전국 여러 곳/.test(am.ask.t) && am.ask.opts.length >= 2, am);
   const jr = await call({ deal: 'sale', max: 50000, region: '상계동', n: 'all', jr_min: 60 });
   check('전세가율 범위(jr_min 60%)로 거르기', jr.ok && jr.value.items.length >= 1 && jr.value.items.every(x => x.jr_pct >= 60) && jr.value.items.length <= r.value.items.length);
   /* ChatGPT 12/24 12:33 반례: 말한 시·도와 동이 안 맞으면 다른 지역으로 바꾸지 않고 되물음 */

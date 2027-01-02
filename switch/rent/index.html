@@ -300,7 +300,7 @@ async function setHome(h, from){
   if (S.ce && !$('moveAt').value) { $('moveAt').value = S.ce; moveHint(); }
   const dep = me.dep && me.dep[hid(h)];
   if (dep && !num($('dep').value)) { $('dep').value = (+dep).toLocaleString(); depHint(); }
-  $('homeNow').innerHTML = `지금 집 <b>${esc(h.apt)} ${esc(BN(h.band))}</b> · ${esc(gname(h.code))} ${esc(h.dong)}${wa(h.dong)} 비교해요.`;
+  $('homeNow').innerHTML = `지금 집 <b><a href="${esc(jeonseHref({ kind: h.kind || 'a', g: h.code, d: h.dong, j: h.jibun, a: h.apt, b: h.band }))}" data-track="switch_rent_home_name" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:10px 0">${esc(h.apt)} ${esc(BN(h.band))}</a></b> · ${esc(gname(h.code))} ${esc(h.dong)}${wa(h.dong)} 비교해요.`;
   drawHomes(); drawBand(); drawKind(); drawMode(); await drawAreas(); await drawWork();
 }
 
@@ -498,7 +498,7 @@ function srcLine(r){
   return `<p class="src">${s.join(' · ')}</p>`;
 }
 function jeonseHref(r){
-  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
+  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?k=a&g=${encodeURIComponent(r.g)}&sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
   return `${BASE}jeonse/?k=${r.kind}&g=${encodeURIComponent(r.g)}&d=${encodeURIComponent([r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`;
 }
 const nm = r => r.kind === 'v' && /^\(?[\d\-]+\)?$/.test(r.a) ? `${r.d} ${r.j} 건물` : r.a;

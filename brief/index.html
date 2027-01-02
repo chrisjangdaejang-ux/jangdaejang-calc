@@ -316,10 +316,12 @@ function marketCardHtml(M){
 /* ---------- ① 오늘의 부동산 시장 (전국 공통) ---------- */
 let MKT_SCOPE = 'kr';
 /* 이름 → 그 부동산 상세(대표 1/2, place-link 한 곳): 지번이 있으면 바로, 없으면 그 시·군·구 시세 파일에서 하나로 정해질 때만. 전세 줄은 전월세 상세, 청약은 그 공고 */
-let NG = '';   // 지금 그리는 시·군·구 코드(render 가 적음)
+let NG = '', NR = [];   // NR = 이 화면 자료에 나온 단지들(글 속 이름을 잇는 데 씀)
+/* 자료 안의 단지 줄 {d 동, a 이름, j 지번, b 평형, g 구} 모으기 */
+function rowsIn(o, g, out){ if (!o || typeof o !== 'object') return out; if (typeof o.a === 'string' && typeof o.d === 'string' && /[동리가읍면]$/.test(o.d)) out.push({ g: o.g || g, d: o.d, n: o.a, j: o.j || '', b: o.b || '' }); Object.keys(o).forEach(k => { const v = o[k]; if (v && typeof v === 'object') rowsIn(v, o.g || g, out); }); return out; }   // 지금 그리는 시·군·구 코드(render 가 적음)
 const NA = (x, html, rent) => { const P = window.JDJ_PLINK, g = String(x.g || NG); if (!P) return html; const q = { k: 'apt', g, d: x.d, j: x.j, n: x.a, b: x.b, a: x.ar, deal: rent ? 'j' : 's' }; return x.j ? P.a(q, html, '../', 'brief_name') : P.nameTag(q, html); };
 const NC = (n, html) => { const P = window.JDJ_PLINK, m = /houseManageNo=(\d{6,14})/.exec(String(n.u || '')), id = n.no || (m && m[1]); return P && id ? P.a({ k: 'cy', id }, html, '../', 'brief_cy_name') : html; };
-new MutationObserver(() => { if (window.JDJ_PLINK && $('main').querySelector('[data-plq]:not([data-pls])')) JDJ_PLINK.fill($('main'), DATA, '../'); }).observe($('main'), { childList: true, subtree: true });
+new MutationObserver(() => { if (window.JDJ_PLINK && $('main').querySelector('[data-plq]:not([data-pls])')) JDJ_PLINK.fill($('main'), B.DATA.replace(/brief\/$/, ''), '../'); }).observe($('main'), { childList: true, subtree: true });
 function mktTopLi(x, i){
   const t = B.topText(x), mine = apts.includes(x.a);
   const tg = [x.x ? '직거래' : '', x.sus ? '특수 거래 의심' : '', x.thin ? '비교 거래 적음' : ''].filter(Boolean);
@@ -356,8 +358,8 @@ function marketHtml(M){
   /* 청약 기회 */
   const cyo = (M.cyopp || []).filter(n => (n.low || []).length), mm = MYCY ? B.cyMatch(M.cyopp, MYCY.score) : [];
   h += `<div class="sec"><h2>청약 기회</h2><p class="sub">접수가 끝나지 않은 공고 중 분양가가 주변 신축·준신축 시세 대비 '하위 구간에 가까운' 면적대예요(${esc(B.SITE)} 청약 분양가 분석).</p>
-    ${cyo.length ? cyo.slice(0, 5).map(n => `<div class="box"><b>${esc(n.n)}</b> <span class="tg x">${esc([n.sd, n.g].filter(Boolean).join(' '))}</span><br>${n.low.map(b => `${['60㎡ 이하', '60~85㎡', '85㎡ 초과'][b.b]} 분양가 3.3㎡당 ${Number(b.ppy).toLocaleString('ko-KR')}만 원 · 주변(${esc(b.scope)} ${b.n}건) 하위 구간에 가까워요`).map(esc).join('<br>')}<br><small>접수 ${esc(B.ds(n.rc[0]))}${n.rc[1] && n.rc[1] !== n.rc[0] ? '~' + esc(B.ds(n.rc[1])) : ''}</small>${n.u ? ` · <a href="${esc(n.u)}" target="_blank" rel="noopener">청약홈 공고</a>` : ''}</div>`).join('') : '<div class="empty">지금 주변 시세 대비 하위 구간에 가까운 공고는 없어요.</div>'}
-    ${MYCY ? `<h3 style="font-size:16px;margin:12px 0 6px">내 가점 ${esc(MYCY.score)}점으로 넣어 볼 만한 단지</h3>${mm.length ? mm.slice(0, 6).map(x => `<div class="box"><b>${esc(x.n.n)}</b> <span class="tg ${x.g === 'hi' ? 'hi' : 'x'}">${esc(x.label)}</span><br>${esc(x.band)} 예상 최저 당첨 가점 ${x.lo}~${x.hi}점</div>`).join('') : '<div class="empty">지금 공고 중 내 가점이 예상 범위에 드는 곳이 없어요.</div>'}<p class="sub">예상 당첨 가점은 청약 화면과 같은 값(과거 당첨 결과로 만든 범위)이에요. 가점은 <a href="manage/">구독 관리</a>에서 바꿀 수 있어요.</p>` : '<p class="sub">구독 관리에서 청약 가점을 넣어 두면 넣어 볼 만한 단지를 골라 드려요.</p>'}</div>`;
+    ${cyo.length ? cyo.slice(0, 5).map(n => `<div class="box"><b>${NC(n, esc(n.n))}</b> <span class="tg x">${esc([n.sd, n.g].filter(Boolean).join(' '))}</span><br>${n.low.map(b => `${['60㎡ 이하', '60~85㎡', '85㎡ 초과'][b.b]} 분양가 3.3㎡당 ${Number(b.ppy).toLocaleString('ko-KR')}만 원 · 주변(${esc(b.scope)} ${b.n}건) 하위 구간에 가까워요`).map(esc).join('<br>')}<br><small>접수 ${esc(B.ds(n.rc[0]))}${n.rc[1] && n.rc[1] !== n.rc[0] ? '~' + esc(B.ds(n.rc[1])) : ''}</small>${n.u ? ` · <a href="${esc(n.u)}" target="_blank" rel="noopener">청약홈 공고</a>` : ''}</div>`).join('') : '<div class="empty">지금 주변 시세 대비 하위 구간에 가까운 공고는 없어요.</div>'}
+    ${MYCY ? `<h3 style="font-size:16px;margin:12px 0 6px">내 가점 ${esc(MYCY.score)}점으로 넣어 볼 만한 단지</h3>${mm.length ? mm.slice(0, 6).map(x => `<div class="box"><b>${NC(x.n, esc(x.n.n))}</b> <span class="tg ${x.g === 'hi' ? 'hi' : 'x'}">${esc(x.label)}</span><br>${esc(x.band)} 예상 최저 당첨 가점 ${x.lo}~${x.hi}점</div>`).join('') : '<div class="empty">지금 공고 중 내 가점이 예상 범위에 드는 곳이 없어요.</div>'}<p class="sub">예상 당첨 가점은 청약 화면과 같은 값(과거 당첨 결과로 만든 범위)이에요. 가점은 <a href="manage/">구독 관리</a>에서 바꿀 수 있어요.</p>` : '<p class="sub">구독 관리에서 청약 가점을 넣어 두면 넣어 볼 만한 단지를 골라 드려요.</p>'}</div>`;
   if (M.score) h += `<div class="sec"><h2>지난 예측 성적</h2><div class="box">${esc(B.scoreText(M.score))}</div></div>`;
   const rt = B.rateText(M.rate);
   h += `<div class="sec"><h2>금리·대출·세금</h2><p class="sub">${esc(B.SITE)} 정책 목록(공식 발표·국회·법제처로 확인한 것)에서 최근 ${M.policy_days || 14}일 안에 단계가 바뀌었거나 앞으로 ${M.policy_days || 14}일 안에 시행·종료되는 것을 보여 드려요.</p>
@@ -484,7 +486,7 @@ function tempHtml(S, M){
   return `<div class="box" id="tmp">${head} <small>(${esc(ym((a || m).lm))} 계약까지 실거래 기준)</small> <a href="${esc(rel)}" data-track="brief_temp_click">자세히 ›</a></div>`;
 }
 function render(S, M){
-  NG = String((S && S.g) || '');
+  NG = String((S && S.g) || ''); NR = rowsIn(S, NG, []).concat(rowsIn(M, '', []));
   const dn = D.dn, v = B.scope(S, dn), area = S.name + (dn ? ' ' + dn : '');
   if (/^\d{5}$/.test(String(S.g || ''))) document.body.setAttribute('data-ad-region', String(S.g));   /* 광고 칸(assets/ad-slot.js): 이 관심 지역 광고를 먼저 */
   const w = (S.win || {}).t || {}, wr = (S.win || {}).r || {};
@@ -579,6 +581,7 @@ function render(S, M){
     <p><b>'그래서' 문장</b> — 과거 같은 구에서 비슷한 상황(최근 두 달 신고가 비율이 지금만큼 높거나 낮았던 달)이 6번 이상 있었을 때만, 그 뒤 3개월이 어땠는지 횟수로 알려 드려요. 근거가 없으면 쓰지 않아요.</p>
     <p>자료: 국토교통부 아파트 매매·전월세 실거래(공공데이터포털), 청약홈 분양 공고, ${esc(B.SITE)} 정책 목록${S.rone ? ', 한국부동산원 주간 가격지수' : ''}. 데이터 기준일 ${esc(S.ref || '')}.</p></details>`;
   $('main').innerHTML = h;
+  if (window.JDJ_PLINK) $('main').querySelectorAll('.one').forEach(e => JDJ_PLINK.mark(e, NR, B.DATA.replace(/brief\/$/, ''), '../'));
   if (window.JDJ_BRIEF_AD) JDJ_BRIEF_AD.fill();
   if (window.JDJ_DP) JDJ_DP.fillBrief({ g: S.g, dn: dn, day: S.date });
   /* 이벤트 */
