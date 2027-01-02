@@ -114,7 +114,7 @@ check('목록 표(단독 월세): 유형·계약면적·보증금·월세', [/�
 check('목록 표: 너무 많으면 앞 300건 + 전체 건수 안내', /최근 300건까지 보여 드려요\(모두 301건\)/.test(K.dealsHtml(new Array(301).fill(0).map((_, i) => ({ d: 20260101, amt: 1000 + i })), 's')), true);
 check('목록 표: 글자 이스케이프', /&lt;b&gt;/.test(K.dealsHtml([{ d: 20260101, amt: 1, name: '<b>' }], 's', { named: true })), true);
 has('종류 카드: 실거래 한 건씩(매매·전세·월세 탭, 고른 거래로 열림)', /id="kdV"[\s\S]*data-kdl[\s\S]*kindDeals\(it, S\.dl\)/);
-has('종류 카드: 카드를 열 때만 구 파일(offi·rent/o·villa·villa/h·rent/v·house)', /pubFile\('offi\/'[\s\S]*pubFile\('rent\/o\/'[\s\S]*pubFile\('villa\/h\/'[\s\S]*pubFile\('rent\/v\/'[\s\S]*pubFile\('house\/'/);
+check('종류 카드: 카드를 열 때만 그 거래에 필요한 구 파일(loadDeals)', /K\.loadDeals\(it, deal, pubFile/.test(html) && ['offi/', 'rent/o/', 'villa/h/', 'villa/', 'rent/v/', 'house/'].every(x => K.loadDeals.toString().includes("'" + x + "'")), true);
 has('종류 카드: 고른 거래 줄을 맨 위로', /rows\.sort\(\(a, b\) => \(b\[0\] === dn\) - \(a\[0\] === dn\)\)/);
 has('단지 카드: 지도에서 전세·월세를 고르면 그 탭으로', /kind: hqKind\(\) \|\| \(\{ j: 'jeonse', w: 'monthly' \}\)\[S\.dl\]/);
 has('전세만 있는 단지 카드: 계약 한 건씩', /id="rcV"[\s\S]*P\.rentTableHtml\(doc \? P\.rentRows\(doc, id, rk\)/);
@@ -135,7 +135,7 @@ has('카드 높이·위 칸이 바뀌어도 고른 건물 말풍선을 다시 �
 has('고른 말풍선이 예전 거래(na)여도 고른 색 바탕(흰 바탕에 흰 글자 막기)', /\.jm-b\.dj\.na\.sel\{background:var\(--brand\)[\s\S]*\.jm-b\.dj\.kd\.na\.sel\{background:var\(--kc/);
 has('예전 값 말풍선: 실제 마지막 계약일이면 \'YY.MM.DD 거래\', 날짜를 모르는 시세 달이면 \'기준\'(12/26)', /x\.kv\.at \+ \(x\.kv\.deal \|\| x\.d\.bld \? ' 거래' : ' 기준'\)/);
 { const K3 = require('../assets/map-kinds.js'); check('오피스텔: 최근 3개월 매매가 없고 엔진 마지막 매매 칸이 있으면 그 날짜·금액(거래)', (() => { const v = K3.valueOf({ kind: 'o', sale: null, saleOld: { v: 50000, at: '202212' }, lastS: { d: 20221215, v: 48000 }, rent: [] }, 's'); return [v.old, v.at, !!v.deal]; })(), ['4.8억', '22.12.15', true]); }
-has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src, miss\)[\s\S]*참고로 마지막 \$\{dl\}는[\s\S]*kdEmpty\(it, deal, src, st === 'miss'\)/);
+has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막 \$\{dl\}는[\s\S]*kdEmpty\(it, deal, src\)/);
 has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
@@ -257,30 +257,42 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
     ok(`대체 자료에서도 요약 = 목록(${n}조합)`, n === 36 && !wrong.length, wrong.slice(0, 3)); }
   ok('평형 경계: 44.99 · 45 · 54.99 · 64.99 · 79.99 · 89.99 · 105 · 150', JSON.stringify([44.99, 45, 54.99, 64.99, 79.99, 89.99, 105, 150, 0].map(K.bandOf)) === JSON.stringify(['40㎡ 이하', '49㎡대', '49㎡대', '59㎡대', '74㎡대', '84㎡대', '114㎡대', '150㎡ 이상', '']), '');
   /* 빈 목록 안내: 실제 kdEmpty 를 돌려, 고른 평형이 아닌 값은 적지 않고 전체 보기에서는 면적을 적는지 · 자료 없음과 거래 없음을 구분하는지 */
-  { const src = /function kdEmpty\(it, deal, src, miss\)\{[\s\S]*?\n\}/.exec(html)[0], run = (CSZ, it, dl, miss) => new Function('K', 'CSZ', 'ymL', 'ymdK', 'wonM', src + '; return kdEmpty;')(K, CSZ, x => String(x), x => String(x), v => v + '만')(it, dl, '자료(최근 3년)', miss);
+  { const src = /function kdEmpty\(it, deal, src\)\{[\s\S]*?\n\}/.exec(html)[0], run = (CSZ, it, dl) => new Function('K', 'CSZ', 'ymL', 'ymdK', 'wonM', src + '; return kdEmpty;')(K, CSZ, x => String(x), x => String(x), v => v + '만')(it, dl, '자료(최근 3년)');
     const o = { kind: 'o', area: 84, sale: { v: 70000, at: '202612' }, rent: [R0('84㎡대', 84, 70001, 777)] }, vb = { kind: 'v', bld: true, last: { s: { v: 70000, d: 20261201, area: 84 }, j: { v: 70001, d: 20261201, area: 84 }, w: { dep: 1, rent: 777, d: 20261201, area: 84 } } }, leak = [], named = []; let n = 0;
-    for (const x of [o, vb]) for (const dl of ['s', 'j', 'w']) { for (const z of ['s', 'l']) for (const miss of [false, true]) { n++; const t = run({ t: 'size', v: z }, x, dl, miss); if (/7000|777/.test(t)) leak.push(t); } const t = run({ t: 'all' }, x, dl, false); if (!/84/.test(t) || !/7000|777/.test(t)) named.push(t); if (!/7000|777/.test(run({ t: 'size', v: 'm' }, x, dl, false))) named.push('중형 ' + dl); }
-    ok(`빈 목록 안내에 다른 평형 값이 없음(${n}조합)`, n === 24 && !leak.length, leak.slice(0, 2)); ok('같은 평형·전체 보기에서는 면적과 함께 적음', !named.length, named); ok('자료 파일이 없으면 거래 없음이라고 하지 않음', /확인하지 못했어요/.test(run({ t: 'all' }, o, 's', true)) && !/계약이 없어요/.test(run({ t: 'all' }, o, 's', true)), ''); }
+    for (const x of [o, vb]) for (const dl of ['s', 'j', 'w']) { for (const z of ['s', 'l']) { n++; const t = run({ t: 'size', v: z }, x, dl); if (/7000|777/.test(t)) leak.push(t); } const t = run({ t: 'all' }, x, dl, false); if (!/84/.test(t) || !/7000|777/.test(t)) named.push(t); if (!/7000|777/.test(run({ t: 'size', v: 'm' }, x, dl, false))) named.push('중형 ' + dl); }
+    ok(`빈 목록 안내에 다른 평형 값이 없음(${n}조합)`, n === 12 && !leak.length, leak.slice(0, 2)); ok('같은 평형·전체 보기에서는 면적과 함께 적음', !named.length, named); }
   has('마지막 월세 시세 줄에도 평형 이름', /r\.wOld\.rent\)\)\} · \$\{esc\(basis\)\}/);
-  has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*chart\(st, list\)/);
+  has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*chart\('ok', list\)/);
 }
-/* 목록과 그래프가 자료 상태를 똑같이 말함(독립 시험 72조합 + 단독·다가구) — 실제 pubFile·kindDeals·kindChart 를 모의 화면으로 실행 */
+/* 목록과 그래프가 자료 상태를 똑같이 말함 — 실제 pubFile·loadDeals·kindDeals·kindChart 를 모의 화면으로 실행(1/2 독립 시험: 상태 72조합 + 깨진 자료 60조합 + 재시도 54조합) */
 const srcTest = (async () => {
   const ok = (n, v, got) => check(n + (v ? '' : ' ' + JSON.stringify(got)), !!v, true), M0 = require('../assets/mine-core.js'), cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
   const code = cut('const PUBF = {};', "const P0 = ()") + cut('let KDSEQ = 0;', 'async function kindDeals(') + cut('async function kindDeals(', '/** 카드의 평형 단추') + cut('const KG = {', '/* end = 실거래 자료의') + cut('function kindSeries(', 'function kindChart()') + cut('function kindChart()', 'function houseRentChart(');
-  const bad = []; let n = 0, stale = 0; const RW = { units: [['가동', '탑', '84㎡대', '1', 84, 1, 1, [], [], [], []]] }, OS = { units: [{ d: '가동', j: '1', n: '탑', t: [[20261201, 84, 3, 100000, 0, 0]] }] }, VS = { ta: { '가동|1|탑': [[20261201, 84, 3, 100000, 0]] } }, HS = { ta: [[20261201, '가동', '단독', '1*', 90, 100, '1990', 100000, '']] };
-  for (const g of ['11680', '26350', '50110']) for (const kind of ['o', 'v', 'd']) for (const dl of ['j', 'w']) for (const mode of ['0건', '404', '전월세만404', '모양다름', '500', '깨진글']) {
-    if (kind === 'd' && mode === '전월세만404') continue; n++;
-    const el = {}, $ = id => el[id] = el[id] || { innerHTML: '', querySelector: () => el.ch = { innerHTML: '', insertAdjacentHTML(p, t) { this.innerHTML += t; } } }; let phase = 's';
-    const res = (s, j) => ({ ok: s === 200, status: s, json: () => j === undefined ? Promise.reject(new SyntaxError('x')) : Promise.resolve(j) }), sale = u => /offi\//.test(u) && !/rent/.test(u) ? OS : /villa\/h/.test(u) ? VS : /villa\//.test(u) ? { b: [] } : /house/.test(u) ? HS : null;
-    const fetch = async u => { const S = sale(u); if (phase === 's') return S ? res(200, S) : res(404); if (S && kind !== 'd') return mode === '404' ? res(404) : res(200, S); return mode === '0건' ? res(200, kind === 'd' ? { e: {}, rr: [] } : kind === 'v' ? { units: [] } : RW) : /404/.test(mode) ? res(404) : mode === '모양다름' ? res(200, {}) : mode === '500' ? res(500) : res(200, undefined); };
-    const it = { kind, code: g, dong: '가동', jibun: '1', bname: '탑', bld: kind === 'v', zone: kind === 'd', area: 84, rent: [] }, win = { JDJ_PRICE: { wireMore() {}, mount(b) { b.innerHTML = '그림'; }, tipFn() {} } };
-    const F = new Function('K', 'M', '$', 'fetch', 'DATA', 'window', 'document', 'it', 'esc', 'ymdK', 'ymL', 'wonM', 'atText', 'houseRentChart', 'JDJ_PRICE', 'let KSEL = it, CSZ = { t: "all" }, IX = { months: ["202612"] }; const drawKdSz = () => {};' + code + '; return { kindDeals, KG, clear: () => { for (const k in PUBF) delete PUBF[k]; }, kindChart };')(K, M0, $, fetch, '', win, { getElementById: () => null }, it, x => String(x), String, String, String, String, (a, b, c, box) => { box.innerHTML = '그래프로 보여 드릴 계약이 없어요.'; }, win.JDJ_PRICE);
-    await F.kindDeals(it, 's'); const first = el.ch.innerHTML; F.clear(); phase = 'r'; const p = F.kindDeals(it, dl); if (/그림/.test(el.ch.innerHTML)) stale++; await p; F.KG.span = 6; F.kindChart();
-    const A = el.kdB.innerHTML, G = el.ch.innerHTML, say = t => /불러오지 못/.test(t) ? '못 받음' : /확인하지 못|아직 없어/.test(t) ? '모름' : /계약이 없/.test(t) ? '없음' : '값', want = mode === '0건' ? '없음' : /404/.test(mode) ? '모름' : '못 받음';
-    if (!/그림/.test(first) || say(A) !== want || say(G) !== want || /그림/.test(G) || new RegExp('매매').test(el.kgV.innerHTML)) bad.push([g, kind, dl, mode, say(A), say(G), want, A.slice(0, 80)]); }
-  ok(`목록 = 그래프: 자료 상태 ${n}조합(정상 0건·404·전월세만 404·모양 다름·500·깨진 글)`, n === 102 && !bad.length, bad.slice(0, 3)); ok('거래를 바꾸는 순간 앞 거래의 그래프가 남지 않음', stale === 0, stale);
-})().catch(e => check('자료 상태 시험이 멈춤 ' + e.stack.slice(0, 300), false, true));
+  const U = (rows, d) => [d || '가동', '탑', '84㎡대', '1', 84, 1, 1, [], [], [], rows], OS = { units: [{ d: '가동', j: '1', n: '탑', s: [1], t: [[20261201, 84, 3, 100000, 0, 0]], jl: [], wr: [] }] }, VS = { ta: { '가동|1|탑': [[20261201, 84, 3, 100000, 0, null]] } }, sold = ['20261201', '가동', '단독', '1*', 90, 100, '1990', 100000, ''], HS = { ta: [sold], rr: [], e: { '가동': { sold: [] } } };
+  const row = dl => dl === 'j' ? [20261201, 84, 3, 30000, 0, 0] : [20261201, 84, 3, 1000, 50, 0], hrow = dl => ['20261201', '단독', 84, 1000, dl === 'j' ? 0 : 50, '신규'], H = e => ({ ta: [], rr: [], e: { '가동': Object.assign({ sold: [] }, e) } });
+  /* [이름, 오피스텔·빌라 문서, 단독 문서, 기대] — undefined = 깨진 글, 숫자 = HTTP 상태 */
+  const CASE = dl => [['정상 0건(빈 묶음)', { units: [] }, H({}), '없음'], ['정상 0건(빈 계약)', { units: [U([])] }, H({ rl: [] }), '없음'], ['정상 1건', { units: [U([row(dl)])] }, H({ rl: [hrow(dl)] }), '값'], ['404', 404, 404, '모름'], ['500', 500, 500, '모름'], ['깨진 글', undefined, undefined, '모름'], ['{}', {}, {}, '모름'],
+    ['units 에 null', { units: [null] }, { ta: [], rr: [null], e: {} }, '모름'], ['계약 배열 누락', { units: [U([]).slice(0, 10)] }, { ta: [], e: { '가동': { sold: [] } } }, '모름'], ['계약 배열이 글자', { units: [U('BAD')] }, H({ rl: 'BAD' }), '모름'], ['날짜 bad', { units: [U([['bad', 84, 3, 1000, dl === 'j' ? 0 : 50, 0]])] }, H({ rl: [['bad', '단독', 84, 1000, 0, '']] }), '모름'],
+    ['한 줄만 깨짐', { units: [U([row(dl), [20261131, 84, 3, 1000, 0, 0]])] }, H({ rl: [hrow(dl), null] }), '모름'], ['금액 칸에 날짜', { units: [U([[20261201, 84, 3, 20261201, 0, 0]])] }, H({ rl: [['20261201', '단독', 84, 20261201, 0, '']] }), '모름']];
+  const env = (it, answer) => { const el = {}, calls = []; const $ = id => el[id] = el[id] || { innerHTML: '', querySelector: () => el.ch = { innerHTML: '', insertAdjacentHTML(p, t) { this.innerHTML += t; } } }, win = { JDJ_PRICE: { wireMore() {}, mount(b) { b.innerHTML = '그림'; }, tipFn() {} } };
+    const fetch = async u => { calls.push(u); const x = answer(u); return typeof x === 'number' ? { ok: false, status: x } : { ok: true, status: 200, json: async () => { if (x === undefined) throw new SyntaxError('x'); return JSON.parse(JSON.stringify(x)); } }; };
+    const F = new Function('K', 'M', '$', 'fetch', 'DATA', 'window', 'document', 'it', 'esc', 'ymdK', 'ymL', 'wonM', 'atText', 'houseRentChart', 'JDJ_PRICE', 'let KSEL = it, CSZ = { t: "all" }, IX = { months: ["202612"] }; const drawKdSz = () => {};' + code + '; return { kindDeals, KG, kindChart };')(K, M0, $, fetch, '', win, { getElementById: () => null }, it, x => String(x), String, String, String, String, (a, b, c, box) => { box.innerHTML = '그래프로 보여 드릴 계약이 없어요.'; }, win.JDJ_PRICE);
+    return { F, el, calls }; };
+  const say = t => /확인하지 못|그리지 못/.test(t) ? '모름' : /계약이 없/.test(t) ? '없음' : '값', bad = [], stay = [], once = []; let n = 0, m = 0;
+  for (const g of ['11680', '26350', '50110']) for (const kind of ['o', 'v', 'd']) for (const dl of ['j', 'w']) for (const [name, od, hd, want] of CASE(dl)) { n++;
+    const it = { kind, code: g, dong: '가동', jibun: '1', bname: '탑', bld: kind === 'v', zone: kind === 'd', area: 84, rent: [] }; let phase = 's', doc = kind === 'd' ? hd : od;
+    const { F, el } = env(it, u => /^(offi|villa\/h)\//.test(u) ? /^offi/.test(u) ? OS : VS : phase === 's' ? HS : doc);
+    await F.kindDeals(it, 's'); if (!/그림/.test(el.ch.innerHTML)) bad.push(['매매 그래프가 안 그려짐', kind]); if (kind === 'd') { phase = 'r'; F.kindDeals; } phase = 'r';
+    const e2 = kind === 'd' ? env(it, () => doc) : null, X = e2 || { F, el }; const p = X.F.kindDeals(it, dl); if (/그림/.test(X.el.ch.innerHTML)) stay.push([kind, dl, name]); await p; X.F.KG.span = 6; X.F.kindChart(); const A = say(X.el.kdB.innerHTML), Gh = say(X.el.ch.innerHTML); if (A !== want || Gh !== want) bad.push([g, kind, dl, name, A, Gh, want]);
+    /* 재시도: 못 읽은 뒤 서버가 고쳐지면 다시 열 때 새로 받음 */
+    if (want === '모름') { m++; doc = kind === 'd' ? H({ rl: [hrow(dl)] }) : { units: [U([row(dl)])] }; await X.F.kindDeals(it, dl); if (say(X.el.kdB.innerHTML) !== '값') once.push([kind, dl, name]); } }
+  ok(`목록 = 그래프 = 자료 상태(${n}조합)`, n === 234 && !bad.length, bad.slice(0, 4)); ok('거래를 바꾸는 순간 앞 거래의 그래프가 남지 않음', !stay.length, stay); ok(`못 읽은 뒤 다시 열면 새로 받아 정상으로(${m}조합)`, m === 180 && !once.length, once.slice(0, 4));
+  /* 지도 자료에는 계약이 있는데 거래 파일이 0건 → 0건이라고 하지 않음 · 전월세는 무관한 매매 파일의 실패에 막히지 않음 · 대체 칸은 전월세 파일이 없을 때만 */
+  const it = { kind: 'o', code: '1', dong: '가동', jibun: '1', rent: [{ nj: 2, nw: 0 }] }, L = (x, dl, f) => K.loadDeals(x, dl, async p => f(p));
+  ok('지도와 거래 파일이 어긋나면 0건이 아님', (await L(it, 'j', () => ({ units: [] }))).why === 'diff' && (await L(it, 'w', () => ({ units: [] }))).st === 'zero', '');
+  ok('전월세는 매매 파일이 500 이어도 읽음', (await L(it, 'j', p => { if (/^offi/.test(p)) throw new Error('500'); return { units: [U([row('j')])] }; })).st === 'ok', '');
+  const od = { units: [{ d: '가동', j: '1', n: '탑', jl: [[20250101, 84, 3, 20000, 0]], wr: [] }] }; ok('대체 칸: 전월세 파일이 없을 때만 · 거기도 없으면 모름', (await L(it, 'j', p => /^rent/.test(p) ? null : od)).list.length === 1 && (await L(it, 'w', p => /^rent/.test(p) ? null : od)).why === 'miss' && (await L({ ...it, rent: [] }, 'j', p => /^rent/.test(p) ? { units: [] } : od)).st === 'zero', '');
+})().catch(e => check('자료 상태 시험이 멈춤 ' + e.stack.slice(0, 400), false, true));
 srcTest.then(() => {
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));

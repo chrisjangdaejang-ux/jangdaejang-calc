@@ -343,25 +343,69 @@
     return out.length > 2 || !now.all ? out : [];
   }
 
-  /** 거래 파일의 상태 하나 → 목록과 그래프가 같은 말을 하게(1/2 독립 시험 72조합). 'ok' 볼 수 있음(0건이면 정말 없음) · 'miss' 그 지역·그 거래의 자료가 없음 · 'bad' 받았지만 약속한 모양이 아님
-      F = {od offi, rd rent/o·rent/v, vd villa, hd villa/h, hs house}(404 는 null) */
-  function srcState(it, deal, F) {
-    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), units = d => d == null ? 'miss' : ob(d) && Array.isArray(d.units) ? 'ok' : 'bad';
-    if (it.kind === 'o') {
-      if (deal === 's') return units(F.od);
-      const r = units(F.rd); if (r !== 'miss') return r;
-      /* 전월세 파일이 없을 때: 매매 파일에 그 거래의 대체 칸(전세 jl · 월세 wr)이 실제로 있을 때만. 칸이 없으면 0건이 아니라 모르는 것 */
-      const o = units(F.od); if (o !== 'ok') return o; const u = F.od.units.find(x => x && x.d === it.dong && jbN(x.j) === jbN(it.jibun) && (!it.okey || O().keyOf(x) === it.okey));
-      return u && Array.isArray(deal === 'j' ? u.jl : u.wr) ? 'ok' : 'miss';
-    }
-    if (it.kind === 'v') {
-      if (deal !== 's') return units(F.rd);
-      if (ob(F.hd) && ob(F.hd.ta) || ob(F.vd) && Array.isArray(F.vd.b)) return 'ok';
-      return F.hd == null && F.vd == null ? 'miss' : 'bad';
-    }
-    const h = F.hs; if (h == null) return 'miss';
-    return ob(h) && (deal === 's' ? Array.isArray(h.ta) || Array.isArray(h.rt) : ob(h.e) || Array.isArray(h.rr)) ? 'ok' : 'bad';
+  /* ---------- 거래 파일 읽기: 받기 → 모양 검사 → 고르기를 여기 한 곳에서 하고, 화면(요약·목록·그래프)은 결과만 봄(1/2 독립 시험: 깨진 자료를 '계약 0건'이라고 함) ----------
+     결과 {st, why, list, from}  st = 'ok' 계약이 있음 · 'zero' 빈 것이 맞음(이때만 '계약이 없어요'라고 말함) · 'no' 못 읽음(why: miss 그 지역 자료 없음 · fail 못 받음 · bad 모양이 깨짐 · diff 지도 자료에는 계약이 있다고 적혀 있음)
+     칸 약속은 전국 공개 파일을 세어 정함(1/2, 254개 시·군·구: 오피스텔 832,181줄 · 전월세 1,614,141줄 · 빌라 매매 1,530,769줄 · 단독 303,630줄) */
+  const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), fin = x => typeof x === 'number' && isFinite(x);
+  /* 상한: 전국에서 가장 큰 값(금액 373만 8,600만원 · 월세 3,600만원 · 면적 2만 430㎡ · 층 -5~68)보다 넉넉하고, 날짜가 금액 칸에 들어온 것(2천만대)은 걸림 */
+  const T = { A: x => fin(x) && x > 0 && x < 1e6, N: x => fin(x) && x >= 0 && x < 1e6, I: x => Number.isInteger(x) && x > -20 && x < 200, P: x => Number.isInteger(x) && x > 0 && x <= 1e7, Z: x => Number.isInteger(x) && x >= 0 && x <= 1e7, W: x => Number.isInteger(x) && x >= 0 && x <= 1e5,
+    V: x => typeof x === 'string' && /^[가-힣][가-힣0-9·.\- ]*(동|읍|면|리|가|로)( \(.+\))?$/.test(x), B: x => x === 0 || x === 1, R: x => x === 0 || x === 1 || x === 2,
+    G: x => typeof x === 'string', S: x => typeof x === 'string' && x.trim() !== '', C: x => x === '' || x === '신규' || x === '갱신', O: f => x => x === null || f(x),
+    D: x => { const t = typeof x === 'number' || typeof x === 'string' ? String(x) : ''; if (!/^(19|20)\d{6}$/.test(t)) return false; const y = +t.slice(0, 4), m = +t.slice(4, 6), d = +t.slice(6); return m > 0 && m < 13 && d > 0 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate(); } };
+  const ROW = { offiS: [T.D, T.A, T.I, T.P, T.B, T.Z], offiJ: [T.D, T.A, T.I, T.P, T.R], offiW: [T.D, T.A, T.I, T.Z, T.W, T.R], rent: [T.D, T.A, T.I, T.Z, T.W, T.R], vh: [T.D, T.A, T.I, T.P, T.B],
+    vb: [T.D, T.P, T.A, T.O(T.N), x => T.G(x) || fin(x)], hs: [T.D, T.V, T.G, T.G, T.N, T.N, T.G, T.P, T.G], rl: [T.D, T.G, T.A, T.Z, T.W, T.C], rr: [T.D, T.V, T.G, T.A, T.Z, T.W, T.C], price: [T.D, T.A, T.O(T.I), T.P] };
+  const fits = (w, r) => Array.isArray(r) && r.length >= w.length && w.every((g, i) => g(r[i])), rowsOk = (k, L) => Array.isArray(L) && L.every(r => fits(ROW[k], r)), paid = L => L.every(t => t[3] + t[4] > 0);
+  /** 파일의 뼈대(묶음과 줄 머리)가 약속대로인지 — 머리가 깨지면 어느 건물 것인지 모르므로 파일을 믿지 않음. 같은 문서는 한 번만 봄 */
+  const HEAD = {
+    offi: j => Array.isArray(j.units) && j.units.every(u => isO(u) && T.V(u.d) && T.G(u.j) && T.G(u.n) && (u.t === undefined || Array.isArray(u.t)) && Array.isArray(u.jl) && Array.isArray(u.wr)),
+    rent: j => Array.isArray(j.units) && j.units.every(u => Array.isArray(u) && u.length > 10 && T.V(u[0]) && T.G(u[1]) && T.S(u[2]) && T.G(u[3]) && T.A(u[4]) && Array.isArray(u[10])),
+    vh: j => isO(j.ta) && Object.keys(j.ta).every(k => k.split('|').length === 3 && T.V(k.split('|')[0]) && Array.isArray(j.ta[k])),
+    vb: j => Array.isArray(j.b) && j.b.every(b => isO(b) && T.V(b.d) && T.G(b.j) && T.G(b.n) && Array.isArray(b.tr)),
+    house: j => isO(j.e) && Array.isArray(j.ta) && Array.isArray(j.rr) && j.ta.concat(j.rr).every(x => Array.isArray(x) && T.V(x[1])) && Object.keys(j.e).every(d => T.V(d) && isO(j.e[d]) && Array.isArray(j.e[d].sold) && (j.e[d].rl === undefined || Array.isArray(j.e[d].rl))),
+    /* 지도 요약 파일(pmap/…): 말풍선과 카드 요약 줄의 자료 */
+    mapo: j => T.G(j.to) && Array.isArray(j.b) && j.b.every(r => Array.isArray(r) && r.length > 9 && T.V(r[0]) && T.G(r[1]) && T.A(r[4]) && T.A(r[5]) && T.A(r[6]) && T.Z(r[8]) && bands(r[9])),
+    mapv: j => T.G(j.to) && Array.isArray(j.dn) && j.dn.every(r => Array.isArray(r) && r.length > 7 && T.V(r[0]) && T.A(r[1]) && T.A(r[2]) && lastOk(r[7])) && (j.b === undefined || Array.isArray(j.b) && j.b.every(r => Array.isArray(r) && r.length > 8 && T.V(r[0]) && T.G(r[1]) && T.G(r[2]) && T.A(r[3]) && T.A(r[4]) && lastOk({ s: r[5], j: r[7], w: r[8] }))),
+    mapd: j => T.G(j.to) && Array.isArray(j.dn) && j.dn.every(r => Array.isArray(r) && r.length > 5 && T.V(r[0]) && T.A(r[1]) && T.A(r[2]) && Array.isArray(r[4]) && r[4].every(x => Array.isArray(x) && T.S(x[0]) && T.Z(x[1]) && T.Z(x[2])) && lastOk(r[5])),
+    mapr: j => Array.isArray(j.d) && j.d.every(r => Array.isArray(r) && r.length > 5 && T.V(r[0]) && T.S(r[1]) && T.G(r[2]) && bands(r[5]) && r[5]),
+  };
+  const bands = L => L == null || Array.isArray(L) && L.every(x => Array.isArray(x) && x.length > 6 && T.S(x[0]) && T.A(x[1]) && T.Z(x[2]) && T.Z(x[3]));
+  const lastOk = o => o == null || isO(o) && ['s', 'j', 'w'].every(k => o[k] == null || Array.isArray(o[k]) && T.D(o[k][0]) && T.Z(o[k][1]) && (k !== 'w' || T.P(o[k][2])));
+  const SEEN = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function docOk(k, j) { if (!isO(j)) return false; const m = SEEN && SEEN.get(j) || {}; if (m[k] === undefined) { try { m[k] = !!HEAD[k](j); } catch (e) { m[k] = false; } if (SEEN) SEEN.set(j, m); } return m[k]; }
+  /** 이 건물(동)의 줄이 모두 약속대로면 {list, from} · 아니면 null. 한 줄이라도 깨졌으면 나머지만 골라 보이지 않음 */
+  function pickRows(it, deal, k, j) {
+    const inB = (d, p, n) => it.bld ? `${d}|${jbN(p)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : d === it.dong, rentRows = pick => { const U = j.units.filter(pick); return U.every(u => rowsOk('rent', u[10]) && paid(u[10])); };
+    if (k === 'offi') { const u = j.units.find(x => x.d === it.dong && jbN(x.j) === jbN(it.jibun) && (!it.okey || O().keyOf(x) === it.okey)); if (!u) return { list: [], none: true };
+      if (deal === 's') return (u.t === undefined ? !u.s && !u.hi : rowsOk('offiS', u.t)) ? { list: offiDeals(it, j, null, 's') } : null;      // 엔진은 매매가 한 번도 없던 건물에서만 t 를 뺌(그때 s·hi 도 없음)
+      return rowsOk(deal === 'j' ? 'offiJ' : 'offiW', deal === 'j' ? u.jl : u.wr) && (deal === 'j' || u.wr.every(t => t[4] > 0)) ? { list: offiDeals(it, j, null, deal) } : null; }
+    if (k === 'rent') return it.kind === 'o' ? rentRows(x => x[0] === it.dong && jbN(x[3]) === jbN(it.jibun)) && { list: offiDeals(it, null, j, deal) } : rentRows(u => inB(u[0], u[3], u[1])) && { list: villaDeals(it, null, null, j, deal) };
+    if (k === 'vh') return Object.keys(j.ta).every(x => { const [d, p, n] = x.split('|'); return !inB(d, p, n) || rowsOk('vh', j.ta[x]); }) && { list: villaDeals(it, null, j, null, 's') };
+    if (k === 'vb') return j.b.every(b => !inB(b.d, b.j, b.n) || rowsOk('vb', b.tr)) && { list: villaDeals(it, j, null, null, 's') };
+    const e = j.e[it.dong] || {};
+    if (deal === 's') return j.ta.every(x => x[1] !== it.dong || fits(ROW.hs, x)) && rowsOk('hs', e.sold || []) && { list: houseDeals(it, j, 's') };
+    return (e.rl ? rowsOk('rl', e.rl) : j.rr.every(x => x[1] !== it.dong || fits(ROW.rr, x))) && { list: houseDeals(it, j, deal) };
   }
+  /** 지도 자료가 아는 계약: 이 거래의 계약이 있다고 적혀 있으면 true — 이때 거래 파일이 0건이면 '빈 것이 맞음'이 아님 */
+  function knows(it, deal, from) {
+    const mo = x => +String(x).slice(0, 4) * 12 + +String(x).slice(4, 6), in3 = d => { const y = mo(it.rto || it.to || ''); return !!y && y - mo(d) < 35; };      // 개별 거래를 최근 3년치만 싣는 파일용
+    if (it.kind === 'o') return deal === 's' ? !!it.sale || !!it.lastS && in3(it.lastS.d) : (it.rent || []).some(r => (deal === 'j' ? r.nj : r.nw) > 0);
+    const L = it.last && it.last[deal]; return !!L && (from !== 'rent' || in3(L.d));
+  }
+  /** get(경로) → Promise(문서, 404 는 null, 그 밖의 실패는 던짐) · drop(경로) = 기억한 것을 버림(다시 열면 새로 받게). 그 거래에 필요한 파일만 받음 */
+  async function loadDeals(it, deal, get, drop) {
+    const g = it.code, P = it.kind === 'o' ? deal === 's' ? [['offi', 'offi/']] : [['rent', 'rent/o/'], ['offi', 'offi/']] : it.kind === 'v' ? deal === 's' ? [['vh', 'villa/h/'], ['vb', 'villa/']] : [['rent', 'rent/v/']] : [['house', 'house/']];
+    const no = (why, p) => { if (p && drop) drop(p); return { st: 'no', why, list: [], from: '' }; };
+    for (const [k, d] of P) {                                              // 앞 파일이 없을 때(404)만 다음 파일로
+      const p = d + g + '.json'; let j; try { j = await get(p); } catch (e) { return no('fail', p); }
+      if (j === null || j === undefined) continue;
+      if (!docOk(k, j)) return no('bad', p); let r; try { r = pickRows(it, deal, k, j); } catch (e) { r = null; } if (!r) return no('bad', p);
+      if (k === 'offi' && deal !== 's' && !r.list.length) return no('miss');      // 대체 자료에도 없으면 전월세 파일이 없는 것이지 0건이 아님
+      if (r.list.length) return { st: 'ok', why: '', list: r.list, from: k, doc: j };
+      return knows(it, deal, k) ? no('diff', p) : { st: 'zero', why: '', list: [], from: k, doc: j };
+    }
+    return no('miss');
+  }
+  const NO_TXT = { miss: '이 지역의 거래 파일이 아직 없어', fail: '실거래 자료를 불러오지 못해', bad: '받은 자료가 깨져 있어', diff: '자료가 바뀌는 중이라 서로 맞지 않아' };
 
   const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ymdT = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
@@ -410,7 +454,7 @@
   }
 
   const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
-    rentRow, rentDeals, srcState, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
+    rentRow, rentDeals, loadDeals, docOk, fits, ROW, NO_TXT, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
