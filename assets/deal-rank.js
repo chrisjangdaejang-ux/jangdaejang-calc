@@ -44,7 +44,7 @@
     const base = [];   // 종류·지역·면적 조건에 맞는 계약(기간은 아래에서)
     for (const r of rows) {
       if (lease ? !(lease === 'j' ? r.mon === 0 && r.dep > 0 : r.mon > 0) : !(r.amt > 0)) continue;
-      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
+      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, rd(r), r.jibun || ''].join('|')))) continue;
       if ((o.aMin && !(r.area >= o.aMin)) || (o.aMax && !(r.area <= o.aMax))) continue;
       base.push(r);
     }

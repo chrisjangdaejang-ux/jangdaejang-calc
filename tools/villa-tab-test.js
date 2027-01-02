@@ -115,6 +115,7 @@ async function rentOf(g, err, index) {
 const RIX = { sgg: { 11110: { k: { v: 2024 } }, 47940: { k: { a: 3 } }, 99999: {} } };
 (async () => {
 check('전월세 404: 색인에 건수 있음·색인에 빌라 없음·색인 모양 이상·색인에 없는 곳·색인도 못 받음', [await rentOf('11110', 404, RIX), await rentOf('47940', 404, RIX), await rentOf('99999', 404, RIX), await rentOf('12345', 404, RIX), await rentOf('47940', 404, null)], ['못 불러옴', '없음', '못 불러옴', '못 불러옴', '못 불러옴']);
+check('전월세 404 + 색인 모양이 이상함(글자·음수·null·빈 목록·빈 칸): 모두 못 불러옴', await Promise.all([{ v: 'unknown' }, { v: -1 }, { v: null }, [], {}, { a: 2, v: 'x' }].map(k => rentOf('11110', 404, { sgg: { 11110: { k } } }))), new Array(6).fill('못 불러옴'));
 check('전월세 500·정상', [await rentOf('47940', 500, RIX), await rentOf('11110', 0, RIX)], ['못 불러옴', '있음']);
 
 const bad = rows.filter(r => !r.ok);

@@ -1331,7 +1331,7 @@
     const last = [...(RW.all || rows)].reduce((m, r) => (String(r.date) > m ? String(r.date) : m), ''), fr = (d => { const x = new Date(Date.UTC(+d.slice(0, 4) - 1, +d.slice(4, 6) - 1, +d.slice(6, 8) + 1)); return x.toISOString().slice(0, 10).replace(/-/g, ''); })(last);
     const M = new Map(); rows.filter(r => r.date >= fr && r.date <= last).forEach(r => { const k = [TLrd(r), r.jibun || '', r.name, r.sup > 0 ? 1 : 0].join('|');   // 평형이 확인된 거래와 확인 안 된 거래는 따로(섞으면 '42평형' 줄에 다른 면적 값이 들어감 — #976)
       if (!M.has(k)) M.set(k, []); M.get(k).push(r); });
-    if (new Set([...M.values()].map(v => v[0].name + v[0].dong + (v[0].jibun || ''))).size < 2) return null;
+    if (new Set([...M.values()].map(v => [v[0].name, TLrd(v[0]), v[0].jibun || ''].join('|'))).size < 2) return null;
     const won = v => { const m = Math.round(v), e = Math.floor(m / 1e4), q = m % 1e4; return e && q ? `${e}억 ${q.toLocaleString('ko-KR')}만` : e ? `${e}억` : `${q.toLocaleString('ko-KR')}만`; }, dt = d => `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6, 8)}`;
     const mid = a => { const s = a.slice().sort((x, y) => x - y), h = s.length >> 1; return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2; };
     const rng = (a, u) => { const lo = Math.min(...a), hi = Math.max(...a); return lo === hi ? `${lo}${u}` : `${lo}~${hi}${u}`; };
