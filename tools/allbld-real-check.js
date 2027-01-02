@@ -13,6 +13,11 @@ const OLD = { 28110: ['28125', '28155'], 28140: ['28125'], 28260: ['28275', '282
 const NEAR = 3, edge = (x, y, p) => { let m = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const dx = p[i] - p[j], dy = p[i + 1] - p[j + 1], q = dx * dx + dy * dy, t = q ? Math.max(0, Math.min(1, ((x - p[j]) * dx + (y - p[j + 1]) * dy) / q)) : 0; m = Math.min(m, Math.hypot(p[j] + t * dx - x, p[j + 1] + t * dy - y)); } return m; };
 const onIt = (x, y, R) => C.insideR(x, y, R) || R.some(p => edge(x, y, p) <= NEAR), area = p => { let a = 0; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) a += p[j] * p[i + 1] - p[i] * p[j + 1]; return Math.abs(a / 2); };
 const NUM = ['yr', 'plat', 'ba', 'tot', 'bcr', 'far', 'h', 'fu', 'fd'], idOk = v => typeof v === 'string' && v.trim() !== '', okRing = p => Array.isArray(p) && p.length >= 6 && p.length % 2 === 0 && p.every(Number.isFinite);
+/** 전국에서 두 번 이상 나온 건물 번호의 수. 번호 글자를 다 들고 있으면 수백만 개라 무거우므로 지문(숫자)만 모아 차례로 세우고, 지문이 겹친 것만 파일을 다시 읽어 실제 글자로 확인(지문이 우연히 같은 것은 세지 않음) */
+function twice(hs, read) {
+  const a = Float64Array.from(hs).sort(), D = new Set(); for (let i = 1; i < a.length; i++) if (a[i] === a[i - 1]) D.add(a[i]); if (!D.size) return 0;
+  const N = new Map(); read(id => { if (D.has(H2(id))) N.set(id, (N.get(id) || 0) + 1); }); let n = 0; for (const v of N.values()) if (v > 1) n++; return n;
+}
 function check(dir) {
   const R = { 시군구: 0, 색인줄: 0, 위치미확인: 0, 칸파일: 0, 칸건물: 0, 칸합계MB: 0, 색인합계MB: 0 }, E = {}, bad = (k, n) => { E[k] = (E[k] || 0) + (n || 1); }, LS = {}, bigT = [], bigP = [], bigS = [], kinds = {}, K = new Set(Object.keys(C.KIND));
   const doc = (() => { try { return JSON.parse(fs.readFileSync(path.join(dir, 'count.json'), 'utf8')) || {}; } catch (e) { bad('count.json 을 읽지 못함'); return {}; } })(), cnt = doc.sgg || {}, moved = {}, UID = new Set(), seenS = {}, seenU = {};
@@ -20,17 +25,18 @@ function check(dir) {
     if (!NM.sgg(g)) R['위치미확인_예전·모르는 지역 코드(지역으로 찾을 수 없음)'] = (R['위치미확인_예전·모르는 지역 코드(지역으로 찾을 수 없음)'] || 0) + d.length;
     for (const r of d) { if (!idOk(r[0])) bad('건물 번호가 비었음'); if (!/^\d{10}$/.test(r[1]) || r[1].slice(0, 5) !== g) bad('위치 미확인 건물이 다른 시·군·구 파일에 있음'); if (r.length !== 7 || !K.has(r[4]) || !(C.sure(r[6]) || C.special(r[6]) || r[6] === 'x') || !r[5]) bad('위치 미확인 줄 모양이 다름'); else if (C.sure(r[6]) && !C.rowKey(r[1], r[6], r[2])) bad('위치 미확인 건물의 주소 상태와 지번이 어긋남'); if (UID.has(r[0])) bad('위치 미확인 건물이 두 번'); UID.add(r[0]); } }
   /* 칸마다 색인 건물 하나하나의 지문(번호·필지번호 또는 상태+원본 지번·유형·이름)만 숫자로 기억 → 지도와 하나씩 짝지어 지움 */
-  const A = new Map(); let blankNm = 0;
+  const A = new Map(), HS = []; let blankNm = 0;
   for (const f of ls(path.join(dir, 's')).filter(x => /^\d{5}\.json\.gz$/.test(x))) {
     const g = f.slice(0, 5), { z, d } = rd(path.join(dir, 's', f)); R.시군구++; R.색인줄 += d.length; R.색인합계MB += z / 1e6; top(bigS, [d.length, g, Math.round(z / 1e3) + 'KB']); if (!NM.sgg(g)) bad('이름표에 없는 시·군·구 파일');
     const ids = new Set(); seenS[g] = d.length;
     for (const r of d) {
-      if (!idOk(r[0])) bad('건물 번호가 비었음'); const o5 = String(r[1]).slice(0, 5); if (!/^\d{10}$/.test(r[1])) bad('법정동코드가 10자리가 아님'); else if (o5 !== g) { moved[o5 + '>' + g] = (moved[o5 + '>' + g] || 0) + 1; if (!(OLD[o5] || []).includes(g)) bad('건물이 다른 시·군·구 파일에 있음'); } else if (r[7]) bad('지금 코드인데 없어진 동으로 적힘');
+      HS.push(H2(String(r[0]))); if (!idOk(r[0])) bad('건물 번호가 비었음'); const o5 = String(r[1]).slice(0, 5); if (!/^\d{10}$/.test(r[1])) bad('법정동코드가 10자리가 아님'); else if (o5 !== g) { moved[o5 + '>' + g] = (moved[o5 + '>' + g] || 0) + 1; if (!(OLD[o5] || []).includes(g)) bad('건물이 다른 시·군·구 파일에 있음'); } else if (r[7]) bad('지금 코드인데 없어진 동으로 적힘');
       const k = shape(r[2]); LS[k] = (LS[k] || 0) + 1; if (r.length !== 9 || !(C.sure(r[8]) || C.special(r[8]) || r[8] === 'x')) bad('색인 줄 모양이 다름'); R[C.sure(r[8]) ? '주소확인' : C.special(r[8]) ? '특수지' : '주소미확인'] = (R[C.sure(r[8]) ? '주소확인' : C.special(r[8]) ? '특수지' : '주소미확인'] || 0) + 1; if (C.sure(r[8]) && !C.rowKey(r[1], r[8], r[2])) bad('확인된 주소인데 필지번호를 만들 수 없음'); if (!r[3]) blankNm++; kinds[r[6]] = (kinds[r[6]] || 0) + 1; if (!K.has(r[6])) bad('모르는 유형'); if (!(r[4] > 124 && r[4] < 132.5 && r[5] > 32.5 && r[5] < 39)) bad('경도·위도 자리가 다름');
       if (r[7]) { const o = C.dongOf(r, g, NM); R.없어진동이름 = (R.없어진동이름 || 0) + 1; if (!o.dong || /(특별시|광역시|도)\s/.test(o.dong + ' ')) bad('없어진 동 이름을 읽지 못함'); if (NM.dong(o.bjd)) R.없어진동_지금동으로이어짐 = (R.없어진동_지금동으로이어짐 || 0) + 1; } else if (C.sure(r[8]) && !NM.dong(r[1])) bad('동 이름을 알 수 없는 법정동코드');
       const X = C.wx(r[4]), Y = C.wy(r[5]); const T = Math.floor(X) * 16384 + Math.floor(Y); (A.get(T) || A.set(T, []).get(T)).push(one(r[0], C.sure(r[8]) ? C.rowKey(r[1], r[8], r[2]) : r[8] + String(r[2]), r[6], r[3]), (X - Math.floor(X)) * C.EXT, (Y - Math.floor(Y)) * C.EXT); if (ids.has(r[0])) bad('색인에 같은 건물이 두 번'); ids.add(r[0]); if (UID.has(r[0])) bad('지도에 있는 건물이 위치 미확인에도 있음');
     }
   }
+  { const n = twice(HS, see => { for (const f of ls(path.join(dir, 's')).filter(x => /^\d{5}\.json\.gz$/.test(x))) for (const r of rd(path.join(dir, 's', f)).d) see(String(r[0])); }); if (n) bad('같은 건물 번호가 전국에 두 번 이상', n); }
   { const o = doc.old || {}; for (const k of new Set([...Object.keys(o), ...Object.keys(moved)])) if ((o[k] || 0) !== (moved[k] || 0)) bad('예전 코드에서 옮긴 건물 수가 집계와 다름'); }
   for (const g of new Set([...Object.keys(cnt), ...Object.keys(seenS), ...Object.keys(seenU)])) { const c = C.tally(cnt[g]); if (!c) { bad('시·군·구 집계가 없거나 모양이 다름'); continue; } if (c.ok !== (seenS[g] || 0)) bad('색인 줄 수가 집계와 다름'); if (c.u !== (seenU[g] || 0)) bad('위치 미확인 줄 수가 집계와 다름'); }
   const keys = []; for (const x of ls(path.join(dir, 't', '14'))) for (const y of ls(path.join(dir, 't', '14', x))) keys.push([+x, +y.split('.')[0]]);
@@ -63,5 +69,5 @@ function prove(dir) {
   const cj = path.join(dir, 'check.json'); if (fs.existsSync(cj)) fs.unlinkSync(cj); const o = check(dir), q = names(dir); if (q.bad) o.E[q.bad] = 1;
   if (!Object.keys(o.E).length) fs.writeFileSync(cj, JSON.stringify({ ok: true, count: sha(path.join(dir, 'count.json')), code: [__filename, path.join(__dirname, '../assets/allbld-core.js'), path.join(__dirname, 'allbld-names-build.js')].map(sha), n: q.n })); return o;
 }
-module.exports = { check, prove, OLD };
+module.exports = { check, prove, OLD, twice };
 if (require.main === module) { if (!process.argv[2]) { console.error('사용법: node tools/allbld-real-check.js <건물 자료 폴더>'); process.exit(2); } const o = prove(process.argv[2]), n = Object.keys(o.E).length; for (const k in o) console.log(`[실제 자료] ${k}:`, JSON.stringify(o[k])); console.log(n ? `[실제 자료] 실패 — 화면이 틀리게 보일 것 ${n}가지` : '[실제 자료] 통과'); process.exit(n ? 1 : 0); }
