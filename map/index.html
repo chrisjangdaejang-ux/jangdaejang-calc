@@ -2575,7 +2575,7 @@ function openCommBldgCard(b){
     <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(집합) · 3.3㎡당 = 금액 ÷ 전용면적 × 3.305785 · 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요. 내 비서 상가 시세와 같은 자료·같은 계산이에요.</p>`;
   showSheet();
   CBC = { b, span: 0, n: 20 };
-  { const go = $('sheet').querySelector('.cb-detail'); if (go) go.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', [sdn, sggName(b.code), b.dong, b.jibun].filter(Boolean).join(' ')); } catch (e) {} location.href = JB.SITE + 'parcel/'; }; }   // 지번 공개 건물(구분상가)만 — 통건물 추정 카드는 상세로 넘기지 않음(가린 지번을 특정 건물로 굳히지 않게)
+  { const go = $('sheet').querySelector('.cb-detail'); if (go) go.onclick = () => { try { const ad = [sdn, sggName(b.code), b.dong, b.jibun].filter(Boolean).join(' '); sessionStorage.setItem('jdj_parcel_q', ad); sessionStorage.setItem('jdj_parcel_k', 'store|' + ad); } catch (e) {} location.href = JB.SITE + 'parcel/'; }; }   // 지번 공개 건물(구분상가)만 — 통건물 추정 카드는 상세로 넘기지 않음(가린 지번을 특정 건물로 굳히지 않게)
   cbChart(); cbTrades();
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_comm_bldg_card' });
 }

@@ -31,6 +31,7 @@
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/kchat.js?v=4"></script>
 <script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/lot-keep.js?v=1"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
 <script src="../assets/rent-core.js?v=9"></script>
 <script src="../assets/result.js?v=1"></script>
@@ -960,6 +961,11 @@ async function init(){
   $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; S.band = ''; showUnit(b.dataset.k, '', {scroll:true}); });
   await setKind(S.kind, true, qd);
   if (S.sd === sd && S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
+  else if (S.sd === sd && S.kind === 'a' && qd && GA[sd]) {       // 빈 화면으로 두지 않음(engine #508 — 원래 지번으로 들어왔는데 전월세는 대표 지번 쪽에만 있던 것)
+    const LK = window.JDJ_LOTKEEP, h = await getJ('price/h/' + qd.split('|')[0] + '.json').catch(() => null), r = LK.find(qd, GA[sd], h && h.mv);
+    if (r.key) { await showUnit(r.key, S.band); if (r.st === 'main' && S.key === r.key) $('res').insertAdjacentHTML('afterbegin', `<div class="empty" id="lotSay" role="status">${esc(LK.mainSay(r))}</div>`); }
+    else { $('res').hidden = false; $('res').innerHTML = `<div class="empty" role="status">${LK.noneHtml(r, '전월세')}</div>`; $('res').querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => showUnit(b.dataset.lk, '', {scroll:true}); }); }
+  }
   let rz = null, lw = innerWidth;
   addEventListener('resize', () => { if (Math.abs(innerWidth - lw) < 8) return; lw = innerWidth; clearTimeout(rz); rz = setTimeout(() => { drawCharts(); if (CUR && $('cG')) areaPanel(CUR.code, $('areaBox')); }, 200); });
 }

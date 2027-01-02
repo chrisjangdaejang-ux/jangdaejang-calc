@@ -177,7 +177,9 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   var S0 = window.JDJ_SITE || {}, aon = S0.ASSISTANT_ENABLED === true; try { aon = aon || localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) {}
   var ASK_TO = aon ? JB.SITE + 'assistant/' : JB.SITE + 'solve/?chat=1';
   var IXP = null;
-  var E = { today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ixP: function () { return IXP || (IXP = J(RAW + 'index.json')); },
+  /* 누르고 들어온 부동산 종류('store|주소') — 지금 여는 주소와 같을 때만 씀. 한 지번에 아파트·오피스텔·상가가 함께 있을 때 종류가 바뀌지 않게 */
+  var WANT = ''; try { var wk = String(sessionStorage.getItem('jdj_parcel_k') || ''), wi = wk.indexOf('|'); if (wi > 0 && wk.slice(wi + 1) === String(q)) WANT = wk.slice(0, wi); } catch (e) {}
+  var E = { want: WANT, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), ixP: function () { return IXP || (IXP = J(RAW + 'index.json')); },
     loadNR: function (f, c) { return /^(comm|offi|villa|rent|rent\/v|rent\/o|bmap|txloc|land)$/.test(f) && /^\d{5}$/.test(String(c)) ? J(RAW + f + '/' + c + '.json') : Promise.resolve(null); },
     loadAux: function (p) { return /^poi\/s\d\d$/.test(p) ? J(RAW + p + '.json') : Promise.resolve(null); },
     future: { load: function () { return J(JB.SITE + 'data/plans/future-plans.json'); } } };
@@ -200,7 +202,9 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   var KIND = { apt: '아파트(주거용)', villa: '연립·다세대 · 빌라(주거용)', offi: '오피스텔', store: '구분상가·사무실이 있는 건물', bldg: '통건물 · 상업·업무용', house: '단독·다가구(주거용)', indu: '공장·창고', land: '토지(건물 없음)' };
   $('ttl').textContent = o.name || o.label;
   $('addrs').innerHTML = '<p class="addr"><b>지번</b> ' + esc(o.label) + '</p>' + (o.road ? '<p class="addr"><b>도로명</b> ' + esc(o.road) + '</p>' : '');
+  var UT = PC.UNIT_T || {}, many = (o.units || []).length > 1;
   $('badges').innerHTML = '<span class="badge">' + esc(KIND[o.kind] || '땅·건물') + '</span>'
+    + (many ? '<span class="badge sub">이 지번에 있는 종류: ' + esc(o.units.map(function (k) { return UT[k]; }).join(' · ')) + '</span>' : '')
     + (!o.name ? '<span class="badge sub">건물명 없음 · 동·리+지번 기준</span>' : '')
     + (o.exact ? '<span class="badge ok">이 건물 실거래 ' + nk(o.exact.rows.length) + '건</span>' : '')
     + (o.many ? '<span class="badge est">복수 후보 중 첫 결과</span>' : '');
@@ -234,9 +238,9 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   /* ② 이 건물 실거래(확정) */
   if (o.exact) {
     var rows = o.exact.rows, deals = ['매매', '전세', '월세'].filter(function (d) { return rows.some(function (r) { return r.deal === d; }); });
-    var body = '<div class="tabs" role="group" aria-label="거래 종류">' + deals.map(function (d, i) { return '<button type="button" data-deal="' + d + '" aria-pressed="' + (i === 0) + '">' + d + ' ' + rows.filter(function (r) { return r.deal === d; }).length + '건</button>'; }).join('') + '</div><div id="exT"></div>';
+    var body = (many ? '<div class="tabs" id="exK" role="group" aria-label="부동산 종류" style="margin-bottom:8px">' + [o.kind].concat(o.units.filter(function (k) { return k !== o.kind; })).map(function (k, i) { return '<button type="button" data-uk="' + k + '" aria-pressed="' + (i === 0) + '">' + esc(UT[k]) + '</button>'; }).join('') + '</div>' : '') + '<div class="tabs" id="exD" role="group" aria-label="거래 종류"></div><div id="exT"></div>';
     var tr = o.trend.filter(function (t) { return t[1] >= 1; });
-    if (tr.length >= 2) body += '<p class="h2s" style="margin-top:12px">매매 전용 3.3㎡당 가운데값(연도별)</p>' + chart(tr.map(function (t) { return [t[0], t[2]]; }), function (v) { return won(v); }, '이 건물 매매 연도별 3.3㎡당 가운데값');
+    if (tr.length >= 2) body += '<p class="h2s" style="margin-top:12px">' + (many ? esc(UT[o.kind]) + ' ' : '') + '매매 전용 3.3㎡당 가운데값(연도별)</p>' + chart(tr.map(function (t) { return [t[0], t[2]]; }), function (v) { return won(v); }, '이 건물 매매 연도별 3.3㎡당 가운데값');
     H.push(sec('s-exact', '이 건물 실거래', '국토교통부가 지번까지 공개한 거래 중 이 지번과 정확히 같은 거래만 모았어요' + (o.exact.confirmed ? '. [위치 확인]은 지번이 가려진 거래 중 공적 자료로 이 필지 거래임이 확인된 것이에요' : '') + (o.exact.to ? ' · 자료 ' + dKo(o.exact.to) + '까지' : ''), body, '', '검색 대상 · 확정 실거래'));
   }
   if (o.danjiAsk) H.push(sec('s-danji', '아파트 단지 시세', '같은 단지·같은 평형 실거래로 보는 게 가장 정확해요', '<div class="acts"><button type="button" class="p" id="danjiGo">' + esc(o.danjiAsk) + ' 보기 ›</button></div>', '', '검색 대상 · 단지'));
@@ -320,9 +324,9 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   $('out').innerHTML = '<div class="cols"><div>' + H.filter(function (h) { return !/id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div><div>' + H.filter(function (h) { return /id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div></div>';
   /* 확정 실거래 표(종류 단추) */
   if (o.exact) {
-    var SHOW = 12, cur = '', lim = SHOW;
+    var SHOW = 12, cur = '', lim = SHOW, uk = many ? UT[o.kind] : '', mine = function (r) { return !uk || r.kind === uk || r.loc === 'confirmed'; };
     var draw = function () {
-      var L = o.exact.rows.filter(function (r) { return r.deal === cur; });
+      var L = o.exact.rows.filter(function (r) { return r.deal === cur && mine(r); });
       var multi = o.exact.kinds.length > 1;
       var head = ['계약일'].concat(multi ? ['종류'] : [], ['전용 · 층', cur === '매매' ? '거래 금액' : cur === '전세' ? '보증금' : '보증금 / 월세']);
       var rr = L.slice(0, lim).map(function (r) { var ar = [area(r.area) || '-', r.floor ? r.floor + '층' : ''].filter(Boolean).join(' · ');
@@ -331,9 +335,14 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
       $('exT').innerHTML = table(head, rr, false) + (L.length > lim ? '<button type="button" class="more" id="exMore">' + (L.length - lim) + '건 더 보기 ›</button>' : '');
       var m = $('exMore'); if (m) m.onclick = function () { lim += 30; draw(); };
     };
-    var bt = document.querySelectorAll('#s-exact .tabs button');
-    Array.prototype.forEach.call(bt, function (x) { x.onclick = function () { Array.prototype.forEach.call(bt, function (y) { y.setAttribute('aria-pressed', String(y === x)); }); cur = x.getAttribute('data-deal'); lim = SHOW; draw(); }; });
-    cur = bt[0] ? bt[0].getAttribute('data-deal') : '매매'; draw();
+    var press = function (bt, x) { Array.prototype.forEach.call(bt, function (y) { y.setAttribute('aria-pressed', String(y === x)); }); };
+    var tabs = function () {
+      var R = o.exact.rows.filter(mine), D = ['매매', '전세', '월세'].filter(function (d) { return R.some(function (r) { return r.deal === d; }); });
+      cur = D[0] || '매매'; lim = SHOW; $('exD').innerHTML = D.map(function (d, i) { return '<button type="button" data-deal="' + d + '" aria-pressed="' + (i === 0) + '">' + d + ' ' + R.filter(function (r) { return r.deal === d; }).length + '건</button>'; }).join('');
+      var bt = $('exD').querySelectorAll('button'); Array.prototype.forEach.call(bt, function (x) { x.onclick = function () { press(bt, x); cur = x.getAttribute('data-deal'); lim = SHOW; draw(); }; }); draw();
+    };
+    if ($('exK')) { var kb = $('exK').querySelectorAll('button'); Array.prototype.forEach.call(kb, function (x) { x.onclick = function () { press(kb, x); uk = UT[x.getAttribute('data-uk')]; tabs(); }; }); }
+    tabs();
   }
   if ($('danjiGo')) $('danjiGo').onclick = function () { try { sessionStorage.setItem('jdj_asst_ask', o.danjiAsk); } catch (e) {} location.href = ASK_TO; };
   /* 필지 경계(연속지적도 — 있을 때만) */

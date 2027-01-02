@@ -66,6 +66,7 @@
 <script src="../assets/kcost-view.js?v=1"></script>
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/lot-keep.js?v=1"></script>
 <script src="../assets/check-core.js?v=18"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
@@ -1327,13 +1328,13 @@ async function init(){
   await pickSido(sd, /^\d{5}$/.test(code) ? code : '', qd);
   if (S.sd !== sd) { /* 처음 목록을 받는 사이 사람이 다른 시·도를 골랐으면 처음 단지 열기는 건너뜀 */ }
   else if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
-  else if (qd && GROUPS[sd]) {                                     // 예전 주소(단지 이름이 바뀌었거나 여러 지번이 한 단지로 묶인 경우): 같은 동에서 그 이름을 별칭으로 가진 단지
-    const [c0, d0, , n0] = qd.split('|'), b0 = String(n0 || '').replace(/\s*\([^()]*\d+\s*동[^()]*\)\s*$/, '');
-    const hit = [...GROUPS[sd].values()].find(d => d.code === c0 && d.dong === d0 && (d.apt === b0 || (d.al || []).includes(n0)));
-    if (hit) showDanji(hit.key, q.get('b'));
+  else if (qd && GROUPS[sd]) {                                     // 목록에 없는 열쇠: 같은 지번에서 이름만 바뀐 단지는 바로, 대표 지번으로 묶인 단지는 밝히고, 이름만 같은 다른 지번은 고르게(engine #508 — 말없이 다른 지번을 열지 않음)
+    const LK = window.JDJ_LOTKEEP, h = await fetch(DATA + 'price/h/' + code + '.json').then(r => r.ok ? r.json() : null).catch(() => null), r = LK.find(qd, GROUPS[sd], h && h.mv);
+    if (r.key) { await showDanji(r.key, q.get('b')); if (r.st === 'main' && S.dkey === r.key) $('res').insertAdjacentHTML('afterbegin', `<div class="panel" id="lotSay" role="status">${esc(LK.mainSay(r))}</div>`); }
     else {
       $('res').hidden = false;
-      $('res').innerHTML = `<div class="panel"><div class="miss-band" role="status"><b>요청하신 단지·평형 자료를 찾지 못했어요</b><span>최근 3년 매매 실거래가 없거나 단지명이 변경되었을 수 있어요. 위 단지 찾기에서 이름을 검색하거나 지도에서 주변 단지를 확인해 보세요.</span></div><div class="ckrow"><a class="btn primary" href="../map/">지도에서 찾기</a></div></div>`;
+      $('res').innerHTML = `<div class="panel"><div class="miss-band" role="status">${LK.noneHtml(r, '매매')}</div><div class="ckrow"><a class="btn primary" href="../map/">지도에서 찾기</a></div></div>`;
+      $('res').querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => showDanji(b.dataset.lk, '', {scroll:true}); });
     }
   }
 

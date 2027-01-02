@@ -112,6 +112,13 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
     check('⑥-4 에너지: 시험 창구', (await P.energy('9999910100100120003', { bldEnergy: async () => ({ ok: true, elec: [['202610', 100]] }) })).elec[0][1] === 100);
     check('⑥-4 서버 bldEnergy 동작', /act === 'bldEnergy'/.test(fs.readFileSync(path.join(__dirname, '..', 'tools/agent-backend.gs'), 'utf8'))); }
 
+  /* ⑫ 한 지번에 종류가 여럿(상가가 있는 아파트·오피스텔): 누르고 들어온 종류를 지키고, 연도별 값은 한 종류 안에서만 */
+  { const D12 = { comm: { units: [{ d: '가상동', j: '12-3', u: '판매', t: [['20260301', 30, 1, 90000, 0, 0]] }] }, rent: { units: [['가상동', '가상아파트', '84㎡대', '12-3', 84, 0, 0, 0, 0, 0, [['20260201', 84, 3, 50000, 0, 0]]]] }, offi: { units: [{ d: '가상동', j: '12-3', n: '가상오피스텔', t: [['20260101', 30, 2, 10000, 0, 0]] }] } };
+    const g12 = (want, docs) => P.get('가상시 가상구 가상동 12-3', Object.assign({}, E2, { want, loadNR: async (f, c) => c === '99999' ? (docs || D12)[f] || null : null })), v = o => [o.kind, o.units, o.trend.map(t => t[1] + ':' + t[2])];
+    const PY = 3.305785, r = x => Math.round(x * PY);
+    check('⑫ 구분상가로 들어오면 구분상가', JSON.stringify(v(await g12('store'))) === JSON.stringify(['store', ['apt', 'offi', 'store'], ['1:' + r(3000)]]), v(await g12('store'))); check('⑫ 오피스텔로 들어오면 오피스텔 값만', JSON.stringify(v(await g12('offi'))) === JSON.stringify(['offi', ['apt', 'offi', 'store'], ['1:' + r(10000 / 30)]]), v(await g12('offi')));
+    check('⑫ 종류를 모르면 아파트 먼저(상가 값이 아파트 선에 섞이지 않음)', JSON.stringify(v(await g12())) === JSON.stringify(['apt', ['apt', 'offi', 'store'], []]), v(await g12())); check('⑫ 이 지번에 없는 종류로 들어오면 있는 종류로', (await g12('villa')).kind === 'apt');
+    check('⑫ 구분상가 거래만 있으면 대장 용도와 상관없이 구분상가', (await g12('', { comm: D12.comm })).kind === 'store'); }
   { const o6 = await P.get('가상군 가상읍 가상1리 12-3', Object.assign({}, E2, { loadNR: async (f, c) => f === 'villa' && c === '99999' ? { b: [{ n: '리빌라', d: '가상읍 가상1리', j: '12-3', tr: [['20260105', 30000, 50, 20, '3', 0]] }] } : null, landAddrFull: async () => Object.assign({}, base, { label: '가상군 가상읍 가상1리 12-3', emd: '가상읍', ri: '' }) }));
     check('⑥-5 숫자가 든 리(가상1리)도 이 건물 실거래', o6.ok && o6.ri === '가상1리' && o6.exact && o6.exact.rows.length === 1, o6.ri); }
 
