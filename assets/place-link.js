@@ -44,15 +44,27 @@
   }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
-  /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
+  /** 읍·면까지만 알고 어느 리인지 모르면 어떤 종류든(새로 생길 종류도) 한 물건으로 잇지 않음 — 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있음(1/2 #1069). 구역·청약 공고는 번호로 정해지므로 그대로 */
+  const WHY_RI = '어느 리인지 확인 안 됨';
+  /** place → { href, paddr } · 이을 수 없으면 { href:'' }. 링크가 나가는 문은 여기 하나 */
   function linkOf(p) {
+    const l = link0(p); if (!l.href || !EMD1.test(S(p.d)) || /^(zone|cy)$/.test(S(p.k))) return l;
+    const T = tl(), k = S(p.k), tk = TLK[k] || k, rent = p.deal === 'j' || p.deal === 'w';
+    return { href: '', why: WHY_RI, area: (!rent && T && T.href && T.KINDS[tk] && T.href(tk, { g: S(p.g), gu: S(p.gu).split(' ').pop(), dong: S(p.d) })) || '' };
+  }
+  /** 도구가 미리 만든 주소도 같은 규칙: 주소 속 동이 읍·면뿐인데 지번·단지까지 가리키면 true */
+  function noRiHref(h, pa) {
+    if (h === 'parcel/') return /(^|\s)[가-힣0-9]+(읍|면)\s+(산\s*)?\d/.test(S(pa));
+    const m = /^(mine|jeonse|trades)\/\?(.*)$/.exec(S(h)); if (!m) return false; let Q; try { Q = new URLSearchParams(m[2]); } catch (e) { return false; }
+    if (m[1] === 'trades') return EMD1.test(S(Q.get('d'))) && !!(Q.get('j') || (Q.get('n') && Q.get('x')));
+    return ['d', 'ob', 'vb', 'cb'].some(k => { const A = S(Q.get(k)).split('|'); return A.length > 1 && EMD1.test(G5.test(A[0]) ? A[1] : A[0]); });
+  }
+  function link0(p) {
     const no = { href: '' }; if (!p || typeof p !== 'object') return no;
     const k = S(p.k), g = S(p.g), d = S(p.d), j = S(p.j), n = S(p.n), rent = p.deal === 'j' || p.deal === 'w';
     if (k === 'zone') return p.id ? { href: `villa/z/${enc(S(p.id))}/` } : no;
     if (k === 'cy') return p.lh ? { href: '', why: 'LH 공고 — 아래 원문에서' } : p.past ? { href: '', why: '지난 청약 결과' } : /^\d{6,14}$/.test(S(p.id)) ? { href: 'bunyang/?' + q({ no: S(p.id), from: 'asst' }) } : no;
     if (!G5.test(g)) return no;
-    /* 읍·면까지만 알고 리를 모르는 건물은 어느 길로 오든(순위 표·비서·목록) 상세로 잇지 않음 — 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있음(1/2 #1069). 그 읍·면의 거래 목록만 */
-    if (EMD1.test(d) && /^(apt|offi|villa|comm|shop)$/.test(k)) { const T = tl(), tk = k === 'shop' ? 'comm' : k; return { href: '', why: '어느 리인지 확인 안 됨', area: (!rent && T && T.href && T.KINDS[tk] && T.href(tk, { g, gu: S(p.gu).split(' ').pop(), dong: d })) || '' }; }
     if (k === 'apt' && n && d && open(j)) {   // 동·지번이 확정된 단지만(같은 이름 다른 단지로 가지 않게)
       if (rent) return { href: 'jeonse/?' + q({ k: 'a', g, d: [g, d, j, n].join('|'), b: S(p.b), from: 'asst' }) };   // 전월세로 물은 줄은 전월세 거래·그래프 화면(매매가 없는 단지도 있음)
       return { href: 'mine/?' + q({ sd: /^s\d{2}$/.test(S(p.sd)) ? p.sd : '', d: [g, d, j, n].join('|'), b: S(p.b), a: +p.a > 0 ? Math.round(+p.a * 100) / 100 : '', from: 'asst' }) };
@@ -73,7 +85,9 @@
   }
   /** 도구 결과에 주소 붙이기: r.places(표 줄 순서) → r.tbl.hrefs·paddrs. 도구가 이미 준 주소는 그대로 */
   function wire(r) {
-    const P = r && Array.isArray(r.places) ? r.places : null, T = r && r.tbl; if (!P || !T || !Array.isArray(T.rows)) return r;
+    const P = r && Array.isArray(r.places) ? r.places : null, T = r && r.tbl;
+    if (T && Array.isArray(T.hrefs)) T.hrefs.forEach((h, i) => { if (noRiHref(h, Array.isArray(T.paddrs) ? T.paddrs[i] : '')) { T.hrefs[i] = ''; (T.whys = Array.isArray(T.whys) ? T.whys : [])[i] = WHY_RI; } });
+    if (!P || !T || !Array.isArray(T.rows)) return r;
     if (P.length !== T.rows.length) { r.place_gap = `줄 ${T.rows.length} · 부동산 ${P.length}`; return r; }
     const L = P.map(linkOf), H = Array.isArray(T.hrefs) ? T.hrefs : [], A = Array.isArray(T.paddrs) ? T.paddrs : [];
     T.whys = L.map((x, i) => (H[i] ? '' : x.why || '')); T.areas = L.map((x, i) => (H[i] ? '' : x.area || ''));
@@ -184,7 +198,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { noRiHref, mark, nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

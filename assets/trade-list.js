@@ -699,7 +699,7 @@
     if (q.gu && /^[가-힣]{1,10}$/.test(q.gu)) p.push('gu=' + encodeURIComponent(q.gu));
     if (q.dong) p.push('d=' + encodeURIComponent(q.dong));
     if (q.name) p.push('n=' + encodeURIComponent(String(q.name).slice(0, 40)) + (q.exact ? '&x=1' : ''));   // x = 그 이름과 똑같은 단지만('○○'가 '○○2차'까지 끌어오지 않게)
-    if (/^(산\s*)?\d+(-\d+)?$/.test(String(q.j || '')) && q.dong) p.push('j=' + encodeURIComponent(q.j));   // 지번이 공개된 건물 한 곳의 거래만(가린 지번은 넣지 않음)
+    if (/^(산\s*)?\d+(-\d+)?$/.test(String(q.j || '')) && q.dong && !EMD.test(d1(q.dong))) p.push('j=' + encodeURIComponent(q.j));   // 지번이 공개된 건물 한 곳의 거래만(가린 지번, 리를 모르는 읍·면의 지번은 넣지 않음)
     { const aq = areaQ(q.amin, q.amax); if (aq) p.push(aq); }
     if (ymd(q.from)) p.push('from=' + ymd(q.from));
     if (ymd(q.to)) p.push('to=' + ymd(q.to));
@@ -715,7 +715,7 @@
   function rowLink(kind, r, q) {
     const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
     if (!/^\d{5}$/.test(g) || !r) return { href: '' };
-    if (r.ri === '' || (/^(apt|offi|villa|rent|orent|vrent)$/.test(kind) && EMD.test(d1(r.dong)))) return { href: '', why: '어느 리인지 확인 안 됨', area: RENT_OF[kind] ? undefined : href(kind, { g, gu: q && q.gu, dong: r.dong }) };   // 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있어 건물로 잇지 않음
+    if ((r.ri === '' || EMD.test(d1(r.dong))) && (open || r.name)) return { href: '', why: '어느 리인지 확인 안 됨', area: RENT_OF[kind] ? undefined : href(kind, { g, gu: q && q.gu, dong: r.dong }) };   // 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있어 건물로 잇지 않음
     /* 전월세 거래는 그 건물의 전월세 상세로(매매 화면이 아님). 지번을 모르면 이름이 같아도 잇지 않음(대표 1/2) */
     if (RENT_OF[kind]) return open && r.dong && (r.name || k0 !== 'apt') ? { href: `jeonse/?k=${{ apt: 'a', offi: 'o', villa: 'v' }[k0]}&g=${g}&d=${enc((k0 === 'apt' ? [g] : []).concat([r.dong, j, r.name || '']).join('|'))}` } : { href: '', why: '지번 비공개' };
     if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
