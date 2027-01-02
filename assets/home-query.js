@@ -92,7 +92,14 @@
   /** 문장 → 지역 { dongs:[{code, gu, sido, name, names}], gus:[{code, name, sido}], amb:[{w, cands:[{code, gu, sido, name, names|t}]}], sido:[시·도 앞 두 자리] }
       hint: { sido:'11', gus:['11680'] } 앞 대화에서 정한 곳(같은 이름 동을 고를 때만 씀) */
   const BARE_WORD = /^(예산|무주|고령|음성|장수|영동|고성|보성|광양|진도|완도|정선|영양|청양|화순|단양|양구|인제|함평|부여|서천|성주|의성|태안)$/;
+  /** 시·군·구 + 읍·면·동(리)을 이어 말한 곳은 공식 이름 읽기 한 곳(place-read)에서 먼저 정하고, 남은 글만 아래 규칙으로 읽어 합침 */
   function region(text, D, hint) {
+    D = D || DICT; const raw = String(text || ''), PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = D && PR ? PR.one(raw) : null;
+    if (!O || !O.emd || !D.g[O.code]) return region0(text, D, hint);
+    const g = D.g[O.code], R = region0(raw.slice(0, O.a) + ' ' + raw.slice(O.b), D, Object.assign({}, hint, { gus: [O.code].concat((hint && hint.gus) || []) })), d = { code: O.code, gu: g.name, sido: g.sido, name: O.emd, names: [O.emd] };
+    R.dongs = [d].concat(R.dongs.filter(x => !(x.code === d.code && x.name === d.name))); R.gus = R.gus.filter(x => x.code !== O.code); if (O.sido) R.sido = [...new Set([O.sido].concat(R.sido))]; R.words = O.words.concat(R.words); return R;
+  }
+  function region0(text, D, hint) {
     D = D || DICT; const out = { dongs: [], gus: [], amb: [], sido: [], words: [] };
     if (!D) return out;
     const raw = String(text || '').replace(/[·,，、/|&+~()\[\]{}<>"'“”‘’!?？！.:;]/g, ' ');
