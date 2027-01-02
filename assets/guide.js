@@ -1462,7 +1462,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
           try { if (!root.JDJ_TLIST) await script('assets/trade-list.js?v=11'); if (!root.JDJ_DEALRANK) await script('assets/deal-rank.js?v=1'); DRK = root.JDJ_DEALRANK;
             const o1 = rI.opt || {}, codes = rg.kind === 'sgg' ? rg.codes : Object.keys(IX.sgg || {}).filter(c => (IX.sgg[c] || {}).sido === rg.name), ask = p => DRK.collect(Object.assign({ kind: 'apt', metric: rI.metric, codes, n: 5, off: o1.off || 0, rep: rI.metric !== 'vol', dong: o1.dong || '', aMin: o1.aMin, aMax: o1.aMax, pMin: o1.pMin, pMax: o1.pMax, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), dataTo: [IX.dataTo, (IX.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop(), getJ: p1 => getJ('ax' + p1, DATA + p1 + '.json') }, p));
             per = rI.metric === 'vol' ? { months: 12, label: '최근 1년' } : { months: 3, label: '최근 3개월' }; R = await ask(per);
-            if (!R.deals && per.months < 12 && R.st.lost.length < codes.length) { per = { months: 12, label: '최근 1년' }; R = await ask(per); } } catch (e) { R = null; } LOG.pop();
+            if (!R.deals && !R.stale && per.months < 12 && R.st.lost.length < codes.length) { per = { months: 12, label: '최근 1년' }; R = await ask(per); } } catch (e) { R = null; } LOG.pop();
           if (R && R.st.lost.length < R.st.lost.length + R.st.ok.length + R.st.zero.length + R.st.part.length + R.st.none.length) {
             await DRK.canon(R, p1 => getJ('ax' + p1, DATA + p1 + '.json').catch(() => null)); R.total = R.groups; if (rI.metric === 'vol') R.rows = R.vol; R.rows = R.rows.map(d => Object.assign({ code: d.g, apt: d.name }, d));
             stat('guide_rank', { k: rI.metric, r: rg.kind });

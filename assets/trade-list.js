@@ -365,10 +365,14 @@
   const SHAPE2 = { villa: j => isA(j.b) };
   /** 옛 공개 파일이 덮는 마지막 날 — 파일에 적힌 마지막 달(to), 아파트는 months·hist.to. 적혀 있지 않으면 담긴 마지막 거래 날까지만 */
   function coverEnd(j, R) { const t = String(j.to || (j.hist && j.hist.to) || (isA(j.months) && j.months[j.months.length - 1]) || ''); return /^\d{6}$/.test(t) ? t + String(new Date(Date.UTC(+t.slice(0, 4), +t.slice(4), 0)).getUTCDate()).padStart(2, '0') : ymd(t) || (R.length ? R.reduce((m, r) => r.date > m ? r.date : m, '') : ''); }
-  /** 기간의 끝 날 — 한 곳(대표 12/20 '실제 자료가 있는 날짜까지'): 그 지역·종류 자료에 있는 마지막 계약일. 순위·시세 도구·지도·내 집이 모두 이 함수를 씀. lasts: 마지막 계약일 후보들, today 를 주면 오늘을 넘지 않음 */
-  function dataEnd(lasts, today) { const e = (lasts || []).map(x => ymd(String(x == null ? '' : x))).filter(Boolean).sort().pop() || '', t = ymd(String(today || '')); return e && t && e > t ? t : e; }
-  /** 그 마지막 계약이 자료 전체의 끝(dataTo = 'YYYYMM')에서 석 달 넘게 오래됐는지 — 그렇다면 '최근 3개월'에는 거래가 없다고 밝혀야 함 */
-  const isStale = (end, dataTo) => { const d = mEnd(String(dataTo || '').slice(0, 6)); return !!(ymd(end) && d && ymd(end) < periodFrom(d, 3)); };
+  /** 기간의 끝 날 — 한 곳(1/2 확정). L = 그 지역·종류 자료의 마지막 계약일, E = 그 종류 전국 자료의 마지막 계약일.
+      L 이 E 에서 3개월 안이면 끝은 L, 더 오래됐으면 끝은 E(stale) — 몇 해 전 거래를 '최근'이라고 세지 않게. stale 이면 L 과 그 무렵 거래는 참고로만. 순위·시세 도구·지도·내 집이 모두 이 함수를 씀 */
+  const d8 = x => ymd(String(x == null ? '' : x));
+  function dataEnd(lasts, today) { const e = (lasts || []).map(d8).filter(Boolean).sort().pop() || '', t = d8(today); return e && t && e > t ? t : e; }
+  function periodEnd(L, E, today) { const l = dataEnd([L], today), e = dataEnd([E, L], today); return { to: l && l >= periodFrom(e, 3) ? l : e, last: l, all: e, stale: !!(l && l < periodFrom(e, 3)) }; }
+  /** 그 종류 전국 자료의 마지막 계약일 — 공개 목록(tx/index 의 last · 분양권은 silv/index 의 가장 늦은 날). 못 받으면 '' (부르는 쪽이 자료 마지막 달의 말일로) */
+  async function allEnd(txName, getJ) { const j = (await read1(txName === 'silv' ? 'silv/index' : 'tx/index', getJ)).j; if (!j) return ''; return txName === 'silv' ? dataEnd((Array.isArray(j.sgg) ? j.sgg : []).map(x => x && x.to)) : d8(((j.kinds || {})[txName] || {}).last); }
+  const lastOfMonth = ym => mEnd(String(ym || '').slice(0, 6));
   /** 연도별 색인만 읽기 → {st, j, to 마지막 계약일} — 기간의 끝 날을 먼저 정할 때 */
   async function loadIdx(kind, g, o) { const K = KINDS[kind] || {}, X = await read1(K.silv ? 'silv/' + g + '/index' : 'tx/' + ((o && o.tx) || K.tx) + '/' + g, o && o.getJ); return { st: X.st, j: X.j, to: X.j ? ymd(X.j.to) : '' }; }
   /** 연도별 파일 읽기의 바탕: {st, rows}. st 'ok' = 색인을 읽음(못 받은 연도는 rows.miss) · 'lost' = 색인을 못 받음 · 'none' = 색인 파일이 없음 · 'na' = 이 종류·지역은 연도별 파일을 안 씀 */
@@ -548,7 +552,7 @@
     /* 알고 싶은 기간 고르기(대표 12/24 22:17 '고객에게 알고 싶은 기간이 언제인가요? 3개 정도 선택하게') — 지역 이름이 있는 답에만(보낼 말에 지역·종류를 넣어야 다시 답할 수 있어요) */
     const place = q.gu && !q.name ? [q.gu, q.dong].filter(Boolean).join(' ') : '';   // 구 이름이 있는 지역 답만(단지 하나 답은 단지 화면 단추가 따로)
     const opts = place && q.pick !== false ? [3, 12, 36, 6, 1, 24].filter(m => m !== focus).slice(0, 3).map(m => [`^q:${place} ${K.t} ${pLabel(m)} 거래`, pLabel(m)]) : [];
-    const sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
+    const old = ymd(q.last) && ymd(q.last) < periodFrom(to, 3) ? ymd(q.last) : '', sayNote = to ? `${K.sup ? PYEONG_SAY + ' ' : ''}${old ? `이 종류 자료의 끝(${dateLong(to)})까지 센 값이에요. 이 지역의 마지막 거래는 ${dateLong(old)}이에요.` : `공개 자료에 들어온 가장 최근 계약일(${dateLong(to)})까지 센 값이에요.`}${rows.pend ? ' ' + pendSay(rows.pend) : ''}${rows.capped ? ` 이 종류는 공개 목록에 구 전체 최근 ${K.cap}건(${dateKo(rows.capped)} 이후)만 있어 그보다 긴 기간은 건수를 다 세지 못해요.` : ''} 중간값은 직거래까지 모든 거래로 냈고${rows.some(r => r.share) ? '(지분 거래만 뺌)' : ''}, 신고가 늦게 들어오면 최근 1개월 건수는 늘어날 수 있어요.` : '이 조건으로 공개 자료에서 확인된 계약이 없어요.';
     /* 1년 전 같은 3개월과 비교(12/26 연속 대화 '노형동 아파트 … 1년 전이랑 비교하면?'에 1년 중간값만 답하던 것) — 표에는 넣지 않고 AI 에게만(같은 자료·같은 중간값 계산) */
     let yoy = null;
     if (to && !K.rent) { const f3 = periodFrom(to, 3), f15 = periodFrom(to, 15), f12 = periodFrom(to, 12), e12 = (() => { const d = new Date(Date.UTC(+f12.slice(0, 4), +f12.slice(4, 6) - 1, +f12.slice(6))); d.setUTCDate(d.getUTCDate() - 1); return String(d.getUTCFullYear()) + String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); })();
@@ -630,6 +634,7 @@
   function table(kind, rows, q) {
     q = Object.assign({}, q || {});
     /* 기간: 말한 기간이 없으면 가장 최근 계약일부터 1년(중간값이 오래된 거래로 흐려지지 않게) — 화면에는 실제 첫·마지막 계약일을 적음 */
+    if (ymd(q.last) && ymd(q.to) && ymd(q.last) < periodFrom(ymd(q.to), 3)) q.to = ymd(q.last);   // 마지막 거래가 오래된 곳의 '최근 계약' 목록은 그 마지막 거래 무렵(참고 — 기간별 건수는 위 표가 자료의 끝까지 셈)
     if (!ymd(q.from) && rows.length) q.from = periodFrom(ymd(q.to) || rows[0].date, Math.round(+q.months) >= 1 && Math.round(+q.months) <= 120 ? Math.round(+q.months) : 12);
     rows = filter(rows, { from: ymd(q.from), to: ymd(q.to), amin: q.amin, amax: q.amax });
     const K = KINDS[kind] || {}, s = summary(kind, rows), scope = [q && q.gu, q && q.dong, q && q.name].filter(Boolean).join(' ');
@@ -653,7 +658,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dataEnd, isStale, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dataEnd, periodEnd, allEnd, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);

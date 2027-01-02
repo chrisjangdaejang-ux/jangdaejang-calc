@@ -1,6 +1,7 @@
 /* 상가·건물 시세(comm_price) 시험(12/26 운영 재시험 '역삼동 상가 시세' → 높은 거래 5건): node tools/comm-price-test.js
    지도 말풍선(map-bld unitMed)과 같은 값 · 기간·건수 · 최근 거래 한 건씩(지번 없음) · 3건 미만이면 값 없음 */
 'use strict';
+global.fetch = async () => ({ ok: false, status: 404, json: async () => null, arrayBuffer: async () => null });   // 인터넷의 실제 거래가 만든 자료에 섞이지 않게
 const AT = require('../assets/assistant-tools.js'), MB = require('../assets/map-bld.js'), BC = require('../assets/bldmap-core.js');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x !== undefined ? JSON.stringify(x).slice(0, 500) : ''); } };
 const doc = { g: '11680', to: '202611', from: '202112', d: ['역삼동', '논현동'], u: ['제2종근린생활', '업무'], z: ['일반상업'], e: [],
@@ -24,7 +25,7 @@ const E = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? doc : null, 
   const r3 = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '삼성동' }, E);
   t(!r3.ok && r3.why === 'nomatch', '거래 없는 동은 구 전체로 볼지 물음');
   /* 통건물: 대지 3.3㎡당에는 지분 거래(산 몫의 대지면적)도 넣음 — 지도(map-bld unitMed)와 같은 함수(unitRows), 총액 가운데값은 지분 뺌 */
-  const docG = { g: '11680', to: '202611', from: '202112', d: ['역삼동'], u: ['업무'], z: ['일반상업'], e: [], c: [],
+  const docG = { g: '11680', to: '202605', from: '202112', d: ['역삼동'], u: ['업무'], z: ['일반상업'], e: [], c: [],
     b: [[0, 20260501, 0, 0, 500, 200, 2000000, 0], [0, 20260401, 0, 0, 400, 150, 1500000, 0], [0, 20260301, 0, 0, 300, 100, 900000, 0], [0, 20260201, 0, 0, 200, 40, 300000, 2], [0, 20260101, 0, 0, 300, 50, 450000, 2], [0, 20251201, 0, 0, 600, 300, 2700000, 0]] };
   const EG = { loadNR: async (f, c) => f === 'bmap' && c === '11680' ? docG : null, G: E.G };
   const rg = await AT.TOOLS.comm_price.run({ region: '강남구', dong: '역삼동', type: 'building' }, EG);

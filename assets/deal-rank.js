@@ -31,8 +31,6 @@
   const sq = a => (Math.round(+a * 100) / 100).toLocaleString('ko-KR');
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0; };
   const monthEnd = ym => { ym = S(ym).slice(0, 6); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, '0') : ''; };
-  /** 기간의 끝 날 = 그 지역·종류 공개 자료의 마지막 계약일(trade-list dataEnd — 시세 도구·지도와 같은 함수). 계약일을 하나도 모르면 자료 마지막 달의 말일 */
-  function endOf(dataTo, lasts, today) { const TL = TLX(); return TL.dataEnd(lasts, today) || TL.dataEnd([monthEnd(dataTo)], today); }
   /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '수성동4가'처럼 가까지 말하면 그 가만. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
   const dBase = s => S(s).trim().split(/\s+/)[0].replace(/\d+가$/, '').replace(/동$/, '');
   function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || (!/\d가$/.test(x) && dBase(d) === dBase(x))); }); }
@@ -100,7 +98,7 @@
       const px = async () => { const r = await TL.preRecent(x.g, o.getJ).catch(() => null); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; if (!x.last && o.getJ) { const j = await Promise.resolve(o.getJ('price/' + x.g)).catch(() => null); let d = 0; ((j && j.units) || []).forEach(u => { const t = Array.isArray(u) && Array.isArray(u[11]) && u[11][0]; if (t && +t[0] > d) d = +t[0]; }); x.last = d ? S(d) : ''; } };
       if (x.k === 'apt' && !x.tx) await px();
       else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); if (x.k === 'presale' && !ix.j && o.getJ) { zs = zs || Promise.resolve(o.getJ('presale/index')).catch(() => null); const z = await zs; x.zero = !!(z && Array.isArray(z.z) && z.z.map(S).indexOf(x.g) >= 0); }   /* 분양권 거래가 한 번도 없던 곳(공개 목록의 z)은 파일을 만들지 않음 — 못 받은 것과 다름 */ if (x.k === 'apt' && !ix.j) await px(); } } catch (e) { x.ist = 'lost'; } });
-    const to0 = o.to ? S(o.to) : '', end = endOf(o.dataTo, jobs.map(x => x.last), o.today), to = to0 && to0 < end ? to0 : end || S(o.today).replace(/\D/g, '').slice(0, 8), mon = +o.months || 12;
+    const to0 = o.to ? S(o.to) : '', eAll = TL.dataEnd(o.rowsFor ? [] : await Promise.all(Array.from(new Set(src.map(x => x[1] || 'silv'))).map(k => TL.allEnd(k, o.getJ).catch(() => '')))) || monthEnd(o.dataTo), PE = TL.periodEnd(TL.dataEnd(jobs.map(x => x.last)), eAll, o.today), end = PE.to, to = to0 && to0 < end ? to0 : end || S(o.today).replace(/\D/g, '').slice(0, 8), mon = +o.months || 12;
     const from = o.from ? S(o.from) : TL.periodFrom(to, mon), yf = TL.periodFrom(to, 12), W = { m: { from, to }, y: { from: from < yf ? from : yf, to }, r: { from: yf, to } };
     const st = { ok: [], zero: [], none: [], part: [], lost: [], old: [] }, R = [], byG = {};
     await pool(async x => {
@@ -126,7 +124,7 @@
       const vol = [].concat(...P.map(p => p.vol)); vol.sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || (a.key < b.key ? -1 : 1));
       return { top: [].concat(...P.map(p => p.top)).sort(c), whole: [].concat(...P.map(p => p.whole)).sort(c)[0] || null, shareOut: sum('shareOut'), vol, deals: sum('deals'), direct: sum('direct'), share: sum('share'), noArea: sum('noArea'), groups: vol.length, last: P.map(p => p.last).sort().pop() || '' }; };
     const M = pull('m'), Y = R.some(r => r.y) ? pull('y') : null, n = o.n || 5, off = o.off || 0, yt = Y && Y.top[0], mt = M.top[0];
-    return { stale: !to0 && TL.isStale(to, o.dataTo), dataTo: S(o.dataTo), kind: o.kind, of: o.of || '', metric: o.metric, near: !!(o.near && o.pMin && o.pMax), from, to, off, rows: M.top.slice(off, off + n), more: M.top.slice(off + n, off + n + 15), vol: M.vol.slice(off, off + n), volMore: M.vol.slice(off + n, off + n + 15),
+    return { stale: PE.stale, last0: PE.last, end, kind: o.kind, of: o.of || '', metric: o.metric, near: !!(o.near && o.pMin && o.pMax), from, to, off, rows: M.top.slice(off, off + n), more: M.top.slice(off + n, off + n + 15), vol: M.vol.slice(off, off + n), volMore: M.vol.slice(off + n, off + n + 15),
       deals: M.deals, groups: M.groups, direct: M.direct, share: M.share, noArea: M.noArea, last: M.last, whole: M.whole, shareOut: M.shareOut,
       year: Y ? { from: W.y.from, deals: Y.deals, groups: Y.groups, top: yt && (!mt || yt.s > mt.s) ? yt : null } : null, rep: (() => { const seen = new Set(); return [].concat(...R.map(r => r.rep)).sort((a, b) => b.s - a.s || (a.key < b.key ? -1 : 1)).filter(x => !seen.has(x.key) && seen.add(x.key)).slice(0, n); })(), st, sure: !st.lost.length && !st.part.length && !st.none.length };
   }
@@ -157,7 +155,7 @@
   const BE = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '134㎡대'], [1e9, '150㎡ 이상']];
   const band = d => /^(apt|rent)$/.test(d.src) && d.area > 0 ? BE.find(x => d.area < x[0])[1] : '';
   const LAB = { hi: '실제 최고 계약', lo: '실제 최저 계약', pp: '3.3㎡당 가장 비싼 실제 계약', pplo: '3.3㎡당 가장 싼 실제 계약', vol: '거래량 순위' };
-  const title = (R, where, per) => `${where} ${KIND[R.kind].lease && R.of ? { apt: '아파트 ', villa: '빌라 ', offi: '오피스텔 ', house: '단독·다가구 ' }[R.of] || '' : ''}${KIND[R.kind].t} ${R.near ? '말한 금액에 가까운 실제 계약' : LAB[R.metric]}(${per ? (R.stale ? per.replace(/^최근 /, '마지막 거래일까지 ') : per) + ' ' : ''}${dot(R.from)}~${dot(R.to)})`;
+  const title = (R, where, per) => `${where} ${KIND[R.kind].lease && R.of ? { apt: '아파트 ', villa: '빌라 ', offi: '오피스텔 ', house: '단독·다가구 ' }[R.of] || '' : ''}${KIND[R.kind].t} ${R.near ? '말한 금액에 가까운 실제 계약' : LAB[R.metric]}(${per ? per + ' ' : ''}${dot(R.from)}~${dot(R.to)})`;
   const countT = R => `이 기간 계약 ${R.deals.toLocaleString('ko-KR')}건 · ${KIND[R.kind].gw} ${R.groups.toLocaleString('ko-KR')}곳`;
   /** 화면 표 */
   function table(R, where, per, gu) {
@@ -181,7 +179,7 @@
     if (R.st.none.length) out.push(`${nm(R.st.none)}은(는) 공개 자료 파일이 없어 빠졌어요 — 거래가 없다는 뜻이 아니에요`);
     if (R.st.part.length) out.push(`${nm(R.st.part)} 자료는 일부만 받았어요 — 빠진 거래가 있을 수 있어요`);
     if (R.st.old && R.st.old.length) out.push(`${nm(R.st.old)} 자료는 갱신 중이라 최근 취소된 계약이 몇 건 남아 있을 수 있어요`);
-    if (R.stale) out.unshift(`자료 전체의 끝(${dot(monthEnd(R.dataTo))})에서 본 최근 3개월에는 거래가 없고, 마지막 거래는 ${dot(R.to)}이에요. 위 기간은 그 마지막 거래일까지예요`);
+    if (R.stale) out.unshift(`자료의 끝(${dot(R.end)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${dot(R.last0)}이에요`);
     if (R.metric !== 'vol' && R.year && R.year.top) out.push(`최근 1년(${dot(R.year.from)}~${dot(R.to)})으로 넓히면 ${low ? '더 싼' : '더 비싼'} 계약이 있어요: ${line(R.year.top, 0, R.kind, gu)}`);
     if (R.metric !== 'vol' && R.rows[0] && R.rows[0].share) out.push(`1위는 건물·땅 전체가 아니라 일부 지분만 사고판 거래예요.${R.whole ? ` 지분 거래가 아닌 것 중 1위: ${line(R.whole, 0, R.kind, gu)}` : ''}`);
     if (low && R.rows.some(d => d.direct === 1 || d.share || d.odd)) out.push('직거래·지분 거래·보통 값보다 크게 싼 계약은 가족 간 거래나 신고 오류일 수 있어요. 신고된 계약이라 빼지 않고 표시했어요');
@@ -189,6 +187,9 @@
     if (R.noArea) out.push(`면적이 적혀 있지 않아 3.3㎡당을 계산하지 못한 계약 ${R.noArea.toLocaleString('ko-KR')}건은 이 순위에 없어요`);
     return out;
   }
+  /** 물은 기간에 거래가 없고 마지막 거래가 오래된 곳: 그 무렵(마지막 거래일까지 3개월) 계약을 참고로만. ask(from,to) 는 같은 조건으로 그 기간을 모으는 함수 */
+  async function oldRef(R, ask, gu) { if (!R || !R.stale || !R.last0) return null; const from = TLX().periodFrom(R.last0, 3), X = await ask({ from, to: R.last0, months: undefined, rep: false }); const L = X ? [].concat(X.rows, X.more).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 5) : [];
+    return { last: dot(R.last0), head: `참고 — 마지막 거래(${dot(R.last0)}) 무렵 계약(${dot(from)}~${dot(R.last0)})`, rows: L.map(d => line(d, 0, R.kind, gu)), use: '참고로만 따로 말하세요 — 최근 시세·순위·건수로 부르지 마세요' }; }
   /** AI·화면이 함께 쓰는 답 재료(표 두 개·줄 글·밝힐 것·식별 칸) */
   function answer(R, where, per, gu, n) {
     const K = KIND[R.kind], vol = R.metric === 'vol', rows = (vol ? R.vol : R.rows).slice(0, n || 99), T = table(vol ? Object.assign({}, R, { vol: rows }) : Object.assign({}, R, { rows }), where, per, gu), T2 = repTable(R, where, gu), N = notes(R, gu), o0 = R.off || 0;
@@ -217,6 +218,6 @@
     else if (y) { a = `${y[1]}0101`; b = `${y[1]}1231`; lab = `${y[1]}년`; } else if (q) { a = q[1] + q[2] + '01'; b = monthEnd(q[1] + q[2]); lab = `${q[1]}년 ${+q[2]}월`; } else return null;
     return a > t.slice(0, 8) ? null : { from: a, to: b, label: lab };
   }
-  const API = { canon, periodOf, answer, card, KIND, LAB, collect, line, table, repTable, notes, title, countT, placeOf, nameOf, endOf, inDong, won, dot, band };
+  const API = { oldRef, canon, periodOf, answer, card, KIND, LAB, collect, line, table, repTable, notes, title, countT, placeOf, nameOf, inDong, won, dot, band };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.JDJ_DEALRANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

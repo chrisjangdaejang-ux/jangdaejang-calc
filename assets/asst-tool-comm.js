@@ -78,7 +78,7 @@
     { const RP = (E && E.REP) || root.JDJ_REP || req('./rep-core.js'), AV = root.JDJ_AVIEW || req('./asst-view.js');
       if (RP && AV && AV.tradesFor && E.loadAux) { let X = null; try { X = await AV.tradesFor(k === 'g' ? 'bldg' : 'comm', { code, dong: dong || '', raw: 1, months: 12 }, E); } catch (e) { X = null; }
         const all = X && Array.isArray(X.all) ? X.all : null;
-        if (all && all.length) { const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = RP.lastDay(all), to = t1 > t2 ? t1 : t2, win = RP.window(to), rows = Array.isArray(X.rows) && X.rows.length ? X.rows : (dong ? [] : all);
+        if (all && all.length) { const to = X.to || RP.lastDay(all), win = RP.window(to), rows = Array.isArray(X.rows) && X.rows.length ? X.rows : (dong ? [] : all);
           const P = rows.length ? RP.commPpy(rows, k, win, { minV: 3 }) : null;   // 지도(bldmap-core recent)와 같은 '3건부터'
           if (P && P.lead) { const bk = b => b ? { months: b.m, from: b.from, to: b.to, n: b.n, v: b.v, amt: b.amt, amtN: b.amtN } : null;
             REPv = P; REPv._to = to; } } } }

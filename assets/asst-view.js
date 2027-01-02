@@ -150,17 +150,20 @@
     if ((amin || amax || pk) && rows.length) { const n0 = rows.length, cp = rows.capped, pd = rows.pend; if (pk) { rows = rows.filter(pk); if (cp) rows.capped = cp; if (pd) rows.pend = pd; } else rows = L.filter(rows, { amin: amin || undefined, amax: amax || undefined }); if (!rows.length && !a.raw) { const E0 = []; E0.areaNone = { other: n0 }; return E0; } }
     /* 거래 줄만 달라는 계산(상가 시세·전세가율·수익률)은 '최근 1년·3년'이라고 이름 붙이므로, 그 기간에 못 받은 해가 있으면 줄을 주지 않음(일부만으로 낸 값을 그 기간 값이라고 하지 않게) */
     if (a.raw && cutFrom) { const e0 = [endOfIdx(K, idx), String((all[0] && all[0].date) || '')].sort().pop(); if (cutFrom > L.periodFrom(e0, mo || 12)) return null; }
-    if (a.raw) return { code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
+    /* 기간 끝 날(trade-list periodEnd 한 곳): 시·군·구 마지막 계약일, 그게 전국 자료의 끝보다 석 달 넘게 오래됐으면 전국 자료의 끝 */
+    const txK = K.silv ? 'silv' : K.tx || { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], eAll = (await L.allEnd(txK, getJ).catch(() => '')) || L.lastOfMonth([ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop());
+    const PE = L.periodEnd(L.dataEnd([all.tx && all.tx.last, all[0] && all[0].date]), eAll), to = PE.to;
+    if (a.raw) return { to, last: PE.last, stale: PE.stale, code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
     const fst = all.tx ? String(all.tx.first || '') : '', od = all.length ? String(all[all.length - 1].date || '') : '';
     const loadedFrom = all.tx ? [fst, from0, cutFrom].sort().pop() : (od ? od.slice(0, 6) + '01' : '');
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
-    const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = L.dataEnd([t1, t2]);   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
-    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
-    const dT = [ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop();
-    if (Array.isArray(G) && L.isStale(to, dT)) G.stale = `자료 전체의 끝(${dT.slice(0, 4)}년 ${+dT.slice(4, 6)}월)에서 본 최근 3개월에는 거래가 없고, 마지막 거래는 ${L.dateKo(to)}이에요. 아래 기간은 그 마지막 거래일까지 센 값이에요. `;
+/* to 는 위 periodEnd */
+    const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, last: PE.last, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
+    if (Array.isArray(G) && PE.stale) { const t2k = G.find(g => g && !Array.isArray(g.months)); if (t2k) t2k.cap = `참고 — 마지막 거래(${L.dateKo(PE.last)}) 무렵 계약 · 최근 시세가 아니에요`;
+      G.stale = `자료의 끝(${L.dateKo(PE.to)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${L.dateKo(PE.last)}이에요(그 무렵 거래는 참고로만 — 최근 시세·건수로 말하지 마세요). `; G.last = PE.last; }
     if (Array.isArray(G)) G.forEach(g => { if (g && Array.isArray(g.months)) { g.cn = colCounts(L, hit.k, rows, g, /^\d{8}$/.test(to) ? to : '');
         /* 기간 칸의 날짜도 실제로 센 날짜로('최근 3년 2024.01.11~'이 아니라 '2026.01.01~') */
         if (cutFrom) g.rows.forEach((row, i) => { if (L.periodFrom(to, g.months[i]) < cutFrom) row[0] = `${String(row[0]).split('\n')[0]}\n${L.dateKo(cutFrom)}~${cutFrom.slice(0, 4) === to.slice(0, 4) ? L.dateKo(to).slice(5) : L.dateKo(to)}`; });

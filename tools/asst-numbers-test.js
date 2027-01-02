@@ -22,7 +22,7 @@ const ROWS = { house: (d, i) => [+d, '가동', '단독', '1*', i % 7 ? 100 : 0, 
 function world(k, end, opt) { const K = T.KINDS[k], files = {}, all = []; let n = 0;
   for (let d = add(startOf(end, 40), 0); d <= end; d = add(d, 1)) { const y = d.slice(0, 4); n++; (files[y] = files[y] || []).push(K.silv ? [1, +d, n % 7 ? 84 : 0, 3, 40000 + n, 'b', 0, 0, 0, 100, 'e'] : ROWS[k](d, n)); all.push(d); }
   const asked = [];
-  const aux = async p => { asked.push(p); if (K.silv) { const m = /^silv\/\d{5}\/(\d{4})$/.exec(p); if (m) return [].concat((opt || {}).fail || []).indexOf(m[1]) >= 0 ? null : { rows: files[m[1]] }; if (/^silv\/\d{5}\/index$/.test(p)) return { years: Object.keys(files).map(y => ({ y: +y, n: files[y].length })), c: [{ id: 1, nm: '가단지', dong: '가동', first: +all[0], last: +end }] }; return null; }
+  const all9 = (opt || {}).all || end, aux = async p => { asked.push(p); if (p === 'tx/index') return { kinds: { [K.tx]: { last: all9 } } }; if (p === 'silv/index') return { sgg: [{ g: '11110', to: all9 }] }; if (K.silv) { const m = /^silv\/\d{5}\/(\d{4})$/.exec(p); if (m) return [].concat((opt || {}).fail || []).indexOf(m[1]) >= 0 ? null : { rows: files[m[1]] }; if (/^silv\/\d{5}\/index$/.test(p)) return { years: Object.keys(files).map(y => ({ y: +y, n: files[y].length })), c: [{ id: 1, nm: '가단지', dong: '가동', first: +all[0], last: +end }] }; return null; }
     return p.indexOf('tx/' + K.tx + '/') === 0 ? { y: Object.fromEntries(Object.entries(files).map(([y, L]) => [y, L.length])), from: all[0], to: end } : null; };
   return { files, all, asked, E: { ix: IX, today: (d => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}`)((opt || {}).today || add(end, 5)), loadAux: aux, getBin: async p => { const y = /(\d{4})\.json\.gz$/.exec(p)[1]; asked.push(p); return [].concat((opt || {}).fail || []).indexOf(y) >= 0 ? null : Buffer.from(JSON.stringify({ r: files[y] })); } } }; }
 const clear = () => Object.keys(T.TXC).forEach(k => delete T.TXC[k]);
@@ -42,9 +42,9 @@ const withFetch = async (W, f) => { const o = global.fetch; global.fetch = async
     clear(); const g = await at(W.E.today, () => withFetch(W, () => V.tradesFor(k, { code, months: 12 }, W.E))), t = g && g.find(x => x.months);
     if (!T.KINDS[k].rent) check(`${k} 끝 ${end}: 1년 전 같은 3개월 비교도 셈`, t && t.yoy && t.yoy.ago.from === startOf(end, 15), t && t.yoy);
     check(`${k} 끝 ${end}: 모두 센 답에 '최근 30건 안에서 찾은 값' 안내 없음`, g && !g.some(x => /최근 \d+건 안에서 찾은 값/.test(x.note || ''))); }
-  /* 자료 끝 날이 오래된 지역(작은 군 — 마지막 계약이 재작년)도 그 날부터 1년 */
-  for (const k of KN) { const W = world(k, '20250310', { today: '20270102' }); clear(); const g = await at('2027-01-02', () => withFetch(W, () => V.tradesFor(k, { code: '47940', months: 12 }, W.E))), t = g && g.find(x => x.months), f = startOf('20250310', 12);
-    check(`${k}: 자료 끝이 2025.03.10 인 곳도 1년 모두`, t && num(t.rows[0][1]) === W.all.filter(d => d >= f).length, t && t.rows[0]); }
+  /* 마지막 계약이 재작년인 지역(작은 군): 기간의 끝은 전국 자료의 끝 — 1년은 0건이 사실, 그 무렵 거래는 참고(1/2 확정) */
+  for (const k of KN) { const W = world(k, '20250310', { today: '20270102', all: '20261230' }); clear(); const g = await at('2027-01-02', () => withFetch(W, () => V.tradesFor(k, { code: '47940', months: 12 }, W.E))), t = g && g.find(x => x.months);
+    check(`${k}: 마지막 계약이 2025.03.10 인 곳의 최근 1년은 0건 · 마지막 거래는 참고로`, t && num(t.rows[0][1]) === 0 && /2026\.12\.30|12\.30/.test(t.rows[0][0]) && /마지막 거래는 2025\.03\.10/.test(g.stale) && g.some(x => /^참고 — 마지막 거래/.test(x.cap || '')), t && [t.rows[0], g.stale]); }
   /* 지난해 파일을 못 받으면 '○부터 센 값', 끝 해를 못 받으면 센 척하지 않음 */
   for (const k of KN) { let W = world(k, '20270110', { fail: '2026' }); clear(); let g = await at('2027-01-11', () => withFetch(W, () => V.tradesFor(k, { code: '11680', months: 12 }, W.E))), t = g && g.find(x => x.months);
     check(`${k}: 2026년 파일을 못 받으면 2027.01.01부터 센 값이라고 밝힘`, t && /2027\.01\.01부터 센 값/.test(t.rows[0][1]), t && t.rows[0]);
