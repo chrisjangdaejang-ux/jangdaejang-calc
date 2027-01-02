@@ -47,7 +47,7 @@ t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 
   t(doc.units[0].t.length === 5, '원래 문서는 그대로');
   const md = CB.mergeDoc(Object.assign({}, doc, { to: '202611', tr: { c: [[20261120, '가나동', '9901-1', '업무', '', 30, null, 3, 9000, 0, 2010]], g: [] } }), tx);
   t(md.tr.c[0][0] === 20261211 && md.tr.c.length === 4 && md.tr.g[0][0] === 20261221 && md.tr.g[0][2] === '1**' && md.toDay === '20261221', '내 집 상가 화면: 최근 거래 목록 앞에 이번 달 거래(구분·통건물)', md.tr);
-  t(/CB\.mergeDoc\(doc, \{ comm: c \|\| \[\], bldg: b \|\| \[\], indu: i \|\| \[\] \}\)/.test(read('assets/comm-view.js')) && /trade-list\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-bldg\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-view\.js/.test(read('mine/index.html')), '내 집 상가 화면이 같은 함수로 이어 붙임');
+  t(/A = await TL\.loadAll\(\['comm', 'bldg', 'indu'\], g, \{ from \}\); if \(A\) doc = CB\.mergeDoc\(doc, A\)/.test(read('assets/comm-view.js')) && /trade-list\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-bldg\.js\?v=\d+"><\/script>\s*<script src="\.\.\/assets\/comm-view\.js/.test(read('mine/index.html')), '내 집 상가 화면이 같은 함수로 이어 붙임');
   t(/CB\.mergeTx\(doc, r \|\| \[\]\)/.test(read('map/index.html')), '지도 구분상가 건물도 이번 달 거래까지');
 }
 /* 내 비서 comm_price bldg — 같은 자료·같은 계산 */
