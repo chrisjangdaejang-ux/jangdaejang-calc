@@ -666,7 +666,7 @@
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
       return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, basis: sm && sm.basis, src: sm && sm.src, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: rng ? rng : (sm && sm.range && sm.range.hi && !TR.length ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null),
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
-        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
+        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, to: P.sggLast && P.sggLast(d.code, sg.units) ? String(P.sggLast(d.code, sg.units)) : undefined,   /* '최근 3개월'은 이 단지 마지막 거래가 아니라 구 공개 자료 마지막 계약일부터(거래가 드문 단지가 1~2년 전 석 달을 '최근'으로 보이던 것) */ amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
   }
@@ -1458,12 +1458,17 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             save(); paint(); return;
           }
           LOG.push({ who: 'bot', t: '…', typing: 1 }); paint();
-          let units = null, RU = null; try { RU = RK.unitsFor ? await RK.unitsFor(rg, IX, { gu: c => priceOf(c).then(j => j.units || null), sido: unitsOf }, rI.opt || {}) : { units: await unitsOf(rg.id) }; units = RU.units; } catch (e) { units = null; } LOG.pop();   /* 시세 목록 전체 단지(AI 도구 region_rank 와 같은 함수) */
-          if (units && root.JDJ_MINE) {
-            const R = RK.rank(units, IX.months || [], root.JDJ_MINE, Object.assign({ metric: rI.metric, n: rI.n, codes: rg.kind === 'sgg' ? rg.codes : null, guPpy: c => { const v = (((IX.sgg || {})[c] || {}).s || []).filter(x => x > 0); return v.length ? v[v.length - 1] : 0; } }, rI.opt || {}));
-            const gu = c => ((IX.sgg || {})[c] || {}).name || '';
+          /* 실제 계약 순위(assets/deal-rank.js — AI 도구 region_rank 와 같은 계산): 거래 목록의 모든 계약을 한 건씩. 대표 시세 순위는 카드 아래에 따로 */
+          const gu = c => ((IX.sgg || {})[c] || {}).name || ''; let R = null, per = null, DRK = null;
+          try { if (!root.JDJ_TLIST) await script('assets/trade-list.js?v=11'); if (!root.JDJ_DEALRANK) await script('assets/deal-rank.js?v=1'); DRK = root.JDJ_DEALRANK;
+            const o1 = rI.opt || {}, codes = rg.kind === 'sgg' ? rg.codes : Object.keys(IX.sgg || {}).filter(c => (IX.sgg[c] || {}).sido === rg.name), ask = p => DRK.collect(Object.assign({ kind: 'apt', metric: rI.metric, codes, n: 5, off: o1.off || 0, rep: rI.metric !== 'vol', dong: o1.dong || '', aMin: o1.aMin, aMax: o1.aMax, pMin: o1.pMin, pMax: o1.pMax, today: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), dataTo: [IX.dataTo, (IX.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop(), getJ: p1 => getJ('ax' + p1, DATA + p1 + '.json') }, p));
+            per = rI.metric === 'vol' ? { months: 12, label: '최근 1년' } : { months: 3, label: '최근 3개월' }; R = await ask(per);
+            if (!R.deals && !R.stale && per.months < 12 && R.st.lost.length < codes.length) { per = { months: 12, label: '최근 1년' }; R = await ask(per); } } catch (e) { R = null; } LOG.pop();
+          if (R && R.st.lost.length < R.st.lost.length + R.st.ok.length + R.st.zero.length + R.st.part.length + R.st.none.length) {
+            await DRK.canon(R, p1 => getJ('ax' + p1, DATA + p1 + '.json').catch(() => null)); R.total = R.groups; if (rI.metric === 'vol') R.rows = R.vol; R.rows = R.rows.map(d => Object.assign({ code: d.g, apt: d.name }, d));
             stat('guide_rank', { k: rI.metric, r: rg.kind });
-            bot('', { card: RK.card(R, rg, rI.metric, gu), links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });
+            const fl = [rI.opt && rI.opt.dong, rI.opt && rI.opt.aMin ? `전용 ${rI.opt.aMin}~${rI.opt.aMax}㎡` : '', rI.opt && rI.opt.pMin ? `${DRK.won(rI.opt.pMin)} 이상` : '', rI.opt && rI.opt.pMax ? `${DRK.won(rI.opt.pMax)} 이하` : ''].filter(Boolean).join(' ');
+            bot('', { card: R.deals ? DRK.card(R, rg.name + (fl ? ' ' + fl : ''), per.label, gu) : { head: `${rg.name} ${fl} 아파트 — ${per.label} 조건에 맞는 계약 0건`, asOf: `${DRK.dot(R.from)}~${DRK.dot(R.to)} 계약 국토교통부 실거래`, ex: DRK.notes(R, gu).join(' ') }, links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });
             const top = R.rows[0], rn = rg.kind === 'sido' ? (rg.short || rg.name) : rg.name, alt = rI.metric === 'pp' ? '최근 거래 기준 가장 비싼' : '3.3㎡당 가장 비싼';
             const qk = [top ? [`~${top.dong} ${top.apt} 시세`, `${top.apt} 시세 자세히`] : null, R.total > (R.off || 0) + 5 ? ['~더 보여줘', '6위부터 더 보기'] : null, rI.metric === 'vol' || rI.metric === 'lo' ? [`~${rn} 가장 비싼 아파트`, `${rn} 가장 비싼 아파트`] : [`~${rn} ${alt} 아파트`, `${alt} 순으로`], [`~${rn} 거래 가장 많은 아파트`, '거래 많은 순으로']].filter(Boolean).filter(x => x[0] !== '~' + t);
             const guEx = (() => { const c = top && top.code; const g = c && ((IX.sgg || {})[c] || {}).name; return g ? String(g).split(' ').pop() + '만' : '구 이름만'; })();   // 예시 구는 이 지역 1위 단지의 구(대전인데 '수성구만'이라 하던 것 — 12/12 실제 화면 시험)

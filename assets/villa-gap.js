@@ -30,10 +30,10 @@
   /** docs: [{ code, name(구), doc }] · o: { dong, budget(만원, 갭 상한 — 갭 0 이하는 뺌), area(전용㎡ ±8), limit } → { n, items, to } */
   function find(docs, o) {
     o = o || {};
-    const q = dongQ(o.dong), budget = +o.budget > 0 ? +o.budget : 0, area = +o.area > 0 ? +o.area : 0, limit = Math.max(1, Math.min(10, +o.limit || 5));
+    const TLd = (root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null)), budget = +o.budget > 0 ? +o.budget : 0, area = +o.area > 0 ? +o.area : 0, limit = Math.max(1, Math.min(10, +o.limit || 5));
     const all = [];
     (docs || []).forEach(x => ((x.doc || {}).b || []).forEach(b => {
-      if (!dongOk(String(b.d || ''), q)) return;
+      if (o.dong && !(TLd ? TLd.dongIs(b.d, o.dong) : dongOk(String(b.d || ''), dongQ(o.dong)))) return;
       (b.jr || []).forEach(j => {
         if (!j || j.x || j.b !== 'b' || !(+j.s > 0) || !(+j.j > 0) || !(+j.a > 0)) return;   // 같은 건물 매매·전세 모두 있는 평형만
         if (area && Math.abs(+j.a - area) > 8) return;

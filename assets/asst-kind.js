@@ -104,7 +104,7 @@
     const P = periodOf(t);
     const from0 = P.year ? `${to.slice(0, 4)}01` : ymAdd(to, -(P.mo - 1));
     const all = [];
-    for (const k of ks) for (const r of (D.tr[k] || [])) if (!dong || r[1] === dong) all.push({ k, r });
+    for (const k of ks) for (const r of (D.tr[k] || [])) if (inDong(r[1], dong)) all.push({ k, r });
     all.sort((a, b) => b.r[0] - a.r[0]);
     const inP = from => all.filter(x => String(x.r[0]).slice(0, 6) >= from);
     let from = from0, rows = inP(from), widened = '';
@@ -119,7 +119,7 @@
     const link = { t: `${place} 상가·건물 거래 더 보기`, href: `mine/?t=c&cg=${code}${ks[0] === 'g' ? '&ck=g' : ''}` };
     const asOf = `출처: 국토교통부 상업업무용 부동산 매매 실거래(해제 신고 제외) · 자료 ${ymT(to)}까지 · 계약일 기준 · 지번은 공개 자료대로 일부 가림`;
     if (!rows.length) {
-      const dl = dong && Array.isArray(D.dong) ? D.dong.filter(x => x[0] === dong && ks.indexOf(x[1]) >= 0).map(x => x[4]).filter(Boolean).sort().pop() : null;
+      const dl = dong && Array.isArray(D.dong) ? D.dong.filter(x => inDong(x[0], dong) && ks.indexOf(x[1]) >= 0).map(x => x[4]).filter(Boolean).sort().pop() : null;
       return { kind: 'comm_none', card: { head: `${place} ${lab} 거래는 ${span}에 신고된 것이 없어요`, ex: `${scope}거래가 없다는 뜻이 아니라 이 기간에 신고·공개된 거래가 없다는 뜻이에요(계약 뒤 30일 안에 신고).${dl ? ` 가장 최근 신고는 ${dot(dl)} 계약이에요.` : ''} ${cut}`.trim(), asOf }, links: [link], next: `기간을 넓혀 볼까요?`, quick: [['~' + `${place} ${lab} 최근 1년 거래`, '1년으로']] };
     }
     const nG = rows.filter(x => x.k === 'g').length, nC = rows.length - nG;
@@ -171,7 +171,7 @@
   const pywL = v => { const x = v * PY; if (!(x > 0)) return '-'; if (x >= 10) return won(x); let m = Math.floor(x), c = Math.round((x - m) * 10); if (c === 10) { m++; c = 0; } return m || c ? `${m ? f(m) + '만' : ''}${c ? (m ? ' ' : '') + c + '천' : ''} 원` : '1천 원 미만'; };
   /** 'YYYYMM' 달 → 실제 날짜 범위 글('2023년 12월 1일'·'2026년 11월 30일') — 기간은 달이 아니라 실제 날짜로(대표 12/20) */
   const ymD = (ym, end) => { ym = String(ym || ''); const y = +ym.slice(0, 4), m = +ym.slice(4, 6); return `${y}년 ${m}월 ${end ? new Date(Date.UTC(y, m, 0)).getUTCDate() : 1}일`; };
-  const inDong = (d, dong) => !dong || d === dong || String(d || '').split(' ')[0] === dong || String(d || '').split(' ').pop() === dong;
+  const inDong = (d, dong) => { const T = (root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null)); return !dong || (T && T.dongIs ? T.dongIs(d, dong) : d === dong || String(d || '').split(' ').indexOf(dong) >= 0); };
   /** 방금 답한 종류·지역에 이어 묻는 짧은 말인지('1년으로 보기'·'최근 3개월'·'그럼 전(밭)은 평당 얼마야?'·'최근 거래 더 보여줘') — 종류·지역을 새로 말하지 않은 것만 */
   const FOLLOW = /(\d+\s*(개월|년)|올해|작년|이번\s*달|더\s*보여|더\s*알려|몇\s*건|건수|평당|㎡당|최근|전\(|밭|논|임야|대지|분양권만|입주권만|직거래)/;
   function followQ(t) { const s = String(t || ''); return s.length <= 30 && !kindOf(s) && FOLLOW.test(s); }

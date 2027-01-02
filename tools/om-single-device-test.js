@@ -183,7 +183,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  ì‹
   const shown = [], live = []; let failFancy = false, kvSlow = false;
   const ctx = {
     self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout,
-    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts() {}, caches: { open: async () => ({}), keys: async () => [] },
+    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts(u) { if (/ack-queue/.test(u)) vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), ctx); }, caches: { open: async () => ({}), keys: async () => [] },
     indexedDB: { open() { const rq = {}; setTimeout(() => { const store = { put() {}, get() { const g = {}; setTimeout(() => { g.result = null; g.onsuccess && g.onsuccess(); }, kvSlow ? 1200 : 0); return g; } }; rq.result = { transaction: () => { const tx = { objectStore: () => store }; setTimeout(() => tx.oncomplete && tx.oncomplete()); return tx; }, close() {} }; rq.onsuccess && rq.onsuccess(); }); return rq; } },
     fetch: async u => /agents\.js$/.test(String(u)) ? { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" } : { ok: true, json: async () => ({ ok: true }) }
   };

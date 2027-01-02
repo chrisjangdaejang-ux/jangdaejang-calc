@@ -9,7 +9,10 @@ const TL = require('../assets/assistant-tools.js'), M = require('../assets/mine-
 let ok = 0, bad = 0; const fails = {};
 const check = (n, c, d) => { if (c) ok++; else { bad++; const k = n.split(':')[0]; fails[k] = (fails[k] || 0) + 1; if (fails[k] <= 6) console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 400) : ''); } };
 const ix = FX('index.json');
-const mkE = over => Object.assign({ ix, M, loadSido: async s => FX(s + '.json').units, loadNR: async (f, c) => { try { return FX('rent/' + c + '.json'); } catch (e) { return null; } }, loadAux: async p => { try { return FX(p + '.json'); } catch (e) { return null; } } }, over || {});
+/* 고정 자료의 시·도 파일에는 매매 계약 목록이 없어, 구 시세 파일(price/{구})처럼 월별 건수·값으로 계약 줄을 만들어 줌(시험용 — 실제 자료 대조는 tools/gap-budget-nation.js) */
+const UU = {}, unitsG = g => UU[g] || (UU[g] = ['s00', 's01'].flatMap(s => { try { return FX(s + '.json').units; } catch (e) { return []; } }).filter(u => String(u[0]) === String(g)).map(u => { const v = u.slice(), c = M.counts(u[7]), L = []; for (let i = ix.months.length - 1; i >= 0; i--) for (let k = 0; k < (c[i] || 0) && u[6][i] > 0; k++) L.push([+(ix.months[i] + String(28 - k % 27).padStart(2, '0')), u[4], 5, M.toPrice(u[6][i], u[4]), 0, 0]); v[11] = L; return v; }));
+const PSH = require('../assets/price-sheet.js'), gapDirect = (it, E) => { const U = unitsG(it.code), u = U.find(b => b[1] === it.dong && b[2] === it.apt && String(b[8] || '') === String(it.jibun || '') && b[3] === it.band), d = FX('rent/' + it.code + '.json'); return PSH.gapCalc(u, U, PSH.rentPick(d.units, it.dong, it.apt, it.band, it.jibun)); };
+const mkE = over => Object.assign({ loadUnits: async g => unitsG(g), ix, M, loadSido: async s => FX(s + '.json').units, loadNR: async (f, c) => { try { return FX('rent/' + c + '.json'); } catch (e) { return null; } }, loadAux: async p => { try { return FX(p + '.json'); } catch (e) { return null; } } }, over || {});
 const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || mkE());
 
 (async () => {
@@ -49,7 +52,11 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('2턴: 모두 전세 10억 이하·통근 30분 이내·서울 구', it.length && it.every(x => x.price <= 100000 && x.commute <= 30 && x.commute > 0 && ['강남구', '송파구', '서초구', '광진구', '성동구', '강동구', '노원구'].indexOf(x.gu) >= 0), it.map(x => [x.apt, x.price, x.commute]));
   check('2턴: 노원구(삼성역 30분 밖)는 빠짐', !it.some(x => x.gu === '노원구'));
   check('2턴: 줄마다 기준 월·계약 건수·가까운 역·추정 분·환승', r2.value.rows.every(t => /20\d\d년 \d+월/.test(t) && /최근 6개월 계약 \d+건/.test(t) && /역\([^)]+\) 도보 \d+분/.test(t) && /약 \d+분\(추정 \d+~\d+분/.test(t) && /환승/.test(t)), r2.value.rows);
-  check('2턴: 단지 상세 링크·지도 링크', it.every(x => /^mine\/\?sd=s00&d=/.test(x.detail) && /^map\/\?sd=s00&d=/.test(x.map)) && r2.links.length === it.length);
+  check('2턴: 전세 후보는 전월세 화면 링크·지도 링크', it.every(x => /^jeonse\/\?k=a&g=\d{5}&d=\d{5}%7C/.test(x.detail) && /^map\/\?sd=s00&d=/.test(x.map)) && r2.links.length === it.length);
+  /* 매매 기록 없이 전월세 계약만 있는 단지(Codex #1069): 매매 화면·지도는 이 단지를 모르므로 전월세 화면으로만 */
+  for (const deal of ['jeonse', 'wolse']) { const one = mkE({ loadNR: async (f, c) => { let D; try { D = FX('rent/' + c + '.json'); } catch (e) { return null; } if (!D || !D.units) return D; const u = D.units.find(r => r[0] === '상계동' && (Array.isArray(r[10]) ? r[10] : []).filter(x => x && (deal === 'jeonse' ? !(x[4] > 0) : x[4] > 0)).length > 1); return Object.assign({}, D, { units: u ? [Object.assign(u.slice(), { 1: '전월세만시험단지', 3: '9999-9' })] : [] }); } });
+    const r0 = await call({ deal, max: 300000, ...(deal === 'wolse' ? { rent_max: 1000 } : {}), region: '서울 노원구 상계동', kind: 'apt' }, one), J = (r0.tbl && r0.tbl.hrefs) || [], I0 = (r0.value && r0.value.items) || [];
+    check(`전월세만: ${deal} 후보의 표·단추가 전월세 화면, 지도 주소는 없음`, r0.ok && J.length === 1 && /^jeonse\/\?k=a&g=\d{5}&d=.*9999-9/.test(J[0]) && !/"(mine|map)\//.test(JSON.stringify([J, r0.links, I0])), [r0.why, J, r0.links, I0]); }
   check('2턴: 추정 가정·출처(국토교통부·역 위치)', r2.assume.some(t => /추정/.test(t)) && r2.src.length === 2 && /실거래/.test(r2.asOf), [r2.assume, r2.src]);
   check('2턴: 호가가 아닌 실거래·3개월 중간값 한계를 notes 에', r2.value.notes.some(t => /실거래 기준/.test(t) && /호가/.test(t)));
   check('2턴: 제외 이유(30분 초과·역 없음) 밝힘', r2.value.notes.some(t => /통근 30분을 넘는 단지 \d+곳 제외/.test(t)));
@@ -127,11 +134,14 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   /* ⑨ 대표 12/17 12:53 '현금 5억+대출로 미래가치 뛰어난 집 추천'에 추천을 거절 → sort value(집예보 통계 순) */
   const v1 = await call({ deal: 'sale', max: 120000, region: '서울', sort: 'value', n: '5' });
   const vv = Object.assign({}, v1 && v1.value || {}, { tbl: v1 && v1.tbl });
-  check('통계 순: 후보·표 머리(1년 흐름·6개월 거래·세대수·준공·전세가율·갭)', v1.ok && vv.tbl && JSON.stringify(vv.tbl.head) === JSON.stringify(['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공', '전세가율·갭(어림)']) && vv.rows.length >= 3, vv.tbl);
+  check('통계 순: 후보·표 머리(1년 흐름·6개월 거래·세대수·준공·전세가율·갭)', v1.ok && vv.tbl && JSON.stringify(vv.tbl.head) === JSON.stringify(['단지', '전용', '매매', '1년 흐름', '6개월 거래', '세대수·준공', '전세가율·갭']) && vv.rows.length >= 3, vv.tbl);
   /* 갭 상한(engine #333 합의 12/24 '광명 철산동 6억 갭투자') · 전월세 동 필터 · 정비사업 이름 */
   { const g0 = await call({ deal: 'sale', region: '노원구', sort: 'value', n: '10' }), g1 = await call({ deal: 'sale', region: '노원구', gap_max: 45000, sort: 'gap', n: '10' });
     const gi = (g1.value && g1.value.items) || [], all = (g0.value && g0.value.items) || [];
-    check('갭 상한: gap_max 4.5억 → 모든 후보 갭 ≤ 4.5억 · 갭 낮은 순 · 조건 글에 갭 · 상한 없는 검색보다 적거나 같음', g1.ok && gi.length && gi.every(x => x.gap_est <= 45000) && (() => { const gr = x => x.jeonse_med != null ? x.price - x.jeonse_med : null, a = gi.filter(x => gr(x) != null), b = gi.filter(x => gr(x) == null); /* 신규 전세 대표값이 있는 곳은 실제 갭 순으로 앞에(engine #333 V-H4), 나머지는 어림 갭 순 */ return gi.slice(0, a.length).every(x => gr(x) != null) && a.every((x, i) => !i || gr(a[i - 1]) <= gr(x)) && b.every((x, i) => !i || b[i - 1].gap_est <= x.gap_est || b[i - 1].thin !== x.thin); })() && /갭 4억 5,000만 원 이하/.test(g1.value.head) && g1.value.total <= Math.max(g0.value.total, 999), [g1.value && g1.value.head, gi.map(x => x.gap_est)]);
+    check('갭 상한: gap_max 4.5억 → 모든 후보의 실제 갭 ≤ 4.5억 · 대표값(2건씩) 있는 곳을 갭 낮은 순으로 앞에 · 조건 글에 갭', g1.ok && gi.length && gi.every(x => x.gap_real <= 45000) && (() => { const a = gi.filter(x => x.jeonse_status === 'ok'); return gi.slice(0, a.length).every(x => x.jeonse_status === 'ok') && a.every((x, i) => !i || a[i - 1].gap_real <= x.gap_real); })() && /갭 4억 5,000만 원 이하/.test(g1.value.head), [g1.value && g1.value.head, gi.map(x => [x.gap_real, x.jeonse_status])]);
+    check('갭: 답의 모든 후보가 지도·내 집 함수(gapCalc)와 같은 값(차이·비율·건수·기간), 어림값 칸은 없음', all.concat(gi).every(x => { const v = gapDirect(x); return v.ok ? x.gap_real === v.gap && x.jr_pct === Math.round(v.r * 100) && x.jeonse_n === v.nj && x.jeonse_from === v.from && x.jeonse_to === v.to : x.gap_real === undefined && x.jr_pct === undefined && !!x.gap_why; }) && all.concat(gi).every(x => x.gap_est === undefined && x.jeonse_est === undefined) && !/전세 어림|\(어림\)/.test(JSON.stringify([g0, g1])), all.concat(gi).slice(0, 3));
+    { const j1 = await call({ deal: 'sale', region: '노원구', jr_min: 50, n: '10' }); check('전세가율 조건도 실제 계산으로 거름', !j1.ok || (j1.value.items || []).every(x => x.jr_pct >= 50), j1.value && j1.value.items.map(x => x.jr_pct)); }
+    { const e1 = await call({ deal: 'sale', region: '노원구', gap_max: 45000, n: '5' }, mkE({ loadUnits: async () => null })); check('갭 조건인데 계약 목록을 못 받으면 값을 지어내지 않고 그렇게 말함', e1.ok === false && /받지 못해|확인하지 못했/.test(JSON.stringify(e1.value)) && !/gap_real/.test(JSON.stringify(e1)), e1.value); }
     const g2 = await call({ deal: 'sale', region: '노원구', gap_max: 1 });
     check('갭 상한: 너무 낮으면 결과 없음(지어내지 않음)', g2.ok === false && g2.why === 'nomatch', g2.value && g2.value.head);
     const w1 = await call({ deal: 'wolse', rent_max: 150, region: '상계동', kind: 'villa' }), w2 = await call({ deal: 'jeonse', max: 60000, region: '상계동' });
@@ -141,7 +151,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   /* 5차 매트릭스: 매매 후보에 같은 단지·같은 평형 실제 전세 중간값(전세 찾기와 같은 파일·함수) + 매매−전세 */
   { const rr = await call({ deal: 'sale', max: 150000, region: '노원구', n: '10' }), its = (rr.value && rr.value.items) || [];
     const hit = its.find(x => x.jeonse_med > 0);
-    check('매매 후보: 같은 평형 전세 실거래 중간값·매매−전세(있는 단지만) · 줄 글에도', rr.ok && hit && hit.gap_real === hit.price - hit.jeonse_med && /^\d{6}$/.test(hit.jeonse_at) && rr.value.rows.some(t => /같은 평형 전세 신규 계약 중간값 .+ · 매매−전세\(신규 기준\) /.test(t)), its.slice(0, 3));
+    check('매매 후보: 같은 기간 매매 − 신규 전세 · 줄 글에 기간·건수·면적까지', rr.ok && hit && hit.gap_real === hit.sale_med - hit.jeonse_med && /^\d{6}$/.test(hit.jeonse_at) && rr.value.rows.some(t => /매매-전세 차이 .+ · 전세가율 \d+%\(.*계약\) 매매 가운데값 .+건.* 신규 전세 가운데값 .+건/.test(t)), its.slice(0, 3));
     /* #609 반례(ChatGPT 8043628687): 같은 단지·84㎡·같은 달 갱신 1억·1.1억, 미기재 1.2억, 신규 3억·3.2억 → 신규 중간값 3.1억(섞은 값 1.2억 아님) · 갱신·미기재는 따로 · 신규 없으면 차액 없음 */
     const J = B.jeonOf([[20261110, 84, 3, 10000, 0, 1], [20261111, 84, 4, 11000, 0, 1], [20261112, 84, 5, 12000, 0, 2], [20261113, 84, 6, 30000, 0, 0], [20261114, 84, 7, 32000, 0, 0], [20261115, 84, 8, 3000, 100, 0], [20250101, 84, 2, 9000, 0, 0]], '202611');
     const J0 = B.jeonOf([[20261110, 84, 3, 10000, 0, 1]], '202611');
@@ -152,7 +162,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   /* 대표 12/24 10:51 '상계동에서 5억원으로 투자하면 좋을 아파트는?' — 동 이름(region '상계동')을 못 알아들어 need region → 일반론만 하던 것 */
   { const r1 = await call({ deal: 'sale', max: 120000, region: '상계동', sort: 'value', n: '5' }), r2 = await call({ deal: 'sale', max: 120000, region: '노원구 상계동' }), r3 = await call({ deal: 'sale', max: 150000, region: '신사동' }), r4 = await call({ deal: 'jeonse', max: 60000, region: '상계동' });
     const it = (r1.value && r1.value.items) || [];
-    check('동 이름: 상계동 → 노원구 상계동 단지만 · 투자 지표(전세가율·전세 어림·갭) 함께', r1.ok && /노원구 상계동/.test(r1.value.head) && it.length && it.every(x => x.dong === '상계동') && it.some(x => x.jr_pct > 0 && x.gap_est > 0 && x.jeonse_est > 0) && /전세가율 약 \d+%\(전세 어림 .+ · 갭 /.test(r1.value.rows.join('\n')), r1.value);
+    check('동 이름: 상계동 → 노원구 상계동 단지만 · 투자 지표(전세가율·갭) 함께', r1.ok && /노원구 상계동/.test(r1.value.head) && it.length && it.every(x => x.dong === '상계동') && it.some(x => x.jr_pct > 0 && x.gap_real > 0) && /매매-전세 차이 .+ · 전세가율 \d+%/.test(r1.value.rows.join('\n')), r1.value);
     check('동 이름: 구+동도 같은 결과 · 같은 이름 동(신사동 — 은평·강남)은 되묻기 · 전세(역 이름 상계역과 겹쳐도 동으로)', r2.ok && (r2.value.items || []).every(x => x.dong === '상계동') && r3.ok === false && r3.why === 'need' && /은평구/.test(r3.ask.t) && /강남구/.test(r3.ask.t) && r4.ok && /상계동/.test(r4.value.head), [r2.value && r2.value.head, r3.ask, r4.value && r4.value.head]); }
   check('통계 순: 예산 넘는 후보 없음', (vv.items || []).every(r => r.price <= 120000), vv.items);
   check('통계 순: 예측 아님 표시', /미래 가격 예측 아님/.test(vv.tbl && vv.tbl.cap || ''), vv.tbl && vv.tbl.cap);

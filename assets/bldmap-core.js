@@ -147,7 +147,7 @@
   function lastDay(doc, deals) {
     let m = /^\d{8}$/.test(String((doc && doc.toDay) || '')) ? +doc.toDay : 0;
     for (const d of deals || (doc ? decode(doc) : [])) if (d && +d.date > m) m = +d.date;
-    return m;
+    const TL = root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null); return TL && TL.periodEnd && m ? +TL.periodEnd(m, TL.endNow(['comm', 'bldg', 'indu']) || (doc && doc.to ? TL.lastOfMonth(doc.to) : '')).to || 0 : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(doc.to = 자료 마지막 달)
   }
   /** 한 기간 값 {months, from, to, n(가운데값에 쓴 건수), cnt(그 기간 전체 거래), v(가운데값 | null — 3건부터)} */
   function periodStat(list, end, months, mode, basis) {
@@ -323,6 +323,7 @@
   /** 원자료(tx) 받아 이어 붙이기 — TL = trade-list(JDJ_TLIST). 받지 못하면 bmap 그대로 */
   async function withRecent(doc, g, TL, o) {
     const from = recentFrom(doc); if (!doc || !from || !TL || !TL.loadTx) return doc;
+    if (TL.loadAll) { const A = await TL.loadAll(['comm', 'bldg', 'indu'], g, Object.assign({ from }, o || {})); return A ? mergeTx(doc, A) : doc; }   // 하나라도 못 받으면 붙이지 않음(1/2)
     const kinds = ['comm', 'bldg', 'indu'], parts = await Promise.all(kinds.map(k => TL.loadTx(k, g, Object.assign({ from }, o || {})).catch(() => null)));
     const tx = {}; kinds.forEach((k, i) => { tx[k] = parts[i] || []; });
     return mergeTx(doc, tx);
