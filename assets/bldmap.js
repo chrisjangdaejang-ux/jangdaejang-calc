@@ -310,7 +310,7 @@ body.bm .mwrap{background:#EEF1F4}
     const mob = innerWidth <= 768;
     const items = LAND() ? [`<span><i class="bm-dot" style="background:${T.l.color}"></i>땅 거래(읍·면·동 묶음)</span>`]
       : [S.types.c ? `<span><i class="bm-dot" style="background:${T.c.color}"></i>구분상가·사무실</span>` : '', S.types.g ? `<span><i class="bm-dot" style="background:${T.g.color}"></i>통건물</span>` : '',
-         S.types.g ? '<span><i class="bm-est"></i>점선 = 통건물 추정 위치(약 100m)</span>' : '',
+         S.types.g && !abEach() ? '<span><i class="bm-est"></i>점선 = 통건물 추정 위치(약 100m)</span>' : '',
          hasInd() ? '<span class="sm">이름표 공장·창고 = 공장·창고 거래(건물 용도에서 따로 고를 수 있어요)</span>' : ''].filter(Boolean);
     const body = `<div class="bm-lg">${items.join('')}<span class="sm">숫자 = 거래 건수 · 동네 위치예요(정확한 위치 아님)</span></div>`;
     if (mob && !LGM) {
@@ -439,7 +439,7 @@ body.bm .mwrap{background:#EEF1F4}
   function render() {
     if (!MAP || !IDX) return;
     if (AB) AB.refresh();
-    const z = MAP.zoom(), lv = levelOf(z), b = MAP.bounds(), next = new Map(), rows = [];
+    const z = MAP.zoom(), lv = levelOf(z), b = MAP.bounds(), next = new Map(), rows = [], EA = abEach();
     if (lv !== S.lv) { S.lv = lv; }
     let wait = 0;
     const gs = visibleG(b, lv === 'sgg' ? 0.1 : 0.3, lv === 'sgg' ? 0 : 0.09);
@@ -478,13 +478,13 @@ body.bm .mwrap{background:#EEF1F4}
         groups.forEach(o => { const c = C[o.dong]; if (!c) return; const vis = inB(b, c, 0);
           const ml = medLabel(o);
           if (vis) rows.push({ g, dong: o.dong, name: o.dong, sub: `${sggName(g)} · ${['c', 'g'].filter(k => S.types[k] && o.nk[k]).map(k => `${T[k].short} ${o.nk[k]}`).join(' · ')}`, n: o.n, v: o.n.toLocaleString() + '건', vs: ml ? `${S.lb === 't' ? '총액' : S.lb === 'p' ? '3.3㎡당' : '㎡당'} 가운데 ${ml}` : '', num: BC.stat(o.list, S.lb, S.bs), lat: c.lat, lng: c.lng, last: o.last, dots: ['c', 'g'].filter(k => o.nk[k]), approx: c.src === 'sgg' });
-          if (!inB(b, c, 0.15)) return;
+          if (!inB(b, c, 0.15) || EA) return;      // 건물이 하나하나 그려진 화면: 지번이 가려진 거래는 동네 말풍선·추정 위치로도 건물 위에 얹지 않음(목록과 아래 안내 단추로)
           if (lv === 'dong') {
             pins.push({ k: 'D' + g + o.dong, lat: c.lat, lng: c.lng, z: o.n, w: 120, h: 34, cls: 'bd ' + typeCls(o) + (CARD && CARD.g === g && CARD.dong === o.dong ? ' sel' : ''),
               html: `<i>${o.n.toLocaleString()}</i>${esc(o.dong)}${ml ? ` <small>${esc(ml)}</small>` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
           } else {
-            const near = AB && z >= AB.zoom, top = o.list.slice(0, 60).filter(x => !near || x.est);   // 건물 모양이 보일 때는 동네 둘레에 흩어 놓은 거래 점을 숨김 — 엉뚱한 건물 위에 놓여 그 건물 거래처럼 보임(거래는 목록과 동네 표에 그대로, 추정 위치는 점선으로 남김)
-            pins.push({ k: 'N' + g + o.dong, lat: c.lat, lng: c.lng, z: 1000, force: true, w: 90, h: 26, cls: 'dn', html: near ? `${esc(o.dong)} 거래 ${o.n.toLocaleString()}건 · 동네 위치` : `${esc(o.dong)} · 동네 위치 ${o.n > top.length ? `+${(o.n - top.length).toLocaleString()}` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
+            const top = o.list.slice(0, 60);
+            pins.push({ k: 'N' + g + o.dong, lat: c.lat, lng: c.lng, z: 1000, force: true, w: 90, h: 26, cls: 'dn', html: `${esc(o.dong)} · 동네 위치 ${o.n > top.length ? `+${(o.n - top.length).toLocaleString()}` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
             top.forEach((x, i) => { const p = x.est ? { lat: x.est.lat, lng: x.est.lng } : BC.ring(c, g + o.dong, i, top.length);
               deal.push({ k: 'T' + g + x.id, lat: p.lat, lng: p.lng, z: 500 - i, w: 60, h: 50, cls: 'dl ' + x.k + (x.est ? ' est' : '') + (CARD && CARD.g === g && CARD.focus === x.id ? ' sel' : ''),
                 html: `<em>${esc(BC.useTag(x))}</em><b>${esc(BC.label(x, S.lb, S.bs))}</b><small>${esc(BC.ymShort(x.date))}</small>`, tap: () => openCard({ g, dong: o.dong, focus: x.id }), aria: `${o.dong} ${BC.fmtDate(x.date)} ${T[x.k].short} ${BC.won(x.amt)} — 자세히 보기` }); });
@@ -500,7 +500,7 @@ body.bm .mwrap{background:#EEF1F4}
     const loading = wait > 0;
     if (loading) status('거래 자료를 불러오고 있어요…');
     else if (!rows.length) status(z < 10 ? '지도를 확대하면 동네 거래가 보여요' : (gs.length ? '이 화면에는 조건에 맞는 거래가 없어요' : '이 화면에는 거래 자료가 없어요'));
-    else status(LAND() ? INFO_LAND : INFO_LOC);
+    else status(EA ? '' : LAND() ? INFO_LAND : INFO_LOC);
   }
 
   /* ---------- 목록 ---------- */
@@ -661,8 +661,16 @@ body.bm .mwrap{background:#EEF1F4}
 
   /* ---------- 전국 모든 건물(assets/allbld.js) — 꺼져 있으면 파일도 받지 않고 AB 가 null 이라 예전 그대로. 이 지도의 거래는 지번이 가려진 '동네 위치'라 건물과 잇지 않음(items 없음) ---------- */
   let AB = null, ABSEL = null;
+  const abEach = () => !!(AB && AB.each && AB.each());
+  /** 화면 가운데 건물의 동 → 그 동 거래 목록을 여는 단추 {t, s, go} | null(그 동에 조건에 맞는 거래가 없음) */
+  function abMore(at) {
+    const d = at && !LAND() && FILES[at.g] && FILES[at.g].st === 'ok' ? dealsOf(at.g) : null; if (!d || !d.length) return null;
+    const dn = [at.dong, at.dong.split(' ')[0]].find(n => d.some(x => x.dong === n)); if (!dn) return null;
+    const k = S.us === 'f' ? '공장·창고' : S.types.c && S.types.g ? '상가·건물' : S.types.g ? '통건물' : '구분상가';
+    return { t: `${dn} ${k} 거래 목록 ›`, s: S.types.g ? '지번이 가려진 거래는 어느 건물인지 알 수 없어 목록으로 보여 드려요' : '', go: () => openCard({ g: at.g, dong: dn }) };
+  }
   async function abInit() {
-    AB = await window.JDJ_MAPE.allbld({ MAP, $, S, DATA: DATA + '', SITE, box: () => $('bmBody'), reveal() {}, sel: () => VIEW === 'ab' ? ABSEL : null, select: o => { ABSEL = o; CARD = null; VIEW = 'ab'; S.sel = ''; render(); saveUrl(); },
+    AB = await window.JDJ_MAPE.allbld({ more: abMore, changed: () => { legend(); render(); }, MAP, $, S, DATA: DATA + '', SITE, box: () => $('bmBody'), reveal() {}, sel: () => VIEW === 'ab' ? ABSEL : null, select: o => { ABSEL = o; CARD = null; VIEW = 'ab'; S.sel = ''; render(); saveUrl(); },
       sheet: (title, inner, first) => { $('bmHd').innerHTML = `<b>${esc(title)}</b><small>거래가 없는 건물까지 모은 건물 자료</small>`; $('bmBody').innerHTML = `<div class="bm-card ab-in"><button type="button" class="bm-back" id="bmBack">← 목록으로</button>${inner}</div>`; if (first) { $('bmBody').scrollTop = 0; if (innerWidth < 900 && SHEET === 'peek') setSheet('half'); } },
       search: q => { $('q').value = q; SENTER = false; search(0); }, lotRows: () => 0,
       here: () => { const c = MAP.center(); let best = '', bd = Infinity; for (const g in (GEO && GEO.sgg) || {}) { const p = gCenter(g); if (!p) continue; const d = ((p.lng - c.lng) * 0.8) ** 2 + (p.lat - c.lat) ** 2; if (d < bd) { bd = d; best = g; } } return best; } });

@@ -9,7 +9,7 @@
   const C = root.JDJ_ALLBLDC, D = root.document, esc = C.esc;
   const CSS = `.ab-cv{position:absolute;pointer-events:none;max-width:none!important;max-height:none!important}
 .ab-note{position:absolute;left:calc(var(--ml,0px) + 12px);bottom:calc(var(--mb,0px) + 26px);z-index:24;max-width:calc(100% - var(--ml,0px) - 84px);box-sizing:border-box;background:rgba(255,255,255,.94);border:1px solid var(--line,#DDE5E2);border-radius:10px;padding:5px 9px;font-size:12px;line-height:1.45;color:var(--sub,#43565B);display:flex;flex-wrap:wrap;gap:1px 9px;align-items:center;word-break:keep-all}
-.ab-note[hidden]{display:none}.ab-note span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ab-note i{width:11px;height:11px;border-radius:3px;border:1.5px solid #66757C;background:rgba(102,117,124,.22)}.ab-note i.y{border-color:#087F60;background:rgba(8,127,96,.3)}
+.ab-note[hidden]{display:none}.ab-note span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ab-note button[data-ab-list]~span{white-space:normal}.ab-note i{width:11px;height:11px;border-radius:3px;border:1.5px solid #66757C;background:rgba(102,117,124,.22)}.ab-note i.y{border-color:#087F60;background:rgba(8,127,96,.3)}
 .ab-note button{font:inherit;font-weight:800;color:var(--brand-strong,#096F55);background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:999px;min-height:44px;padding:0 14px;cursor:pointer}
 .mwrap:has(.ab-note:not([hidden])) .legend{bottom:calc(var(--mb,0px) + 34px + var(--abh,28px))}body.ab-on .legend{max-width:calc(100% - var(--ml,0px) - 84px)}
 body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
@@ -54,7 +54,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function draw() {
       const s = SEL && H.sel() === SEL.o ? SEL : (SEL = null);
       if (on() && !boot) begin();
-      if (!on() || !SRC) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
+      if (!on() || !SRC) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; flip(); return; }
       const bb = MAP.bounds(), keys = C.tilesIn(bb).map(t => t.key); if (PIN && !keys.includes(PIN)) keys.push(PIN);
       ST.want(keys); ready().catch(() => {}); links(bb);
       const t0 = root.performance.now(), sz = MAP.size(), c = MAP.center(), p0 = MAP.project(c.lat, c.lng), px = Math.round(sz.w * .25), py = Math.round(sz.h * .25), W = sz.w + 2 * px, Hh = sz.h + 2 * py, R = Math.min(root.devicePixelRatio || 1, 2);
@@ -78,7 +78,16 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       }
       if (s && s.t && shown.includes(s.t)) paint(g, s.t, [s.i], 'rgba(8,127,96,.34)', '#064F3D', 3.5);
       perf = { draw: Math.round((root.performance.now() - t0) * 10) / 10, n };
-      foot(n);
+      foot(n); flip();
+    }
+    /** 지금 화면에 건물이 하나하나 그려졌나 — 지도의 동 묶음·추정 위치 말풍선을 걷어도 되는 때(건물 자료를 못 받았거나 건물이 없으면 예전 말풍선 그대로) */
+    const each = () => on() && boot === 'ok' && cv.style.display !== 'none' && perf.n > 0 && !ST.stat().err;
+    let was = false; const flip = () => { const e = each(); if (e !== was) { was = e; if (H.changed) H.changed(); } };
+    /** 화면 가운데에서 가장 가까운 건물의 법정동 {g, dong} — 이름표로 확인되는 필지번호만 */
+    function dongAt() {
+      if (!NM || !each()) return null; const c = MAP.center(), X = C.wx(c.lng), Y = C.wy(c.lat); let m = Infinity, p = '';
+      for (const t of shown) { const x = (X - t.x) * C.EXT, y = (Y - t.y) * C.EXT, B = t.box; for (let i = 0; i < t.n; i++) { const k = i * 4, dx = Math.max(B[k] - x, 0, x - B[k + 2]), dy = Math.max(B[k + 1] - y, 0, y - B[k + 3]), d = dx * dx + dy * dy; if (d < m && t.r[i][t.c.pnu]) { m = d; p = t.r[i][t.c.pnu]; } } }
+      const d = p && NM.dong(p.slice(0, 10)); return d ? { g: p.slice(0, 5), dong: d } : null;
     }
     /* 고리가 하나인 건물은 한 번에 300동씩 나눠 칠함(큰 길 하나에 수천 동을 담으면 오히려 느림).
        떨어진 동·구멍이 있는 건물(m)은 건물마다 짝수-홀수로 따로 칠함 — 여러 건물을 한 길에 담아 짝수-홀수로 칠하면 겹친 이웃 건물끼리 서로 지워짐 */
@@ -102,9 +111,10 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (s.err) h = s.old ? '<span>이 브라우저에서는 건물 모양을 볼 수 없어요</span>' : `<span>건물 일부를 불러오지 못했어요</span><button type="button" data-ab-retry>다시 시도</button>`;
       else if (s.wait) h = '<span role="status">건물을 불러오는 중이에요…</span>';
       else if (n) h = `<span><i></i>건물</span>${H.items ? '<span><i class="y"></i>거래 표시가 있는 지번</span>' : ''}<span>자료: 국토교통부</span>${H.preview ? '<span>미리 보기</span>' : ''}`;
+      const M = n > 0 && H.more ? H.more(dongAt()) : null; if (M && h.indexOf('data-ab-retry') < 0) h += `<button type="button" data-ab-list>${esc(M.t)}</button><span>${esc(M.s)}</span>`;
       if (note._h !== h) { note.innerHTML = h; note._h = h; } note.hidden = !h; const th = h ? note.offsetHeight + 'px' : ''; if (note._t !== th) { note._t = th; $('mwrap').style.setProperty('--abh', th || '28px'); }
     }
-    note.addEventListener('click', e => { if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
+    note.addEventListener('click', e => { if (e.target.closest('[data-ab-list]')) { const M = H.more && H.more(dongAt()); if (M) M.go(); return; } if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
     if (MAP.onZoomStart) MAP.onZoomStart(() => { cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
 
     /* ---------- 건물 카드 ---------- */
@@ -272,7 +282,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function fin(q, busy, ex, R, v) { if (enter !== v || !q.lot || busy || !R) return; enter = ''; if (ex) return; if (R.n === 1) pick(R.list[0], job.g); else if (!R.n && root.JDJ_PSEARCH) root.JDJ_PSEARCH.tryGo(v); }
     const normLen = s => String(s || '').replace(/\s+/g, '').length;
     const dongsOf = (q, g) => { const s = q.codes && q.codes.get(g); return s && s.size === 1 ? NM.dong([...s][0]) : s ? [...s].map(c => NM.dong(c).split(' ').pop())[0] : ''; };
-    new MutationObserver(() => { const out = $('sres'); if (out.children.length && !out.querySelector('[data-ab-row]')) later(60); }).observe($('sres'), { childList: true });
+    new MutationObserver(() => { const out = $('sres'); if (out.children.length && !out.querySelector('[data-ab-row]')) later(0); }).observe($('sres'), { childList: true });
     $('q').addEventListener('input', () => { more = 0; go = ''; enter = ''; region = ''; all = false; only = ''; });
     $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { enter = $('q').value.trim(); later(80); } });
     /* 도로명 주소 Enter: 필지 상세로 바로 가지 않고 건물부터(못 찾으면 목록의 단추로 필지 상세). 다른 Enter 처리보다 먼저 받음 */
@@ -284,7 +294,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
     refresh();
-    return { refresh, tap, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
+    return { refresh, tap, each, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
   }
   root.JDJ_ALLBLD = { start };
 })(window);
