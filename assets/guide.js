@@ -1026,7 +1026,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const tb = (c.tables || [])[0], ki = tb ? (tb.head.indexOf('판정') >= 0 ? tb.head.indexOf('판정') : tb.head.length - 1) : 0, cv = x => x && typeof x === 'object' ? x.t : (x == null ? '' : x);
     const rows = tb ? tb.rows.slice(0, 4).map(r => `<li>${esc(cv(r[0]))}<span>${esc(cv(r[ki]))}</span></li>`).join('') : '';
     /* stack: 줄마다 이름 위·값 아래(지역 순위 — 대표 12/12 09:55 휴대폰에서 값이 카드 밖으로 넘치던 것), 5줄까지 */
-    const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map(r => c.stack ? `<li class="st"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>` : `<li>${esc(r[0])}<span>${esc(r[1])}</span></li>`).join('');
+    const PLk = root.JDJ_PLINK, nmOf = (r, i) => { const l = PLk && Array.isArray(c.places) && c.places.length === c.ex2.length ? PLk.linkOf(c.places[i]) : null; return l && l.href ? `<a class="hy-tgo" href="${esc(BASE + l.href)}"${l.paddr ? ` data-paddr="${esc(l.paddr)}"` : ''} data-track="guide_card_go">${esc(r[0])} ›</a>` : esc(r[0]); };   // 줄의 부동산 → 상세 화면
+    const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map((r, i) => c.stack ? `<li class="st"><b>${nmOf(r, i)}</b><span>${esc(r[1])}</span></li>` : `<li>${nmOf(r, i)}<span>${esc(r[1])}</span></li>`).join('');
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';
     /* calc #411(대표 12/20): 최근 계약 5건·기간별 거래 수·3.3㎡당 표 + [최근 거래 더 보기](공용 trades/ — assets/trade-list.js 가 있는 화면에서만) */
@@ -1433,6 +1434,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
          '가장·제일·비싼·싼·거래 많은'은 의도 말. 말한 시·도·구 안에서만 공개 실거래로 순위(기준 기간 함께) — 실제 AI 먼저인 기기에서도 단지 이름 찾기보다 먼저(자료 숫자는 같은 파일) */
       if (t && qv === undefined && !aiOn && !(ST && ST.id && !ST.done && ST.asked) && !(HQS && HQS.asked && root.JDJ_HQ && root.JDJ_HQ.alive(HQS))) {   // 단추('~더 보여줘'·'~대구 3.3㎡당…')도 여기서
         if (!root.JDJ_ARANK) await script('assets/asst-rank.js?v=9').catch(() => null);
+        if (!root.JDJ_PLINK) await script('assets/place-link.js?v=1').catch(() => null);
         const RK = root.JDJ_ARANK;
         /* 순위 카드 바로 뒤 이어 묻기('3.3㎡당 순으로'·'84㎡만'·'수성구만'·'10억 이하만'·'더 보여줘' — 대표 12/12 09:56): 앞 순위 조건에 바꾼 것만 얹어 다시 */
         let rkPrev = null; for (let i = prev.length - 1; i >= Math.max(0, prev.length - 4); i--) { const m = prev[i]; if (m && m.who === 'bot' && m.rk) { rkPrev = m.rk; break; } }

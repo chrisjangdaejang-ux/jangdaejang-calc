@@ -154,11 +154,12 @@
     const sm = !!(R.opt && R.opt.small);
     const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`) + (sm ? ` · 등기상 아파트(${d.hh ? d.hh + '세대' : '세대수 확인 중'})` : ''),
       sm && metric !== 'vol' ? `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 1년 ${d.cnt12}건)` : metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
+    const places = rows.map(d => ({ k: 'apt', g: String(d.code), gu: gu(d.code) || '', d: d.dong, j: d.jibun || '', n: d.apt, b: d.band || '', a: d.area || 0 }));   // 이름을 누르면 그 단지로(place-link)
     const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
     const fl = [R.opt && R.opt.aMin ? `전용 ${Math.round((R.opt.aMin + R.opt.aMax) / 2)}㎡ 안팎(${R.opt.aMin}~${R.opt.aMax}㎡)` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
-    if (sm) return { head: `${where} 소규모 아파트(1~2개 동·30세대 이하 추정) ${rows.length}곳`, stack: true, asOf: `${ymKo(R.from)}~${ymKo(R.to)} 무렵까지 최근 1년 계약 국토교통부 실거래(집예보 집계)`, ex2,
+    if (sm) return { head: `${where} 소규모 아파트(1~2개 동·30세대 이하 추정) ${rows.length}곳`, stack: true, places, asOf: `${ymKo(R.from)}~${ymKo(R.to)} 무렵까지 최근 1년 계약 국토교통부 실거래(집예보 집계)`, ex2,
       ex: '등기상 아파트지만 규모가 작아 고급빌라처럼 거래되는 단지예요. 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하인 단지를 모았어요(세대수 확인 중). 호가가 아닌 실거래예요.' };
-    return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
+    return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, places, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
       ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
         /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
         /* 총액 순 카드에 '전용 3.3㎡당' 설명이 섞여 기준이 헷갈린다는 채점(12/12 실제 화면 시험 48958404195 대구·부산) — 기준마다 그 기준 말만 */

@@ -48,7 +48,9 @@
   }
   const W = '가-힣A-Za-z0-9', esc = s => s.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&');
   const rx = n => S(n).replace(/[＊*]+/g, m => '＊'.repeat(m.length)).replace(/\s+/g, '').split('').map(c => (c === '＊' ? '[＊*]' : esc(c))).join('\\s*');
-  const plain = s => S(s).replace(/\*\*(?=[^*\s]|\s|$)/g, '').replace(/\s+/g, ' ');
+  /* 숫자 바로 뒤 별표는 가린 지번(굵은 글씨가 열려 있지 않을 때) — 굵은 글씨 표시로 지우지 않음 */
+  const maskOf = s => s.replace(/(\d)(\*+)/g, (m, d, st, i) => ((s.slice(0, i).match(/\*\*/g) || []).length % 2 ? m : d + '＊'.repeat(st.length)));
+  const plain = s => maskOf(S(s)).replace(/\*\*(?=[^*\s]|\s|$)/g, '').replace(/\s+/g, ' ');
   /** 줄 글(칸들을 이은 것)이 목록의 부동산 정확히 하나를 가리키면 그것, 아니면 null. 같은 이름이 여럿이거나 줄의 동·구가 다르면 잇지 않음 */
   function match(text, places) {
     const t = plain(text); if (!t || !Array.isArray(places) || !places.length) return null;
