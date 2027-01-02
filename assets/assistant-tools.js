@@ -126,7 +126,8 @@
     /* 매매-전세 차이·월세 수익률(대표 2027-01-02): 지도 카드·내 집과 같은 함수(gapCalc) — 지번까지 같은 행의 계약만. 전월세 자료에 이 평형이 없으면 '신규 전세 없음'이 까닭. 기간이나 면적이 다른 값으로 대신 나누지 않음 */
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
-    const gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], PS.rentPick(R.units, d.dong, d.apt, band, pu[8])); } catch (e) { return null; } })() : null;
+    const eAll = PS && PS.endAll && E.loadAux ? await PS.endAll('apt', p => E.loadAux(p)) : '';   // 전국 마지막 계약일을 받은 뒤에 셈
+    const gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], PS.rentPick(R.units, d.dong, d.apt, band, pu[8]), eAll); } catch (e) { return null; } })() : null;
     const gapv = gv ? (q => ({ ok: gv.ok, gap: gv.gap, gapTxt: q.gap.v, gapHow: q.gap.s, yld: gv.yld != null ? Math.round(gv.yld * 1000) / 10 : null, yldHow: q.y.s, few: !!gv.few }))(PS.gapSay(gv)) : null;
     if (!u) return gapv ? { jeonse: null, at: '', rentTo: String(R.to || ''), ratio: null, gap: gapv } : null;
     const S = u[7], x11 = u[11] || {}, ymAt = i => { const y = Math.floor(R.m0 / 100), m = R.m0 % 100 - 1 + i; return String((y + Math.floor(m / 12)) * 100 + (m % 12) + 1); };
@@ -996,7 +997,7 @@
       const budget = +a.budget > 0 ? +a.budget : 0, R = VG.find(docs, { dong, budget, area: +a.area || 0, limit: +a.limit || 5 });
       /* 보여 줄 곳의 값은 지도 카드·내 집과 같은 파일·같은 함수(price-sheet gapBands)로 다시 셈(대표 2027-01-02). 후보 찾기는 요약 파일로 */
       const PSg = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), need = [...new Set(R.items.map(i => i.code).filter(Boolean))];
-      if (PSg && PSg.gapBands && E.loadAux && need.length) { const DC = {}; await Promise.all(need.map(async c => { const [vh, rv] = await Promise.all([Promise.resolve(E.loadAux('villa/h/' + c)).catch(() => null), Promise.resolve(E.loadNR('rent/v', c)).catch(() => null)]); DC[c] = rv ? { vh, villa: (docs.find(x => x.code === c) || {}).doc, rent: rv } : null; }));
+      if (PSg && PSg.gapBands && E.loadAux && need.length) { const DC = {}, eV = PSg.endAll ? await PSg.endAll('villa', p => E.loadAux(p)) : ''; await Promise.all(need.map(async c => { const [vh, rv] = await Promise.all([Promise.resolve(E.loadAux('villa/h/' + c)).catch(() => null), Promise.resolve(E.loadNR('rent/v', c)).catch(() => null)]); DC[c] = rv ? { end: eV, vh, villa: (docs.find(x => x.code === c) || {}).doc, rent: rv } : null; }));
         R.items = R.items.filter(i => { const D = DC[i.code]; if (!D) return true; const v = (PSg.gapBands('v', D, { dong: i.d, jibun: i.j, name: i.n0 || '' }) || { bands: [] }).bands.find(x => x.band === i.bd); if (!v || !v.ok || v.gap <= 0) return false;
           Object.assign(i, { s: v.sale, ns: v.ns, jeon: v.jeonse, nj: v.nj, gap: v.gap, r: v.r, jw: v.m, sp: [v.from, v.to], at: v.to.slice(0, 6), lo: v.few ? 1 : 0, same: 1 }); return !(+a.budget > 0) || v.gap <= +a.budget; }); }
       const where = `${rg.name}${dong ? ' ' + dong : ''}`, W = v => won(v);

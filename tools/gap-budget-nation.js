@@ -9,7 +9,7 @@ const N = {}, inc = k => { N[k] = (N[k] || 0) + 1; }, ex = [], bad = (k, x) => {
 (async () => {
   const ix = await J('index'), G = (arg('only', '') ? arg('only', '').split(',') : Object.keys(ix.sgg)).slice(+arg('skip', '0')), lost = []; let done = 0;
   const E = { ix, M, loadSido: async s => ((await J(s)) || {}).units, loadNR: async (f, c) => J(f + '/' + c), loadAux: async p => J(p), loadUnits: async c => ((await J('price/' + c)) || {}).units || [] }, eAll = await P.endAll('apt', p => J(p));
-  for (const g of G) { if (Date.now() - T0 > (SEC - 20) * 1000) break; const x = ix.sgg[g], sh = (ix.sido.find(s => s.name === x.sido) || {}).short; try {
+  for (const g of G) { if (Date.now() - T0 > (SEC - 20) * 1000) break; const x = ix.sgg[g]; if (!x) { lost.push(g + ' 공개 이름표에 없음'); done++; continue; } const sh = (ix.sido.find(s => s.name === x.sido) || {}).short; try {
     const pr = await J('price/' + g), rc = await J('price_recent/' + g), rt = await J('rent/' + g); P.RECX[g] = rc && rc.u ? rc : { u: {} }; P.PTO[g] = pr && pr.hist && pr.hist.to ? String(pr.hist.to) : '';
     for (const a of [{ n: 'all' }, { sort: 'gap', n: '10' }, { gap_max: 20000, n: '10' }, { jr_min: 60, jr_max: 90, n: '10' }]) { const q = await B.run(Object.assign({ deal: 'sale', region: sh + ' ' + x.name, wait_ms: 90000 }, a), E); inc('도구 실행'); if (!q.ok) { inc('답 없음(조건에 맞는 곳 없음·되물음) ' + q.why); continue; }
       const txt = JSON.stringify(q); if (/gap_est|jeonse_est|전세 어림/.test(txt)) bad('어림 갭이 남음', [g]);
