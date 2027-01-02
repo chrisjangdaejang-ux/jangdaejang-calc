@@ -996,10 +996,12 @@ function ensureGu(codes){
   return want;
 }
 /** 건물이 여럿인 지번: 건물 하나로 정하지 않고 그 지번의 건물 목록을 위치 안내 아래에(전국 건물 자료를 쓰는 기기에서만 — assets/allbld.js JDJ_LOTB) */
+let LBN = 0;
 function lotB(pos, code, dong, jibun){
+  const my = ++LBN;      // 카드의 위치 안내가 바뀐 뒤 늦게 온 목록은 버림
   const box = $('sheet'), n = box && box.querySelector('.note.loc'), old = box && box.querySelector('.lotb'); if (old) old.remove();
   if (!n || !pos || !(pos.many > 1) || !window.JDJ_LOTB) return;
-  window.JDJ_LOTB({ code, dong, jibun }).then(L => { if (!L || L.length < 2 || !n.isConnected || box.querySelector('.lotb')) return;
+  window.JDJ_LOTB({ code, dong, jibun }).then(L => { if (my !== LBN || !L || L.length < 2 || !n.isConnected || box.querySelector('.lotb')) return;
     const e = document.createElement('details'); e.className = 'lotb'; e.innerHTML = `<summary>이 지번의 건물 ${L.length.toLocaleString('ko-KR')}동 보기</summary><ul>${L.slice(0, 50).map((b, i) => `<li><button type="button" data-lb="${i}"><b>${esc(b.name || '이름이 적히지 않은 건물')}</b><small>${esc(b.kind)}</small></button></li>`).join('')}</ul>${L.length > 50 ? `<small>먼저 50동만 적었어요(모두 ${L.length.toLocaleString('ko-KR')}동).</small>` : ''}`;
     e.addEventListener('click', v => { const b = v.target.closest('[data-lb]'); if (b) L[+b.dataset.lb].go(); }); n.after(e); }).catch(() => {});
 }

@@ -18,9 +18,10 @@
 
   /** 같은 지번에 이미 공개된 건물 점 → Map('동|지번' → {lng, lat, name, src}) — 오피스텔(pmap/o b: [동, 지번, 이름, 준공, 면적, 경도, 위도…]) 먼저, 아파트(pmap/{구} d: [동, 이름, 지번, 경도, 위도…]) */
   function xyIndex(offi, apt) {
-    const m = new Map(), pn = (doc, d, j, n) => +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0;      // 빌려 온 자리의 불확실함(여러 동·지번 위치)도 함께 가져옴
-    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (!m.has(k) || offi.ex === 1 && !m.get(k).ex) m.set(k, { lng: near(offi, +r[5]), lat: near(offi, +r[6]), ex: offi.ex === 1, day: offi.exd || '', late: offi.late === 1, many: pn(offi, r[0], r[1], r[2]), name: r[2] || '', src: 'o' }); }
-    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (!m.has(k) || apt.ex === 1 && !m.get(k).ex) m.set(k, { lng: near(apt, +r[3]), lat: near(apt, +r[4]), ex: apt.ex === 1, day: apt.exd || '', late: apt.late === 1, many: pn(apt, r[0], r[2], r[1]), name: r[1] || '', src: 'a' }); }
+    const m = new Map(), seen = new Map(), pn = (doc, d, j, n) => +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0;      // 빌려 온 자리의 불확실함(여러 동·지번 위치)도 함께 가져옴
+    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (offi.ex === 1) (seen.get(k) || seen.set(k, new Set()).get(k)).add([+r[5], +r[6], r[2]].join('|')); if (!m.has(k) || offi.ex === 1 && !m.get(k).ex) m.set(k, { lng: near(offi, +r[5]), lat: near(offi, +r[6]), ex: offi.ex === 1, day: offi.exd || '', late: offi.late === 1, many: pn(offi, r[0], r[1], r[2]), name: r[2] || '', src: 'o' }); }
+    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (apt.ex === 1) (seen.get(k) || seen.set(k, new Set()).get(k)).add([+r[3], +r[4], r[1]].join('|')); if (!m.has(k) || apt.ex === 1 && !m.get(k).ex) m.set(k, { lng: near(apt, +r[3]), lat: near(apt, +r[4]), ex: apt.ex === 1, day: apt.exd || '', late: apt.late === 1, many: pn(apt, r[0], r[2], r[1]), name: r[1] || '', src: 'a' }); }
+    for (const [k, v] of m) { const q = seen.get(k); if (q && q.size > 1) v.amb = true; }      // 같은 지번에 자리나 이름이 다른 공식 후보가 둘 이상
     return m;
   }
 
@@ -90,9 +91,9 @@
     const out = [], end = lastDay(doc);   // 기간 하나 규칙: 시·군·구(이 구 구분상가) 마지막 계약일 하나로 모든 건물을
     for (const u of (doc && doc.units) || []) {
       if (!u || !u.d || !u.j) continue;
-      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: near(doc, +u.xy[0]), lat: near(doc, +u.xy[1]), ex: doc.ex === 1, day: doc.exd || '', late: doc.late === 1, many: +((doc.pn || {})[k + '|']) || 0, name: '', src: 'p' } : null, al = (xy && xy.get(k)) || null, p = own || ((doc.ex === 1 || doc.late === 1) && !(al && al.ex) ? null : al);      // 공공 자리로 만든 문서에서 못 찾은 건물에 같은 지번의 예전 좌표를 대신 쓰지 않음(이름만 씀)
+      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: near(doc, +u.xy[0]), lat: near(doc, +u.xy[1]), ex: doc.ex === 1, day: doc.exd || '', late: doc.late === 1, many: +((doc.pn || {})[k + '|']) || 0, name: '', src: 'p' } : null, al = (xy && xy.get(k)) || null, p = own || (al && al.amb || (doc.ex === 1 || doc.late === 1) && !(al && al.ex) ? null : al);      // 공공 자리로 만든 문서에서 못 찾은 건물에는 같은 지번의 공식 자리만 빌림(예전 좌표는 안 씀). 공식 후보가 둘 이상이면 어느 것인지 몰라 자리도 이름도 빌리지 않음(ChatGPT #1081)
       const st = stat(u, end); if (!st.n) continue;
-      out.push({ kind: 'bld', cb: true, zone: false, key: 'cb|' + g + '|' + k, code: g, dong: u.d, jibun: String(u.j), name: (al && !own && al.name) || (p && p.name) || u.nm || '', lat: p ? p.lat : null, lng: p ? p.lng : null,
+      out.push({ kind: 'bld', cb: true, zone: false, key: 'cb|' + g + '|' + k, code: g, dong: u.d, jibun: String(u.j), name: (al && !own && !al.amb && al.name) || (p && p.name) || u.nm || '', lat: p ? p.lat : null, lng: p ? p.lng : null,
         xySrc: p ? p.src : '', ex: !!(p && p.ex), day: (p && p.day) || '', late: !!(p && p.late), many: (p && p.many) || 0, use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
     }
     return out.sort((a, b) => b.n - a.n || (a.dong + a.jibun).localeCompare(b.dong + b.jibun, 'ko'));
