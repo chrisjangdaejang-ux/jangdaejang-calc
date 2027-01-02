@@ -298,7 +298,7 @@
     const KI = kindInfo(qq, results, o.ctx, o.no), kind = KI.k;   // 이번 말·도구에 종류가 없으면 앞 사용자 말의 종류(10회차 qb05-4·qb17-3·qb16-2·qb01-5 — 이어 묻기 단추 없음)
     if (open && !CRIT_RX.test(t0)) { const sb = o.sortBasis || ((results || []).map(x => x && x.r && ((x.r.tbl && x.r.tbl.sort_basis) || (x.r.value && x.r.value.sort_basis))).filter(Boolean).pop() || '');
       if (sb) { const line = `이번에는 ${String(sb).replace(/\s*기준$/, '')} 기준으로 골랐어요. 다른 기준을 원하시면 아래 단추로 바꿔 볼 수 있어요.`; const P = t0.split(/\n\s*\n/); P.splice(Math.min(1, P.length), 0, line); t0 = P.join('\n\n'); added.push('기준'); } }
-    if (open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
+    if (!o.lean && open && kind && PURP[kind] && !(t0.match(PURP_RX) || []).length) { t0 = t0.replace(/\s+$/, '') + '\n\n목적별로 보면\n' + PURP[kind].map(x => '- ' + x + '.').join('\n'); added.push('목적별'); }
     let quick = Array.isArray(o.quick) && o.quick.length && KI.block !== 'neg' ? o.quick : null;   // 거절한 종류의 도구가 붙인 단추는 쓰지 않음
     if (!quick && !asked) { const k2 = kind || topicOf(qq) || (anyOk ? 'any' : ''); const P2 = PICK[k2] && open ? quickFor(k2, {}) : null; const N = NEXT_Q[k2] || NEXT_Q[topicOf(qq)] || null;
       quick = P2 && P2.length ? P2 : N ? N.map(([say, lab]) => ['~' + say, lab]) : null; if (quick) added.push('이어묻기'); }

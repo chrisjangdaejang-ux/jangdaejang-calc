@@ -218,7 +218,7 @@
       : s.type === 'q' ? { type: 'string', description: '짧은 한국어 질문 한 문장(사용자가 말한 값, 또는 assume 에 밝힌 가정 값)' }
       : s.type === 'danji' ? { type: 'object', description: 'danji_find 결과 value 그대로', properties: { code: { type: 'string' }, dong: { type: 'string' }, apt: { type: 'string' }, jibun: { type: 'string' } }, required: ['code', 'dong', 'apt'] } : { type: 'string' };
     return TL.NAMES.map(n => { const T = TL.TOOLS[n], props = {}, req = [];
-      Object.keys(T.args).forEach(k => { props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
+      Object.keys(T.args).forEach(k => { if (T.args[k].lean) return; props[k] = ty(T.args[k]); if (T.args[k].req) req.push(k); });
       /* 가정하고 먼저 답하기(12/16 일반 AI 비교 시험 36/105 — 조건이 모자라면 되묻기·'확인하지 못했어요'로 미뤄 일반 AI 보다 못했던 것): 계산 인자가 있는 도구는 assume(가정 한 줄)을 받아요 */
       if (Object.keys(T.args).some(k => ASSUMABLE[T.args[k].type])) props.assume = { type: 'string', description: '사용자가 말하지 않은 값을 가장 흔한 경우로 가정해 넣을 때만 — 가정 한 줄(예 "무주택·수도권" — 금리·기간은 도구 기본값을 따르고 소득은 가정하지 말고 물어보기). 넣으면 답 첫 문단에 "가정: …"을 밝혀요' };
       return { name: n, description: `${T.t} — 집예보 계산 도구(공개 자료·법령 규칙). 결과의 value·basis·asOf·assume 만 근거로 써요.${T.d ? ' ' + T.d : ''}`, parameters: { type: 'object', properties: props, required: req } }; });
@@ -697,7 +697,7 @@
       const ad = ADAPTERS[cfg.provider];
       if (!ad || ad.id !== 'server' || !ad.ready(cfg)) return { ok: false, why: 'nolive' };
       const start = build(req || {}), pick = req && (req.tier === 'luna' || req.tier === 'sol') ? { tier: req.tier, why: 'retry' } : pickModel(req || {}, 'chat'),   // tier: v2 재시도 때 다른 모델로(assistant-v2)
-        defs = req && req.noTools ? [] : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
+        defs = req && req.noTools ? [] : req && req.lean ? (root.JDJ_ACON || require('./asst-contract.js')).extend(toolDefs()) : toolDefs();   // noTools: 비교 시험 '도구 없는 같은 모델'(v2 시험 브라우저만)
       /* 숫자 확인 허용 글: 사용자 글 + 비서가 이미 보낸 소식 카드(k:'card' — 대표 12/8 '아침 카드 숫자를 이어서 설명') + 오늘 날짜 */
       const userTexts = [String((req && req.text) || '')].concat((req && req.turns || []).filter(x => x && (x.r === 'u' || x.k === 'card')).map(x => String(x.t || ''))).concat([String((req && req.today) || ''), String((req && req.known) || ''), String((req && req.ctab) || '')]);   // 조건표(사용자 말·비서가 앞서 말한 숫자)도 숫자 근거   // 기억한 조건(최근 대화 밖에서 사용자가 말한 현금·연봉)도 숫자 근거
       const results = [], srcs = [], lat = { srv: [], tool: 0, pre: +(req && req.preMs) || 0, preN: 0, preFail: '' };
