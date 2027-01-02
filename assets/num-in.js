@@ -1,6 +1,6 @@
 /* 집예보 공통: 숫자 입력칸 관문 — 맞지 않는 글자를 말없이 지우고 계산하지 않게(engine #109, 2027-01-02).
    예전에는 화면마다 숫자 아닌 글자를 지워서 읽어 −3.9 → 3.9, 60000.5 → 600005, 3억 → 3 으로 계산했음. 이제 모든 숫자 칸(inputmode numeric·decimal, type=number)이 이 파일 한 곳을 지남.
-   ① judge: 넣은 글자 하나를 보고 맞는지·왜 안 맞는지(쉬운 말) 정함 — 고쳐 읽지 않음(쉼표·빈칸·그 칸의 단위만 떼고 읽음)
+   ① judge: 넣은 글자 하나를 보고 맞는지·왜 안 맞는지(쉬운 말) 정함 — 고쳐 읽지 않음(세 자리마다 찍은 쉼표와 그 칸의 단위만 떼고 읽음 — '30,00,0'·'1 2'·'4.5,2' 는 알림, #1090)
    ② 맞지 않는 동안: 화면 코드가 그 칸을 읽으면 '마지막으로 맞았던 값'만 보임 · 그때 다시 쓰인 결과 자리는 숨김 · 칸 아래에 까닭 · 보내기·저장·계산 단추와 제출은 멈추고 그 칸으로 데려감
    ③ 고치면 곧바로 다시 계산되고 결과가 보임
    칸에 적는 표시(필요할 때만): data-num="kr" 3억 5,000만 같은 글도 그 화면이 읽음 · "signed" 음수가 정상 · "dec" 소수 가능 · "id" 번호(전화·등록번호 — 보지 않음)
@@ -11,12 +11,14 @@
   var M = {
     neg: '0보다 작은 수는 넣을 수 없어요. 앞의 빼기(−) 표시를 지워 주세요.',
     dot: '이 칸은 소수점 없이 넣어 주세요.', dots: '소수점은 한 번만 찍어 주세요.', comma: '소수점은 쉼표(,)가 아니라 점(.)으로 찍어 주세요.',
+    sep: '쉼표 자리를 확인해 주세요. 30,000처럼 세 자리마다 찍거나, 쉼표 없이 숫자만 넣어 주세요.', gap: '숫자 사이가 떨어져 있어요. 붙여서 넣어 주세요.',
     range: '숫자 하나만 넣어 주세요. ‘30~40’처럼 두 숫자를 함께 넣을 수 없어요.', word: '숫자만 넣어 주세요.'
   };
   /* '3억 5,000만'·'3억5천'·'1.5억' → 만 원 단위 수 | null */
+  var N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)', KM = new RegExp('^(?:' + N + '\\s*억\\s*)?(?:' + N + '\\s*(천)?\\s*만?)?\\s*(?:원)?$');
   function krMan(s) {
-    var m = /^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)(천)?만?)?(?:원)?$/.exec(s.replace(/[\s,]/g, '')); if (!m || (!m[1] && !m[2])) return null;
-    var v = (m[1] ? +m[1] * 1e4 : 0) + (m[2] ? +m[2] * (m[3] ? 1e3 : 1) : 0); return isFinite(v) && Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : null;
+    var m = KM.exec(String(s).trim()), f = function (x) { return +x.replace(/,/g, ''); }; if (!m || (!m[1] && !m[2])) return null;
+    var v = (m[1] ? f(m[1]) * 1e4 : 0) + (m[2] ? f(m[2]) * (m[3] ? 1e3 : 1) : 0); return isFinite(v) && Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : null;
   }
   /** raw 넣은 글자 · o = { dec 소수 가능, signed 음수 가능, kr 억·만 글 가능, unit 칸 옆 단위 글, min, max } → { ok, empty, v, msg } */
   function judge(raw, o) {
@@ -31,10 +33,12 @@
       return bad(unit.indexOf('만') >= 0 && k != null && KR.test(t) ? '만 원 단위 숫자로 넣어 주세요. ‘' + s + '’은 ' + k.toLocaleString('ko-KR') + '이에요.' : M.word);
     }
     if (o.dec && /^\d{1,3},\d{1,2}$/.test(t)) return bad(M.comma);
-    var n = t.replace(/[\s,]/g, '');
+    var n = t.replace(/[\s,]/g, ''); t = t.trim();
     if (!/^[\d.]+$/.test(n)) return bad(/\d\s*[-~\u2212\u2013]\s*\d/.test(t) ? M.range : M.word);
     if ((n.match(/\./g) || []).length > 1) return bad(M.dots);
     if (n === '.') return bad(M.word);
+    if (/\s/.test(t)) return bad(M.gap);
+    if (/,/.test(t) && !/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) return bad(M.sep);
     if (!o.dec && /\.\d/.test(n)) return bad(M.dot);   // '60000.0' 도 정수만 읽는 화면에서는 열 배가 됨
     var v = (neg ? -1 : 1) * parseFloat(n);
     if (o.min != null && v < o.min && !(o.min > 0)) return bad(v < 0 ? M.neg : o.min.toLocaleString('ko-KR') + ' 이상으로 넣어 주세요.');
@@ -98,18 +102,24 @@
     }); watch.observe(document.body, { childList: true, characterData: true, subtree: true });
   }
   function toast(m) { css(); var n = document.createElement('div'); n.className = 'jnum-msg'; n.setAttribute('role', 'alert'); n.style.cssText = 'position:fixed;left:16px;right:16px;bottom:88px;z-index:99999;background:#fff;border:2px solid #B42318;border-radius:14px;padding:12px 14px;max-width:520px;margin:0 auto'; n.textContent = m; document.body.appendChild(n); setTimeout(function () { n.remove(); }, 6000); }
-  function check(el) {
-    if (!isNum(el)) return null; var s = hook(el), raw = nget(el), r = el.type === 'number' && !raw && el.validity && el.validity.badInput ? { ok: false, msg: M.word } : judge(raw, s.o);
+  /* 30,000 에서 한 글자를 더하거나 지우면 잠깐 30,00 · 30,0000 이 됨 — 쉼표만 다시 맞춤(숫자와 커서는 그대로). 붙여 넣은 글·직접 찍은 쉼표는 건드리지 않음 */
+  function regroup(el, e) {
+    var s = ST.get(el), a = s && s.last, v = nget(el), c = function (x) { return x.split(',').length; }; if (!a || !e || e.type !== 'input' || !/^(insertText|insertCompositionText|delete(Content|Word|SoftLine|HardLine)\w*|deleteByCut)$/.test(e.inputType || '') || !/^\d{1,3}(,\d{3})+$/.test(a) || !/^[\d,]+$/.test(v) || c(v) > c(a) || /,/.test(e.data || '')) return;
+    var d = v.replace(/,/g, ''), w = d.replace(/\B(?=(\d{3})+$)/g, ','); if (w === v) return; var p = el.selectionStart, k = v.slice(0, p == null ? v.length : p).replace(/,/g, '').length, q = 0;
+    D.set.call(el, w); while (k > 0 && q < w.length) { if (w[q] !== ',') k--; q++; } try { el.setSelectionRange(q, q); } catch (x) {}
+  }
+  function check(el, e) {
+    if (!isNum(el)) return null; regroup(el, e); var s = hook(el), raw = s.last = nget(el), r = el.type === 'number' && !raw && el.validity && el.validity.badInput ? { ok: false, msg: M.word } : judge(raw, s.o);
     if (r.ok) { s.good = raw; if (s.bad) clear(el, s); return s; }
     say(el, s, r.msg); if (!s.bad) { s.bad = true; BAD.push(el); } s.raw = raw; s.why = r.msg; look(); until = Date.now() + 1500; return s;
   }
   function onEdit(e) {
-    var el = e.target, s = check(el); if (live().length) until = Date.now() + 1500; if (!s || !s.bad) return;
+    var el = e.target, s = check(el, e); if (live().length) until = Date.now() + 1500; if (!s || !s.bad) return;
     if (e.type !== 'input') { e.stopImmediatePropagation(); return; }   // 칸을 떠날 때 화면이 값을 다듬어 덮어쓰지 않게
     s.lock = 1; var raw = s.raw, why = s.why; setTimeout(function () { s.lock = 0; if (!el.isConnected) toast('‘' + raw + '’은 넣을 수 없어 앞의 숫자로 되돌렸어요. ' + why); }, 0);
   }
   ['input', 'change', 'blur', 'focusout', 'keyup'].forEach(function (t) { root.addEventListener(t, onEdit, true); });
-  root.addEventListener('focusin', function (e) { if (isNum(e.target)) hook(e.target); }, true);
+  root.addEventListener('focusin', function (e) { if (isNum(e.target)) hook(e.target).last = nget(e.target); }, true);
   function stop(e) { e.preventDefault(); e.stopImmediatePropagation(); var b = live()[0]; if (b) { b.focus(); if (b.scrollIntoView) b.scrollIntoView({ block: 'center' }); } }
   function shown(el) { return !!(el.offsetWidth || el.offsetHeight); }
   /* 보내기·저장·계산·다음 단추: 같은 칸 묶음에 맞지 않는 칸이 있으면 멈춤. 고르기 단추(알약·탭)와 닫기·이전은 그대로 */
