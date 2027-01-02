@@ -65,7 +65,7 @@
   function danjiList(units, xy, sd) {
     const out = [], g = M().groupDanji(units || []);
     for (const d of g.values()) {
-      const p = xy && xy[[d.code, d.dong, d.jibun].join('|')];
+      const p = xy && (xy[d.key] || xy[[d.code, d.dong, d.jibun].join('|')]);      // 단지마다 준 자리가 먼저(같은 지번의 다른 단지 자리를 나눠 쓰지 않게 — ChatGPT #1081)
       if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1])) continue;
       const f = (d.bands.find(u => u[9] && typeof u[9] === 'object') || [])[9] || {};
       out.push({ key: d.key, sd, code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, lng: p[0], lat: p[1], bands: d.bands, n: d.n,
@@ -166,7 +166,7 @@
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;
         if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
-        fresh.push(v); fxy[[code, dong, jibun].join('|')] = [lng, lat];
+        fresh.push(v); fxy[key] = [lng, lat];
       }
     }
     let n = 0;
@@ -175,7 +175,7 @@
       d.x = !d.bands.some(u => u[9] !== 0);
       s.list.push(d); s.byKey.set(d.key, d); n++;
     }
-    if (j.ex === 1 && K.putPos) for (const r of j.d) { if (!Array.isArray(r)) continue; const d = s.byKey.get([code, r[0], r[2], r[1]].join('|')); if (d) K.putPos(d, j, r[3], r[4]); }
+    if (j.ex === 1 && K.putPos) for (const r of j.d) { if (!Array.isArray(r)) continue; const d = s.byKey.get([code, r[0], r[2], r[1]].join('|')); if (d) K.putPos(d, j, r[3], r[4], 's'); }
     return n;
   }
   /** 구 상자 색인(pmap/index.json g: {구: [서, 남, 동, 북, 단지 수]}) 에서 화면 상자 bb 와 겹치는 구 */

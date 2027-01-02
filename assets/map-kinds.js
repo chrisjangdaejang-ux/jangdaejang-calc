@@ -82,8 +82,12 @@
   /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
      엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 그중 하나에 찍은 곳, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치 */
   const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0 } : null;
-  /** 단지 d 의 핀 안내를 그 핀의 좌표를 준 문서에서만 가져옴 — 매매·전월세 파일이 어느 차례로 와도 같고, 좌표가 다른 문서(예전 자료)의 안내를 붙이지 않음 */
-  const putPos = (d, doc, lng, lat) => { if (!d.pos && lng != null && lat != null && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6) { const p = posOf(doc, d.dong, d.jibun, d.apt); if (p) d.pos = p; } return d; };
+  /** 실제 건물 자리로 만든 문서(ex 1)가 이 단지에 준 자리와 안내를 단지에 적음. by 's' 매매 · 'r' 전월세.
+      지번 하나에 자리 하나뿐인 예전 자료(sNN_xy)보다 먼저이고, 둘 다 있으면 매매 쪽 — 파일이 오는 차례와 상관없이 같음. 같은 자리인데 안내가 다르면 덜 확실한 쪽(여러 동 > 지번 위치 > 확실) */
+  const sure = q => q.many > 1 ? 2 : q.many < 0 ? 1 : 0;
+  const putPos = (d, doc, lng, lat, by) => { const p = lng != null && lat != null ? posOf(doc, d.dong, d.jibun, d.apt) : null; if (!p) return d;
+    const same = d.pos && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6;
+    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
   const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.many.toLocaleString('ko-KR')}동 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
@@ -230,7 +234,7 @@
         d = { key, sd, code, dong: r[0], apt: r[1], jibun: r[2], lng: r[3], lat: r[4], bands: [], n: 0, by: null, hh: null, sub: null, subs: '', x: true, ro: true };
         s.list.push(d); s.byKey.set(key, d); n++;
       }
-      putPos(d, j, r[3], r[4]);
+      putPos(d, j, r[3], r[4], 'r');
       d.rent = r[5].map(rb => rentOf(rb, meta, r[0], r[1], r[2]));
       d.rmeta = meta;
       if (d.ro) d.n = d.rent.reduce((a, x) => a + x.nj + x.nw, 0);
