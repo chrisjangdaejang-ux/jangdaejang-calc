@@ -34,6 +34,9 @@
   function lastDay(rows) { let m = ''; for (const r of rows || []) { const d = ymd(r && r.date); if (d > m) m = d; } return m; }
   /** 기간 창: { to, f3, f12, f36 } */
   function window_(to) { const t = ymd(to); return t ? { to: t, f3: periodFrom(t, 3), f12: periodFrom(t, 12), f36: periodFrom(t, 36) } : null; }
+  /** 기간의 끝 날(1/2 확정, 순위·시세·지도·내 집 공통 — trade-list periodEnd 와 같은 값). L = 그 시·군·구·종류의 마지막 계약일, E = 그 종류 전국 마지막 계약일.
+      L 이 E 에서 3개월 안이면 L, 더 오래됐으면 E(몇 해 전 거래를 '최근'이라고 하지 않게) */
+  function periodEnd(L, E) { const l = ymd(L), e = [l, ymd(E)].sort().pop(); return l && l >= periodFrom(e, 3) ? l : e; }
   function inWin(rows, from, to) { const f = ymd(from), t = ymd(to); return (rows || []).filter(r => { const d = ymd(r && r.date); return d && (!f || d >= f) && (!t || d <= t); }); }
   function median(a) {
     const s = (a || []).filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = s.length;
@@ -96,6 +99,8 @@
   }
   /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
   function basisText(r) { if (!r) return ''; if (r.basis === '신규 계약') return '신규 계약 기준'; return r.basis ? `${r.basis} 3.3㎡당` : ''; }
+  /** 엔진이 센 매매 칸 [3개월 건수, 1년 건수, 3개월 금액 가운데, 1년 금액 가운데](오피스텔 건물 등) + 기간 → choose 와 같은 대표값 | null */
+  function fromCell(c, pr) { return Array.isArray(c) ? fromBand([c[0], c[1], 0, c[2], 0, c[3]], pr) : null; }
   /* ---------- 아파트 단지·평형 대표값(지도 말풍선·카드 · 내 집 · 매물 확인 · 예산 리포트 · 갈아타기 · 길잡이가 모두 이 세 함수) ---------- */
   /** 개별 거래 [[계약일, 전용, 층, 금액, …]…] 의 최근 months 개월(끝 날 to = 시·군·구 마지막 계약일, 양 끝 포함) → { n, from, to, med, ppy, lo, hi } | null(끝 날을 모름) */
   function dealWin(deals, to, months) {
@@ -126,7 +131,8 @@
     const ms = price.months || [], rec = recent && recent.u ? recent : { u: {} }, a = mEnd(ms[ms.length - 1]), b = mEnd(rec.to), cut = a > b ? a : b;
     let last = ymd(rec.last);
     for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11].slice(0, 1) : [])) { const d = ymd(t[0]); if (d > last) last = d; }
-    const W = window_(last); if (!W) return null;
+    /* E = 아파트 전국 마지막 계약일(엔진이 price_recent 에 적음). 없는 예전 파일이면 자료 마지막 달의 말일 */
+    const W = last ? window_(periodEnd(last, rec.E || cut)) : null; if (!W) return null;
     const r = {};
     for (const u of price.units) {
       const L = rec.u[unitKey(u)], add = (Array.isArray(L) ? L : []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && ymd(t[0]) > cut && +t[3] > 0 && +t[1] > 0);
@@ -171,7 +177,7 @@
     for (const u of units || []) { const G = R[u[0]]; if (G && (u.rep === undefined || u.repLost)) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음(예전 계산 값으로 메우지 않음)
     return { lost };
   }
-  const API = { dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);

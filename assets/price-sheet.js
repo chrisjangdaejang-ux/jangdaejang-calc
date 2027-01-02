@@ -64,7 +64,8 @@
   function sggLast(g, units) {
     g = String(g || ''); const r = RECX[g]; let m = r && /^\d{8}$/.test(String(r.last)) ? String(r.last) : '';
     for (const u of units || []) { const L = Array.isArray(u && u[11]) ? u[11] : []; if (L.length && String(u[0]) === g) { const d = String(L[0][0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
-    return m;
+    /* 끝 날 규칙은 rep-core periodEnd 한 곳 — 구의 마지막 거래가 석 달 넘게 오래됐으면 전국 끝 날(엔진 price_recent 의 E, 없으면 자료 마지막 달의 말일) */
+    const R = REP(), e = r && r.E ? r.E : [mEnd(PTO[g]), mEnd(r && r.to)].sort().pop(); return m && R && R.periodEnd ? R.periodEnd(m, e) : m;
   }
   /** 단지·평형(u) 최근 months 개월 실거래(구 마지막 계약일 기준, 이번 달 신고분 포함) → {n, from, to, med(금액 가운데), ppy(전용 3.3㎡당 가운데)} | null */
   const REP = () => root.JDJ_REP || (typeof window === 'undefined' && typeof require === 'function' ? require('./rep-core.js') : null);

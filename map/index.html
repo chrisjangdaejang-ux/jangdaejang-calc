@@ -2267,8 +2267,9 @@ function openKindCard(it){
   const t = KTAG(it.kind), sd = sdOfCode(it.code), url = K.pageUrl(it, sd);
   let rows = [], note = '', meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
-    const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
-      : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
+    const sale = it.sale && it.sale.rep ? `<b>${esc(wonM(it.sale.v))}</b><small>${esc(JDJ_REP.repText(it.sale.rep))} · 이 건물 모든 면적의 매매 금액 기준 · 3년 거래 ${it.n.toLocaleString()}건</small>`
+      : it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
+      : it.lastS ? `최근 1년 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
     const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
@@ -2279,19 +2280,20 @@ function openKindCard(it){
     meta = [`${sggName(it.code)} ${it.dong} ${it.jibun}`, '빌라(연립·다세대)'].join(' · ');
     note = '건물 위치는 공공 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v') {
-    const sm = it.sum;
+    const sm = it.sum, [vj, vw] = it.rpr ? rentDd({ jn: it.jn, wn: it.wn, nj: 0, nw: 0 }, `${it.dong}${it.town ? ' 전체' : ''} 빌라`) : ['', ''];
     rows = [['매매', sm && sm.price > 0 ? `<b>${esc(wonM(sm.price))}</b><small>${sm.m === 3 ? '최근 3개월' : '최근 1년'}${it.pr ? `(${esc(K.prRange(it.pr, sm.m === 3 ? 'f3' : 'f12'))} 계약)` : ''} 매매 거래가 가운데값 · ${(sm.n || 0).toLocaleString()}건${sm.nb ? ` · 건물 ${sm.nb.toLocaleString()}곳` : ''}${sm.ppm ? ` · 전용 3.3㎡당 ${manK(sm.ppm * 3.3058)}` : ''}${it.pr ? '' : ` · 실거래 자료 ${esc(ymL(it.to))}까지`}</small>` : `최근 1년${it.pr ? `(${esc(K.prRange(it.pr, 'f12'))} 계약)` : ''} 매매 자료가 없어요`],
-      ['전세', it.j ? `<b>${esc(wonM(it.j.v))}</b><small>건물·평형별 최근 3개월 전세 시세의 가운데값 · ${it.j.n.toLocaleString()}곳 · ${esc(rentAt(it.j.at, it.last && it.last.j && it.last.j.d))}</small>` : ''],
-      ['월세', it.w ? `<b>보증금 ${esc(wonM(it.w.dep))} · 월 ${esc(wonM(it.w.rent))}</b><small>건물·평형별 최근 3개월 월세 시세의 가운데값 · ${it.w.n.toLocaleString()}곳 · ${esc(rentAt(it.w.at, it.last && it.last.w && it.last.w.d))}</small>` : '']];
-    note = `${it.dong} 빌라 전체를 모은 '동 시세 요약'이에요. 빌라는 건물별 지도 위치 자료가 아직 없어 동 가운데에 표시했어요(개별 건물 위치가 아니에요). 건물별 시세는 아래 빌라 시세에서 볼 수 있어요.`;
+      ['전세', it.rpr ? vj : it.j ? `<b>${esc(wonM(it.j.v))}</b><small>건물·평형별 최근 3개월 전세 시세의 가운데값 · ${it.j.n.toLocaleString()}곳 · ${esc(rentAt(it.j.at, it.last && it.last.j && it.last.j.d))}</small>` : ''],
+      ['월세', it.rpr ? vw : it.w ? `<b>보증금 ${esc(wonM(it.w.dep))} · 월 ${esc(wonM(it.w.rent))}</b><small>건물·평형별 최근 3개월 월세 시세의 가운데값 · ${it.w.n.toLocaleString()}곳 · ${esc(rentAt(it.w.at, it.last && it.last.w && it.last.w.d))}</small>` : '']];
+    note = `${it.town ? `${it.dong} 전체(모든 리를 합친 값)` : `${it.dong} 빌라 전체`}를 모은 '동 시세 요약'이에요. 빌라는 건물별 지도 위치 자료가 아직 없어 동 가운데에 표시했어요(개별 건물 위치가 아니에요). 건물별 시세는 아래 빌라 시세에서 볼 수 있어요.`;
   } else if (it.kind === 'd') {
     const e = it.e, rj = K.houseRentPick(it, 'j'), rw = K.houseRentPick(it, 'w');
     const LJ = it.last && it.last.j && it.last.j.d, LW = it.last && it.last.w && it.last.w.d;
-    const [j] = rentDd(rj, rj ? `계약면적 ${rj.band} 최근 3개월 가운데값` : '', LJ, LW), [, w] = rentDd(rw, rw ? `계약면적 ${rw.band} 최근 3개월 가운데값` : '', LJ, LW);
-    /* 기간 공통 규칙(12/26): 대표값은 최근 3개월(5건부터) → 최근 1년(3건부터) 가운데값, 실제 날짜와 함께. 3년 값은 흐름 참고로 작게 */
+    const DR = it.rpr ? rentDd({ jn: it.jn, wn: it.wn, nj: 0, nw: 0 }, `${it.dong}${it.town ? ' 전체' : ''} 단독·다가구(모든 면적)`) : null;
+    const [j0] = rentDd(rj, rj ? `계약면적 ${rj.band} 최근 3개월 가운데값` : '', LJ, LW), [, w0] = rentDd(rw, rw ? `계약면적 ${rw.band} 최근 3개월 가운데값` : '', LJ, LW), j = DR ? DR[0] : j0, w = DR ? DR[1] : w0;
+    /* 기간 공통 규칙(12/26): 대표값은 최근 3개월(5건부터) → 최근 1년 가운데값, 실제 날짜와 함께. 3년 값은 흐름 참고로 작게 */
     const hs = K.houseSale ? K.houseSale(it) : null, hsR = hs && it.pr && hs.m !== 36 ? K.prRange(it.pr, hs.m === 3 ? 'f3' : 'f12') : '';
-    rows = [['매매', hs ? `<b>${esc(wonM(hs.v))}</b><small>${hs.label}${hsR ? `(${esc(hsR)} 계약)` : ''} 매매 가운데값(건물 전체 값 · ${hs.n.toLocaleString()}건 기준)${hs.ref ? ' — 최근 1년 거래가 3건보다 적어 3년 값(흐름 참고)' : ''}${hs.m !== 36 && e && e.p36 > 0 ? ` · 3년 가운데값 ${esc(wonM(e.p36))}(흐름 참고)` : ''}${e && e.pp36 ? ` · 대지 3.3㎡당 ${manK(e.pp36)}(3년)` : ''} · 실거래 자료 ${esc(it.tl ? ymdK(it.tl) + ' 계약분' : ymL(it.to || it.ok))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
-    note = `${it.dong} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
+    rows = [['매매', hs ? `<b>${esc(wonM(hs.v))}</b><small>${hs.label}${hsR ? `(${esc(hsR)} 계약)` : ''} 매매 가운데값(건물 전체 값 · ${hs.n.toLocaleString()}건 기준)${hs.ref ? ' — 최근 1년 거래가 없어 3년 값(흐름 참고)' : hs.few ? ' · 거래가 적어 참고용' : ''}${hs.m !== 36 && e && e.p36 > 0 ? ` · 3년 가운데값 ${esc(wonM(e.p36))}(흐름 참고)` : ''}${e && e.pp36 ? ` · 대지 3.3㎡당 ${manK(e.pp36)}(3년)` : ''} · 실거래 자료 ${esc(it.tl ? ymdK(it.tl) + ' 계약분' : ymL(it.to || it.ok))}까지</small>` : '최근 3년 매매 자료가 없어요'], ['전세', j], ['월세', w]];
+    note = `${it.dong}${it.town ? ' 전체(모든 리를 합친 값)' : ''} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
   }
   /* 값 일치 점검(12/26 대표 '시세는 최근 거래 날짜와 함께, 중간값과 함께'): 동 요약 가운데값 옆에 그 동 가장 최근 계약 날짜·금액 — 아래 '실거래 한 건씩' 목록 첫 줄과 같은 자료(pmap 마지막 거래 칸) */
   if (it.zone && it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || !L.d || !r[1] || /자료가 없어요/.test(r[1]) || r[1].indexOf('</small>') < 0) return;
@@ -2359,7 +2361,7 @@ async function kindDeals(it, deal){
     : `<p class="jps-note">${esc(kdEmpty(it, deal, src))}${esc(extra)}</p>`;
   if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());
   /* 오피스텔 매매 줄 'YYYY.MM 기준' → 이 건물 실제 마지막 매매 계약일(목록을 받은 뒤, 시세 달의 3개월 안일 때 — rentAt 과 같은 규칙, 12/26) */
-  if (it.kind === 'o' && deal === 's' && it.sale && list.length) { const sa = document.getElementById('oSaleAt'); if (sa) sa.textContent = atText(it.sale.at, list[0].d); }
+  if (it.kind === 'o' && deal === 's' && it.sale && !it.sale.rep && list.length) { const sa = document.getElementById('oSaleAt'); if (sa) sa.textContent = atText(it.sale.at, list[0].d); }
   KG.it = it; KG.deal = deal; KG.list = list; kindChart();
 }
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25 — 아파트 카드와 같은 그리기 price-sheet mount·tipFn) — 위 '실거래 한 건씩' 목록과 같은 공개 거래로 그려요.

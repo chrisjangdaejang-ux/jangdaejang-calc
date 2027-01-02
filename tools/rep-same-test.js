@@ -78,5 +78,19 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
   t('갈아타기: 옛 기준(점수 파일 3개월 값)으로 단지를 빼지 않음', /REC\.lastNZ\(series\)|recentCnt\(cnt\) < 1/.test(rd('switch/switch-core.js')), false);
   { const m = rd('mine/index.html'), k = rd('ask/index.html');   // 운영 점검(1/2)에서 잡힌 것: 헬리오시티 84㎡ 내 집 28억 6,000만인데 세금 칸·단지 비교는 28억 6,100만
     t('내 집 → 세금·정책 칸에 넘기는 집값도 대표값', (m.match(/price: \(rr \? rr\.med : 0\) \|\| sm\.price/g) || []).length, 4); t('단지 비교 최근 시세 = 대표값', /P\.bandRep\(u, sg\.units\)/.test(k) && /price: rr \? \{ v: rr\.med/.test(k), true); }
+  /* ---------- 오피스텔·빌라·단독: 매매·전세·월세 모두 같은 규칙(엔진 칸 → map-kinds) ---------- */
+  { const K = globalThis.JDJ_MAPK, PR = { to: '20261230', f3: '20261001', f12: '20251231' };
+    const TL = globalThis.JDJ_TLIST; if (TL.periodEnd) t('끝 날 규칙 = trade-list periodEnd', ['20261212', '20190403', '20261001', '20260930'].map(d => TL.periodEnd(d, '20261230').to), ['20261212', '20190403', '20261001', '20260930'].map(d => R.periodEnd(d, '20261230')));
+    t('끝 날: 석 달 안이면 그 구의 마지막 날, 오래됐으면 전국 끝', ['20261212', '20190403', '20261001', '20260930', ''].map(d => R.periodEnd(d, '20261230')), ['20261212', '20261230', '20261001', '20261230', '20261230']);
+    const o = (c, extra) => K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], [20200101, 5000, 30], c], Object.assign({ hm: '202610', to: '202612', spr: PR }, extra || {}), G);
+    t('오피스텔 매매: 3개월 5건 → 3개월 · 적으면 1년 · 없으면 대표값 없이 마지막 매매만 참고', [o([5, 9, 21000, 20000]), o([2, 9, 21000, 20000]), o(null)].map(i => { const v = K.valueOf(i, 's'); return [v.v, v.main !== '', v.old !== '', i.sale && i.sale.rep.m]; }), [[21000, true, false, 3], [20000, true, false, 12], [0, false, true, null]]);
+    const cell = { j: { n: [1, 30000, 7, 28000], a: [3, 1, 9, 1] }, w: { n: [6, 1000, 55, 20, 900, 50], a: [8, 1, 1, 30, 1, 1] } };
+    const v = K.villaDong(['정관읍 모전리', 129, 35, null, 3, [9, 99999, '202612'], [9, 1, 999, '202612'], { j: [20261201, 40000, 50] }, null, cell], { to: '202612', rpr: PR, dn: [['정관읍 모전리']] }, G);
+    t('빌라 전세·월세: 신규 계약, 전세는 1년(7건)·월세는 3개월(6건) — 예전 건물별 값은 안 씀', [K.valueOf(v, 'j').v, v.jn.m, K.valueOf(v, 'w').v, v.wn.m], [28000, 12, 55, 3]);
+    const v0 = K.villaDong(['가동', 129, 35, null, 3, [9, 99999, '202612'], null, { j: [20200101, 40000, 50] }, null, null], { to: '202612', rpr: PR }, G); t('1년에 신규 전세가 없으면 대표값 없음(마지막 거래만 날짜와 함께)', [K.valueOf(v0, 'j').main, K.valueOf(v0, 'j').old !== ''], ['', true]);
+    const doc = { to: '202612', rm: '202601', m0: '202601', rto: '202612', pr: PR, rpr: PR, dn: [['정관읍'], ['정관읍 모전리'], ['가동']] };
+    const h = K.houseDong(['정관읍', 129, 35, { p36: 11111, n36: 9 }, [['30㎡ 미만', 5, 5, [0, 77777], [0, 1], [0, 1], 25, cell]], null, [[2, 40000, 0], null], cell], doc, G);
+    t('단독: 매매 1년 2건도 값(참고 표시) · 전월세는 동 전체 신규 계약 · 면적대도 같은 규칙 · 읍 전체임을 앎', [K.valueOf(h, 's').v, K.houseSale(h).few, K.valueOf(h, 'j').v, K.valueOf(h, 'w').v, h.rent[0].j.v, h.town], [40000, true, 28000, 55, 28000, true]);
+    const h0 = K.houseDong(['가동', 129, 35, { p36: 11111, n36: 9 }, [], { s: [20240101, 33333, 90, 80] }, [null, null], null], doc, G); t('단독 매매: 1년에 없으면 3년 값을 대표로 쓰지 않음', [K.valueOf(h0, 's').main, K.valueOf(h0, 's').old !== '', h0.town], ['', true, false]); }
   console.log(`rep-same: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();
