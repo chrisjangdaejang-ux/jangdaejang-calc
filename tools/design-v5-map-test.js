@@ -33,5 +33,16 @@ const URLS = ['map/', 'map/?kd=a&dl=j', 'map/?kd=v', 'map/?kd=bld&bty=f', 'map/?
     check(t + ': 가로 넘침 · 화면 오류 0', !z.out.length && !z.errs.length, [z.out, z.errs]);
     const nu = z.small.filter(x => !a.small.includes(x)).concat(z.hit.filter(x => !a.hit.includes(x))); check(t + ': 새로 작아지거나 겹친 단추 0', !nu.length, nu); if (a.small.length || a.hit.length) console.log('  (원래 있던 것) ' + t, JSON.stringify([a.small, a.hit]).slice(0, 300));
   }
+  /* 목록의 네 상태(1280px 왼쪽 목록): 일부러 못 받게 · 깨진 자료 · 늦게 · 조건에 맞는 것 없음 → 다시 불러오기로 되살아남 */
+  const L = async (u, rule, sel, want, heal) => {
+    const c = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }); let on = true; await c.route(x => x.hostname !== '127.0.0.1', r => r.abort()); if (rule) await c.route(rule[0], r => (on ? rule[1](r) : r.continue()));
+    const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://127.0.0.1:8819/jangdaejang-calc/' + u); const st = () => p.evaluate(q => { const e = document.querySelector(q + ' .jst'); return e ? e.dataset.state : document.querySelectorAll(q + ' li').length ? '목록' : '빈칸'; }, sel);
+    let g = ''; for (let i = 0; i < 40; i++) { await p.waitForTimeout(500); g = await st(); if (g === want) break; } const t = await p.evaluate(q => document.querySelector(q).innerText, sel); check(`목록 ${u} → ${want}`, g === want && !errs.length && (want === 'none' || !/없어요|없습니다/.test(t.replace(/없다는 뜻이 아니에요/g, ''))), [g, errs, t.slice(0, 160)]);
+    if (heal) { on = false; await p.click(sel + ' .jst-re'); let h = ''; for (let i = 0; i < 40; i++) { await p.waitForTimeout(500); h = await st(); if (h === '목록') break; } check(`목록 ${u}: 다시 불러오기 → 목록`, h === '목록', h); } await c.close();
+  };
+  const no = r => r.fulfill({ status: 503, body: '' }), broken = r => r.fulfill({ status: 200, contentType: 'application/json', body: '{"b":[{"x":1}],"dn":5,"c":3}' }), D = /jangdaejang-data\/data\/(pmap\/|s\d\d|bmap\/\d)/;
+  await L('map/?kd=v&lat=37.5247&lng=127.0473&z=15', [/data\/pmap\/v\/\d/, no], '#mlist', 'fail', true); await L('map/?kd=v&lat=37.5247&lng=127.0473&z=15', [/data\/pmap\/v\/\d/, broken], '#mlist', 'calc', true); await L('map/?kd=v&lat=37.5247&lng=127.0473&z=15', [/data\/pmap\/v\/\d/, () => {}], '#mlist', 'load');
+  await L('map/?kd=a&lat=37.5247&lng=127.0473&z=15', [D, no], '#mlist', 'fail', true); await L('map/?kd=a&lat=34.0&lng=125.2&z=15', null, '#mlist', 'none');
+  await L('map/?k=bld&lat=37.5247&lng=127.0473&z=14', [/data\/bmap\/\d/, no], '#bmBody', 'fail', true); await L('map/?k=bld&lat=37.5247&lng=127.0473&z=14', [/data\/bmap\/\d/, () => {}], '#bmBody', 'load'); await L('map/?k=bld&us=h&pr=p5&ar=a1&lat=37.5247&lng=127.0473&z=15', null, '#bmBody', 'none');
   await b.close(); s.close(); console.log(`design-v5-map: ${pass} 통과 · ${fail} 실패 — 화면 ${n}가지를 입히기 전·후로 비교, 핀 ${pins}개, 자료 판 ${E.snapshot().sha}`); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
