@@ -165,6 +165,7 @@
 /* to 는 위 periodEnd */
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, last: PE.last, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
     if (Array.isArray(G) && riSay) G.ri = riSay;
+    if (Array.isArray(G) && DW.part.length) G.unk = m => { const f = L.periodFrom(to, m); return all.filter(r => r.ri === '' && DW.part.indexOf(String(r.dong).trim()) >= 0 && r.date >= f && r.date <= to).length; };   // 그 읍·면에서 어느 리인지 모르는 거래 수(기간마다)
     if (Array.isArray(G) && rows[0]) G.lastRow = L.dateKo(rows[0].date);
     if (Array.isArray(G) && PE.stale) { const t2k = G.find(g => g && !Array.isArray(g.months)); if (t2k) t2k.cap = `참고 — 마지막 거래(${L.dateKo(PE.last)}) 무렵 계약 · 최근 시세가 아니에요`;
       G.stale = `자료의 끝(${L.dateKo(PE.to)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${L.dateKo(PE.last)}이에요(그 무렵 거래는 참고로만 — 최근 시세·건수로 말하지 마세요). `; G.last = PE.last; }
@@ -354,7 +355,8 @@
   /** 물은 동의 사실 한 곳(시세·전세가율·순위 도구가 같이 씀): 최근 3개월 건수 · 마지막 거래일 · 최근 1년 건수와 가운데값 → { known, n3, n12, last, say, zero(0건 표) } | null(자료를 못 받음) */
   async function dongFacts(k, a, E) {
     const L = TLS(), ask = m => tradesFor(k, { region: a.region, code: a.code, dong: a.dong, sub: a.sub, months: m, raw: 1 }, E).catch(() => null);
-    let r = await ask(36); if (!r) { const c = await tradesFor(k, { region: a.region, code: a.code, months: 36, raw: 1 }, E).catch(() => null); return c ? { known: false } : null; }   // 시·군·구 자료는 읽히는데 동 이름을 못 읽음
+    let r = await ask(36), old = false; if (!r) { r = await ask(12); old = !!r; }   // 앞 연도만 못 받았으면 최근 1년 사실은 말함(마지막 거래일은 모른다고)
+    if (!r) { const c = await tradesFor(k, { region: a.region, code: a.code, months: 36, raw: 1 }, E).catch(() => null); return c ? { known: false } : null; }   // 시·군·구 자료는 읽히는데 동 이름을 못 읽음
     const ofDeal = x => x && (a.lease ? (() => { const f = t => (a.lease === 'j' ? t.mon === 0 && t.dep > 0 : t.mon > 0), e = x.all.reduce((m, t) => (f(t) && t.date > m ? t.date : m), ''); return Object.assign(x, { rows: x.rows.filter(f), to: e ? L.periodEnd(e, x.eAll).to : x.to }); })() : x);   // 기간 끝도 그 거래 종류의 마지막 계약일(순위와 같은 날짜)
     ofDeal(r);   // 전세·월세를 물었으면 그 계약만
     if (!r.rows.length) { if (!(await dongKnown(r.code, a.dong, r.all, E))) return { known: false }; r = ofDeal(await ask(120)) || r; }
@@ -363,7 +365,7 @@
     const val = K.rent ? [Y.s.jn ? `전세 가운데값 ${won(Y.s.jmed)}(신규 ${Y.s.jn}건)` : '', Y.s.wn ? `월세 가운데값 보증금 ${won(Y.s.wdep)}·월 ${won(Y.s.wmon)}(신규 ${Y.s.wn}건)` : ''].filter(Boolean).join(' · ') : Y.s.med ? `거래가 가운데값 ${won(Y.s.med)}${Y.s.mn < Y.n ? `(${Y.s.mn}건 기준)` : ''}` : '';
     /* 리를 알 수 없는 읍·면 거래가 1년 안에 있으면 '0건'이 아니라 '확인된 것만 0건'이라고 밝힘 */
     const em = new Set(String(a.dong).split(',').map(x => x.trim()).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), fy = L.periodFrom(r.to, 12), un = em.size ? r.all.filter(x => (!a.lease || (a.lease === 'j' ? x.mon === 0 && x.dep > 0 : x.mon > 0)) && x.ri === '' && em.has(String(x.dong).trim()) && x.date >= fy && x.date <= r.to).length : 0;
-    const say = `${r.ri && !un ? r.ri + '. ' : ''}${nm} ${kT}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}${un ? ` — 리까지 확인된 거래만 센 값이에요. 어느 리인지 알 수 없는 ${[...em].join('·')} 거래가 최근 1년에 ${un}건 더 있어요` : ''}.`;
+    const say = `${r.ri && !un ? r.ri + '. ' : ''}${nm} ${kT}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : old ? '마지막 거래일은 앞 연도 자료를 받지 못해 확인하지 못함' : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}${un ? ` — 리까지 확인된 거래만 센 값이에요. 어느 리인지 알 수 없는 ${[...em].join('·')} 거래가 최근 1년에 ${un}건 더 있어요` : ''}.`;
     const zero = { cap: `${nm} · ${kT} 기간별 거래 수·중간값`, head: ['기간', '거래 수'], months: [3, 12], rows: [[`최근 3개월\n${A.t}`, `${A.n}건`], [`최근 1년\n${Y.t}`, `${Y.n}건`]], note: last ? `마지막 거래는 ${L.dateKo(last)}이에요.` : '공개 자료에서 이 동의 거래를 찾지 못했어요.' };
     return { known: true, n3: A.n, n12: Y.n, last, name: nm, gu: r.gu, say, zero };
   }

@@ -207,9 +207,9 @@
     const Y1 = { months: 12, label: '최근 1년' }, per = P0 || (vol ? Y1 : { months: 3, label: '최근 3개월' }), R = await ask(per), out = { R, per, wide: '' };
     if (!R || R.deals || (!R.sure && !R.unk) || per.from || !(per.months < 12)) return out;
     const R1 = await ask(Y1); if (!R1.deals) return out.R = Object.assign({}, R, { y0: R1.sure ? 1 : 0 }), out;
-    const zero = `${per.label}(${dot(R.from)}~${dot(R.to)})에는 거래가 없고 마지막 거래는 ${dot(R1.last)}이에요`;
+    const zero = R.unk ? `${per.label}(${dot(R.from)}~${dot(R.to)})에 리까지 확인된 거래는 없고(어느 리인지 알 수 없는 ${(R.dongPart || []).join('·')} 계약이 ${R.unk}건 있어 거래가 없다고는 말할 수 없어요), 확인된 마지막 거래는 ${dot(R1.last)}이에요` : `${per.label}(${dot(R.from)}~${dot(R.to)})에는 거래가 없고 마지막 거래는 ${dot(R1.last)}이에요`;
     if (!P0) return { R: R1, per: Y1, wide: `${zero}. 최근 1년 안에서는 · `, first: { deals: 0, period: `${per.label} ${dot(R.from)}~${dot(R.to)}`, last: dot(R1.last), use: `답은 '${zero}'를 먼저, 이어서 최근 1년 값을 말하세요` } };
-    return Object.assign(out, { zero, yearRef: { head: `참고 — ${title(R1, '', Y1.label).trim()}`, deals: R1.deals, rows: R1.rows.slice(0, 3).map(d => line(d, 0, R1.kind, gu)), use: '0건과 마지막 거래일을 먼저 말하고, 이 1년 값은 참고로만' } });
+    return Object.assign(out, { zero, yearRef: { head: `참고 — ${title(R1, '', Y1.label).trim()}`, deals: R1.deals, rows: R1.rows.slice(0, 3).map(d => line(d, 0, R1.kind, gu)), use: R.unk ? '확인된 거래가 없다는 것과 어느 리인지 알 수 없는 계약 수를 먼저 말하고(거래가 0건이라고 단정하지 않기), 이 1년 값은 참고로만' : '0건과 마지막 거래일을 먼저 말하고, 이 1년 값은 참고로만' } });
   }
   /** 말한 동(또는 금액 조건)에 최근 1년 계약이 없을 때: 최근 3년 안의 마지막 계약들을 날짜와 함께 참고로만(숨기지 않음, 순위로 부르지 않음) */
   async function beforeRef(ask, gu, where) { const X = await ask({ months: 36, rep: false }); if (!X || !X.deals) return null; const L = [].concat(X.rows, X.more).sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0)).slice(0, 3);

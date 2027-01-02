@@ -814,7 +814,7 @@
       if (R.ahead) return { ok: false, why: 'nodata', value: { head: `${where} 아파트: 물어보신 기간(${DR.dot(R.from)}부터)의 자료가 아직 없어요. 지금 자료는 ${DR.dot(R.end)} 계약까지예요 — 0건이라고 말하지 마세요` } };
       if (!R.deals && !R.sure) return { ok: false, why: 'nodata', value: { head: `${where} 거래 자료가 없거나 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
       const ref = !R.deals && R.stale && !PL.yearRef ? await DR.oldRef(R, x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x)), gu) : null;
-      if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} 아파트: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };
+      if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} 아파트: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (R.unk ? (PL.zero || `리까지 확인된 계약은 0건이에요. 어느 리인지 알 수 없는 계약이 ${R.unk}건 있어 거래가 없다고는 말할 수 없어요`) : PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };
       await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu);
       Z.value.head = (nearNote ? nearNote + ' · ' : '') + riSay(R) + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
       if (opt.keys) Z.value.scope_use = `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로`; else if (opt.dongs) Z.value.scope_use = `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요`;
@@ -968,7 +968,7 @@
     if (R.ahead) return { ok: false, why: 'nodata', value: { head: `${where} ${hT}${K.t}: 물어보신 기간(${DR.dot(R.from)}부터)의 자료가 아직 없어요. 지금 자료는 ${DR.dot(R.end)} 계약까지예요 — 0건이라고 말하지 마세요` } };
     if (lost(R)) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, head: `${where} ${K.t} 거래 자료가 없거나 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
     const ref = !R.deals && R.stale && !PL.yearRef ? await DR.oldRef(R, x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x), dong), gu) : null;
-    if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} ${hT}${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), note: dong ? `${dong}을(를) 빼고 ${rg.name} 전체로 넓혀 볼 수 있어요` : '기간이나 금액을 넓혀 볼 수 있어요' } };
+    if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} ${hT}${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (R.unk ? (PL.zero || `리까지 확인된 계약은 0건이에요. 어느 리인지 알 수 없는 계약이 ${R.unk}건 있어 거래가 없다고는 말할 수 없어요`) : PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), note: dong ? `${dong}을(를) 빼고 ${rg.name} 전체로 넓혀 볼 수 있어요` : '기간이나 금액을 넓혀 볼 수 있어요' } };
     await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + riSay(R) + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
     if (dRef) Z.value.old = dRef;
     if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }, RF ? { dong: '' } : {}), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값
@@ -1391,15 +1391,15 @@
       let rule3 = '';
       /* 지도와 같은 기간(지도 #822 12/26): 빌라·단독·다가구·상가 매매는 기간을 말하지 않으면 최근 3개월 거래가 5건부터 3개월, 아니면 최근 1년을 맨 위에 */
       /* 모든 종류·매매·전월세 공통(기간 SSOT — 4회차 사람 확인 d03-1·s042-1: 글은 3개월 값인데 표 첫 칸이 '최근 1개월'): 기간을 말하지 않으면 3개월(5건 이상) 아니면 1년을 맨 위에. SALE3_K 는 예전 범위 표시로만 */
-      { const s9 = G0.find(g => g && Array.isArray(g.months)), i9 = s9 ? s9.months.indexOf(3) : -1, c9 = i9 >= 0 && s9.rows[i9] ? s9.rows[i9] : null; if (c9 && /^0건/.test(String(c9[1])) && (!mo || mo === 3) && G0.lastRow && !G0.stale) { const y9 = s9.rows[s9.months.indexOf(12)], n9 = y9 && !/^0건/.test(String(y9[1])); note += `${String(c9[0]).replace(/\n/g, ' ')}에는 거래가 없고 마지막 거래는 ${G0.lastRow}이에요${mo === 3 ? '(이 사실을 먼저, 1년 값은 참고로)' : n9 ? '. 최근 1년 안에서는 아래 값이에요' : ''}. `; } }
+      { const s9 = G0.find(g => g && Array.isArray(g.months)), i9 = s9 ? s9.months.indexOf(3) : -1, c9 = i9 >= 0 && s9.rows[i9] ? s9.rows[i9] : null; if (c9 && /^0건/.test(String(c9[1])) && (!mo || mo === 3) && G0.lastRow && !G0.stale) { const y9 = s9.rows[s9.months.indexOf(12)], n9 = y9 && !/^0건/.test(String(y9[1])); const u9 = G0.unk ? G0.unk(3) : 0; note += `${String(c9[0]).replace(/\n/g, ' ')}에는 ${u9 ? `리까지 확인된 거래가 없고(어느 리인지 알 수 없는 거래 ${u9}건은 빼고 셈)` : '거래가 없고'} 마지막 거래는 ${G0.lastRow}이에요${mo === 3 ? '(이 사실을 먼저, 1년 값은 참고로)' : n9 ? '. 최근 1년 안에서는 아래 값이에요' : ''}. `; } }
       if (!mo) { const s0 = G0.find(g => g && Array.isArray(g.months)), i3 = s0 ? s0.months.indexOf(3) : -1, n3 = i3 >= 0 && s0.rows[i3] ? +String(s0.rows[i3][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
         const pick = Number.isFinite(n3) ? (n3 >= 5 ? 3 : 12) : 0;
         if (pick) { const G1 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: pick, sub }, E).catch(() => null); if (G1 && G1.length) { G0 = G1; a = Object.assign({}, a, { months: pick }); rule3 = pick === 3 ? '기간을 말하지 않아 지도와 같은 기준으로 최근 3개월(거래 5건 이상)을 맨 위에 두었어요 — 첫 문장 대표값도 이 줄로' : '최근 3개월 거래가 5건 미만이라 지도와 같은 기준으로 최근 1년을 맨 위에 두었어요 — 첫 문장 대표값도 이 줄로'; } } }
       /* 그 동의 표는 그대로 두고, 물은 기간이나 최근 3개월이 0건이면 사실을 먼저 밝히고 '참고: ○○ 전체' 표를 아래에 따로 */
       let refA = '';
       if (a.dong) { const s1 = G0.find(g => g && Array.isArray(g.months)), c1 = s1 && s1.rows && s1.rows[0], i3 = s1 ? s1.months.indexOf(3) : -1, z = c => !!c && /^0건/.test(String(c[1] || ''));
-        if (z(c1)) note += `${a.dong}에는 ${String(c1[0] || '').replace(/\n/g, ' ')} 신고된 거래가 0건이에요(0건이 답이에요 — 다른 종류 값으로 바꿔 말하지 마세요). `;
-        if (z(c1) || (i3 >= 0 && z(s1.rows[i3]))) { const W = await refOf(a.months || mo); if (W) { const q = { ri: G0.ri, lastRow: G0.lastRow, stale: G0.stale, last: G0.last }; G0 = Object.assign(G0.concat([W]), q); refA = a.region; } } }
+        const u1 = G0.unk && s1 ? G0.unk(s1.months[0]) : 0; if (z(c1)) note += `${a.dong}에는 ${String(c1[0] || '').replace(/\n/g, ' ')} ${u1 ? `리까지 확인된 거래가 0건이에요. 어느 리인지 알 수 없는 거래가 ${u1}건 있어 거래가 없다고 단정하지 마세요(` : '신고된 거래가 0건이에요(0건이 답이에요 — '}다른 종류 값으로 바꿔 말하지 마세요). `;
+        if (z(c1) || (i3 >= 0 && z(s1.rows[i3]))) { const W = await refOf(a.months || mo); if (W) { const q = { unk: G0.unk, ri: G0.ri, lastRow: G0.lastRow, stale: G0.stale, last: G0.last }; G0 = Object.assign(G0.concat([W]), q); refA = a.region; } } }
       /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
       let djT = null;
       if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await (PB ? H : H0).tradesFor(k, { region: a.region, dong: a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, alabel, !!a.dong, py10, AQ.bounds(AR0));
@@ -1666,6 +1666,17 @@
     if (one && RI_LIST[name]) return { args: Object.assign({}, a, { region: SS(L[0].codes[0]), dong: L.map(nm).join(',') }), note: '' };
     const opts = [].concat(...L.slice(0, 6).map(x => x.codes.slice(0, 4).map(c => `${SS(c)} ${nm(x)}`))).slice(0, 10); return { ask: { ok: false, why: 'need', need: ['region'], value: { options: opts, msg: '여러 곳을 한 번에 물었어요 — 한 곳만 골라 답하지 말고, 이 도구를 곳마다 따로 부르거나 어느 곳부터 볼지 물어보세요' }, ask: { key: 'region', t: `여러 곳을 말씀하셨어요. 어느 곳부터 볼까요? (${opts.join(' / ')})`, why: '이걸 여쭤보는 이유: 시·군·구마다 거래 자료가 따로라, 한 곳씩 찾아야 빠뜨리지 않아요', opts } } };
   }
+  /** 구가 여럿인 시 + 동('화성시 능동'·'창원시 중앙동'): 시세·순위·전세가율·예산 도구가 같은 지역 풀이를 씀(1/2 6번 채점 — 시세는 '못 불러옴', 순위는 말없이 두 구를 합치던 것).
+      한 구에만 있으면 그 구로. 두 구에 있으면 법정동 코드와 거래 파일이 서로 다른 동이라 되물음(합치지 않음) */
+  function cityFix(name, a, E) {
+    const sp = (TOOLS[name] || {}).args || {}, PR = root.JDJ_PLACE || req('./place-read.js'); if (!sp.region || !a || a.code || !PR || !PR.official) return null;
+    const H = PR.official([a.region, a.dong].filter(Boolean).join(' '), E).filter(h => h.emd); if (H.length !== 1 || /,/.test(String(a.dong || ''))) return null;
+    const h = H[0], sl = (E && E.sggList) || [], ix = (E && E.ix) || {}, G = c => sl.find(x => x.code === c) || Object.assign({ short: ((ix.sido || []).find(z => z.name === ((ix.sgg || {})[c] || {}).sido) || {}).short }, (ix.sgg || {})[c]), nm = h.ri ? `${h.emd} ${h.ri}` : h.emd, full = c => { const g = G(c); return g && g.name ? `${g.short || g.sido || ''} ${g.name}`.trim() : ''; };
+    if (h.codes.some(c => !full(c))) return null;
+    if (h.codes.length === 1) { const n = String(G(h.codes[0]).name), gu = n.split(' ')[1]; return gu && h.gu.indexOf(gu) < 0 ? { args: Object.assign({}, a, { region: full(h.codes[0]) }, sp.dong ? { dong: nm } : {}), note: '' } : null; }
+    const opts = h.codes.slice(0, 8).map(c => `${full(c)} ${nm}`);
+    return { ask: { ok: false, why: 'need', need: ['region'], value: { place: nm, options: opts, msg: '같은 이름의 동이 여러 구에 따로 있어요(법정동이 서로 다름) — 숫자를 내거나 합치지 말고 후보를 그대로 보여 주고 고르게 하세요. 고르면 region 에 시·군·구, dong 에 그 동을 넣어 다시 부르세요' }, ask: { key: 'region', t: `'${nm}'은 ${opts.length}곳에 따로 있어요. 어느 곳을 볼까요? (${opts.join(' / ')})`, why: '이걸 여쭤보는 이유: 이름이 같아도 구마다 거래 자료가 따로라, 어느 곳인지 알아야 맞는 값을 보여 드려요', opts } } };
+  }
   /** 행정동 → 법정동(공개 data/region/hmap.json — 행정안전부 건물DB, engine #550): '인동'·'인동동'처럼 법정동이 아닌 행정동 이름이면 그 법정동들을 합쳐 조회(어떤 동을 묶었는지 밝힘).
       파일이 없으면 null(지금처럼). 형식 {v, at, src, full, g:{시군구5:{행정동명:[법정동…]}}} — 법정동은 건물 많은 순 */
   const HMAPC = typeof WeakMap === 'function' ? new WeakMap() : null;   // 자료 창구(loadAux)마다 한 번만 받음
@@ -1712,7 +1723,7 @@
   async function run(call, E) {
     const ck = checkCall(call); if (!ck.ok) return Object.assign({ ok: false }, ck);
     try {
-      let pf = null; try { pf = manyFix(ck.call.tool, ck.call.args, E) || bareFix(ck.call.tool, ck.call.args, E) || placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
+      let pf = null; try { pf = manyFix(ck.call.tool, ck.call.args, E) || cityFix(ck.call.tool, ck.call.args, E) || bareFix(ck.call.tool, ck.call.args, E) || placeFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; }
       if (!pf || !pf.ask) { try { const rf = await riFix(ck.call.tool, pf ? pf.args : ck.call.args, E); if (rf) pf = rf.ask ? rf : { args: rf.args, note: [pf && pf.note, rf.note].filter(Boolean).join(' · ') }; } catch (e) { /* 이름을 못 풀면 그대로 */ } }
       if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
@@ -1810,7 +1821,7 @@
     return { hold: hold > 0 ? hold : null, rs };
   }
 
-  const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, bareFix, manyFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
+  const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, bareFix, manyFix, cityFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
 })(typeof window !== 'undefined' ? window : globalThis);

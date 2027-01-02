@@ -715,7 +715,7 @@
   function rowLink(kind, r, q) {
     const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
     if (!/^\d{5}$/.test(g) || !r) return { href: '' };
-    if (r.ri === '') return { href: '', why: '어느 리인지 확인 안 됨', area: RENT_OF[kind] ? undefined : href(kind, { g, gu: q && q.gu, dong: r.dong }) };   // 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있어 건물로 잇지 않음
+    if (r.ri === '' || (/^(apt|offi|villa|rent|orent|vrent)$/.test(kind) && EMD.test(d1(r.dong)))) return { href: '', why: '어느 리인지 확인 안 됨', area: RENT_OF[kind] ? undefined : href(kind, { g, gu: q && q.gu, dong: r.dong }) };   // 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있어 건물로 잇지 않음
     /* 전월세 거래는 그 건물의 전월세 상세로(매매 화면이 아님). 지번을 모르면 이름이 같아도 잇지 않음(대표 1/2) */
     if (RENT_OF[kind]) return open && r.dong && (r.name || k0 !== 'apt') ? { href: `jeonse/?k=${{ apt: 'a', offi: 'o', villa: 'v' }[k0]}&g=${g}&d=${enc((k0 === 'apt' ? [g] : []).concat([r.dong, j, r.name || '']).join('|'))}` } : { href: '', why: '지번 비공개' };
     if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
