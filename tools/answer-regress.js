@@ -45,13 +45,22 @@ function judgeTurn(t, c) {
   }
   return f;
 }
+/* 사례 고르기(ChatGPT calc #1002 8239870992 — 마지막 말만 같으면 다른 대화에도 사례 규칙을 강제하던 것):
+   앞 말(prior)이 있는 사례는 그 대화의 바로 앞 사용자 말들이 prior 끝부분과 같을 때만 적용(앞 대화가 다르면 공통 검사만).
+   prior 가 없는 사례는 예전처럼 마지막 말만으로. 같은 말 사례가 여럿이면 앞 말이 맞는 것 → prior 없는 것 순(덮어쓰기 없음) */
+function pickCase(list, prevQs) {
+  if (!list || !list.length) return null;
+  const pv = (prevQs || []).map(flat);
+  const ctxOk = c => { const p = (c.prior || []).map(flat); if (!p.length) return false; if (pv.length < p.length) return false; const tail = pv.slice(pv.length - p.length); return p.every((x, k) => x === tail[k]); };
+  return list.find(ctxOk) || list.find(c => !(c.prior || []).length) || null;
+}
 function judge(results, cases) {
-  const byUser = {}; (cases || []).forEach(c => { byUser[flat(c.user)] = c; });
+  const byUser = {}; (cases || []).forEach(c => { (byUser[flat(c.user)] = byUser[flat(c.user)] || []).push(c); });
   const out = [];
-  (results || []).forEach(r => (r.turns || []).forEach((t, i) => { const c = byUser[flat(t.q)] || null; const fl = judgeTurn(t, c); out.push({ id: r.id, i, q: String(t.q || '').slice(0, 40), case: c ? c.id : '', fails: fl }); }));
+  (results || []).forEach(r => (r.turns || []).forEach((t, i) => { const c = pickCase(byUser[flat(t.q)], (r.turns || []).slice(0, i).map(x => x && x.q)); const fl = judgeTurn(t, c); out.push({ id: r.id, i, q: String(t.q || '').slice(0, 40), case: c ? c.id : '', fails: fl }); }));
   return out;
 }
-module.exports = { judge, judgeTurn, loadCases, sortOK };
+module.exports = { judge, judgeTurn, loadCases, sortOK, pickCase };
 if (require.main === module) {
   const files = String(process.argv[2] || '').split(',').filter(Boolean);
   const res = [].concat(...files.map(fp => JSON.parse(fs.readFileSync(fp, 'utf8'))));
