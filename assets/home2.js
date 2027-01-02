@@ -449,8 +449,8 @@
     var now = new Date(), td = TD ? TD.kst(now).date : '';
     var c = null; try { c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null; } catch (e) {}
     var at = '', n, hi, dr, top = null, kind = '';
-    if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || [])[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
-    else if (M && M.kr && M.kr.n > 0) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
+    if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || []).filter(function (x) { return x && x.a && x.g && x.p > 0; })[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
+    else if (M && M.kr && M.kr.n > 0 && [M.kr.n, M.kr.nhi || 0, M.kr.ndrop || 0].every(function (v) { return Number.isInteger(v) && v >= 0; })) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
     if (!kind) {   // 정말 0건 = 오늘 파일을 받았고 그 안의 건수가 0. 아니면 못 받음·계산 못 함
       /* 새벽에는 어제 파일도 읽을 수 있어(today-core dayOk) 날짜까지 오늘인지 봄 — 어제 0건을 '오늘 거래 없음'이라고 하지 않게(ChatGPT #1078) */
