@@ -955,8 +955,9 @@ async function homeEntry(p, base, C) {
   /* 실제 화면 시험(대표 12/29 '제대로 된 걸 숨겨 버린다'): shard 칸에는 크로미움이 없어 '건너뜀'이 통과로 세어졌음 → 크로미움이 있는 이 칸(PR·main, 저장소 파일 시험)에서 꼭 함께 실행. 건너뛰면 실패 */
   let scr = 0;
   if (!process.env.CAT_BASE && !process.env.CAT_NO_SCREEN) {
-    const { execFile } = require('child_process'), L = ['setjump-visible-test.js', 'toend-cover-test.js', 'foot-tap-test.js', 'visible-controls-test.js', 'owner-gate-dom-test.js', 'asst-mydj-test.js', 'name-links-screen-test.js'];
-    const R = await Promise.all(L.map(t => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)], { timeout: 150000, maxBuffer: 1e8 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })))));
+    const { execFile } = require('child_process'), L = ['setjump-visible-test.js', 'toend-cover-test.js', 'foot-tap-test.js', 'visible-controls-test.js', 'owner-gate-dom-test.js', 'asst-mydj-test.js'];
+    const run = t => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)], { timeout: 150000, maxBuffer: 1e8 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })));
+    const R = await Promise.all(L.map(run)); R.push(await run('name-links-screen-test.js'));   // 이름 누르기는 비서·상세 화면을 실제로 여는 무거운 시험이라 다른 화면 시험이 끝난 뒤 혼자
     R.forEach(r => console.log(`${r.ok ? '통과' : '실패'} 화면 시험 ${r.t}: ${r.ok ? r.o.trim().split('\n').slice(-1)[0] : '\n' + r.o.trim()}`)); scr = R.filter(r => !r.ok).length;
   }
   process.exit(nOk === all.length - nNa && !scr ? 0 : 1);

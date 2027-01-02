@@ -58,6 +58,7 @@ function look() {
       const nm = r.linked ? t.find(x => x.l).n : t.find(x => x.area).n, hh = t.filter(x => x.l).map(x => x.h); if (hh.some(h => h < 24)) r.why.push('누르는 곳이 낮음 ' + Math.min(...hh));
       await a.scrollIntoViewIfNeeded(); await a.click(); await pg.waitForURL(u => !/\/assistant\/$/.test(u.pathname), { timeout: 20000 });
       let d = null; for (let i = 0; i < 40; i++) { await pg.waitForTimeout(500); d = await pg.evaluate(look).catch(() => null); if (d && (NOTRADE[j.k] ? d.x.length > 400 && i > 2 : d.tr && (d.g || d.few))) break; }
+      if (process.env.NL_SHOT !== '0' && !(d && d.tr && (d.g || d.few)) && !NOTRADE[j.k]) { fs.mkdirSync('/tmp/cat-e2e', { recursive: true }); await pg.screenshot({ path: `/tmp/cat-e2e/nl_${j.sd}_${j.k}_${j.dv}.png` }).catch(() => {}); }
       if (!d) { r.v = '실패'; r.why.push('도착 화면을 읽지 못함'); return r; }
       r.url = d.u; r.tr = d.tr; r.g = d.g; r.doc = d.doc;
       const w = nm.replace(/^\s*\d+\.\s*/, '').replace(/\s*›$/, '').replace(/\([^()]*\)\s*$/, '').trim().split(/\s+/).filter(Boolean), last = w[w.length - 1] || '', dong = w.filter(z => /(동|읍|면|리|가|로)$/.test(z)).pop() || '', X = norm(d.x);
