@@ -3,7 +3,7 @@
 const AT = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 const months = ['202606', '202607', '202608', '202609', '202610', '202611'];
-const U = (dong, apt, j, p, d) => ['11230', dong, apt, '84㎡대', 84, 9, [0, p, p, p, p, p, p], [0, 2, 2, 2, 2, 2, 2], j, 0, 0, [[d, 84, 5, p, 0], [20260901, 84, 3, p, 0]]];
+const U = (dong, apt, j, p, d) => { const t = [[d, 84, 5, p, 0], [20260901, 84, 3, p, 0], [20260815, 84, 3, p, 0], [20260715, 84, 3, p, 0]]; return ['11230', dong, apt, '84㎡대', 84, t.length, months.map(() => p), months.map(m => t.filter(x => String(x[0]).slice(0, 6) === m).length).join(''), j, 0, 0, t]; };      // 거래 수·월별 글자·목록이 실제 공개 파일처럼 서로 맞게
 const units = [U('전농동', '가단지', '1', 200000, 20261120), U('답십리동', '나단지', '2', 190000, 20261128), U('청담동', '다단지', '3', 900000, 20261127), U('용두동', '라단지', '4', 180000, 20261010)];
 const ix = { months, sgg: { '11230': { name: '동대문구', sido: '서울특별시', s: [1] } }, sido: [{ id: 's00', name: '서울특별시', short: '서울' }] };
 const P = { 'price/11230': { units }, 'poi/s00': { st: [['청량리', 127.0470, 37.5800, '1호선']] }, 's00_xy': { xy: { '11230|전농동|1': [127.0500, 37.5790], '11230|답십리동|2': [127.0520, 37.5760], '11230|용두동|4': [127.0300, 37.5740] } } };

@@ -261,7 +261,7 @@
   }
 
   /* ================= 주변 실거래(평당가) ================= */
-  const cntOf = c => { const o = []; for (const ch of String(c || '')) o.push(Math.max(0, ch.charCodeAt(0) - 48)); return o; };
+  const cntOf = u => (root.JDJ_MINE || require('./mine-core.js')).counts(u);      // 월별 건수는 내 집 시세와 같은 함수 하나로
   const lastPpy = a => { if (!Array.isArray(a)) return 0; for (let i = a.length - 1; i >= Math.max(0, a.length - 3); i--) if (a[i] > 0) return a[i]; return 0; };
   const ymAdd = (ym, n) => { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + n; while (m > 12) { m -= 12; y++; } while (m < 1) { m += 12; y--; } return `${y}${String(m).padStart(2, '0')}`; };
   /** units: data/price/{구}.json units · o = { dong, area(전용㎡), dataTo 'YYYYMM', years(10), from '200601'(자료 시작 달) }
@@ -271,7 +271,7 @@
     o = o || {};
     const years = o.years || 10, to = o.dataTo || '', cut = to ? ymAdd(to, -12 * years) : '', start = o.from || '200601', band = bandOf(o.area || 84);
     const rows = (units || []).filter(u => u && bandOf(+u[4]) === band).map(u => {
-      const c = cntOf(u[7]), n12 = c.slice(-12).reduce((a, b) => a + b, 0), f = u[12] && u[12].f ? String(u[12].f) : '';
+      const c = cntOf(u), n12 = c.unsure ? 0 : c.slice(-12).reduce((a, b) => a + b, 0), f = u[12] && u[12].f ? String(u[12].f) : '';
       return { code: u[0], dong: u[1], name: u[2], band: u[3], area: +u[4], ppy: lastPpy(u[6]), n12, f, isNew: !!(f && f > start && (!cut || f >= cut)) };
     }).filter(r => r.ppy > 0 && r.n12 > 0);
     const pick = (list, scope) => {

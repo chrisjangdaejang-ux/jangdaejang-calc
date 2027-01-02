@@ -361,9 +361,10 @@
   /** 차이 비율 → {p 반올림 %, up} — 0.5% 미만은 null('비슷해요'로 표시, '-0.01%' 같은 값 안 씀) */
   function pctDiff(d) { if (d == null || !isFinite(d)) return null; const p = Math.round(Math.abs(d) * 100); return p < 1 ? { p: 0, up: false, same: true } : { p, up: d > 0, same: false }; }
   /** 거래 회전율: 최근 12개월 매매 건수(모든 평형) ÷ 세대수 */
-  function turnover(bands, hh) {
+  function turnover(bands, hh, months) {
     if (!(hh > 0) || !bands || !bands.length) return null;
-    const n = bands.reduce((s, u) => s + M().counts(u[7]).slice(-12).reduce((a, b) => a + b, 0), 0);
+    const cs = bands.map(u => M().cntSum(M().counts(u, months), 12)); if (cs.some(v => v == null)) return null;      // 건수를 확인하지 못한 평형이 있으면 비율을 내지 않음
+    const n = cs.reduce((a, b) => a + b, 0);
     return { r: n / hh, n, hh };
   }
   /** 이긴 쪽: dir 1 = 클수록, -1 = 작을수록. 값이 2개 미만이거나 1등이 같으면 -1 */
@@ -397,8 +398,8 @@
       if (src.rent) for (const [m, v] of offSeries(src.rent[9], src.rentBase)) line.set(m, v);
       for (const c of ((src.rent && src.rent[10]) || [])) if (c[4] > 0) dots.push([ym(c[0]), c[4], c[0]]);
     } else if (tab === 'cnt') {
-      const c = M().counts(src.u && src.u[7]);
-      src.months.forEach((m, i) => { if (i < c.length) line.set(String(m), c[i]); });
+      const c = M().counts(src.u, src.months);
+      if (!c.unsure) src.months.forEach((m, i) => { if (i < c.length) line.set(String(m), c[i]); });
     }
     return { line, dots };
   }
@@ -522,8 +523,8 @@
       say.push(p === 0 ? '1년 전과 같은 수준이에요.' : `1년 전보다 ${Math.abs(p)}% ${p > 0 ? '올랐' : '내렸'}어요.`);
     }
     if (sm.range && sm.range.lo > 0 && sm.range.hi > sm.range.lo) nums.push({ k: '최근 1년 범위', v: `${M.won(sm.range.lo)} ~ ${M.won(sm.range.hi)}` });
-    nums.push({ k: '최근 1년 거래', v: `${(sm.cnt12 || 0).toLocaleString('ko-KR')}건` });
-    say.push(`최근 1년 거래는 ${(sm.cnt12 || 0).toLocaleString('ko-KR')}건이에요.`);
+    nums.push({ k: '최근 1년 거래', v: M.cntTxt(sm.cnt12) });
+    say.push(sm.cnt12 == null ? '최근 1년 거래 건수는 확인되지 않았어요.' : `최근 1년 거래는 ${M.cntTxt(sm.cnt12)}이에요.`);
     return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
   }
 

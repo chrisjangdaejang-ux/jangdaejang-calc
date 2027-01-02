@@ -211,7 +211,7 @@
       for (const d of pass) for (const u of d.bands) {
         if ((aMin && u[4] < aMin) || (aMax && u[4] > aMax)) continue;
         if (!aMin && !aMax && u[4] < 40) continue;   // 전용 40㎡ 미만(원룸형·소형)은 3.3㎡당 가격이 튀어 매매 후보에서 뺌(순위 도구 lo 와 같은 규칙) — 평형을 말하면 그대로
-        const s = u[6] || [], c = M.counts(u[7]); let li = -1; for (let i = s.length - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
+        const s = u[6] || [], c = M.counts(u, months); let li = -1; for (let i = s.length - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
         if (li < 0 || li < last - 11) continue;
         const price = M.toPrice(s[li], u[4]); if (!price) continue;
         const n6 = c.slice(-6).reduce((x, y) => x + y, 0), fresh = li >= last - 2 && n6 >= 2;

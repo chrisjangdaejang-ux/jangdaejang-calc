@@ -1471,7 +1471,7 @@ function keyChips(x){
   const f=x.fx||{}, c=[], Y=+(String(IX.updated||'').slice(0,4))||new Date().getFullYear();
   if (S.sort==='stn') c.push(f.sub!=null ? (f.sub>=30?'역까지 도보 20분 넘음':`${f.subs?esc(String(f.subs).split(' ')[0])+' ':'역 '}도보 ${f.sub}분`) : '역 정보 없음');
   if (S.sort==='new') c.push(f.by ? `${f.by}년 준공` : '준공 정보 없음');
-  if (S.sort==='deal') c.push(`최근 1년 거래 ${REC.cnt12(x.u)}건`);
+  if (S.sort==='deal') c.push(`최근 1년 거래 ${JDJ_MINE.cntTxt(REC.cnt12(x.u))}`);
   if (S.rb){ const r=REC.rebuildOf(x.u, Y); c.push(r.zone ? `재건축 ${r.lv}단계${f.rz&&f.rz.n?' · '+esc(f.rz.n):''}` : `준공 ${r.age}년 · 재건축 연한 지남`); }
   return c.length ? `<div class="kchips">${c.map(t=>`<span>${t}</span>`).join('')}</div>` : '';
 }

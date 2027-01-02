@@ -28,7 +28,7 @@
   const NO_FV = /미래\s*가치|미래가치|점수|예측|전망|오를\s*이유|적중|시나리오|상승\s*여력|저평가|고평가|추천\s*단지|매수\s*추천|매도\s*추천/;
 
   /* ---------- 작은 도우미 ---------- */
-  const counts = s => { const o = []; for (const ch of String(s || '')) o.push(Math.max(0, ch.charCodeAt(0) - 48)); return o; };
+  const counts = (u, months) => (root.JDJ_MINE || req('mine-core.js')).counts(u, months);      // 월별 건수는 내 집 시세와 같은 함수 하나로
   const median = a => { const s = a.filter(v => isFinite(v)).slice().sort((x, y) => x - y), n = s.length; if (!n) return 0; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
   const r1 = v => Math.round(v * 10) / 10;
   const ppaOf = (amt, area) => (amt > 0 && area > 0) ? Math.round(amt / area * PY) : 0;   // 3.3㎡당(만원) = 금액 ÷ 전용㎡ × 3.305785
@@ -176,7 +176,7 @@
         jNew: (a => ({ n: a.length, med: Math.round(median(a)) }))(j12.filter(t => t.type === '신규').map(t => t.dep)), jRenew: (a => ({ n: a.length, med: Math.round(median(a)) }))(j12.filter(t => t.type === '갱신').map(t => t.dep)) };
     } else R.rent = null;
     /* 월별 추이(최근 3년): 3개월 중간 평당가·그 달 거래수·표본 적은 달(3개월 거래 3건 미만)·구 전체 중간값 */
-    const c = counts(u[7]), s = Array.isArray(u[6]) ? u[6].slice() : [];
+    const c = counts(u, months), s = Array.isArray(u[6]) ? u[6].slice() : [];
     const few = s.map((v, i) => v > 0 && ((c[i] || 0) + (c[i - 1] || 0) + (c[i - 2] || 0)) < 3);
     R.trend = { months: months.slice(), ppa: s, cnt: c, few, sgg: Array.isArray(sg.s) ? sg.s.slice(-months.length) : [], sggName: sg.name || '',
       total: c.reduce((a, b) => a + b, 0), n12: c.slice(-12).reduce((a, b) => a + b, 0), prev12: c.length >= 24 ? c.slice(-24, -12).reduce((a, b) => a + b, 0) : null,
@@ -184,7 +184,7 @@
     /* 같은 동네 비교 단지: 같은 동·같은 평형, 최근 1년 거래 있는 곳(거래 많은 순). 3곳이 안 되면 같은 구 같은 평형 중 가까운 곳(좌표 있을 때) */
     const xyMap = (D.xy && D.xy.xy) || {}, myXy = xyMap[`${u[0]}|${u[1]}|${u[8]}`] || null;
     const comp = x => {
-      const cc = counts(x[7]), n12 = cc.slice(-12).reduce((a, b) => a + b, 0), L = lastIn3(Array.isArray(x[6]) ? x[6] : []), rx = rentRowOf(D.rent, x), ex = rx && rx[11] && typeof rx[11] === 'object' ? rx[11] : {};
+      const cc = counts(x, months), n12 = cc.unsure ? 0 : cc.slice(-12).reduce((a, b) => a + b, 0), L = lastIn3(Array.isArray(x[6]) ? x[6] : []), rx = rentRowOf(D.rent, x), ex = rx && rx[11] && typeof rx[11] === 'object' ? rx[11] : {};
       const xy = xyMap[`${x[0]}|${x[1]}|${x[8]}`] || null;
       return { apt: x[2], dong: x[1], band: x[3], area: +x[4], jibun: x[8] || '', ppa: L.v, at: L.i >= 0 ? months[L.i] : '', n12, jr: ex.jr && ex.jr.r > 0 ? r1(ex.jr.r * 100) : null, jrAt: ex.jr ? String(ex.jr.at || '') : '',
         built: ex.by > 1900 ? +ex.by : null, dist: myXy && xy ? hav(myXy, xy) : null, same: x[1] === u[1], xy };

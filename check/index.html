@@ -448,10 +448,12 @@ async function findApt(query, locationHint) {
   S.hint = (r && r.hint) || null;
   return { list: list.slice(0, 8), selected };
 }
+/** 건물의 최근 거래 수: 빌라 목록은 10건에서 잘려 있어 3년 거래 수(n3)가 있으면 그것, 없고 10건이 꽉 찼으면 '10건 이상' */
+function dealN(u) { const n = u.n3 || (u.t || u.tr || []).length; return `${Number(n).toLocaleString('ko-KR')}건${!u.n3 && !u.t && n >= 10 ? ' 이상' : ''}`; }
 function findBld(doc, q) {
   const n = normN(q); if (!doc || !n) return [];
   const rows = S.t === 'offi' ? (doc.units || []) : (doc.b || []);
-  const byTrades = (a, b) => ((b.t || b.tr || []).length) - ((a.t || a.tr || []).length);
+  const nOf = u => u.n3 || (u.t || u.tr || []).length, byTrades = (a, b) => nOf(b) - nOf(a);
   /* 지번으로 찾기(대표 12/25 13:17): '상계동 1118-25' · '1118-25' · '노원구 상계동 1118'(본번만 적으면 부번 있는 건물도) — 지도·빌라 시세와 같은 함수(assets/villa-core.js) */
   const V = typeof window !== 'undefined' ? window.JDJ_VILLA : null, jp = V && V.parseQ ? V.parseQ(q) : null;
   if (jp && jp.jibun) return rows.map(u => [u, V.dongHit(u.d, jp.dong) ? V.jibunHit(u.j, jp) : -1]).filter(x => x[1] >= 0)
@@ -484,7 +486,7 @@ function candHtml(list, ambig) {
     }
     return list.map((d, i) => `<button type="button" data-i="${i}"><b>${esc(d.apt)}</b><small>${esc(sggName(d.code))} ${esc(d.dong)} · 최근 3년 거래 ${Number(d.n || 0).toLocaleString('ko-KR')}건</small></button>`).join('');
   }
-  return list.map((u, i) => `<button type="button" data-i="${i}"><b>${esc(bldName(u))}</b><small>${esc(u.d)}${yrOf(u) ? ' · ' + esc(yrOf(u)) + '년' : ''} · 최근 거래 ${((u.t || u.tr || []).length)}건</small></button>`).join('');
+  return list.map((u, i) => `<button type="button" data-i="${i}"><b>${esc(bldName(u))}</b><small>${esc(u.d)}${yrOf(u) ? ' · ' + esc(yrOf(u)) + '년' : ''} · 최근 거래 ${dealN(u)}</small></button>`).join('');
 }
 let CANDS = [];
 function resetAptResult() {

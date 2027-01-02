@@ -29,8 +29,8 @@
     apt: { f: 'x', k: [], fk: [], x: 'apt', short: '아파트', nm: '아파트 매매' },   // 직거래 포함(대표 12/21 21:30) — 자료가 직거래를 못 나누는 넓은 지역만 이름 뒤에 '(직거래 제외)'
     villa: { f: 'x', k: [], fk: [], x: 'villa', short: '빌라', nm: '빌라(연립·다세대) 매매' },
     off: { f: 'x', k: [], fk: [], x: 'off', short: '오피스텔', nm: '오피스텔 매매' },
-    shop: { f: 'x', k: [], fk: [], x: 'shop', short: '상가·사무실', nm: '구분상가·사무실 매매(직거래·지분 제외)' },
-    building: { f: 'x', k: [], fk: [], x: 'building', short: '건물', nm: '일반건축물 매매 신고(직거래·지분 표시 제외)' },
+    shop: { f: 'x', k: [], fk: [], x: 'shop', short: '상가·사무실', nm: '구분상가·사무실 매매' },
+    building: { f: 'x', k: [], fk: [], x: 'building', short: '건물', nm: '일반건축물 매매 신고' },
     factory: { f: 'x', k: [], fk: [], x: 'factory', short: '공장·창고', nm: '공장·창고 매매' }
   };
   const SRC = { t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' };
@@ -289,10 +289,10 @@
      전부 '월별 매매 계약 건수'를 공개 파일에서 그대로 읽어 더함(새로 모으거나 추정하지 않음). 종류별 자료(엔진 scripts/ 의 만드는 쪽 설명 그대로):
        apt      data/index.json sgg[시군구].ca(직거래 포함, 엔진 화면용 칸 — 있을 때) · 없으면 price/{시군구}.json 개별 거래를 셈(8곳 이하) · 넓은 지역은 c(해제·직거래 뺀 시세용 건수)로 하고 밝힘
        off      data/offi/{시군구}.json units[].tc = 건물별 월별 매매 건수 [시작 칸(hm 기준), 값…](offi.month_counts — 해제만 뺌, 직거래 포함). 최근 36달 안 거래가 있는 건물만 실려 있어 최근 36달은 빠짐없음
-       shop     data/comm/{시군구}.json n.c = 구분상가·사무실 월별 건수 [시작 칸(hm 기준), 값…] — 해제·직거래·지분 거래 뺀 건수(commercial.series 가 시세 못 쓰는 거래를 뺌)
-       building data/comm/{시군구}.json n.g = 통건물 월별 건수 — 위와 같고 대지면적 없는 거래도 뺌
-       villa    data/villa/h/{시군구}.json ta = 건물별 모든 매매(해제 제외, 직거래 포함) 최신순 — 건물마다 상한이 있어 잘린 건물의 가장 오래된 달 이전은 모름(null)
-       factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름
+       shop     data/comm/{시군구}.json na.c = 구분상가·사무실 월별 건수 [시작 칸(hm 기준), 값…] — 해제만 뺀 모든 거래. na 가 없는 예전 파일은 n.c(시세를 낼 수 있는 거래만 — 지분 거래 빠짐)로 하고 그렇다고 밝힘
+       building data/comm/{시군구}.json na.g = 통건물 월별 건수 — 위와 같고, 예전 파일의 n.g 는 대지면적 없는 거래도 빠짐
+       villa    data/villa/h/{시군구}.json ta = 건물별 모든 매매(해제 제외, 직거래 포함) 최신순 — recentFrom(최근 3년 시작 달)부터는 자르지 않으므로 그 전 달만 모름(null). 이 칸이 없는 예전 파일은 잘린 건물의 가장 오래된 달 이전을 모름으로
+       factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름. im = {c, g} 36달 월별 건수(있으면 이것 — 잘리지 않고, 0건도 0으로 적음)
      모르는 달(null)이 비교 기간에 있으면: 1년 전만 모르면 now 만 주고 yago null(지어내지 않음) · 지금 기간이 모르면 자료 없음.
      시·도·구 있는 시는 시군구 파일을 모두 받아 더하고, 하나라도 못 받았거나 끝 달이 다르면 partial(일부만 더한 숫자를 보여 주지 않음). 지역→시군구 목록은 data/land/index.json(256곳, 이름 포함) */
   const XPATH = /^(index|land\/index|offi\/(index|\d{5})|comm\/(index|\d{5})|villa\/index|villa\/h\/\d{5}|price\/\d{5})$/;
@@ -317,23 +317,43 @@
     if (floor) for (let k = 0; k < 36; k++) if (mIdx(ymAdd(to, k - 35)) <= mIdx(floor)) a[k] = null;
     return a;
   }
+  const okYm = v => /^(19|20)\d\d(0[1-9]|1[0-2])$/.test(String(v)), okYmd = v => { const s = String(v); if (!/^\d{8}$/.test(s)) return false; const d = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6))); return d.getUTCMonth() === +s.slice(4, 6) - 1 && d.getUTCDate() === +s.slice(6) && +s.slice(0, 4) > 1900; };
   /** 파일 하나 → { to, arr(36달, 끝 칸 = to), v } 또는 null(모양이 안 맞음) */
-  function serX(kd, F, I) {
+  function serX(kd, F, I, old) {
     if (!F) return null;
+    if (F.to != null && !okYm(F.to)) return null;
+    /* 거래 줄 → {by: {연월: 건수}, lo: 가장 오래된 달, n} · 날짜가 달력에 없거나 자료 기간(끝 달까지 36달) 밖이면 null */
+    const rowsBy = t => { if (!Array.isArray(t)) return null; const by = {}; let lo = '999999'; for (const r of t) { const d = String(r && r[0]), m = d.slice(0, 6); if (!okYmd(d) || m > String(F.to) || m < ymAdd(F.to, -35)) return null; by[m] = (by[m] || 0) + 1; if (m < lo) lo = m; } return { by, lo, n: t.length }; };
     if (kd === 'villa') {
       if (!F.ta || !/^\d{6}$/.test(String(F.to))) return null;
       const now = todayYm(), to = mIdx(F.to) > mIdx(now) - 1 ? ymAdd(now, -1) : String(F.to);   // 끝 달 = 지난달(이번 달 파일은 신고가 막 시작이라 뺌)
       const lists = Object.keys(F.ta).map(k => F.ta[k]).filter(Array.isArray);
       /* 건물마다 줄 수 상한 — 이 파일에서 가장 긴 목록과 같은 길이면 잘렸을 수 있어, 그 건물 가장 오래된 달(그 달 포함) 이전은 모름 */
       const mx = Math.max(0, ...lists.map(x => x.length)); let floor = '';
-      lists.forEach(x => { if (x.length && x.length === mx) { const o = String(Math.min(...x.map(r => +r[0]))).slice(0, 6); if (o > floor) floor = o; } });
+      if (/^\d{6}$/.test(String(F.recentFrom))) floor = ymAdd(String(F.recentFrom), -1);      // 만드는 쪽이 최근 3년은 자르지 않음
+      else lists.forEach(x => { if (x.length && x.length === mx) { const o = String(Math.min(...x.map(r => +r[0]))).slice(0, 6); if (o > floor) floor = o; } });
       const rows = []; lists.forEach(x => x.forEach(r => rows.push(+r[0])));
       return { to, arr: countRows(rows, to, floor), v: I && I.updated };
     }
     if (!/^\d{6}$/.test(String(F.to))) return null;
     if (kd === 'factory') {
-      const ind = F.ind; if (!ind) return { to: String(F.to), arr: new Array(36).fill(0), v: F.v };   // 공장·창고 거래가 36달 동안 없는 구는 칸이 없음(만드는 쪽: ind_doc 이 거래 없으면 None)
+      /* 칸이 없거나 어긋나면 null(= 모름). 0건은 집합(c)·일반(g) 두 줄이 36달 모두 숫자 0으로 적혀 있을 때만 */
+      const ind = F.ind, okN = v => Number.isInteger(v) && v >= 0, ok36 = a => Array.isArray(a) && a.length === 36 && a.every(okN), n36of = k => ((ind && ind.n || {})[k] || [])[1];
+      if (F.im) {
+        if (!ok36(F.im.c) || !ok36(F.im.g)) return null;
+        /* 따로 적힌 [최근 1년, 3년] 거래 수·거래 목록과 달마다 맞아야 함(목록이 잘렸으면 목록이 시작하는 달 뒤만) */
+        const add = a => a.reduce((x, y) => x + y, 0), bad = ['c', 'g'].some(k => { const a = F.im[k], n = (ind && ind.n || {})[k], t = (ind && ind.tr || {})[k] || [], s = add(a);
+          if (n == null ? s > 0 || t.length : !(Array.isArray(n) && n[0] === add(a.slice(-12)) && n[1] === s)) return true;
+          const L = rowsBy(t); if (!L || t.length > s) return true; const full = t.length === s;
+          return a.some((v, i) => { const m = ymAdd(F.to, i - 35), w = L.by[m] || 0; return full || m > L.lo ? w !== v : w > v; }); });
+        if (bad) return null;
+        return { to: String(F.to), arr: F.im.c.map((v, i) => v + F.im.g[i]), v: F.v };
+      }
+      /* 예전 모양: 만드는 쪽(engine commercial.ind_doc)은 3년 거래가 없는 종류의 칸을 적지 않음 → 한쪽만 있으면 나머지는 0건 */
+      if (!ind || !['c', 'g'].some(k => okN(n36of(k)))) return null;
+      for (const k of ['c', 'g']) { const n = (ind.n || {})[k], L = rowsBy((ind.tr || {})[k] || []); if (!L) return null; const last12 = Object.keys(L.by).filter(m => m > ymAdd(F.to, -12)).reduce((x, m) => x + L.by[m], 0); if (n != null && (!Array.isArray(n) || !okN(n[0]) || !okN(n[1]) || n[0] > n[1] || last12 > n[0] || (L.n === n[1] || L.n && L.lo <= ymAdd(F.to, -12)) && last12 !== n[0])) return null; }      // 목록이 잘렸어도 최근 12달 앞까지 닿아 있으면 최근 1년은 온전해야 함
       let floor = ''; const rows = [];
+      if (['c', 'g'].some(k => { const a = (ind.tr || {})[k], t = Array.isArray(a) ? a.length : 0; return okN(n36of(k)) ? t > n36of(k) || n36of(k) > 0 && !t : t > 0; })) return null;      // 거래 수와 목록이 어긋나면 모름
       ['c', 'g'].forEach(k => {
         const tr = ((ind.tr || {})[k]) || [], n36 = (((ind.n || {})[k]) || [])[1];
         if (!tr.length) return;
@@ -346,7 +366,7 @@
     const L = mIdx(F.to) - mIdx(F.hm) + 1; if (L < 1) return null;
     const a = new Array(L).fill(0);
     if (kd === 'off') { if (!Array.isArray(F.units)) return null; F.units.forEach(u => unpackTo(a, u && u.tc, L)); }
-    else unpackTo(a, F.n && F.n[kd === 'shop' ? 'c' : 'g'], L);
+    else unpackTo(a, ((old ? F.n : F.na) || {})[kd === 'shop' ? 'c' : 'g'], L);
     return { to: String(F.to), arr: tail36(a), v: F.v };
   }
   /** 비교 — 모든 칸이 있으면 cmp 와 같고, 1년 전 기간만 모르면 now 만(yago·pct null) */
@@ -401,8 +421,8 @@
     apt: ['직거래는 세지 않았고(중개 거래만), 분양권·입주권 전매는 아파트 매매에 넣지 않았어요'],
     villa: ['연립·다세대(빌라) 매매이고 직거래도 포함한 신고 건수예요(단독·다가구는 따로 세요)'],
     off: ['직거래도 포함한 오피스텔 매매 신고 건수예요'],
-    shop: ['구분 소유 상가·사무실(호실 단위) 매매이고, 직거래와 건물 일부 지분만 사고판 거래는 세지 않았어요'],
-    building: ['일반건축물로 신고된 매매이고, 토지 포함 여부와 건물 전체 소유권 이전 여부는 이 자료만으로 확인할 수 없어요. 직거래·지분 표시 거래·대지면적이 없는 거래는 세지 않았어요'],
+    shop: ['구분 소유 상가·사무실(호실 단위) 매매 신고 건수예요. 직거래와 건물 일부 지분만 사고판 거래도 넣었어요'],
+    building: ['일반건축물로 신고된 매매이고, 토지 포함 여부와 건물 전체 소유권 이전 여부는 이 자료만으로 확인할 수 없어요. 직거래와 지분 표시 거래도 넣었어요'],
     factory: ['공장·창고 등 매매(구분 소유와 통건물 합산)이고 직거래·지분 거래도 포함한 신고 건수예요']
   };
   /** 아파트·빌라·오피스텔·상가·건물·공장 거래량 — o {kind, code(시군구 5자리 | 'sNN' | 'kr'), region(이름만 온 경우), months} · 다른 종류와 같은 결과 모양 */
@@ -424,7 +444,7 @@
     if (aptMode === 'price') { PF = await Promise.all(R.codes.map(c => loadX('price/' + c))); if (PF.some(F => !F || !Array.isArray(F.units))) { aptMode = 'c'; PF = null; } }   // 단지 파일을 못 받으면 예전 건수(직거래 제외, 밝힘)
     const H = haveX(kd, I), have = kd === 'apt' && aptMode === 'price' ? R.codes.slice() : R.codes.filter(c => H[c]), absent = R.codes.filter(c => have.indexOf(c) < 0);
     if (!have.length) return { ok: false, why: 'nodata' };
-    let sers;
+    let sers, oldX = false;      // oldX: 지분 거래가 빠진 예전 건수로 셈 — 파일 하나라도 새 칸(na)이 없으면 모두 예전 칸으로 세어 기준을 섞지 않고, 그렇다고 밝힘
     if (kd === 'apt' && aptMode === 'price') {
       const Fs = PF;
       aptDir = new Array(M0.length).fill(0);
@@ -437,7 +457,9 @@
       sers = have.map(c => { const a = I.sgg[c] && I.sgg[c][col]; return Array.isArray(a) && a.length === M.length && M[M.length - 1] === dto ? { to: dto, arr: a.slice(), v: I.updated } : null; });
     } else {
       const Fs = await Promise.all(have.map(c => loadX(kd === 'villa' ? `villa/h/${c}` : `${kd === 'off' ? 'offi' : 'comm'}/${c}`)));
-      sers = Fs.map(F => serX(kd, F, I));
+      oldX = (kd === 'shop' || kd === 'building') && Fs.some(F => F && !F.na); sers = Fs.map(F => serX(kd, F, I, oldX));
+      if (kd === 'factory') for (let i = have.length - 1; i >= 0; i--) if (Fs[i] && !sers[i]) { absent.push(have[i]); have.splice(i, 1); sers.splice(i, 1); }      // 파일은 있는데 공장·창고 칸이 없는 곳: 0건으로 더하지 않고 '자료 없음'으로 이름을 밝힘
+      if (!have.length) return { ok: false, why: 'nodata' };
     }
     const got = sers.filter(Boolean);
     if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length } } : { ok: false, why: 'nodata' };
@@ -452,14 +474,14 @@
     /* 아파트: 비교 기간 안 직거래 건수(직거래 포함으로 센 경우) */
     let nDir = null;
     if (kd === 'apt' && aptDir) { const i1 = M0.indexOf(c.from), i2 = M0.indexOf(c.to); if (i1 >= 0 && i2 >= i1) nDir = aptDir.slice(i1, i2 + 1).reduce((x, y) => x + y, 0); }
-    const kindKo = kd === 'apt' && aptMode === 'c' ? '아파트 매매(직거래 제외)' : K.nm;
+    const kindKo = kd === 'apt' && aptMode === 'c' ? '아파트 매매(직거래 제외)' : K.nm + (oldX ? '(지분 거래 제외)' : '');
     const value = { kind: kd, kindKo, area, sd: sdOf(R.codes, LI), code: R.code, dong: '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few, nDir, direct: kd === 'apt' ? aptMode !== 'c' : undefined,
       say, monthly, med: null, recent: [], top: [], dongSum: null, nFiles: have.length, sgg: F1 ? have[0] : '' };
     const names = absent.map(x => (all.find(a => a.c === x) || {}).n).filter(Boolean);
     const basis = [`${area} ${kindKo} ${span(c.from, c.to)} 계약 ${n0(c.now)}건${nDir ? `(직거래 ${n0(nDir)}건 포함)` : ''}` + (c.yago == null ? '' : ` — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`)];
     const ver = String(got[0].v || I.v || I.updated || '').replace(/-/g, '.').split('/')[0];
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${ver})`,
-      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(kd === 'apt' ? [aptMode === 'c' ? '이 합계는 아직 직거래를 따로 나눠 세지 못해 중개 거래만 셌어요(직거래 포함 건수는 자료 갱신 뒤 함께 보여 드려요). 분양권·입주권 전매는 아파트 매매에 넣지 않았어요' : `직거래도 빼지 않고 모든 매매 신고를 셌어요${nDir ? `(이 기간 직거래 ${n0(nDir)}건 포함)` : ''}. 분양권·입주권 전매는 아파트 매매에 넣지 않았어요`] : XNOTE[kd],
+      assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요'].concat(kd === 'apt' ? [aptMode === 'c' ? '이 합계는 아직 직거래를 따로 나눠 세지 못해 중개 거래만 셌어요(직거래 포함 건수는 자료 갱신 뒤 함께 보여 드려요). 분양권·입주권 전매는 아파트 매매에 넣지 않았어요' : `직거래도 빼지 않고 모든 매매 신고를 셌어요${nDir ? `(이 기간 직거래 ${n0(nDir)}건 포함)` : ''}. 분양권·입주권 전매는 아파트 매매에 넣지 않았어요`] : XNOTE[kd].map(t => oldX ? t.replace('직거래와 건물 일부 지분만 사고판 거래도 넣었어요', '직거래는 넣었고, 건물 일부 지분만 사고판 거래는 아직 따로 세지 못해 빠져 있어요').replace('직거래와 지분 표시 거래도 넣었어요', '직거래는 넣었고, 지분 표시 거래와 대지면적이 없는 거래는 아직 빠져 있어요') : t),
         c.yago == null ? ['1년 전 같은 때와 견줄 수 있는 건수가 공개 자료에 다 들어 있지 않아, 이 지역은 최근 건수만 보여 드려요'] : [],
         names.length ? [`${names.slice(0, 3).join('·')}${names.length > 3 ? ' 등' : ''}은(는) 이 종류 자료에 없어 합계에 넣지 못했어요`] : [],
         [c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean)),
@@ -523,7 +545,7 @@
       src: [SRC] };
   }
 
-  const API = { closedOf, DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
+  const API = { serX, closedOf, DATA, KINDS, SRC, SIDO, sidOf, load, setFetch, node, cmp, addArr, dirKo, pctTxt, line, rows, span, ymKo, ymAdd, n0, won, dongIn, kindOf, newKindOf, loadX, setToday, jimokOf, JIMOK_KO, LANDW, query };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_VOL = API;
 })(typeof window !== 'undefined' ? window : globalThis);
