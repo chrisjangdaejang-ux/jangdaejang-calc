@@ -26,12 +26,13 @@
   function style() { if (document.getElementById('ruCss')) return; const s = document.createElement('style'); s.id = 'ruCss'; s.textContent = CSS; document.head.appendChild(s); }
 
   /** 인터넷등기소에서 등기부(열람) PDF 받는 순서 — 2026-11-27 공개 안내글 기준(공식 화면 이름이 조금 다를 수 있어요) */
+  const FE = root.JDJ_FEES || (typeof require === 'function' ? require('./fees.js') : null);   // 수수료는 assets/fees.js 한 곳
   const GET_STEPS = [
     '대법원 인터넷등기소(www.iros.go.kr)에 들어가 로그인해요.',
     '[등기열람/발급] → [부동산] → [열람하기]를 눌러요.',
     '주소로 집을 찾고, 아파트·빌라처럼 호수가 있는 집은 동·호수까지 정확히 골라요.',
     "'말소사항 포함'으로 고르면 지워진 기록까지 보여서 더 정확해요.",
-    '열람 수수료 1,100원(2026년 11월 23일부터)을 결제해요. 이 돈은 법원에 내는 수수료이고 집예보와는 상관없어요.',
+    `열람 수수료${FE ? ` ${FE.view}(${FE.since})` : ''}을 결제해요. 이 돈은 법원에 내는 수수료이고 집예보와는 상관없어요.`,
     '열람 화면에서 [저장](또는 [인쇄] → PDF로 저장)을 눌러 PDF 파일로 저장해요.',
     '아래 [등기부 PDF 고르기]를 눌러 저장한 파일을 골라요.'
   ];
@@ -158,7 +159,7 @@
       <h3 id="ruT">내가 뗀 등기부 올리기<span class="ru-free">무료</span></h3>
       <p>인터넷등기소에서 직접 뗀 등기부 PDF나 등기부를 찍은 사진을 고르면 집주인·근저당·압류·경매·신탁 같은 위험 신호를 쉬운 말로 정리하고, <b>선순위 채권</b> 칸도 채워 드려요.</p>
       <p class="ru-priv"><span aria-hidden="true">🔒</span> <b>파일은 이 기기 안에서만 읽어요.</b> 파일·이름·주민번호는 집예보 서버를 포함해 어디에도 보내지 않고 저장하지도 않아요. 화면을 닫으면 사라져요.</p>
-      <details><summary>등기부 PDF 받는 방법(열람 수수료 1,100원)</summary><ol>${GET_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
+      <details><summary>등기부 PDF 받는 방법${FE ? `(열람 수수료 ${FE.view})` : ''}</summary><ol>${GET_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <p><b>휴대폰에서 받을 때</b></p><ol>${PHONE_STEPS.map(s => `<li>${esc(s)}</li>`).join('')}</ol>
         <p class="ru-src">메뉴 이름은 2026년 11월 27일 공개 안내글로 정리했어요. 인터넷등기소 화면이 바뀌면 이름이 조금 다를 수 있어요. <a href="https://www.iros.go.kr/" target="_blank" rel="noopener">인터넷등기소 열기 ↗</a></p></details>
       <div class="ru-drop">

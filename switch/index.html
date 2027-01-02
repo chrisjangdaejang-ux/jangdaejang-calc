@@ -820,7 +820,7 @@ function render(){
   const c=Object.assign(SW.ctx(g,o), {region, R:REG[region]}), dsr=SW.dsrMax(c), oo=Object.assign({}, o, {large: area==='large'});
   const P=SW.maxPrice(c,dsr,oo), nd=SW.need(P,c,dsr,oo), ld=nd.loan, bc=nd.cost;
   $('regionHint').textContent = c.ltv===0 ? '다주택: 수도권·규제지역은 주택구입 주담대를 받을 수 없어 현금으로만 계산해요'
-    : (c.regulated ? '규제지역: LTV 40%·가격구간별 한도·스트레스 3.0%' : c.capital ? '비규제 수도권: LTV 70%·6억 한도·스트레스 3.0%' : '지방 비규제: LTV '+Math.round(c.ltv*100)+'%·스트레스 0.75%(2026년 말까지)');
+    : (c.regulated ? '규제지역: LTV 40%·가격구간별 한도·스트레스 3.0%' : c.capital ? '비규제 수도권: LTV 70%·6억 한도·스트레스 3.0%' : '지방 비규제: LTV '+Math.round(c.ltv*100)+'%·스트레스 0.75%('+(d => d ? `${+d.slice(0, 4)}년 ${+d.slice(5, 7)}월 ${+d.slice(8)}일까지` : '기간 확인')(((JDJ_LOAN.R.STRESS.periods.find(x => x.id === 'local') || {}).eff || {}).to)+')');
   $('maxP').textContent = P ? fmtW(P) : '계산 불가';
   $('maxSub').innerHTML = P ? `자기자본 <b>${fmt(cash)}</b> + 새 대출 <b>${fmt(ld.L)}</b> − 취득세·중개 <b>${fmt(bc.total)}</b> − 기타 <b>${fmt(etc)}</b>` : '매도 후 자금이 부족해요';
   const diff = P - sale;
