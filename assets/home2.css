@@ -135,17 +135,17 @@ html.home2 body { background: var(--bg, #F7F9F8); color: var(--text, #192D32); }
 .h2-hd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .h2-hd h2 { font-size: 18px; font-weight: 900; letter-spacing: -.4px; color: var(--text, #192D32); }
 .h2-hd small { font-size: 12.5px; font-weight: 600; color: var(--text-sub, #4A5E63); white-space: nowrap; }
-.h2-st { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
-.h2-st div { padding: 12px 6px; border-radius: 14px; background: var(--surface-muted, #F1F5F3); text-align: center; min-width: 0; }
-.h2-st b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--text, #192D32); }
+.h2-st { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }   /* 1/1 화면 잘림 검사: 360px 큰 글씨(130·160%)에서 '21,327'이 '21,3 / 27'로 쪼개짐 → 숫자는 한 줄, 칸이 좁으면 다음 줄로 */
+.h2-st div { flex: 1 1 0; min-width: max-content; padding: 12px 6px; border-radius: 14px; background: var(--surface-muted, #F1F5F3); text-align: center; }
+.h2-st b { display: block; font-size: 22px; font-weight: 900; letter-spacing: -.5px; font-variant-numeric: tabular-nums; color: var(--text, #192D32); white-space: nowrap; }
 .h2-st small { font-size: 12.5px; font-weight: 700; color: var(--text-sub, #4A5E63); }
 .h2-st .up { color: var(--up, #C92A2A); }
 .h2-st .dn { color: var(--down, #1D4ED8); }
-.h2-top { display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; }
+.h2-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 48px; margin: 10px 0 0; font-size: 14.5px; line-height: 1.4; }
 .h2-top .tg { flex: none; padding: 2px 7px; border-radius: 6px; background: var(--up-l, #FDECEE); color: var(--up, #C92A2A); font-size: 12px; font-weight: 800; }
-.h2-top .nm { flex: 1; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }   /* 12/24 화면 잘림 검사: 360px '대우월드마크마포 114㎡대'의 면적이 … 로 잘림 → 두 줄 허용 */
+.h2-top .nm { flex: 1 1 8em; min-width: 0; overflow-wrap: anywhere; font-weight: 700; }   /* 12/24 화면 잘림 검사: 360px '대우월드마크마포 114㎡대'의 면적이 … 로 잘림 → 두 줄 허용 */
 .h2-top .nm small { white-space: nowrap; }
-.h2-top .v { flex: none; max-width: 42%; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }   /* 큰 글씨: 오른 폭(small)은 값 아래 줄로 */
+.h2-top .v { flex: none; margin-left: auto; text-align: right; font-weight: 900; font-variant-numeric: tabular-nums; }   /* 큰 글씨: 오른 폭(small)은 값 아래 줄로 · 1/1 이름 칸이 8글자 폭보다 좁아지면(160%에서 한 줄에 2~3글자) 값을 아래 줄로 */
 .h2-more { display: flex; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 46px; margin: 8px 0 0; border: 1px solid var(--line, #E1E8E5); border-radius: 12px; background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
 .h2-more[aria-expanded="true"] { background: var(--brand-soft, #E5F5EF); border-color: var(--brand-line, #B8DDD0); color: var(--brand-strong, #096F55); }
 .h2-pan { margin: 4px 0 0; }

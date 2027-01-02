@@ -1,7 +1,7 @@
 /* 동네 중개사 파트너 — 계산 규칙(값·가격·자리·동 바꾸기·이웃 동·브리핑에 실을 글 고르기)
    - 화면(assets/dongne.js·dongne/)과 서버(tools/agent-backend.gs 'v50' 칸)가 같은 글자를 써요. 아래 DONGNE-CORE 블록은 서버에 그대로 복사돼 있어요.
    - 거르는 낱말은 여기 없어요(비공개 엔진 data/partner/rules.json → 서버 스크립트 속성).
-   - 숫자는 대표 승인 값(2026-11-23 바뀐 요금): 한 동 3자리 선착순 + 대기, 사무소 동 포함 3개 동 기본, 최대 10개 동.
+   - 숫자는 대표 승인 값(2026-11-23 바뀐 요금): 한 동 파트너 수 제한 없음(2026-12-31), 사무소 동 포함 3개 동 기본, 최대 10개 동.
      가입 때 카드 등록(자동결제 — 결제대행사 NHN KCP 는 자동결제 미제공이라 BILLING_OPEN=false 동안 쓰지 않음), 첫 달 무료, 둘째 달부터 월 9,900원 자동 결제(동 하나 더 월 5,000원).
      연간: 12개월 99,000원(2개월 할인), 동 하나 더 연 50,000원. 해지는 버튼 하나, 그달 말까지 이용.
      창립 파트너(문 연 날부터 3개월 안 가입): '창립 파트너' 표시 영구 · 같은 동 안 노출 순서 우선 · 추가 동 영구 20% 할인.
@@ -9,20 +9,23 @@
 (function (root) {
   'use strict';
 /* DONGNE-CORE BEGIN — 이 블록은 tools/agent-backend.gs 에 그대로 복사돼 있어요. 고칠 때는 두 곳을 똑같이 고쳐 주세요(node tools/dongne-test.js 가 비교). */
-const DP_RULE = { slots: 3, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
+const DP_RULE = { slots: 0, incl: 3, max: 10, base: 9900, extra: 5000, yearBase: 99000, yearExtra: 50000, freeMonths: 1, foundMonths: 3, foundExtraOff: 0.2,
   retryDays: 3, holdDays: 14, noticeM: [7], noticeY: [30, 7], foundKeepDays: 30, swapDays: 30,
   /* 묶음 혜택(기존 중개사 제휴 = 검색 결과 노출 함께 쓰는 사무소) — 지금은 끔. 시범 운영 뒤 대표가 정해요.
      'off' 없음 · 'include' 제휴 가입자는 기본 3개 동 무료(추가 동만 결제) · 'discount' 둘 다 가입하면 bundlePct% 할인 */
   bundleMode: 'off', bundlePct: 0,
   /* v51 설정값(대표가 나중에 코드 없이 바꾸는 값 — 서버 스크립트 속성 DP_SETTINGS 에 JSON 으로 넣으면 이 기본값 위에 덮어써요. 이름은 dpSettings 참고)
      plusBundleUntil: 이 날짜(포함)까지 가입한 파트너에게 중개사 플러스를 함께 드림('' = 늘). 구독이 끊기지 않는 동안만(창립 혜택과 같은 30일 규칙)
-     slotsMap: 동마다 자리 수 따로({'11680|대치동': 4}) · priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
+     slots: 한 동 파트너 수 제한 — 0 = 제한 없음(대표 2026-12-31 '한동에 3곳만 할 수 있는거 없애자'). 예전 설정 이름 SLOTS_PER_DONG·SLOTS_BY_DONG 은 남아 있어도 무시(옛 3자리로 되돌아가지 않게)
+     priceMap: 동마다 월 기본 요금 따로({'11680|대치동': 12900}) — 가입한 파트너는 그때 값을 끊기지 않는 동안 그대로
      listingTier: '일반 등록'(자리 제한 없이 '이 동네 중개사' 목록에만, 한마디·브리핑 소개 없음) 켜기 · listingPrice: 일반 등록 월 요금(0 = 아직 안 정함) */
   /* plusBundleMonths·openDate: plusBundleUntil 을 따로 정하지 않으면 '문 연 날(openDate) + 3개월 − 1일'까지(문 열기 전에는 모두 대상)
      listingPrice: 일반 등록 월 요금(연간은 10배), 동 하나 더는 그 절반 · 일반 등록은 자리 제한 없음·한마디·중개사 플러스 없음 */
-  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', slotsMap: {}, priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
+  plusBundleUntil: '', plusBundleMonths: 3, openDate: '', priceMap: {}, listingTier: false, listingPrice: 4900, listingIncl: 1, offerHours: 48,
   /* v51 오늘의 한마디: 3일 글이 없으면 안내(한 주 2번까지, 4주 넘게 없으면 그만) · 소개 글 돌려 보이기: 최근 14일 글 쓴 날 수 + 기본 몫 featBase, 각 파트너는 featGap 일에 한 번은 꼭 */
-  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3 };
+  nudgeIdle: 3, nudgeWeek: 2, featBase: 2, featGap: 4, featDays: 14, lineMax: 40, cutoffH: 22, textMax: 200, nearK: 8, postDays: 7, idleDays: 28, bestBoost: 2, reportW: 3,
+  /* 노출: 이름 카드 수 · 메일 이름 목록 수(나머지는 '외 N곳', 웹에는 모두) · 광고 자리를 멈추는 후기 기준 */
+  cards: 3, mailNames: 20, revMin: 10, revLow: 3.5 };
 const DP_TOPICS = [['deal', '거래 분위기'], ['rent', '전세·월세 동향'], ['rebuild', '재건축·재개발 진행'], ['life', '학군·생활'], ['traffic', '교통·공사']];
 function dpTopicName(id) { for (let i = 0; i < DP_TOPICS.length; i++) if (DP_TOPICS[i][0] === id) return DP_TOPICS[i][1]; return ''; }
 /** 동 열쇠: '시군구코드|법정동 이름' (브리핑이 쓰는 동 단위와 같음) */
@@ -64,8 +67,8 @@ function dpPrice(n, o) {
   return { n: n, plan: y ? 'y' : 'm', incl: Math.min(n, DP_RULE.incl), extraN: extraN, extraEach: each, base: base, baseList: base0, extraSum: extraN * each, total: total,
     bundle: bm !== 'off' ? bm : '', bundleOff: sum - total + (base0 - base), months: y ? 12 : 1, monthly: y ? Math.round(total / 12) : total };
 }
-/** 동마다 자리 수(설정 slotsMap 이 있으면 그 값) */
-function dpSlotsOf(key) { const v = Math.round(Number((DP_RULE.slotsMap || {})[key])); return v >= 1 && v <= 20 ? v : DP_RULE.slots; }
+/** 한 동에 받을 수 있는 파트너 수. 0(기본) = 제한 없음 → Infinity */
+function dpSlotsOf() { return DP_RULE.slots > 0 ? DP_RULE.slots : Infinity; }
 /** 이 동 사무소로 새로 가입할 때 월 기본 요금(설정 priceMap 이 있으면 그 값) */
 function dpBaseOf(key) { const v = Math.round(Number((DP_RULE.priceMap || {})[key])); return v >= 1000 && v <= 1000000 ? v : DP_RULE.base; }
 /** 중개사 플러스 함께 드리는 대상인지(가입일 기준). 끊기지 않는지는 서버가 따로 봐요 */
@@ -80,8 +83,7 @@ function dpSettings(x) {
   if ('PLUS_BUNDLE_MONTHS' in x) set('PLUS_BUNDLE_MONTHS', 'plusBundleMonths', num(x.PLUS_BUNDLE_MONTHS, 1, 36));
   if ('PARTNER_OPEN_DATE' in x) set('PARTNER_OPEN_DATE', 'openDate', x.PARTNER_OPEN_DATE === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PARTNER_OPEN_DATE)) ? String(x.PARTNER_OPEN_DATE) : null);
   if ('PLUS_BUNDLE_UNTIL' in x) set('PLUS_BUNDLE_UNTIL', 'plusBundleUntil', x.PLUS_BUNDLE_UNTIL === '' || /^\d{4}-\d{2}-\d{2}$/.test(String(x.PLUS_BUNDLE_UNTIL)) ? String(x.PLUS_BUNDLE_UNTIL) : null);
-  if ('SLOTS_PER_DONG' in x) set('SLOTS_PER_DONG', 'slots', num(x.SLOTS_PER_DONG, 1, 20));
-  if ('SLOTS_BY_DONG' in x) set('SLOTS_BY_DONG', 'slotsMap', map(x.SLOTS_BY_DONG, 1, 20));
+  if ('DONG_LIMIT' in x) set('DONG_LIMIT', 'slots', num(x.DONG_LIMIT, 0, 1000));   // 운영에서는 넣지 않음(0 = 제한 없음)
   if ('PARTNER_PRICE' in x) { const v = num(x.PARTNER_PRICE, 1000, 1000000); set('PARTNER_PRICE', 'base', v); if (v != null) DP_RULE.yearBase = v * 10; }
   if ('PRICE_BY_DONG' in x) set('PRICE_BY_DONG', 'priceMap', map(x.PRICE_BY_DONG, 1000, 1000000));
   if ('LISTING_TIER_ENABLED' in x) set('LISTING_TIER_ENABLED', 'listingTier', typeof x.LISTING_TIER_ENABLED === 'boolean' ? x.LISTING_TIER_ENABLED : null);
@@ -179,10 +181,16 @@ function dpPickPost(posts, dayYmd, prevPid) {
   const other = ok.find(x => x.p.pid !== prevPid);
   return (ok[0].p.pid === prevPid && other ? other : ok[0]).p;
 }
-/** 한 동의 파트너 순서: 오늘 글이 실린 파트너 먼저, 다음은 창립 파트너, 다음은 최근 7일 안에 글을 쓴 파트너, 글이 없는 파트너는 이름 카드로 뒤에(날마다 순서를 돌려요) */
-function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet) {
-  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0;
-  return (pids || []).slice().sort((a, b) => (b === pickPid) - (a === pickPid) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
+/** 후기로 광고 자리를 잠시 멈출지: '실제 상담·거래가 확인된 후기'(vn·vsc)가 10건 이상이면서 그 보정 평점이 3.5 미만일 때만.
+    지금 후기는 전화·카톡 단추를 누른 기록만 확인해서(실상담 확인 없음) vn 이 없음 → 멈추지 않음. 확인 절차를 만든 뒤 reviewStats 가 vn·vsc 를 주면 그때부터 적용 */
+function dpHold(v) { return !!v && Number(v.vn) >= DP_RULE.revMin && Number(v.vsc) < DP_RULE.revLow; }
+/** 한 동의 파트너 순서(대표 2026-12-31): 오늘 글이 실린 파트너 → 이용 등급 높은 순 → 후기 보정 평점 높은 순(후기가 없으면 전체 평균으로 봄) → 창립 파트너 → 최근 7일 안에 글을 쓴 파트너 → 날마다 순서를 돌림.
+    후기 때문에 광고 자리가 멈춘 곳은 등급과 관계없이 맨 뒤(목록에서 지우지는 않음). info = { pid: { tier(숫자), rv: { n, sc } } } */
+function dpOrder(pids, pickPid, activeSet, dayYmd, foundSet, info) {
+  const f = x => foundSet && foundSet[x] ? 1 : 0, a2 = x => activeSet && activeSet[x] ? 1 : 0, I = x => (info && info[x]) || {}, h = x => dpHold(I(x).rv) ? 1 : 0;
+  const has = (pids || []).map(x => I(x).rv).filter(v => v && Number(v.n) > 0), mid = has.length ? Number(I('*').mid) || has.reduce((t, v) => t + Number(v.sc), 0) / has.length : 0;
+  const sc = x => { const v = I(x).rv; return Math.round((v && Number(v.n) > 0 ? Number(v.sc) : mid) * 10); };
+  return (pids || []).slice().sort((a, b) => h(a) - h(b) || (b === pickPid) - (a === pickPid) || (Number(I(b).tier) || 0) - (Number(I(a).tier) || 0) || sc(b) - sc(a) || f(b) - f(a) || a2(b) - a2(a) || dpHash(dayYmd + '|' + a) - dpHash(dayYmd + '|' + b));
 }
 /** 구독자 한 지역에서 보여 줄 동: 동을 골랐으면 그 동. 구 전체면 관심 단지가 있는 동 먼저, 그다음 파트너가 있는 동을 날마다 돌아가며 하나 */
 function dpAreaDongs(area, partnerKeys, aptDongs, dayYmd) {
@@ -215,7 +223,7 @@ function dpLegal(c) {
 }
 /* DONGNE-CORE END */
   const api = { DP_RULE, DP_TOPICS, dpTopicName, dpKey, dpSplit, dpDayMs, dpYmd, dpAddDays, dpAddMonths, dpCutoff, dpBriefDay, dpFounding, dpPrice, dpBundleText, dpSlotsOf, dpBaseOf, dpBundleUntil, dpBundleOk, dpSettings, dpFirstLine, dpPickFeatured, dpFirstCharge, dpNextCharge, dpMonthEnd, dpNoticeDue, dpFailStep, dpDist, dpNear,
-    dpSwapOk, dpHash, dpScore, dpPickPost, dpOrder, dpAreaDongs, dpWeek, dpBest, dpLegal };
+    dpSwapOk, dpHash, dpScore, dpPickPost, dpHold, dpOrder, dpAreaDongs, dpWeek, dpBest, dpLegal };
   root.JDJ_DPCORE = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

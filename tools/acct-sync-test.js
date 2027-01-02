@@ -91,7 +91,7 @@ const dj = (k, code, apt, at, extra) => Object.assign({ k, code, dong: '잠실�
   sv = H.post({ action: 'userSave', s: sessA.s, data: { asst: Object.assign({}, good, { on: '' }) } });
   check('서버: 동의 표시 없는 저장 = 사본 삭제(userLoad asst 비어 있음)', sv.ok && JSON.stringify(serverAsst(sessA)) === '{}');
   check('서버: asst 없는 예전 클라이언트 저장도 정상 · 다른 칸 영향 없음', H.post({ action: 'userSave', s: sessA.s, data: { homes: [] } }).ok);
-  check('서버: userDelete 코드가 회원 행(저장 자료 칸)을 통째로 지움 — asst 도 같은 칸', /del\(SH_U, UC\['카카오id'\]\)/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')) && /JSON\.stringify\(data\)/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
+  check('서버: userDelete 코드가 회원 행(저장 자료 칸)을 통째로 지움 — asst 도 같은 칸', /\{ n: SH_U, c: UC\['카카오id'\], id: k \}/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')) && /JSON\.stringify\(data\)/.test(fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8')));
 
   /* ④ 기기 두 대(휴대폰 P · PC) + 계정 */
   const P = mkLS(), C2 = mkLS();

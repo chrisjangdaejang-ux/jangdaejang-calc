@@ -40,7 +40,7 @@ Apps Script 왼쪽 **⚙️ 프로젝트 설정** → 맨 아래 **스크립트 
 → 속성 `DP_SETTINGS`, 값에 아래처럼 JSON 한 줄 → **스크립트 속성 저장**. 다음 요청부터 바로 적용돼요.
 
 ```
-{"PLUS_BUNDLE_MONTHS":3,"SLOTS_PER_DONG":3,"PARTNER_PRICE":9900,"LISTING_PRICE":4900,"LISTING_TIER_ENABLED":false}
+{"PLUS_BUNDLE_MONTHS":3,"PARTNER_PRICE":9900,"LISTING_PRICE":4900,"LISTING_TIER_ENABLED":false}
 ```
 
 | 이름 | 뜻 | 기본값 |
@@ -48,7 +48,7 @@ Apps Script 왼쪽 **⚙️ 프로젝트 설정** → 맨 아래 **스크립트 
 | `PARTNER_OPEN_DATE` | 문 연 날(비우면 처음 문을 연 날 자동 기록) | 자동 |
 | `PLUS_BUNDLE_MONTHS` | 문 연 날부터 몇 달 안 가입하면 중개사 플러스 포함 | 3 |
 | `PLUS_BUNDLE_UNTIL` | 포함 마감일을 직접 정할 때(`2027-03-31`). 정하면 위 두 값보다 먼저 | 비움 |
-| `SLOTS_PER_DONG` / `SLOTS_BY_DONG` | 동마다 대표 자리 수 / 동별 따로(`{"11680\|대치동":4}`) | 3 / 없음 |
+| (없어짐) `SLOTS_PER_DONG` / `SLOTS_BY_DONG` | 한 동 3자리 제한은 2026-12-31 없앰 — 남아 있어도 무시 | — |
 | `PARTNER_PRICE` / `PRICE_BY_DONG` | 대표 파트너 월 요금(연간은 10배) / 동별 따로. 이미 가입한 파트너는 가입 때 값 그대로 | 9,900 / 없음 |
 | `LISTING_TIER_ENABLED` / `LISTING_PRICE` | 일반 등록 켜기 / 월 요금(연간 10배, 동 추가 절반) | false / 4,900 |
 | `BUNDLE_MODE` / `BUNDLE_PCT` | 중개사 제휴(검색 노출)와 묶음 혜택 `off`·`include`·`discount` / 할인율 | off / 0 |

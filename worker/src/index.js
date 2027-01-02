@@ -11,7 +11,7 @@ import { makeEnv } from './gasenv.js';
 import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
-import { histOp, HIST } from './chatstore.js';
+import { histOp, purgeGone, HIST } from './chatstore.js';
 import { morning, omTest, omAckCheck, ready as omReady } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
@@ -227,7 +227,7 @@ function oaiUrl(env) { return /^http:\/\/127\.0\.0\.1:\d+\//.test(String(env.OPE
 function wonOf(tier, r) { return Math.round(S0.llmWon(tier, r.tin, r.tcin, r.tout, S0.LLM_FX0) * 100) / 100; }
 
 /* ---------- /hist/push · /hist/pull · /hist/wipe — 대화 기록 계정 저장(대표 12/15, worker/src/chatstore.js) ----------
-   집예보 주소에서 온 요청만. 회원 세션 s 를 구글 서버 chatAuth 로 확인(10분 기억) + 동의일이 있어야(지우기는 세션만). 대화 글은 console 에 남기지 않음 */
+   집예보 주소에서 온 요청만. 회원 세션 s 를 구글 서버 chatAuth 로 매번 확인 + 동의일이 있어야(지우기는 세션만). 대화 글은 console 에 남기지 않음 */
 async function handleHist(req, env, op) {
   const origin = req.headers.get('Origin') || '', ok = originKind(origin, env);
   if (ok !== 'site') return json(fail('origin'), '', 403);
@@ -237,6 +237,14 @@ async function handleHist(req, env, op) {
   if (!b || typeof b !== 'object') return json(fail('bad'), origin, 400);
   const r = await histOp(env, op, b);
   return json(r.body, origin, r.status);
+}
+
+/* ---------- /hist/gone — 구글 서버만(두 AI 시험 토큰): 방금 탈퇴한 회원의 대화 기록을 바로 막고 지움. 회원 해시만 받고 지운 해시만 답함 ---------- */
+async function handleGone(req, env) {
+  let b = {}; try { b = JSON.parse(await req.text()); } catch (e) {}
+  const code = String((b && b.code) || '');
+  if (!(testTok(env) && code.length >= 24 && eqConst(sha256hex('wk|' + code), sha256hex('wk|' + testTok(env))))) return json(fail('code'), '', 403);
+  return json({ ok: true, done: await purgeGone(env, b.gone) }, '');
 }
 
 /* ---------- /usage — 두 AI 시험 토큰만: 새 서버 사용량 숫자(보고·비교용) ---------- */
@@ -255,6 +263,8 @@ export async function syncOnce(env) {
   const st = await L.stat();
   /* 새 서버 자체 사용액(숫자만)·알림을 구글 서버로(v103 wkSync — 구글 서버도 같은 예산으로 확인, 알림은 기존 메일·대표 휴대폰 경로). v103 전이면 알림이 장부에 쌓여 있다가 배포 뒤 한꺼번에 */
   const r = await gasPost(env, { action: 'wkSync', code: testTok(env), self: st.self || { main: 0, beta: 0, bm: '', n: 0 }, alerts: st.alerts.slice(0, 20) }, 20000);
+  /* 탈퇴한 회원의 대화 기록: 목록(해시만)을 받아 지우고, 지운 것만 바로 알려 줌 */
+  if (r && r.ok && Array.isArray(r.gone) && r.gone.length) { const done = await purgeGone(env, r.gone); if (done.length) await gasPost(env, { action: 'wkGone', code: testTok(env), gone: done }, 20000); }
   return L.sync({ gas: gas && gas.ok ? gas : null, sent: r && r.ok ? Math.min(20, st.alerts.length) : 0 });
 }
 
@@ -331,6 +341,7 @@ export default {
     if (req.method === 'POST' && /^\/hist\/(push|pull|wipe)$/.test(url.pathname)) {
       try { return await handleHist(req, env, url.pathname.slice(6)); } catch (e) { return json(fail('server'), originKind(origin, env) === 'site' ? origin : '', 500); }
     }
+    if (req.method === 'POST' && url.pathname === '/hist/gone') return handleGone(req, env);
     if (req.method === 'POST' && url.pathname === '/usage') return handleUsage(req, env);
     if ((req.method === 'GET' || req.method === 'HEAD') && /^\/(tx|silv)\//.test(url.pathname)) return txFile(req, env, ctx, originKind(origin, env) ? cors(origin) : {});   // wk10 보관 거래 파일(읽기 전용)
     if (req.method === 'GET' && url.pathname === '/vwprobe') return json(await vwProbe(req), '');   // wk3 공개(값·키 없음)

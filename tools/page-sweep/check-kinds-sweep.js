@@ -5,7 +5,7 @@
    휴대폰 360px·PC 1280px 두 크기에서 기본 화면(아파트 칸)에 글을 붙여 넣고 끝까지 눌러 봐요.
    상식 검사: ① 글의 종류(오피스텔·빌라)로 안 바뀜 ② 거래 종류(매매·전세·월세) 다름 ③ 가격·보증금·월세 칸 숫자가 글과 다름
               ④ 엉뚱한 건물·단지 ⑤ 후보에 없음·결과 없음 ⑥ 실거래 근처로 만든 가격인데 ±40% 넘게 차이 ⑦ 가로 넘침
-              ⑧ 같은 낱말 두 번·NaN·undefined ⑨ 페이지 오류.  주의: 직접 골라야 함(후보 수)·지역 직접 골라야 함·비교 안 함
+              ⑧ 같은 낱말 두 번·NaN·undefined ⑨ 페이지 오류 ⑩ 면적 고르기 단추에 글의 면적이 없음.  주의: 면적 골라야 함(1/1)· 직접 골라야 함(후보 수)·지역 직접 골라야 함·비교 안 함
    결과 원문: /tmp/page-sweep/check-kinds-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
@@ -171,7 +171,16 @@ async function runOne(ctx, base, x, W) {
     /* 평형을 짐작만 했을 때 화면이 받는 '선택한 평형이 맞아요' 확인 → 사람처럼 눌러 주고 주의로 셈(12/19) */
     if (await p.evaluate(() => { const c = document.getElementById('fBandConfirm'); if (c && !c.checked) { c.click(); return true; } return false; })) rec.warns.push('평형 확인 눌러야 함');
     await p.click('#evalBtn'); await sleep(1500);
-    await p.waitForFunction(() => document.querySelector('#res .big') || /없어|못/.test((document.getElementById('fmsg') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    await p.waitForFunction(() => document.querySelector('#res .big') || document.querySelector('#ambBox') || /없어|못/.test((document.getElementById('fmsg') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    /* 1/1: 면적이 없고 가격만으로 면적을 가릴 수 없으면 화면이 '전용면적을 골라 주세요' 단추를 보여요 → 사람처럼 글을 만든 면적에 가장 가까운 단추를 누르고 주의로 셈 */
+    const amb = await p.evaluate(() => [...document.querySelectorAll('#ambBox button[data-area]')].map(b => +b.dataset.area));
+    if (amb.length) {
+      const wantA = x.areaExact || x.area, near = amb.slice().sort((u, v) => Math.abs(u - wantA) - Math.abs(v - wantA))[0];
+      rec.warns.push(`면적 골라야 함(후보 ${amb.join('·')}㎡ → ${near}㎡)`);
+      if (!amb.some(a => Math.abs(a / wantA - 1) <= 0.1)) rec.fails.push(`⑩ 면적 고르기 후보 ${amb.join('·')}㎡에 글의 전용 ${wantA}㎡가 없음`);
+      await p.click(`#ambBox button[data-area="${near}"]`); await sleep(1500);
+      await p.waitForFunction(() => document.querySelector('#res .big') || /없어|못/.test((document.getElementById('fmsg') || {}).textContent || ''), null, { timeout: 15000 }).catch(() => {});
+    }
     const res = await p.evaluate(() => { const W = document.documentElement.clientWidth, o = []; document.querySelectorAll('body *').forEach(e => { const r = e.getBoundingClientRect(); if (r.width && r.right > W + 1 && !o.length && getComputedStyle(e).position !== 'fixed') o.push((e.id ? '#' + e.id : e.tagName.toLowerCase()) + '.' + String(e.className).slice(0, 30) + ' ' + Math.round(r.right) + 'px "' + (e.textContent || '').trim().slice(0, 30) + '"'); });
       return { big: ((document.querySelector('#res .big') || {}).innerText || '').trim(), kv: ((document.querySelector('#res .hd') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 500), all: (document.getElementById('res') || {}).innerText || '', fmsg: (document.getElementById('fmsg') || {}).innerText || '', sw: document.documentElement.scrollWidth, W, over: o[0] || '' }; });
     Object.assign(rec, { big: res.big, basis: res.kv, fmsg: res.fmsg });

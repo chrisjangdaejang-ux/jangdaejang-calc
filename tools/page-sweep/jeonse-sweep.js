@@ -121,7 +121,7 @@ srv.listen(0, '127.0.0.1', async () => {
         if (x.kind !== 'd' && x.band) {   // 고른 평형으로(화면은 84㎡대·계약 많은 평형을 먼저 보여 줌)
           const bb = await p.$(`#res .bands button[data-b="${x.band}"]`); if (bb) { await bb.click(); await sleep(500); }
         }
-        const res = await p.evaluate(() => { const r = document.getElementById('res'); const big = r.querySelector('.rf-big b, .st.key .v'), hh = r.querySelector('.dhead h2'), hl = r.querySelector('.dhead .loc'); return { head: { title: hh ? hh.textContent.trim() : '', loc: hl ? hl.textContent.trim() : '' }, shown: r && !r.hidden, all: r ? r.innerText : '', big: big ? big.innerText : '', band: ((r.querySelector('.bands button.on') || {}).textContent || '').replace(/\u2060/g, '') }; });
+        const res = await p.evaluate(() => { const r = document.getElementById('res'); const jl = r.querySelector('.jlast b, .jlast'), big = r.querySelector('.rf-big b, .st.key .v'), hh = r.querySelector('.dhead h2'), hl = r.querySelector('.dhead .loc'); return { jlast: jl ? jl.textContent.replace(/\s+/g, ' ').trim() : '', head: { title: hh ? hh.textContent.trim() : '', loc: hl ? hl.textContent.trim() : '' }, shown: r && !r.hidden, all: r ? r.innerText : '', big: big ? big.innerText : '', band: ((r.querySelector('.bands button.on') || {}).textContent || '').replace(/\u2060/g, '') }; });
         Object.assign(res, await p.evaluate(OVER));
         rec.head = res.all.replace(/\s+/g, ' ').slice(0, 300); rec.big = res.big;
         if (!res.shown || res.all.length < 200) rec.fails.push('② 시세 카드가 안 뜸');
@@ -132,7 +132,10 @@ srv.listen(0, '127.0.0.1', async () => {
           if (x.kind !== 'd' && x.band && res.band.trim() !== x.band) rec.skip = `고른 평형이 '${res.band.trim() || '빈칸'}'이라 '${x.band}' 시세를 확인 못 함`;   // 확인 못 한 것을 통과로 세지 않음(#975)
           if (x.kind !== 'd' && x.band && res.band.trim() === x.band) {
             const v = won2man(res.big);
-            if (v == null) { if (!/계약 없음/.test(res.big)) rec.fails.push(`③ 최근 전세 시세 칸을 못 읽음 '${res.big}'`); else rec.warns.push('최근 1년 전세 계약이 있는데 카드는 \'계약 없음\'(3개월 기준)'); }
+            if (v == null) { if (!/계약 없음/.test(res.big)) rec.fails.push(`③ 최근 전세 시세 칸을 못 읽음 '${res.big}'`);
+              /* 1/1: '계약 없음'이면 '참고: 마지막 순수 전세 시세'가 함께 나와야 하고, 그 값이 최근 1년 계약 범위 근처여야 함 */
+              else if (!res.jlast) rec.warns.push('최근 1년 전세 계약이 있는데 카드는 \'계약 없음\'(3개월 기준) — 마지막 시세 참고 없음');
+              else { const lv = won2man(res.jlast.replace(/^.*?\d{4}\.\d{2}\s*/, '')); if (lv == null || lv < x.lo * 0.7 || lv > x.hi * 1.3) rec.fails.push(`③ 참고 마지막 전세 시세 '${res.jlast}'가 최근 1년 전세 계약 ${eok(x.lo)}~${eok(x.hi)}와 동떨어짐`); } }
             else if (v < x.lo * 0.7 || v > x.hi * 1.3) rec.fails.push(`③ 최근 전세 시세 ${eok(v)}가 이 평형 최근 1년 전세 계약 ${eok(x.lo)}~${eok(x.hi)}와 동떨어짐`);
           }
           const bad = /undefined|NaN|\bnull\b|\[object|Infinity/.exec(res.all); if (bad) rec.fails.push('⑤ 깨진 글 ' + bad[0] + ' — ' + res.all.slice(Math.max(0, bad.index - 30), bad.index + 20).replace(/\s+/g, ' '));
