@@ -110,6 +110,9 @@
   function create(o) {
     o = o || {};
     const gw = o.gw, E = o.E || {}, T = TL_(o);   // o.legacy(v1)는 받아도 쓰지 않음(12/26)
+    /* 한 길(asst-onepath.js — 질문표 → 모순 → 계산 → 코드가 쓴 글 → 되짚기). E.onepath 를 켰을 때만, 기본 꺼짐 */
+    const OP = E.onepath ? root.JDJ_ONEPATH || (typeof require === 'function' ? (() => { try { return require('./asst-onepath.js'); } catch (x) { return null; } })() : null) : null; let OPQ = null;
+    if (OP && T && T.TOOLS && !T.TOOLS.question_frame) { T.TOOLS.question_frame = OP.TOOL; if (Array.isArray(T.NAMES) && T.NAMES.indexOf('question_frame') < 0) T.NAMES.push('question_frame'); }
     /* v2 도구 환경: 화면 환경(E)을 그대로 읽되 v2 전용 표시만 덧붙임(v1 과 같은 E 를 바꾸지 않게 — 프로토타입 연결)
        expAskFirst: 대표 12/24 10:50 양도세·매도 정산 필요경비는 먼저 묻고(need), 모르면 추정값으로 계산하되 추정이라 밝힘(#589 transfer_tax·sell_settle exp/exp_unknown) */
     const EV = Object.create(E); EV.expAskFirst = 1;
@@ -614,6 +617,7 @@
         const ma = /(\d+(?:\.\d+)?)\s*(㎡|m2|제곱)/.exec(fx), mp = /(\d+(?:\.\d+)?)\s*평(?!형|당)/.exec(fx), area = ma ? +ma[1] : mp ? Math.round(+mp[1] * 3.3058 * 10) / 10 : 0;
         return Object.assign({ kind: km[0], region: rg, price: +m.v }, km[1] ? { ctype: km[1] } : {}, area > 0 ? { area } : {}); };
       const run1 = async (name, args0) => {
+        if (OP && name === 'question_frame') { let r0 = null; try { r0 = await OP.ask(Object.assign({}, args0 || {}), { t, prev: turns.some(x => x.r === 'b') ? OPQ : null }, EV); } catch (e) { r0 = { ok: false, why: 'fail' }; } used.push({ tool: name, args: args0 || {}, r: r0 }); return r0.op ? { ok: true, value: r0.value, asOf: r0.asOf } : r0; }
         if (!T || !T.TOOLS || !T.TOOLS[name]) return { ok: false, why: 'unknown' };
         if (name !== 'price_check' && !/^(danji_find|recent_trades|danji_compare)$/.test(name) && PJQ.test(String(t || '')) && !used.some(u => u.tool === 'price_check') && !used0.price_check && T.TOOLS.price_check) { const pa = pjArgs();
           if (pa) { let pr = null; try { pr = await run('price_check', pa); } catch (e) { pr = null; }
@@ -986,6 +990,8 @@
         const why = (r && r.why) || 'fail';
         return { msgs: [failMsg(why, text, t)], hst: hst || null, trace: { v2: 1, v2fail: why, v2try: tries, live: false, tools: [], won: (r && +r.won) || 0 } };
       }
+      /* 한 길로 답한 질문: 코드가 만든 글만 내보냄(AI 글은 쓰지 않음) */
+      if (OP) { const z = used.filter(x => x && x.tool === 'question_frame' && x.r && x.r.ok && x.r.op).pop(); if (z) { const q = z.r.op; OPQ = q.q; return { msgs: [{ who: 'bot', hy: { kind: 'ai', v2: 1, op: 1, links: [], t: q.text, places: q.places, asOf: z.r.asOf ? [z.r.asOf + ' · 국토교통부 실거래(집예보 집계)'] : [], src: z.r.src || [] } }], hst: hst || null, trace: { v2: 1, op: 1, live: true, state: q.state, tools: used.map(x => x.tool), won: (r && +r.won) || 0 } }; } }
       if (r.results) r.results = asRun(r.results);
       const results = (r.results || used).filter(x => !(x && x.r && x.r.dup));   // 같은 호출 되풀이(dup)는 결과에서 뺌 — 표·근거·다음 턴 자료는 첫 결과로
       let rs = results.map(x => x && x.r).filter(Boolean);
