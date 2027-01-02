@@ -1706,6 +1706,8 @@
     return { hold: hold > 0 ? hold : null, rs };
   }
 
+  /* 조건의 출처 칸(asst-req condSource): 도구 계산에는 쓰지 않고, 부르기 전에 이번 질문의 글자와 대조만 함 */
+  ['region_rank', 'nonres_rank', 'budget_search', 'area_trades', 'trade_volume', 'region_lease', 'recent_trades', 'price_trend', 'comm_price', 'villa_gap'].forEach(n => { const a = (TOOLS[n] || {}).args; if (!a) return; a.cond_said = { type: 'str', max: 60, desc: '조건을 말한 이번 질문 글자 그대로' }; a.carry_said = { type: 'str', max: 40, desc: '앞 조건을 이어 달라고 한 이번 질문 글자 그대로' }; });
   const API = { TOOLS, NAMES, bandDanji, HOLD_RS, RULE_KINDS, placeFix, checkCall, argOk, normArg, run, dateOf, won, ymKo, isoKo, sdOf, danjiHref, danjiText, gongsiOf, gongsiTry, gongsiLine, ZONE_LIM, zoneLim, buildable };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ATOOLS = API;
