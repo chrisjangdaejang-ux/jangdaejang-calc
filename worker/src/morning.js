@@ -383,3 +383,37 @@ export async function omAckCheck(env, now, deps) {
   }
   return { act: 'noack', n: due.length, r: out };
 }
+
+/* ---------- 1/2 둘째 길 — 모든 사람 공통(서버 속성 PUSH_SECOND 가 켜졌을 때만, 기본 꺼짐) ----------
+   누구에게·어느 길로 보낼지는 서버(pushSecond)가 잠금 안에서 정하고 사람×날짜 줄을 먼저 적음. 여기서는 받은 것만 한 번씩 보냄. 08:39~08:59.
+   잡은 답이 유실되면 같은 번호로 다시 물음(보내기 전이라 안전, 끝내 못 받으면 pend 로 남겨 다음 실행이 이어 감). 보낸 뒤에는 결과가 무엇이든 다시 보내지 않음.
+   09:10~10:59: 확인 없는 날 기록과 도착률 계산을 서버에 맡김(둘째 길이 꺼져 있어도) */
+export const SECOND_TTL = 3600, SECOND_FROM = SEND_FROM + 9, SECOND_MAX = 5;
+export async function secondMorning(env, now, deps) {
+  deps = deps || {}; now = now || Date.now();
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  const t0 = Date.now(), clock = deps.clock || (() => now + Date.now() - t0), m = kstMin(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  if (m >= 550 && m < 660) { const r = await call({ action: 'pushSecond', step: 'sum' }, 40000); return { act: 'sum', r: r && r.ok ? { noany: r.noany || 0, rate: r.rate === undefined ? r.skip || '' : r.rate } : 'err' }; }
+  if (!(m >= SECOND_FROM && m < SEND_TO)) return { act: 'skip', why: 'not_time' };
+  const open = () => phaseOf(clock()) === 'send' && clock() - now <= DAILY_MS, max = deps.maxReq || Number(env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, unk: 0, bad: 0, late: 0 };
+  const om = 'om' in deps ? deps.om : await fetchJson(RAW, now), dy = 'dy' in deps ? deps.dy : await fetchJson(RAW_DAILY, now), text = {}, msg = {};
+  if (!await checkMsg(om, day)) { msg.om = { mid: om.id, msha: om.sha256 }; text.om = JSON.stringify(payloadOf(om, 'r', now)); }
+  if (!await checkDaily(dy, day)) { msg.dy = { mid: dy.id, msha: dy.sha256 }; text.dy = JSON.stringify(dailyPayloadOf(dy, now)); }
+  if (!msg.om && !msg.dy) return { act: 'skip', why: 'msg' };
+  let used = 2, req = deps.pend || dailyRid(), why = '', more = false, recorded = true, pend = '';
+  while (open() && used + 17 <= max) {   // 17 = 최악 셈: 묻기 세 번 6 + 5대 5 + 결과 세 번 6
+    let c = null; for (let i = 0; i < 3 && !(c && c.ok); i++) { c = await call(Object.assign({ action: 'pushSecond', step: 'claim', req, day }, msg), 40000); used += 2; if (c && !c.ok && c.err !== 'server') break; }
+    if (!c || !c.ok) { why = c ? c.err || 'server' : 'server'; if (!c || c.err === 'server') pend = req; break; }
+    const L = Array.isArray(c.items) ? c.items : []; more = c.left > 0; if (c.skip && !L.length) { why = c.skip; break; }
+    if (L.length > SECOND_MAX || L.some(t => !t || !text[t.kind])) { why = 'targets_bad'; break; }
+    /* 보내기 직전에 '이 번호로 시작함'을 저장소에 먼저 남김(begin) — 도중에 꺼졌다 같은 번호로 되살아나도 다시 보내지 않음. 못 남기면 보내지 않음(#1067 지적 2) */
+    if (L.length && deps.begin) { try { await deps.begin(req); } catch (e) { why = 'begin'; pend = req; break; } }
+    const res = await Promise.all(L.map(async t => { let out = false; const net = (u, o) => { if (!open()) throw Error('late'); out = true; return (deps.fetch || fetch)(u, o); };
+      try { if (!open()) return [t.id, 'late']; const r = await (deps.sendOne || sendOne)(t, text[t.kind], env, now, net, OM_TOPIC, SECOND_TTL), k = sendClass(r); return [t.id, k === 'ok' ? 'accepted' : k === 'rej' ? 'failed' : 'unknown']; } catch (e) { return [t.id, out ? 'unknown' : 'late']; } }));
+    used += L.length; res.forEach(x => { sum.n++; sum[{ accepted: 'okN', unknown: 'unk', failed: 'bad', late: 'late' }[x[1]]]++; });
+    if (L.length) { let d = null; for (let i = 0; i < 3 && !(d && d.ok); i++) { d = await call({ action: 'pushSecond', step: 'done', req, res }, 40000); used += 2; } if (!d || !d.ok) { recorded = false; why = 'ledger'; break; } }
+    if (!more) break; req = dailyRid();
+  }
+  const go = (more && recorded && why !== 'targets_bad' || !!pend) && open();   // 남은 사람은 다음 알람(요청 한도 새로)이 이어 감
+  return Object.assign({ act: sum.n ? 'second' : 'skip', why }, sum, { recorded, more: go }, pend ? { pend } : {});
+}
