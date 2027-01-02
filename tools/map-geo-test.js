@@ -172,6 +172,12 @@ async function e2e() {
     staticChecks(ix && ix.sgg);
     console.log('화면 시험(④)은 건너뜀 — 직접 실행: node tools/map-geo-test.js');
   } else await e2e();
+  /* 월별 시세가 없는 평형(석 달 넘게 거래가 끊김)에서 '월별 시세( 기준)'처럼 빈 날짜를 적지 않음(1/2) — 실제 함수를 그대로 실행 */
+  { const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), a0 = H.indexOf('const rentAt = '), src = H.slice(a0, H.indexOf('\n', H.indexOf('const atText = ', a0)));
+    const f = new Function('ymdK', 'ymL', src + '; return monBit;')(d => d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6), a => String(a).slice(0, 4) + '.' + String(a).slice(4, 6));
+    check('월별 시세가 없으면 줄을 내지 않음', f('', '33억') === '' && f('', '') === '' && f('202612', '') === '' && f(undefined, '33억') === '', f('', '33억'));
+    check('월별 시세가 있으면 실제 날짜와 금액', /^ · 월별 시세\(2026\.10\.01~12\.31 계약\) 33억$/.test(f('202612', '33억')) && /2026\.12\.20 계약분까지\) 33억$/.test(f('202612', '33억', '20261220')), f('202612', '33억'));
+    check('카드의 두 자리 모두 이 함수를 씀 · 대표값을 월별 시세라고 부르지 않음', (H.match(/monBit\(/g) || []).length === 2 && !/M\.ymLabel\(b\.at\)\)\} 기준/.test(H) && /b\.q3 \? \(b\.mprice > 0/.test(H), (H.match(/monBit\(/g) || []).length); }
   const bad = rows.filter(r => !r.ok);
   for (const r of rows) console.log(`${r.ok ? '○' : '✗'} ${r.name}${r.ok ? '' : ' — ' + r.why}`);
   /* 구 파일의 단지 위치(1/2): 예전에는 공개 파일에 없는 칸 xy 를 기다려 전국 단지의 절반(22,980곳)이 동 가운데로 열렸음 */
