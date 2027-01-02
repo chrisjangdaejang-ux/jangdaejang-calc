@@ -4,7 +4,15 @@ sys.path.insert(0, os.path.join(os.environ['ENGINE_DIR'], 'scripts')); sys.path.
 import period_stats as PS, pmap as P, rent_site as RS
 from d_answer import get
 T = sys.argv[1]; M = json.load(open(os.path.join(T, 'meta.json'), encoding='utf-8')); CUR = {}
-PS.recent_rows = lambda kind, data, g, **k: ((CUR['X'][kind] or {}).get('L'), [list(r) for r in (CUR['X'][kind] or {}).get('rows', [])])
+def rows_of(kind):
+    """빌라는 리까지 있는 공개 빌라 자료로 원자료 줄 모양을 만듦(읍·면 값은 tx 로 만든 정답과 견줘져 서로 다른 두 자료의 대조가 됨), 나머지는 tx 줄"""
+    X = CUR['X'][kind] or {}
+    if kind == 'villa': return X.get('L'), [[r[0], r[1], '', '', r[2] or 1, None, None, r[3], 0, ''] for r in CUR['vs']]
+    if kind == 'vrent': return X.get('L'), [[r[0], r[1], '', '', r[2], None, r[3], r[4], r[5]] for r in CUR['vr']]
+    return X.get('L'), [list(r) for r in X.get('rows', [])]
+
+
+PS.recent_rows = lambda kind, data, g, **k: rows_of(kind)
 PS.national_last = lambda kind, data, today=None: M['E'].get(kind)
 d1 = lambda d: str(d).split(' ')[0]
 for g in M['codes']:

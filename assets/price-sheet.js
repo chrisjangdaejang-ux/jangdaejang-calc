@@ -63,7 +63,7 @@
      구 마지막 계약일 = 이번 달 신고분(price_recent last)과 시세 파일 개별 거래 중 늦은 날 */
   function sggLast(g, units) {
     g = String(g || ''); const r = RECX[g]; let m = r && /^\d{8}$/.test(String(r.last)) ? String(r.last) : '';
-    for (const u of units || []) { const L = Array.isArray(u && u[11]) ? u[11] : []; if (L.length && String(u[0]) === g) { const d = String(L[0][0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
+    for (const u of units || []) { if (String(u && u[0]) === g) for (const t of Array.isArray(u[11]) ? u[11] : []) { const d = String(t[0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
     /* 끝 날 규칙은 rep-core periodEnd 한 곳 — 구의 마지막 거래가 석 달 넘게 오래됐으면 전국 끝 날(엔진 price_recent 의 E, 없으면 자료 마지막 달의 말일) */
     const R = REP(), e = r && r.E ? r.E : [mEnd(PTO[g]), mEnd(r && r.to)].sort().pop(); return m && R && R.periodEnd ? R.periodEnd(m, e) : m;
   }

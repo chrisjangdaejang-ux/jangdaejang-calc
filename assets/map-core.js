@@ -86,7 +86,7 @@
   function bandInfo(u, months) {
     /* 말풍선·카드 큰 숫자 = 최근 3개월 거래 금액 가운데값(엔진 q3 — 내 집 맨 위·AI·price-sheet bandRecent 와 같은 숫자, 대표 원칙 12/26). 없으면 월별 시세 */
     if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null, src: 'deal' }); }
-    const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
+    const s = u[6] || [], li = u.noRep ? -1 : M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
     const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), src: ppy > 0 ? 'est' : ld && ld.price > 0 ? 'last' : '', at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? lastReal(u.lx || u, ld) : null };
@@ -155,7 +155,7 @@
       for (const b of r[5]) {
         const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u)), q = qm && qm[b[0]];
         const q3 = periodPick(q, j.pr);
-        if (q3) { u.q3 = q3; if (mu) mu.q3 = q3; }
+        if (q3) { u.q3 = q3; if (mu) mu.q3 = q3; } else if (j.rep) { u.noRep = true; if (mu) { mu.noRep = true; mu.q3 = null; } }   // 온전한 대표값 묶음에 칸이 없음 = 1년 안 거래 없음 → 월별 추정으로 채우지 않음
         if (prOk(j.pr)) u.pto = j.pr.to;                                   // 자료 마지막 계약일(카드 '실거래 자료 ○○ 계약분까지')
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;

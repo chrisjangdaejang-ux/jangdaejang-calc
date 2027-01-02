@@ -762,7 +762,7 @@ function render(d, map, units){
   const rs = M.reasonItems(f, {apt:d.apt, dong:d.dong, sgg:sggName(d.code), sido:sidoName(d.code), sidoShort:sdo.short || '', nfv:sdo.nfv, nfvg:(IX.sgg[d.code] || {}).nfvg, label:LABEL, gname:sggName, schNA:true, PL, G:PL ? PL.gloss() : null, sid:sdo.id, ev:EVD, sp:SUP, IX, code:d.code});
   const rli = o => `<li class="${o.c}">${esc(o.t)}${o.ev && PL ? PL.evHtml(o.ev, false, esc) : ''}</li>`;
   const pk = M.premiumKey({sd:S.sd, code:d.code, dong:d.dong, apt:d.apt, band:S.band});
-  const MAPJ = window.JDJ_MAPJ, MAPJ_O = { items: [{ sd: S.sd, d: d.key, b: S.band }], name: d.apt, price: (rr ? rr.med : 0) || sm.price || (last ? last.price : 0) };
+  const MAPJ = window.JDJ_MAPJ, MAPJ_O = { items: [{ sd: S.sd, d: d.key, b: S.band }], name: d.apt, price: (rr ? rr.med : 0) || (last ? last.price : 0) };
   const posBar = p => { if (!p) return ''; const lo = Math.min(p.me, p.ref) * 0.85, hi = Math.max(p.me, p.ref) * 1.15, x = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
     return `<div class="bar" aria-hidden="true"><em style="left:${x(p.ref)}%"></em><i style="left:${x(p.me)}%"></i></div>`; };
 
@@ -918,7 +918,7 @@ function render(d, map, units){
     <h2>이 집으로 이어서 계산하기</h2>
     <div class="links rf-next">
       <a class="main" href="../switch/?src=mine&amp;sd=${encodeURIComponent(S.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(S.band)}"><b>이 집 팔고 갈아타기 계산 →</b><small>양도세·매도 후 남는 돈·새 대출 (이 단지·평형을 지금 집으로 넣어 드려요)</small></a>
-      ${(sm.price || (last && last.price)) && window.JDJ_PRICE ? `<a href="${esc(JDJ_PRICE.loanHref({src:'mine', price: (rr ? rr.med : 0) || sm.price || last.price, code: d.code, apt: d.apt, band: S.band, area: u[4]}))}" data-track="mine_to_loan"><b>이 집 대출 한도 계산하기 →</b><small>최근 시세·지역을 채워 LTV·DSR 한도와 매달 갚을 돈을 보여 드려요</small></a>` : ''}
+      ${(rr || (last && last.price)) && window.JDJ_PRICE ? `<a href="${esc(JDJ_PRICE.loanHref({src:'mine', price: (rr ? rr.med : 0) || last.price, code: d.code, apt: d.apt, band: S.band, area: u[4]}))}" data-track="mine_to_loan"><b>이 집 대출 한도 계산하기 →</b><small>최근 시세·지역을 채워 LTV·DSR 한도와 매달 갚을 돈을 보여 드려요</small></a>` : ''}
       <a href="../tax/"><b>이 집 세금 계산 →</b><small>양도세·취득세·보유세</small></a>
       ${has && FV ? `<a href="../premium/?p=single&amp;k=${encodeURIComponent(pk)}"><b>이 단지 미래가치 상세 리포트 (유료) →</b><small>보유 기간별 근거·오를/내릴 이유·적중 기록 상세</small></a>` : ''}
     </div>
@@ -961,8 +961,8 @@ function render(d, map, units){
   LASTD = d; fillAlert(d);
   if (window.JDJ_MAPJ) JDJ_MAPJ.restore();
   fillAgents(d);
-  if (window.JDJ_TAXBOX) JDJ_TAXBOX.mount($('taxSec'), {price: (rr ? rr.med : 0) || sm.price || (last ? last.price : 0), area: u[4], sido: (sgg || {}).sido, gu: sggName(d.code), apt: d.apt, band: S.band, code: d.code, dong: d.dong, jibun: d.jibun, mode: 'mine', bpEl: $('bp'), bdEl: $('bd')}).catch(() => {});
-  if (window.JDJPolicy) JDJPolicy.mount($('polSec'), {mode:'mine', codes:[{sgg:d.code, dong:d.dong}], name:() => sggName(d.code) + ' ' + d.dong, sggName:() => sggName(d.code), price: (rr ? rr.med : 0) || sm.price || (last ? last.price : 0),
+  if (window.JDJ_TAXBOX) JDJ_TAXBOX.mount($('taxSec'), {price: (rr ? rr.med : 0) || (last ? last.price : 0), area: u[4], sido: (sgg || {}).sido, gu: sggName(d.code), apt: d.apt, band: S.band, code: d.code, dong: d.dong, jibun: d.jibun, mode: 'mine', bpEl: $('bp'), bdEl: $('bd')}).catch(() => {});
+  if (window.JDJPolicy) JDJPolicy.mount($('polSec'), {mode:'mine', codes:[{sgg:d.code, dong:d.dong}], name:() => sggName(d.code) + ' ' + d.dong, sggName:() => sggName(d.code), price: (rr ? rr.med : 0) || (last ? last.price : 0),
     head:'<h2>이 지역에 영향을 주는 정책<small>이 단지가 있는 ' + esc(sggName(d.code) + ' ' + d.dong) + '에 적용 중이거나 국회에서 논의 중인 정책이에요</small></h2>'}).catch(e => console.warn('policy', e));
   if (window.JDJDev && !(NARON && DEVP)) JDJDev.mount($('devSec'), {code:d.code, dong:d.dong, jibun:d.jibun, apt:d.apt, sggName,
     head:'<h2>주변 개발사업<small>서울시·국토부 등 공식 원문으로 확인한 사업만, 이 단지에서 가까운 순이에요</small></h2>'}).catch(e => console.warn('devproj', e));

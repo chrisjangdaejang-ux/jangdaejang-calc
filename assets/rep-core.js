@@ -105,7 +105,7 @@
   /** 개별 거래 [[계약일, 전용, 층, 금액, …]…] 의 최근 months 개월(끝 날 to = 시·군·구 마지막 계약일, 양 끝 포함) → { n, from, to, med, ppy, lo, hi } | null(끝 날을 모름) */
   function dealWin(deals, to, months) {
     const t = ymd(to); if (!t) return null;
-    const from = periodFrom(t, months), R = (deals || []).filter(x => Array.isArray(x) && String(x[0]) >= from && String(x[0]) <= t && +x[3] > 0), amts = R.map(x => +x[3]), P = R.filter(x => +x[1] > 0);
+    const from = periodFrom(t, months), R = (deals || []).filter(x => Array.isArray(x) && ymd(x[0]) >= from && ymd(x[0]) <= t && +x[3] > 0 && !(+x[1] <= 0)), amts = R.map(x => +x[3]), P = R.filter(x => +x[1] > 0);
     return { n: R.length, from, to: t, med: R.length ? Math.round(median(amts)) : 0, ppy: P.length ? Math.round(median(P.map(x => +x[3] / +x[1] * PY))) : 0, lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };
   }
   /** 3개월 창 r3 과 1년 창 → 대표값 { …창, m(3|12), lab, why, few, n3 } | null. 3개월 5건부터 3개월, 아니면 1년(이름·까닭을 붙여), 1년에도 없으면 null. y 는 값이나 함수(필요할 때만 셈) */
@@ -130,21 +130,34 @@
     if (!price || !Array.isArray(price.units)) return null;
     const ms = price.months || [], rec = recent && recent.u ? recent : { u: {} }, a = mEnd(ms[ms.length - 1]), b = mEnd(rec.to), cut = a > b ? a : b;
     let last = ymd(rec.last);
-    for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11].slice(0, 1) : [])) { const d = ymd(t[0]); if (d > last) last = d; }
+    for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11] : [])) { const d = ymd(t[0]); if (d > last) last = d; }
     /* E = 아파트 전국 마지막 계약일(엔진이 price_recent 에 적음). 없는 예전 파일이면 자료 마지막 달의 말일 */
     const W = last ? window_(periodEnd(last, rec.E || cut)) : null; if (!W) return null;
     const r = {};
     for (const u of price.units) {
       const L = rec.u[unitKey(u)], add = (Array.isArray(L) ? L : []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && ymd(t[0]) > cut && +t[3] > 0 && +t[1] > 0);
-      const D = add.concat(Array.isArray(u[11]) ? u[11] : []), y = dealWin(D, last, 12); if (!y.n) continue;
-      const q = dealWin(D, last, 3); (r[unitKey(u)] = r[unitKey(u)] || {})[u[3]] = [q.n, y.n, q.ppy || null, q.med || null, y.ppy || null, y.med];
+      const D = add.concat(Array.isArray(u[11]) ? u[11] : []), y = dealWin(D, W.to, 12); if (!y.n) continue;   // 글자로 적는 기간(W)과 같은 창으로 셈
+      const q = dealWin(D, W.to, 3); (r[unitKey(u)] = r[unitKey(u)] || {})[u[3]] = [q.n, y.n, q.ppy || null, q.med || null, y.ppy || null, y.med];
     }
     return { pr: { to: W.to, f3: W.f3, f12: W.f12 }, r };
   }
-  /* 미리 센 칸을 쓰는 조건 = 판 표시(ed)가 지금 공개 자료의 판(price_recent/index.json 의 'v/to' — 시세 파일과 한 번에 만들어짐)과 같을 때만.
-     표시가 없거나(예전 엔진: 읍·면 단지가 빠지고 같은 지번 단지가 섞임) 다르면 쓰지 않고, 내 집과 같은 원래 파일에서 바로 셈. 그것도 못 받으면 'lost' */
+  /** 실제 있는 날짜인지(20261399 같은 값을 거름) */
+  const real = d => { const s = ymd(d); return !!s && ymd(new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6))).toISOString()) === s; };
+  const prOk = p => !!p && real(p.to) && String(p.f3) === periodFrom(p.to, 3) && String(p.f12) === periodFrom(p.to, 12);
+  const int = v => Number.isInteger(v) && v >= 0;
+  /** 평형 칸 하나가 말이 되는지: 건수는 정수, 3개월 ≤ 1년, 1년 1건 이상, 건수가 있으면 금액도 있음 */
+  const num = v => typeof v === 'number' && isFinite(v) && v > 0;
+  const cellOk = q => Array.isArray(q) && q.length >= 6 && int(q[0]) && int(q[1]) && q[1] > 0 && q[0] <= q[1] && num(q[5]) && num(q[4]) && (q[0] === 0 || (num(q[3]) && num(q[2])));
+  /** 열쇠 묶음의 [개수, 합 지문] — 열쇠(UTF-8)마다 FNV-1a 32비트를 더한 값(순서와 상관없음). 엔진 period_stats.key_sum 과 같은 값 */
+  function keySum(keys) { const E = new TextEncoder(); let n = 0, s = 0; for (const k of keys) { let h = 0x811c9dc5; for (const b of E.encode(k)) h = Math.imul(h ^ b, 0x01000193) >>> 0; n++; s = (s + h) >>> 0; } return [n, s]; }
+  /** 구 하나의 칸 묶음이 온전한지: 기간이 맞고, 칸이 모두 말이 되고, 평형 열쇠의 수·지문이 공개 색인의 nk(엔진이 지도·대표값 파일과 따로 시세 파일에서 센 것)와 같음
+      — 파일 스스로 밝힌 수는 믿지 않음. 단지·평형이 빠지거나 다른 것으로 바뀐 파일을 '거래 없음'으로 읽지 않게 */
+  function setOk(c, nk) { if (!c || !prOk(c.pr) || !Array.isArray(nk) || !int(nk[0]) || !int(nk[1])) return false; const K = []; for (const k in c.r) for (const b in c.r[k]) { if (!cellOk(c.r[k][b])) return false; K.push(k + '|' + b); } const s = keySum(K); return s[0] === nk[0] && s[1] === nk[1]; }
+  /* 미리 센 칸을 쓰는 조건(모두): ① 그 칸을 센 시세 파일의 내용 지문(ed)이 지금 공개 중인 시세 파일의 지문(price_recent/index.json fp[구])과 같음 — 날짜가 아니라 내용이라 같은 날 다시 만든 것도 알아봄
+     ② 칸 묶음이 온전함(setOk — 색인 nk 와 대조). 하나라도 아니면 쓰지 않고, 내 집과 같은 원래 파일에서 바로 셈. 그것도 못 받으면 'lost' */
   const GU = {}, SDF = {}, RAW = {}; let EDP = null;
-  const edNow = getJ => EDP || (EDP = getJ('price_recent/index.json').then(j => j && j.v && j.to ? `${j.v}/${j.to}` : '').catch(() => { EDP = null; return ''; }));
+  const fpAll = getJ => EDP || (EDP = getJ('price_recent/index.json').then(j => { if (!j || !j.v) { EDP = null; return {}; } return { fp: j.fp || {}, nk: j.nk || {} }; }).catch(() => { EDP = null; return {}; }));   // 빈 내용·실패는 기억하지 않고 다음에 다시 받음
+  const edNow = (getJ, g) => fpAll(getJ).then(f => ({ ed: String((f.fp || {})[g] || ''), nk: (f.nk || {})[g] }));
   const miss = e => { if (e && e.status === 404) return null; throw e; };
   /** 원래 파일(price/{구} + price_recent/{구})에서 센 칸. 이번 달 파일은 404(없음)일 때만 빈 것으로 — 통신 실패면 던짐 */
   function rawCells(g, getJ) {
@@ -154,16 +167,16 @@
   /** 구 하나의 대표값: price/rep/{시·도}.json(판이 맞을 때만) → 원래 파일에서 셈 → { st 'ok', pr, get(행) } | { st 'lost' } — 부르는 쪽은 예전 값으로 메우지 말고 못 받았다고 알려요 */
   function loadGu(g, sd, getJ) {
     if (GU[g]) return GU[g];
-    const pre = sd ? edNow(getJ).then(ed => !ed ? null : (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(e => { if (!e || e.status !== 404) delete SDF[sd]; return null; }))).then(j => {
-      const q = j && j.ed && j.ed[g] === ed && j.pr && j.pr[g]; return Array.isArray(q) && ymd(q[0]) && ymd(q[1]) && ymd(q[2]) && j.r && j.r[g] ? { pr: { to: q[0], f3: q[1], f12: q[2] }, r: j.r[g] } : null; })) : Promise.resolve(null);
-    return (GU[g] = pre.then(c => c || rawCells(g, getJ)).then(guOf, () => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') delete GU[g]; return v; }));
+    const pre = sd ? edNow(getJ, g).then(({ ed, nk }) => !ed ? null : (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(e => { if (!e || e.status !== 404) delete SDF[sd]; return null; }))).then(j => {
+      const q = j && j.ed && j.ed[g] === ed && j.pr && j.pr[g], c = Array.isArray(q) && j.r && j.r[g] ? { pr: { to: q[0], f3: q[1], f12: q[2] }, r: j.r[g] } : null; return setOk(c, nk) ? c : null; })) : Promise.resolve(null);
+    return (GU[g] = pre.then(c => c || rawCells(g, getJ)).then(guOf, () => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') { delete GU[g]; EDP = null; if (sd) delete SDF[sd]; } return v; }));   // 못 받으면 색인·시·도 파일까지 잊고 다음에 처음부터
   }
   /** 지도 파일 pmap/{구}.json 의 평형 칸(7번째)·기간을 믿을 수 있는 것으로: 판 표시가 맞으면 그대로, 아니면 원래 파일에서 센 칸으로 바꿈(단지 행·좌표는 그대로). 못 받으면 던짐 */
   async function freshMap(doc, g, getJ) {
     if (!doc || !Array.isArray(doc.d)) return doc;
-    const ed = await edNow(getJ); if (ed && doc.ed === ed && doc.pr) return doc;
+    const { ed, nk } = await edNow(getJ, g); if (ed && doc.ed === ed) { const r = {}; for (const d of doc.d.concat(doc.nx || [])) if (d[6] && typeof d[6] === 'object') r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')] = d[6]; if (setOk({ pr: doc.pr, r }, nk)) return Object.assign({}, doc, { rep: 1 }); }
     const c = await rawCells(g, getJ), fix = L => (L || []).map(d => { const e = d.slice(0, 6), q = c.r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')]; if (q) e[6] = q; return e; });
-    return Object.assign({}, doc, { pr: c.pr, d: fix(doc.d) }, doc.nx ? { nx: fix(doc.nx) } : {});
+    return Object.assign({}, doc, { rep: 1, pr: c.pr, d: fix(doc.d) }, doc.nx ? { nx: fix(doc.nx) } : {});
   }
   /** 대표값 근거 한 줄: '최근 3개월(2026.09.30~12.29 계약) 10건 가운데값' · 1년이면 까닭, 5건보다 적으면 '거래가 적어 참고용' */
   const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}` : '';
@@ -174,7 +187,7 @@
   async function attach(units, codes, sdOf, getJ) {
     const L = Array.from(new Set(codes)), R = {}, lost = []; let i = 0;
     await Promise.all(Array.from({ length: Math.min(6, L.length) }, async () => { while (i < L.length) { const g = L[i++]; R[g] = await loadGu(g, sdOf ? sdOf(g) : '', getJ); if (R[g].st !== 'ok') lost.push(g); } }));
-    for (const u of units || []) { const G = R[u[0]]; if (G && (u.rep === undefined || u.repLost)) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음(예전 계산 값으로 메우지 않음)
+    for (const u of units || []) { const G = R[u[0]]; if (G) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음 — 전에 붙어 있던 값도 지움
     return { lost };
   }
   /* 화면 금액의 구분(대표 1/2 '실제 거래가격과 추정 시세를 구분'): deal 기간 안 실거래 금액의 가운데값 · last 마지막 실거래가 · est 추정(면적당 값 × 면적 — 대표값으로 쓰지 않음) */
@@ -207,7 +220,8 @@
       if (sale > dep) Object.assign(yld, { ok: true, v: mon * 12 / (sale - dep) }); else Object.assign(yld, { few: false, why: '보증금이 매매가와 같거나 더 커서 수익률을 낼 수 없어요' }); }
     return { gap, yld };
   }
-  const API = { gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const _reset = () => { EDP = null; for (const o of [GU, SDF, RAW]) for (const k in o) delete o[k]; };   // 시험용: 받은 것 잊기
+  const API = { _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);
