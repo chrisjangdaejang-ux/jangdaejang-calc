@@ -95,14 +95,19 @@
   function decode(doc, x, y, tidy) {
     if (!doc || !Array.isArray(doc.k) || !Array.isArray(doc.r) || NEED.some(k => doc.k.indexOf(k) < 0)) throw new Error('건물 칸 모양이 다름');
     const c = {}; doc.k.forEach((k, i) => { c[k] = i; });
-    const r = doc.r, n = r.length, box = new Int32Array(n * 4);
+    const r = doc.r, n = r.length, bad = strict(r, c), box = new Int32Array(n * 4);
     for (let i = 0; i < n; i++) {
       let a = 1e9, b = 1e9, d = -1e9, e = -1e9;
       for (const p of ringsOf(r[i], c)) for (let j = 0; j + 1 < p.length; j += 2) { const u = p[j], v = p[j + 1]; if (u < a) a = u; if (u > d) d = u; if (v < b) b = v; if (v > e) e = v; }
       box[i * 4] = a; box[i * 4 + 1] = b; box[i * 4 + 2] = d; box[i * 4 + 3] = e;
       if (tidy && String(r[i][c.nm]).indexOf('(') >= 0) r[i][c.nm] = tidy(r[i][c.nm]);
     }
-    return { x, y, n, r, c, box };
+    return { x, y, n, r, c, box, bad };
+  }
+  /** 지도 줄의 필지번호와 주소 상태가 서로 맞을 때만 확인된 주소로 남김 — 받자마자 한 번에 정리해 색칠·카드·거래·땅 정보가 모두 같은 값을 보게 함. 어긋나면 상태 x · 필지번호 빈칸 → 어긋난 줄 수 */
+  function strict(r, c) {
+    let n = 0; for (const a of r) { const st = c.st == null ? 'x' : a[c.st], p = parsePnu(a[c.pnu]); if (sure(st) && p && p.san === (st === '2')) continue; if (sure(st) || a[c.pnu]) { if (c.st != null) n++; } if (c.st != null && (sure(st) || !special(st))) a[c.st] = 'x'; a[c.pnu] = ''; }
+    return n;
   }
   /** 건물 줄 → 이름 붙은 칸 */
   const rowOf = (t, i) => { const o = { _i: i }; for (const k in t.c) o[k] = t.r[i][t.c[k]]; return o; };
@@ -313,7 +318,7 @@
   /** 지번 주소 {full, short, ok} — 이름표에 없는 코드(없어진 법정동)면 동 이름을 비워 두고 밝힘. g = 지금 시·군·구(색인 파일 이름) */
   /** st 를 안 주면 공식 필지번호에서 온 주소(도로명 답 등) */
   function addr(NM, bjd, lot, g, dn, st) {
-    const sg = g || String(bjd || '').slice(0, 5), dong = (NM ? NM.dong(bjd) : '') || dn || '', pl = NM ? NM.place(sg) : '', ok = st === undefined || sure(st), raw = String(lot || '').trim(), l = ok ? normLot(lot) || raw : special(st) ? (raw ? '특수지 ' + raw : '특수지') : raw ? raw + '(지번 확인 중)' : '';
+    const sg = g || String(bjd || '').slice(0, 5), dong = (NM ? NM.dong(bjd) : '') || dn || '', pl = NM ? NM.place(sg) : '', ok = st === undefined || !!rowKey(bjd, st, lot), raw = String(lot || '').trim(), l = ok ? normLot(lot) || raw : special(st) ? (raw ? '특수지 ' + raw : '특수지') : raw ? raw + '(지번 확인 중)' : '';
     return { full: [pl, dong || '법정동 이름 확인 중', l || '지번 확인 중'].filter(Boolean).join(' '), short: [dong, l].filter(Boolean).join(' '), ok: !!(ok && pl && NM.dong(bjd) && normLot(lot)) };      // ok = 지금 쓰는 공식 주소로 확인됨(없어진 동 이름이면 땅 정보 등으로 넘기지 않음)
   }
   /** 비어 있는 칸이 둘 이상이면 한 줄로 모음(용도가 빈 건물이 절반이 넘어 '확인 중'만 네 줄 되풀이되던 것). 상세를 받는 중이면 그대로 둠 */

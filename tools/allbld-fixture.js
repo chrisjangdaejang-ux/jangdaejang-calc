@@ -46,7 +46,7 @@ function names() { if (NMS) return NMS; const os = require('os'), d = fs.mkdtemp
   require('./allbld-names-build.js').build(d, d + '/n'); NMS = {}; for (const f of fs.readdirSync(d + '/n')) NMS['/bld/n/' + f] = fs.readFileSync(d + '/n/' + f); fs.rmSync(d, { recursive: true, force: true }); return NMS; }
 /** 시험 서버. o = {on, cache(서버와 같은 보관 시간), every(어느 칸을 물어도 건물 한 동짜리 칸을 줌), n(채우는 건물 수), fail(경로) → 상태 코드|0, delay(ms), root} → {url, hits:[받은 경로], close} */
 function serve(o) {
-  o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], raw = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 1 } } }), 's/11380': gz(EUN) }, NB = o.many ? many(o.many) : o.names === false ? {} : names();
+  o = o || {}; const S = sample(o.n || 0), X = Object.assign({}, DATA, o.data), hits = [], raw = [], B = { [`t/14/${TX}/${TY}`]: gz(S.tile), 's/11680': gz(o.cut ? S.s.slice(0, 3) : S.s), 'u/11680': gz(S.u), count: gz({ sgg: { 11680: { ok: S.s.length, u: 1 }, 11380: { ok: 2 } } }), 's/11380': gz(EUN) }, NB = o.many ? many(o.many) : o.names === false ? {} : names();
   const TY_ = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
   const srv = http.createServer((q, r) => {
     const u0 = decodeURIComponent(q.url.split('?')[0]), w = /^\/bld\/([ab])(\d)\/([^/]+)\/(.*)$/.exec(u0), u = w ? '/bld/' + w[4] : u0, P = Object.assign({ v: 't1', g: 'a', n: 2 }, o.pt && o.pt());

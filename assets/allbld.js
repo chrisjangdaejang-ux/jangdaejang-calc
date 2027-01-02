@@ -180,7 +180,8 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       Promise.all([part('s'), part('u').catch(e => { if (v.ac.signal.aborted) throw e; return 'bad'; })]).then(async ([s, u]) => {
         if (s !== null && !Array.isArray(s)) throw new Error('색인 모양');
         /* 파일이 없을 때 원래 빈 곳인지 못 받은 것인지는 자료와 함께 나온 집계(count.json)로만 가림 */
-        if (s === null || u === null) { const c = await count().catch(() => null), e = c && c.sgg && c.sgg[g]; if (s === null && !(e && !(e.ok > 0))) throw new Error('색인 없음'); if (u === null && !(e && !(e.u > 0))) u = 'bad'; }
+        /* 200 으로 왔어도 줄 수가 집계와 다르면 잘린 것 — '찾지 못했어요'라고 하지 않고 못 받은 것으로 침(집계를 못 받아도 확인할 수 없으므로 같음) */
+        const c = await count(), e = c && c.sgg && c.sgg[g]; if (!e || (s ? s.length : 0) !== (e.ok || 0)) throw new Error('색인 줄 수'); if (u !== 'bad' && (u ? u.length : 0) !== (e.u || 0)) u = 'bad'; if (!(e.ok > 0)) s = null;
         v.ubad = !Array.isArray(u) && u !== null; v.s = s; v.u = Array.isArray(u) ? u : [];
         if (tidy) for (const a of [v.s || [], v.u]) for (const r of a) if (String(r[3]).indexOf('(') >= 0) r[3] = tidy(r[3]);
         v.st = 'ok'; while (IX.size > (phone ? 1 : 2)) IX.delete(IX.keys().next().value); later(0);
