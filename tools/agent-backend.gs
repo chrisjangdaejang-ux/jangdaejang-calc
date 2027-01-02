@@ -16269,8 +16269,8 @@ function pushSecond(b) {
   if (b.step !== 'claim') return { ok: false, err: 'step' };
   if (!on) return { ok: true, skip: 'off', items: [], left: 0 };
   if (b.day !== day || !omSendWindow(now)) return { ok: true, skip: 'window', items: [], left: 0 };
-  if (pushLost(P, day) || !pushLostCan(P)) return { ok: true, skip: 'arr_fail', items: [], left: 0 };   // 오늘 도착 기록 저장이 실패한 적이 있으면 '안 왔다'고 할 수 없으니 보내지 않음
   const hold = pushHold(P, now); if (hold.all) return { ok: true, skip: 'keep', items: [], left: 0 };   // 첫째 길과 같은 확인
+  if (pushLost(P, day) || !pushLostCan(P)) return { ok: true, skip: 'arr_fail', items: [], left: 0 };   // 오늘 도착 기록 저장이 실패한 적이 있으면 '안 왔다'고 할 수 없으니 보내지 않음. 지우기(pushHold)가 방금 오늘 도착을 잃었을 수도 있어 꼭 그 뒤에 봄
   const shp = pushArrShape(day, true); if (shp) { ownerSendNote(P, { mid: 'second', result: 'second:arr_' + shp }); return { ok: true, skip: 'arr_' + shp, items: [], left: 0 }; }   // 도착 기록을 믿을 수 없으면 '안 왔다'고 할 수 없음
   const psh = book().getSheetByName(SH_PUSH), rows = ownerRevoked(psh ? pushRows(psh) : []).filter(r => !hold(r)), first = pushFirsts(P, rows, day), fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
   const R = pushReports(day), seen = R.map(x => x.kind + x.k + '|' + x.ref); first.forEach(f => { if (f.kind === 'om' && R.some(x => x.step === 'view' && x.ref === f.ref)) seen.push('om' + f.k + '|' + f.ref); });   // 확인은 보고 줄 한 곳만 봄. 대표가 어느 화면에서든 그 원고를 봤으면 확인으로 침
