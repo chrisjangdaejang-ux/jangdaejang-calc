@@ -42,12 +42,13 @@
   };
 
   /* ---------- 배경지도 미리 보기(?bg=v — 이 탭에서만) ---------- */
-  /** 주소 표시 → 켬 'v' · 끔 '' (지도가 주소를 새로 쓰면 ?bg 가 사라져서 탭 저장소에 기억) */
-  function bgWant(search, ss) {
-    const m = /[?&]bg=(v|off)(?:&|$)/.exec(String(search || ''));
-    try { if (m && ss) { if (m[1] === 'v') ss.setItem('jdj_bg', 'v'); else ss.removeItem('jdj_bg'); } } catch (e) {}
+  /** 주소 표시 → 켬 'v' · 끔 '' (지도가 주소를 새로 쓰면 ?bg 가 사라져서 이 탭의 이름 window.name 에 기억 — sessionStorage 는 이 탭에서 연 새 탭으로 복사돼 거기서도 켜졌음, ChatGPT #1085) */
+  const BGN = 'jdj-bg-v';
+  function bgWant(search, win) {
+    const m = /[?&]bg=(v|off)(?:&|$)/.exec(String(search || '')); win = win || {};
+    try { if (m && m[1] === 'v' && !win.name) win.name = BGN; if (m && m[1] === 'off' && win.name === BGN) win.name = ''; } catch (e) {}
     if (m) return m[1] === 'v' ? 'v' : '';
-    try { return ss && ss.getItem('jdj_bg') === 'v' ? 'v' : ''; } catch (e) { return ''; }
+    try { return win.name === BGN ? 'v' : ''; } catch (e) { return ''; }
   }
   const later = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
   function vwKey() {
@@ -62,10 +63,15 @@
     let n = document.getElementById('jmBg'); if (!n) { n = document.createElement('div'); n.id = 'jmBg'; n.setAttribute('role', 'status'); n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:70;max-width:calc(100vw - 24px);padding:6px 12px;border-radius:10px;background:#192D32;color:#fff;font-size:12.5px;line-height:1.4;pointer-events:none'; document.body.appendChild(n); }
     n.textContent = t;
   }
+  function bgClean(el) {
+    try { if (el.__jmLeaf) el.__jmLeaf.remove(); } catch (e) {} el.__jmLeaf = null;
+    el.innerHTML = ''; try { delete el._leaflet_id; } catch (e) {} if (el.classList) [...el.classList].filter(c => /^leaflet-/.test(c)).forEach(c => el.classList.remove(c)); if (el.style) el.style.position = '';
+  }
   async function preview(el, v) {
     const key = await vwKey(); if (!key) return { why: '지도 키를 받지 못했어요' };
     if (!await probe(TILES.vworld(key).url)) return { why: '지도 그림을 받지 못했어요' };
-    return { map: await leaflet(el, v, 'vworld', key) };
+    /* 지도 파일을 못 받거나 그리다 멈추면: 반쯤 그린 것을 걷어 내고 지금 지도로 */
+    try { return { map: await leaflet(el, v, 'vworld', key) }; } catch (e) { bgClean(el); return { why: '지도를 그리지 못했어요' }; }
   }
 
   /* ---------- Leaflet ---------- */
@@ -73,7 +79,7 @@
     if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); }
     const L = root.L;
     const map = L.map(el, { zoomControl: false, minZoom: 6, maxZoom: 19, tap: false, preferCanvas: true, zoomSnap: 1, wheelPxPerZoomLevel: 120,
-      maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }).setView([v.lat, v.lng], v.zoom);
+      maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }); if (key) el.__jmLeaf = map; map.setView([v.lat, v.lng], v.zoom);
     const t = tiles === 'vworld' ? TILES.vworld(key || CFG.VWORLD_KEY) : TILES.osm();
     const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o)).addTo(map);
     if (key) {                      // 미리 보기: 다른 지도로 몰래 바꾸지 않고 몇 장을 못 받았는지 그대로 보여 줌(비교하려고 여는 화면)
@@ -163,7 +169,7 @@
   }
 
   async function create(el, v) {
-    if (bgWant(typeof location !== 'undefined' ? location.search : '', (() => { try { return root.sessionStorage; } catch (e) { return null; } })()) === 'v') {
+    if (bgWant(typeof location !== 'undefined' ? location.search : '', root) === 'v') {
       const t = await preview(el, v); if (t.map) return t.map;
       bgNote('배경지도 시험: 브이월드 ' + t.why + '. 지금 지도로 보여 드려요.');
     }
