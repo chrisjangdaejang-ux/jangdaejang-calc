@@ -66,7 +66,7 @@ for sd, P0 in POOL.items():      # 시·도: 그 시·도 모든 구의 줄을 �
             Q = [x for x in L if x[0] == z]
             if not Q: continue
             top = max(x[2]['L'] for x in Q); e = top if top >= back(max(top, LAST[z]), 3) else max(top, LAST[z]); a12 = back(e, 12)
-            X = {'end': e, 'a3': back(e, 3), 'rows': [r for x in Q for r in x[2]['rows'] if a12 <= str(r[0]) <= e]}; A = {y: v for y, v in count(z, Q[0][1], X).items() if not y[0]}; I = IDX['s'].get(sd, {})
+            X = {'end': e, 'a3': back(e, 3), 'rows': [r for x in Q for r in x[2].get('old', []) + x[2]['rows'] if a12 <= str(r[0]) <= e]}; A = {y: v for y, v in count(z, Q[0][1], X).items() if not y[0]}; I = IDX['s'].get(sd, {})
             for y, a in A.items():
                 b = ((I.get('c') or {}).get(k + y[1]) or {}).get(y[2]); r = '같음' if a == b and (I.get('pr') or {}).get(k + y[1]) == pr_of(X) else '값 다름'; add('시·도', k, y[1], y[2] or '전체', r)
                 if r != '같음': bad.append([sd, k + y[1] + y[2], r, a, b])

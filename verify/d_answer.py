@@ -60,10 +60,11 @@ def tx1(k, g, E):
     ix = get(f'tx/{k}/{g}.json?t={int(time.time())}')
     if not ix or not ix.get('to'): NOTE.append([k, g, 0, '거래 파일 없음']); return None
     L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
+    lo = min(a12, back(back(E, 3), 12)) if end != L else a12      # 마지막 거래가 오래된 곳은 기간 끝이 전국 마지막 날이라, 끝이 더 이른 시·도 기간의 앞부분 줄이 빠짐 → 그만큼 더 받아 old 로 남김(시·도 합계에만 씀)
     if str(ix.get('k')) != k or str(ix.get('g')) != g: raise SystemExit(f'다른 종류·지역의 색인: {k} {g}')
     Y, YD, RAW = (ix.get(z) or {} for z in ('y', 'yd', 'raw')); top = ''
     if not Y.get(L[:4]): raise SystemExit(f'마지막 계약일 {L} 의 연도 건수가 색인에 없음: {k} {g}')
-    for y in range(int(a12[:4]), int(end[:4]) + 1):
+    for y in range(int(lo[:4]), int(end[:4]) + 1):
         n = Y.get(str(y))
         if not n:
             if RAW.get(str(y)) and (YD.get(str(y)) or [0, 0, None])[2] != RAW[str(y)]: raise Mismatch(f'원자료 {RAW[str(y)]}건이 있는데 공개 줄이 없고, 모두 해제라는 근거도 없음: {k} {g} {y}')
@@ -84,7 +85,7 @@ def tx1(k, g, E):
         if any(str(r[0])[:4] != str(y) for r in j['r']): raise SystemExit(f'다른 해의 계약이 섞임: {k} {g} {y}')
         R += j['r']
     if a12 <= L and top != L: raise Mismatch(f'색인의 마지막 계약일 {L} 이 실제 마지막 줄 {top} 과 다름: {k} {g}')
-    return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
+    return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end], 'old': [r for r in R if lo <= str(r[0]) < a12]}
 
 
 def rep(X, key, val, ok=lambda r: True):
