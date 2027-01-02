@@ -33,10 +33,7 @@ t(S && S.months[0] === '202605' && S.months.length === 4 && Math.round(S.a[0]) =
 t(CB.find(L, '가나동 9901-1')[0] === A && CB.find(L, '9902')[0] === Bb, '지번으로 찾기(동+지번, 지번만)');
 t(CB.find(L, '시험타워 상가')[0] === A && CB.find(L, '시험아파트 상가 시세')[0] === Bb, '건물 이름으로 찾기(상가·시세 낱말은 빼고)');
 t(CB.find(L, '가나동 상가').length === 0, "동 이름만 적으면 건물이 아니라 동 요약으로('가나동'이 든 이름을 찾지 않음)");
-const jm = CB.jibunMap(doc);
-t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 30.0, floor: 3 }) === '9901-1', '동 카드 상가 목록 줄에 지번 잇기(동·계약일·금액, 가까운 면적)');
-t(CB.jibunFor(jm, { k: 'g', dong: '가나동', date: 20260510, amt: 9000, area: 30, floor: 3 }) === '', '통건물 줄에는 지번을 붙이지 않음');
-t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 45, floor: 3 }) === '', '면적이 1㎡ 넘게 다르면 잇지 않음');
+{ const D = [{ k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 30.0, floor: 3, flag: 0 }], f = CB.linker(doc, D); t(f(D[0]) === '9901-1' && f(Object.assign({}, D[0], { k: 'g' })) === '' && f(Object.assign({}, D[0], { area: 45 })) === '' && f(Object.assign({}, D[0], { flag: 4 })) === '', '동 카드 상가 목록 줄에 지번 잇기(값이 모두 같은 구분상가만 — 통건물·공장·창고·면적 다른 줄은 아님)'); }
 /* 이번 달 신고 거래 이어 붙이기(12/26 D) */
 {
   const tx = { comm: [{ date: '20261208', dong: '가나동', jibun: '9901-1', sub: '업무', zone: '일반상업', area: 30, floor: 9, amt: 9900, direct: 0, share: 0 }, { date: '20261210', dong: '마바동', jibun: '9905', sub: '판매', zone: '', area: 15, floor: 1, amt: 3000 }, { date: '20261211', dong: '가나동', jibun: '9**', area: 10, amt: 100 }, { date: '20261101', dong: '가나동', jibun: '9901-1', area: 30, amt: 9000 }],
@@ -68,7 +65,7 @@ t(CB.jibunFor(jm, { k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 
   t(/MAP\.zoom\(\) >= 16\) for \(const g in CF\)/.test(map), '지도: 확대 16부터 구분상가 건물 점');
   t(/if \(it\.cb\) return openCommBldgCard\(it\);/.test(map) && /function openCommBldgCard\(b\)/.test(map) && /function cbChart\(\)/.test(map) && /function cbTrades\(\)/.test(map), '건물 카드: 대표 시세·그래프·호실 거래 목록');
   t(/id="cbBox"/.test(map) && /function cbDraw\(\)/.test(map), "동 카드 '구분상가 건물별' 목록(위치 없는 건물도)");
-  t(/r\.jibun = CB\.jibunFor\(cf\.jm/.test(map), '동 카드 상가 거래 줄에 구분상가 지번');
+  t(/r\.jibun = cf\.lot\(r\.src\)/.test(map), '동 카드 상가 거래 줄에 구분상가 지번');
   t(/out\.cb = CB\.find\(/.test(map) && /data-cbk="\$\{esc\(b\.key\)\}"/.test(map) && /구분상가\(집합건물\) 도 지번으로|구분상가\(집합건물\)도 지번으로/.test(map), '찾기: 건물 이름·지번(지번 찾기에도)');
   t(/구분상가는 지번으로 찾을 수 있어요/.test(map) && !/단독·다가구·상가·건물·토지 거래는 국토교통부가 지번을 가려 공개해서 지번으로는 찾을 수 없어요/.test(map), '안내 문구: 통건물·공장·토지만 지번이 가려짐');
   console.log(`구분상가 건물 단위: ${ok}개 통과, ${bad}개 실패`);

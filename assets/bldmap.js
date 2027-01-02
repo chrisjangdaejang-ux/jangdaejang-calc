@@ -2,7 +2,7 @@
    지도 엔진은 assets/map-engine.js(카카오맵, 안 되면 Leaflet), 계산은 assets/bldmap-core.js(JDJ_BMAPC).
    자료: data/bmap/index.json · bmap/{구}.json(엔진 scripts/bldmap.py — 최근 5년, 지번 없음), assets/map-geo.json(구 가운데), assets/dong/{시·도}.json(동 가운데)
    위치: 지번은 받지도 보여 주지도 않음. 거래는 '동네 위치'(동 가운데 둘레)에 모아 두고 "정확한 위치가 아니라 동네 위치예요"라고 적음.
-         통건물 중 공개 건축물대장과 한 건물만 맞은 거래만 그 추정 위치(약 100m, 점선)에. 땅은 읍·면·동 묶음 숫자만.
+         통건물·공장·창고는 지번이 가려져 점을 찍지 않고 동별 목록에 까닭과 함께(추정 위치를 쓰지 않음, 대표 2027-01-02). 땅은 읍·면·동 묶음 숫자만.
    단계: 확대 11 이하 = 시·군·구 묶음, 12~14 = 동 묶음, 15 이상 = 거래 하나씩(동네 둘레).
    휴대폰: 지도 + 아래 목록 시트(접힘·반·크게). PC(900px 이상): 왼쪽 목록·카드 + 오른쪽 지도.
    머리줄 '아파트 | 상가·건물 | 땅' 전환(#kseg)은 두 모드 모두 이 파일이 꾸밈(땅은 LAND_ENABLED 또는 미리 보기일 때만). */
@@ -67,7 +67,6 @@ body.bm .mwrap{background:#EEF1F4}
 .jm-b.dl b{font-size:13px;font-weight:900;padding:1px 6px 0}.jm-b.dl small{font-size:10.5px;font-weight:700;opacity:.92}
 .jm-b.dl::after{content:'';position:absolute;left:50%;bottom:-6px;margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top:6px solid var(--bc)}
 .jm-b.dl.c{background:${T.c.color};--bc:${T.c.color}}.jm-b.dl.g{background:${T.g.color};--bc:${T.g.color}}
-.jm-b.dl.est{background:#fff;color:var(--brand-strong,#096F55);border:2px dashed var(--brand,#087F60)}.jm-b.dl.est em{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55)}
 .jm-b.dl.sel{background:var(--brand,#087F60)!important;border-color:var(--brand-strong,#096F55)!important;border-style:solid!important;color:#fff!important;--bc:var(--brand-strong,#096F55);outline:3px solid rgba(8,127,96,.35);outline-offset:1px;z-index:5}.jm-b.dl.sel em{background:rgba(255,255,255,.16);color:#fff}
 .bm-go{font:inherit;font-size:13px;font-weight:800;color:var(--brand-strong,#096F55);background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:10px;min-height:44px;padding:6px 12px;margin:6px 0 2px;cursor:pointer;text-align:left;word-break:keep-all}
 .jm-b.dn{transform:translate(-50%,-50%);padding:2px 9px;border-radius:999px;background:rgba(255,255,255,.94);border:1px dashed #8B95A1;color:var(--sub);font-size:11.5px;font-weight:700;box-shadow:0 1px 3px rgba(0,0,0,.12);min-height:26px;display:flex;align-items:center}
@@ -112,7 +111,7 @@ body.bm .mwrap{background:#EEF1F4}
 .bm-trs .p{text-align:right;font-size:15px;font-weight:900;white-space:nowrap;font-variant-numeric:tabular-nums}
 .bm-trs .p small{display:block;font-size:12px;font-weight:700;color:var(--sub2)}
 .bm-tag{display:inline-block;font-size:11px;font-weight:800;border-radius:5px;padding:0 5px;margin-left:4px;line-height:18px;background:var(--gray);color:var(--sub);vertical-align:1px}
-.bm-tag.est{background:#E8EEF7;color:${T.g.color}}
+.bm-tag.hid{background:#E8EEF7;color:${T.g.color}}
 .bm-landlist{margin-top:12px}.bm-lh{margin:0 0 4px;font-size:15.5px;font-weight:900}.bm-lh small{display:block;font-size:12.5px;font-weight:700;color:var(--sub2)}
 .bm-more{display:block;width:100%;margin:8px 0 0;min-height:44px;border:1px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer}
 .bm-acts{display:flex;flex-direction:column;gap:8px;margin:12px 0 0}
@@ -131,7 +130,6 @@ body.bm .mwrap{background:#EEF1F4}
 .legend .bm-lg{display:flex;flex-direction:column;gap:2px}
 .legend .bm-lg span{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .legend i.bm-dot{width:11px;height:11px;border-radius:50%}
-.legend i.bm-est{width:13px;height:11px;border-radius:4px;border:2px dashed ${T.g.color};background:#fff;box-sizing:border-box}
 .legend .lgpill .lgdots i{width:7px;height:7px;border-radius:50%}
 @media(min-width:1024px){body.bm .mwrap{margin-bottom:0}}
 @media(min-width:900px){
@@ -176,7 +174,7 @@ body.bm .mwrap{background:#EEF1F4}
 
   /* ---------- 지도 위 안내(ⓘ 칩 — 지도 화면 아파트 모드와 같은 모양) ---------- */
   const INFO_LOC = { c: '동 묶음이에요', l: '정확한 위치가 아니라 동네 위치예요',
-    t: '정확한 위치가 아니라 동네 위치예요. 국토교통부는 통건물·땅 거래의 지번을 가려요. 그래서 어느 건물인지 모르는 거래는 동네(법정동) 가운데의 동 묶음 하나로 모았어요. 누르면 거래를 한 건씩 볼 수 있어요. 지도를 더 확대하면 지번이 공개된 구분상가는 그 지번 근처에 보여요(실제 건물과 수십 미터 어긋날 수 있어요). 통건물 중 공개 건축물대장과 딱 한 건물만 맞은 거래는 점선 테두리로 추정 위치(약 100m)에 놓았어요.' };
+    t: '정확한 위치가 아니라 동네 위치예요. 국토교통부는 통건물·땅 거래의 지번을 가려요. 그래서 어느 건물인지 모르는 거래는 동네(법정동) 가운데의 동 묶음 하나로 모았어요. 누르면 거래를 한 건씩 볼 수 있어요. 지도를 더 확대하면 지번이 공개된 구분상가는 그 지번 근처에 보여요(실제 건물과 수십 미터 어긋날 수 있어요).' };
   const INFO_LAND = { c: '동네 묶음이에요', l: '땅은 거래 한 건씩이 아니라 동네 묶음으로 보여 드려요',
     t: '땅은 거래 한 건 한 건을 보여 드리지 않고, 읍·면·동마다 거래 수·지분거래 수·지목별 ㎡당 가격 범위(최근 3년, 거래가 5건보다 적으면 비움)만 보여 드려요. 정확한 위치가 아니라 동네 위치예요.' };
   let ST = null;
@@ -311,7 +309,6 @@ body.bm .mwrap{background:#EEF1F4}
     const mob = innerWidth <= 768;
     const items = LAND() ? [`<span><i class="bm-dot" style="background:${T.l.color}"></i>땅 거래(읍·면·동 묶음)</span>`]
       : [S.types.c ? `<span><i class="bm-dot" style="background:${T.c.color}"></i>구분상가·사무실</span>` : '', S.types.g ? `<span><i class="bm-dot" style="background:${T.g.color}"></i>통건물</span>` : '',
-         S.types.g ? '<span><i class="bm-est"></i>점선 = 통건물 추정 위치(약 100m)</span>' : '',
          hasInd() ? '<span class="sm">이름표 공장·창고 = 공장·창고 거래(건물 용도에서 따로 고를 수 있어요)</span>' : ''].filter(Boolean);
     const body = `<div class="bm-lg">${items.join('')}${LAND() ? '' : '<span class="sm">금액 말풍선 = 구분상가 지번 근처(수십 m 차이 가능)</span>'}<span class="sm">숫자 = 거래 건수 · 동네 위치예요(정확한 위치 아님)</span></div>`;
     if (mob && !LGM) {
@@ -350,14 +347,14 @@ body.bm .mwrap{background:#EEF1F4}
   const POS = {};
   function ensurePos(g) {
     const CB = window.JDJ_CBLD; if (!CB) return 0; if (POS[g]) return POS[g].st === 'wait' ? 1 : 0; POS[g] = { st: 'wait' };
-    const done = () => { render(); if (CARD && CARD.g === g) openCard(CARD, true); }, make = (doc, xy) => { const A = new Map(CB.buildings(doc, g, xy).map(b => [b.dong + '|' + b.jibun, b])); return { st: 'ok', jm: CB.jibunMap(doc), at: A }; };
+    const done = () => { render(); if (CARD && CARD.g === g) openCard(CARD, true); }, make = (doc, xy) => { const A = new Map(CB.buildings(doc, g, xy).map(b => [b.dong + '|' + b.jibun, b])); return { st: 'ok', doc, at: A }; };
     Promise.all(['comm/', 'pmap/o/', 'pmap/'].map(f => J(DATA + f + g + '.json').catch(() => null))).then(([doc, o, a]) => {
       if (!doc || !Array.isArray(doc.units)) { POS[g] = { st: 'err' }; done(); return; } const xy = CB.xyIndex(o, a); POS[g] = make(doc, xy); done();
       const TL = window.JDJ_TLIST, from = BC.recentFrom(doc); if (TL && TL.loadTx && from) TL.loadTx('comm', g, { from }).then(r => { const m = CB.mergeTx(doc, r || []); if (m !== doc) { POS[g] = make(m, xy); done(); } }).catch(() => {});
     }); return 1;
   }
   /** 거래 → 지번이 공개된 건물 {jibun, name, lat|null, lng|null} | null (구분상가이고 지번이 하나로 정해질 때만) */
-  function bldOf(g, x) { const P = POS[g], CB = window.JDJ_CBLD, j = P && P.st === 'ok' && x.k === 'c' ? CB.jibunSure(P.jm, x) : ''; if (!j) return null; const b = P.at.get(x.dong + '|' + j); return { jibun: j, name: b ? b.name : '', lat: b ? b.lat : null, lng: b ? b.lng : null }; }
+  function bldOf(g, x) { const P = POS[g], CB = window.JDJ_CBLD, D = (FILES[g] || {}).deals; if (!P || P.st !== 'ok' || !D) return null; if (P.of !== D) { P.of = D; P.lot = CB.linker(P.doc, D); } const j = P.lot(x); if (!j) return null; const b = P.at.get(x.dong + '|' + j); return { jibun: j, name: b ? b.name : '', lat: b ? b.lat : null, lng: b ? b.lng : null }; }
   const spotOf = (g, x) => { const b = bldOf(g, x); return b && b.lat != null ? b : null; };
   function ensure(gs) {
     let wait = 0;
@@ -495,8 +492,8 @@ body.bm .mwrap{background:#EEF1F4}
           if (vis) rows.push({ g, dong: o.dong, name: o.dong, sub: `${sggName(g)} · ${['c', 'g'].filter(k => S.types[k] && o.nk[k]).map(k => `${T[k].short} ${o.nk[k]}`).join(' · ')}`, n: o.n, v: o.n.toLocaleString() + '건', vs: ml ? `${S.lb === 't' ? '총액' : S.lb === 'p' ? '3.3㎡당' : '㎡당'} 가운데 ${ml}` : '', num: BC.stat(o.list, S.lb, S.bs), lat: c.lat, lng: c.lng, last: o.last, dots: ['c', 'g'].filter(k => o.nk[k]), approx: c.src === 'sgg' });
           /* 자리를 아는 것만 제 지번 근처에: 지번마다 점 하나(가장 최근 거래 값 + 나머지 건수) */
           near.forEach((q, i) => { const x = q.list.slice().sort((p, r) => r.date - p.date || r.amt - p.amt)[0], n = q.list.length, t = q.name || (q.jibun ? `${o.dong} ${q.jibun}` : o.dong);
-            deal.push({ k: 'T' + g + o.dong + q.key, lat: q.lat, lng: q.lng, z: 500 - i, w: 60, h: 50, n, cls: 'dl ' + x.k + (q.est ? ' est' : '') + (CARD && CARD.g === g && CARD.dong === o.dong && (q.est ? CARD.focus === x.id : CARD.lot === q.jibun) ? ' sel' : ''),
-              html: `<em>${esc(BC.useTag(x))}</em><b>${esc(BC.label(x, S.lb, S.bs))}</b><small>${esc(BC.ymShort(x.date))}${n > 1 ? ` · ${n.toLocaleString()}건` : ''}</small>`, tap: () => openCard(q.est ? { g, dong: o.dong, focus: x.id } : { g, dong: o.dong, lot: q.jibun, name: q.name }), aria: `${t} ${T[x.k].short} 거래 ${n}건, 최근 ${BC.fmtDate(x.date)} ${BC.won(x.amt)} — 자세히 보기` }); });
+            deal.push({ k: 'T' + g + o.dong + q.key, lat: q.lat, lng: q.lng, z: 500 - i, w: 60, h: 50, n, cls: 'dl ' + x.k + (CARD && CARD.g === g && CARD.dong === o.dong && CARD.lot === q.jibun ? ' sel' : ''),
+              html: `<em>${esc(BC.useTag(x))}</em><b>${esc(BC.label(x, S.lb, S.bs))}</b><small>${esc(BC.ymShort(x.date))}${n > 1 ? ` · ${n.toLocaleString()}건` : ''}</small>`, tap: () => openCard({ g, dong: o.dong, lot: q.jibun, name: q.name }), aria: `${t} ${T[x.k].short} 거래 ${n}건, 최근 ${BC.fmtDate(x.date)} ${BC.won(x.amt)} — 자세히 보기` }); });
           /* 어느 건물인지 모르는 거래는 늘어놓지 않고 동 묶음 하나로(대표 2027-01-02) */
           if (!P.rest.length || c.src === 'sgg' || !inB(b, c, 0.15)) return;
           const all = lv === 'dong', n = P.rest.length;
@@ -574,14 +571,14 @@ body.bm .mwrap{background:#EEF1F4}
       if (sc) html += `<details class="bm-sc"><summary>단가 분포 보기 <small>${um === 'p' ? '3.3㎡당' : '㎡당'}${S.types.g ? ` · 통건물은 ${S.bs === 'b' ? '연면적' : '대지'} 기준` : ''} · 한 점 = 거래 한 건</small></summary>${sc}<p class="bm-src">직거래는 넣고, 일부 지분만 사고판 지분 거래는 뺐어요. 위쪽 끝(상위 3%)을 넘는 값은 맨 위 테두리 점으로 모았어요. 색: 보라 = 구분상가·사무실, 남색 = 통건물.</p></details>`;
       const n0 = CARD.more ? d.length : 30, fi = o.focus ? d.findIndex(x => x.id === o.focus) : -1, show = d.slice(0, Math.max(n0, fi + 1));
       html += d.length ? `<ol class="bm-trs" aria-label="거래 목록">${show.map(x => { const up = BC.unitPrice(x, um, S.bs), fl = BC.flagText(x.flag);
-          return `<li${x.id === o.focus ? ' class="foc" id="bmFoc"' : ''}><div class="a"><i style="background:${T[x.k].color}" aria-hidden="true"></i>${esc(BC.fmtDate(x.date))} · ${esc(T[x.k].short)} · ${esc(x.use || '용도 정보 없음')}${x.est ? '<span class="bm-tag est">추정 위치</span>' : ''}${fl ? `<span class="bm-tag">${esc(fl)}</span>` : ''}
+          return `<li${x.id === o.focus ? ' class="foc" id="bmFoc"' : ''}><div class="a"><i style="background:${T[x.k].color}" aria-hidden="true"></i>${esc(BC.fmtDate(x.date))} · ${esc(T[x.k].short)} · ${esc(x.use || '용도 정보 없음')}${BC.hidden(x) ? `<span class="bm-tag hid" title="${esc(BC.hidden(x))}">위치 비공개</span>` : ''}${fl ? `<span class="bm-tag">${esc(fl)}</span>` : ''}
             <small>${esc(BC.areaText(x))}${x.k === 'c' ? ` · ${x.floor != null ? x.floor + '층' : '층 정보 없음'}` : ''}${x.zone ? ` · ${esc(x.zone)}` : ''}</small>${!o.lot && bldOf(o.g, x) ? goBtn(o.dong, bldOf(o.g, x), '') : ''}</div>
             <div class="p">${esc(BC.won(x.amt))}<small>${up != null ? `${esc(BC.modeName(um, S.bs, x.k))} ${esc(BC.won(Math.round(up)))}` : ''}</small></div></li>`; }).join('')}</ol>${d.length > show.length ? `<button type="button" class="bm-more" id="bmMore">거래 ${(d.length - show.length).toLocaleString()}건 더 보기</button>` : ''}`
         : '<p class="bm-empty">이 조건에 맞는 거래가 없어요. 기간·조건을 넓혀 보세요.</p>';
       const ck = d.filter(x => x.k === 'g').length > d.filter(x => x.k === 'c').length ? 'g' : 'c';
       html += `<div class="bm-acts"><a href="${esc(SITE + 'mine/?t=c&cg=' + encodeURIComponent(o.g) + '&ck=' + ck)}" data-track="bmap_to_comm">${esc(sggName(o.g))} 상가·건물 시세 흐름 보기 ›</a>
         ${landOn() ? `<a class="ghost" href="${esc(SITE + 'map/?k=land&g=' + encodeURIComponent(o.g))}" data-track="bmap_to_landmap">이 동네 땅 거래 보기 ›</a>` : ''}${share}</div>
-        <p class="bm-src">자료: ${esc(IDX.src.trade)} · ${esc(ymL(f.doc.to))} 계약분까지 · 해제 신고 거래는 뺐어요.${S.yr === 0 ? ` 기간은 ${esc(sggName(o.g))} 마지막 계약일부터 최근 3개월이고, 가운데값을 낼 거래가 5건보다 적은 동은 최근 1년이에요(지도 동 말풍선·내 비서와 같은 기준).` : ''} 가운데값은 직거래까지 넣고 일부 지분만 사고판 지분 거래만 빼고 계산했어요. 단가 = 거래 금액 ÷ 면적(통건물 대지 기준은 건물값이 섞여 있어요).${x0est(d)}</p></div>`;
+        <p class="bm-src">자료: ${esc(IDX.src.trade)} · ${esc(ymL(f.doc.to))} 계약분까지 · 해제 신고 거래는 뺐어요.${S.yr === 0 ? ` 기간은 ${esc(sggName(o.g))} 마지막 계약일부터 최근 3개월이고, 가운데값을 낼 거래가 5건보다 적은 동은 최근 1년이에요(지도 동 말풍선·내 비서와 같은 기준).` : ''} 가운데값은 직거래까지 넣고 일부 지분만 사고판 지분 거래만 빼고 계산했어요. 단가 = 거래 금액 ÷ 면적(통건물 대지 기준은 건물값이 섞여 있어요).${x0hid(d)}</p></div>`;
     }
     body.innerHTML = html; body.scrollTop = top0 || 0;
     if (LAND()) landList(o, f.doc.l && f.doc.l.to);
@@ -610,7 +607,7 @@ body.bm .mwrap{background:#EEF1F4}
   }
   /** 지번이 공개된 건물의 상세(필지 화면)로 가는 단추 — 가린 지번에는 만들지 않음 */
   const goBtn = (dong, b, t) => `<button type="button" class="bm-go" data-blot="${esc(b.jibun)}" data-bd="${esc(dong)}" data-track="bmap_to_parcel">${esc(t || `${b.name ? b.name + ' ' : ''}${b.jibun} 상세 ›`)}</button>`;
-  const x0est = d => d.some(x => x.est) ? ' 추정 위치 = 공개 건축물대장(국토교통부 건축HUB)의 대지·연면적·준공 연도가 이 거래와 한 건물만 맞은 자리(약 100m 단위)예요.' : '';
+  const x0hid = d => { const n = d.filter(x => BC.hidden(x)).length; return n ? ` '위치 비공개' ${n.toLocaleString()}건은 국토교통부가 지번을 가려 공개한 통건물·공장·창고 거래예요. 어느 건물인지 알 수 없어 지도에 점을 찍지 않고 이 동 목록에만 넣었어요.` : ''; };
   function closeCard() { CARD = null; VIEW = 'list'; S.sel = ''; render(); saveUrl(); }
 
   async function doShare() {

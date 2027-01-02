@@ -4,7 +4,7 @@
      b 통건물 줄         [동, 계약일, 용도, 용도지역, 연면적㎡, 대지㎡, 금액, 표시(, 추정 위치 번호)]
      e 추정 위치 [경도, 위도, 등급, p|m] · dc 동 가운데 대신 값 · l 땅 묶음 {e:{읍·면·동: [1·3·5년 거래, 1·3·5년 지분거래, {지목: [건수, 25%, 가운데, 75%]}]}}
    위치 원칙(대표 2027-01-02): 지번은 이 자료에 없고 되살리지 않는다. 자리를 모르는 거래를 지도에 늘어놓지 않는다 — 동 하나의 '동 묶음' 점과 그 동의 거래 목록으로만.
-     구분상가 가운데 국토교통부가 지번을 공개했고(comm) 그 지번의 자리가 이미 공개된 것만 그 지번 근처에 찍는다(place). 통건물 추정 위치(공개 건축물대장 대조, 약 100m)는 그 점에 둔다.
+     구분상가 가운데 국토교통부가 지번을 공개했고(comm) 그 지번의 자리가 이미 공개된 것만 그 지번 근처에 찍는다(place). 통건물·공장·창고·땅은 국토교통부가 지번을 가려, 추정 위치가 파일에 있어도 읽지 않고(대표 2027-01-02 21:31) 동별 목록에 까닭(hidden)과 함께 남긴다.
    window.JDJ_BMAPC */
 (function (root) {
   'use strict';
@@ -53,13 +53,13 @@
   /** 구 파일 → 거래 목록(화면에서 쓰기 좋은 꼴). 지번은 원래 없음 */
   function decode(doc) {
     if (!doc) return [];
-    const D = doc.d || [], U = doc.u || [], Z = doc.z || [], E = doc.e || [], out = [];
-    (doc.c || []).forEach((r, i) => out.push({ id: 'c' + i, k: 'c', dong: D[r[0]] || '', date: r[1], use: U[r[2]] || '', zone: Z[r[3]] || '', area: r[4], land: null, floor: r[5], amt: r[6], flag: r[7] || 0, est: null }));
-    (doc.b || []).forEach((r, i) => { const e = r.length > 8 ? E[r[8]] : null;
-      out.push({ id: 'g' + i, k: 'g', dong: D[r[0]] || '', date: r[1], use: U[r[2]] || '', zone: Z[r[3]] || '', area: r[4], land: r[5], floor: null, amt: r[6], flag: r[7] || 0,
-        est: e ? { lng: e[0], lat: e[1], grade: e[2], src: e[3] } : null }); });
+    const D = doc.d || [], U = doc.u || [], Z = doc.z || [], out = [];
+    (doc.c || []).forEach((r, i) => out.push({ id: 'c' + i, k: 'c', dong: D[r[0]] || '', date: r[1], use: U[r[2]] || '', zone: Z[r[3]] || '', area: r[4], land: null, floor: r[5], amt: r[6], flag: r[7] || 0 }));
+    (doc.b || []).forEach((r, i) => out.push({ id: 'g' + i, k: 'g', dong: D[r[0]] || '', date: r[1], use: U[r[2]] || '', zone: Z[r[3]] || '', area: r[4], land: r[5], floor: null, amt: r[6], flag: r[7] || 0 }));
     return out;
   }
+  /** 지도에 점을 찍지 않는 까닭 | '' (지번이 공개된 구분상가) — 거래는 빼지 않고 동별 목록에 이 말과 함께 남김 */
+  const hidden = d => !d ? '' : isInd(d) ? '국토교통부가 공장·창고 거래의 지번을 일부 가려, 어느 건물인지 알 수 없어요' : d.k === 'g' ? '국토교통부가 통건물 거래의 지번을 가려, 어느 건물인지 알 수 없어요' : '';
   /** 단가(만원/㎡ 또는 만원/3.3㎡). unit 'm'|'p', basis 'l' 대지 | 'b' 연면적(통건물만) — 계산할 수 없으면 null */
   function unitPrice(d, unit, basis) {
     let a = d.k === 'g' ? (basis === 'b' ? d.area : d.land) : d.area;
@@ -303,12 +303,11 @@
      bmap 끝 달(to) 다음 달 1일부터의 원자료 거래(trade-list txRow: comm 구분 · bldg 통건물 · indu 공장·창고)를 bmap 줄 모양으로 붙여 새 문서로.
      공장·창고는 bmap 과 같게 대지면적이 있으면 통건물 줄, 없으면 구분 줄. 해제 거래는 원자료 단계에서 빠져 있어요. 지번은 붙이지 않음(bmap 처럼).
      to 는 새 거래가 있는 마지막 달로, toDay 는 실제 마지막 계약일로 → 최근 3년 창도 같이 한 달 옮겨요(거래 목록·내 비서와 같은 기간) */
-  /** 한 동의 거래 목록 → {at: [{key, lat, lng, jibun, name, list}…] 자리를 아는 것(지번마다 하나, 추정 위치는 한 건씩), rest: 자리를 모르는 거래}. spot(x) → {lat, lng, jibun, name} | null.
+  /** 한 동의 거래 목록 → {at: [{key, lat, lng, jibun, name, list}…] 자리를 아는 것(지번마다 하나), rest: 자리를 모르는 거래}. spot(x) → {lat, lng, jibun, name} | null.
       모든 거래는 둘 중 한 곳에 꼭 한 번 들어감 */
   function place(list, spot) {
     const M = new Map(), at = [], rest = [];
     for (const x of list || []) {
-      if (x.est) { at.push({ key: 'e' + x.id, lat: x.est.lat, lng: x.est.lng, est: true, jibun: '', name: '', list: [x] }); continue; }
       const p = spot ? spot(x) : null; if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.jibun) { rest.push(x); continue; }
       let b = M.get(p.jibun); if (!b) { b = { key: 'j' + p.jibun, lat: p.lat, lng: p.lng, jibun: p.jibun, name: p.name || '', list: [] }; M.set(p.jibun, b); at.push(b); } b.list.push(x);
     }
@@ -340,7 +339,7 @@
     return mergeTx(doc, tx);
   }
 
-  const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
+  const API = { hidden, PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
     fmtDate, byDong, stat, ring, place, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
     RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan, defYr, yrName, recentDeals, landDeal, landLastDay, landRecent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

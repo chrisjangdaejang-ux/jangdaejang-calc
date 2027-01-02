@@ -126,7 +126,7 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
   check('⑦ 지도 빈 곳 누르기 → 필지 상세', /function lotTap\(ll\)/.test(mp) && /@xy:/.test(mp) && /MAP\.onTap\(ll =>/.test(mp));
   check('⑦ 지도 엔진이 누른 자리를 넘김', /e\.latlng \? \{ lat: e\.latlng\.lat/.test(me) && /ll\.getLat\(\)/.test(me));
   check('⑦ 구분상가 건물 카드 → 건물 상세(지번 공개 건물만)', /class="cb-detail"/.test(mp) && /jdj_parcel_q', \[sdn, sggName\(b\.code\), b\.dong, b\.jibun\]/.test(mp));
-  { const est = (mp.match(/function openEstCard[\s\S]*?\n\}/) || [''])[0]; check('⑦ 통건물 추정 카드는 상세로 넘기지 않음', !/jdj_parcel_q/.test(est)); }
+  check('⑦ 통건물 추정 카드가 없음(추정 점 제거, 대표 2027-01-02)', !/openEstCard/.test(mp));
   const pg = rd('parcel/index.html');
   check('⑦ 필지 상세가 prop-core 를 씀', /prop-core\.js\?v=\d+/.test(pg) && /PC\.get\(q, E\)/.test(pg));
   check('⑦ 확정·주변 구분 문구', /이 건물 실거래/.test(pg) && /이 필지의 거래로 붙이지 않고/.test(pg) && /<b>거래 금액<\/b> 국토교통부 신고 실거래</.test(pg) && /<b>거래 위치<\/b> 추정 위치</.test(pg) && !/실제 건물과 다를 수/.test(pg));

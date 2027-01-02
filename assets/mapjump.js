@@ -27,7 +27,7 @@
     if (p.indexOf(site) !== 0) return '';
     return back(p.slice(site.length) + (loc.search || ''));
   }
-  /** o = { items:[{sd, d, b}](아파트·비교), kind, g, dong, jibun, name, price, ll:[위도, 경도], est(추정 위치), facts, back(상대 주소, 없으면 지금 화면) } → 지도 주소 */
+  /** o = { items:[{sd, d, b}](아파트·비교), kind, g, dong, jibun, name, price, ll:[위도, 경도](확인된 위치만 — est 가 붙은 추정 위치는 쓰지 않고 동으로, 대표 2027-01-02), back(상대 주소, 없으면 지금 화면) } → 지도 주소 */
   function url(o, loc) {
     o = o || {};
     var q = [], add = function (k, v) { if (v != null && v !== '') q.push(k + '=' + encodeURIComponent(String(v))); };
@@ -35,8 +35,7 @@
     if (o.kind && o.kind !== 'a') add('fk', o.kind);
     add('fg', o.g); add('fd', o.dong); add('fj', o.jibun); add('fn', o.name);
     if (o.price > 0) add('fp', Math.round(o.price));
-    if (o.ll && isFinite(o.ll[0]) && isFinite(o.ll[1])) add('fl', r3(o.ll[0]) + ',' + r3(o.ll[1]));
-    if (o.est && o.ll) { add('fe', o.est === 'p' ? 'p' : 'm'); add('fx', String(o.facts || '').slice(0, 80)); }
+    if (o.ll && !o.est && isFinite(o.ll[0]) && isFinite(o.ll[1])) add('fl', r3(o.ll[0]) + ',' + r3(o.ll[1]));
     add('f', '1');
     add('bk', back(o.back != null ? o.back : here(loc)));
     return JB.SITE + 'map/?' + q.join('&');
@@ -51,8 +50,7 @@
     if (fl.length === 2 && fl[0] > 32 && fl[0] < 39.5 && fl[1] > 124 && fl[1] < 132) ll = [r3(fl[0]), r3(fl[1])];
     var g = p.get('fg') || '', price = parseInt(p.get('fp'), 10);
     return { on: p.get('f') === '1', items: items, kind: kind, g: /^\d{5}$/.test(g) ? g : '', dong: (p.get('fd') || '').slice(0, 40), jibun: (p.get('fj') || '').slice(0, 30),
-      name: (p.get('fn') || '').slice(0, 60), price: price > 0 ? price : 0, ll: ll, back: back(p.get('bk')),
-      est: ll && /^[pm1]$/.test(p.get('fe') || '') ? (p.get('fe') === 'p' ? 'p' : 'm') : '', facts: ll && /^[pm1]$/.test(p.get('fe') || '') ? (p.get('fx') || '').slice(0, 80) : '' };
+      name: (p.get('fn') || '').slice(0, 60), price: price > 0 ? price : 0, ll: p.get('fe') ? null : ll, back: back(p.get('bk')) };      // fe = 예전 '추정 위치' 주소: 좌표를 쓰지 않고 동으로 보여 줌
   }
   /** 돌아가기 링크 주소(사이트 안) — 없으면 '' */
   function backHref(F) { return F && F.back ? JB.SITE + F.back : ''; }
@@ -103,9 +101,9 @@
     o = o || {};
     var k = o.kind || '', apt = (o.items && o.items.length) || k === 'a';
     if (apt) return { label: '지도에서 보기', note: '' };
-    if ((k === 'c' || k === 'g') && o.g && !o.jibun && !o.ll) return { label: '거래 지도에서 보기', note: '' };
-    var nm = KIND[k] || '', bld = !!(o.jibun || o.ll);
-    var label = bld ? (o.est ? '추정 위치 지도에서 보기' : '건물 위치 지도에서 보기') : o.dong ? '동 위치 지도에서 보기' : '지역 위치 지도에서 보기';
+    if ((k === 'c' || k === 'g') && o.g && !o.jibun && (!o.ll || o.est)) return { label: '거래 지도에서 보기', note: '' };
+    var nm = KIND[k] || '', bld = !!(o.jibun || (o.ll && !o.est));
+    var label = bld ? '건물 위치 지도에서 보기' : o.dong ? '동 위치 지도에서 보기' : '지역 위치 지도에서 보기';
     return { label: label, note: '주변 아파트 단지가 함께 보여요' + (nm ? ' · ' + nm + ' 거래 지도는 아니에요' : ' · 이 종류 거래 지도는 아니에요') };
   }
   /** 버튼 HTML. where = 'top'(결과 위쪽, 작은 버튼) | 'bottom'(맨 아래, 화면 폭 버튼 + 한 줄) · line = 아래 버튼 위 한 줄 */

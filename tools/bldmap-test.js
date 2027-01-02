@@ -22,7 +22,7 @@ const DOC = { g: '11680', to: '202610', from: '202111', d: ['역삼동', '신사
 const L = B.decode(DOC);
 check('줄 풀기: 8건 · 지번 칸 없음', L.length === 8 && L.every(d => !('jibun' in d) && !('j' in d)), L.length);
 check('구분상가 줄', eq([L[0].k, L[0].dong, L[0].use, L[0].zone, L[0].area, L[0].floor, L[0].amt, L[0].flag], ['c', '역삼동', '제2종근린생활', '일반상업', 33.1, 3, 30000, 0]));
-check('통건물 줄 + 추정 위치', eq([L[4].k, L[4].area, L[4].land, L[4].est], ['g', 481.2, 231.5, { lng: 127.023, lat: 37.52, grade: 1, src: 'p' }]) && L[5].est === null);
+check('통건물 줄: 파일에 추정 위치가 있어도 읽지 않고, 거래와 까닭은 남김(대표 2027-01-02)', eq([L[4].k, L[4].area, L[4].land], ['g', 481.2, 231.5]) && !L.some(x => 'est' in x) && /지번을 가려/.test(B.hidden(L[4])) && B.hidden(L.find(x => x.k === 'c' && !(x.flag & 4))) === '');
 const F = o => B.filter(L, Object.assign({ types: { c: true, g: true }, years: 5, price: '', area: '', use: '', basis: 'l', to: '202610' }, o)).map(d => d.id);
 check('기간: 1년 / 3년 / 5년', eq([F({ years: 1 }).length, F({ years: 3 }).length, F({ years: 5 }).length], [2, 5, 8]), [F({ years: 1 }), F({ years: 3 })]);
 check('기간 시작 = 끝 달 포함 최근 n년', B.since('202610', 1) === 20251100 && B.since('202610', 5) === 20211100);
@@ -61,18 +61,26 @@ check('기간 기본: 상가·건물 0(최근 3개월, 적으면 1년) · 땅 3�
 check('단가 분포: 점 3개부터 · 거래 수만큼 점', B.scatter(L.slice(0, 2), 'm', 'l') === '' && (B.scatter(L, 'm', 'l').match(/<circle/g) || []).length === 6);
 
 /* ---------- ② 화면 규칙 ---------- */
-const ui = read('assets/bldmap.js'), core = read('assets/bldmap-core.js'), code = (ui + core).replace(/\/\*[\s\S]*?\*\//g, '');
+const map0 = read('map/index.html'), ui = read('assets/bldmap.js'), core = read('assets/bldmap-core.js'), code = (ui + core).replace(/\/\*[\s\S]*?\*\//g, '');
 check('소유자·필지번호를 읽지 않고, 계산부(가린 지번이 섞인 bmap)는 지번 칸을 읽지 않음', !/\.j\b|owner|pnu|소유자 이름/i.test(code) && !/[dr]\.jibun|r\[\d+\]\s*\/\/ *지번/.test(core.replace(/p\.jibun/g, '')));
-check('지번은 국토교통부가 공개한 구분상가(comm)에서만: 통건물·땅은 묻지도 않음', /x\.k === 'c' \? CB\.jibunSure\(P\.jm, x\) : ''/.test(ui) && !/jibunFor|geocod|addressSearch|kakaoAsk/.test(ui));
+check('지번을 잇는 길은 CB.linker 하나: 지도·통합 지도 모두 이 함수만, 따로 주소를 찾지 않음', /CB\.linker\(P\.doc, D\)/.test(ui) && /CB\.linker\(cf\.doc, window\.JDJ_BMAPC\.decode\(f\.doc\)\)/.test(map0) && !/jibunFor|jibunSure|jibunMap/.test(ui + map0 + read('assets/comm-bldg.js')) && !/geocod|addressSearch|kakaoAsk/.test(ui));
 /* 자리를 모르는 거래를 늘어놓지 않음(대표 2027-01-02) */
-{ const X = (id, k, o) => Object.assign({ id, k, dong: '가동', date: 20261101, amt: 100, area: 10, floor: 1 }, o), L = [X('c0', 'c'), X('c1', 'c'), X('c2', 'c'), X('g0', 'g'), X('g1', 'g', { est: { lat: 37.1, lng: 127.1 } })], spot = x => x.id === 'c0' || x.id === 'c1' ? { jibun: '9-1', lat: 37.5, lng: 127.5, name: '가짜상가' } : x.id === 'c2' ? { jibun: '9-2', lat: null, lng: null } : { jibun: '', lat: 37, lng: 127 };
+{ const X = (id, k, o) => Object.assign({ id, k, dong: '가동', date: 20261101, amt: 100, area: 10, floor: 1, flag: 0 }, o), L = [X('c0', 'c'), X('c1', 'c'), X('c2', 'c'), X('g0', 'g'), X('g1', 'g', { est: { lat: 37.1, lng: 127.1 } })], spot = x => x.id === 'c0' || x.id === 'c1' ? { jibun: '9-1', lat: 37.5, lng: 127.5, name: '가짜상가' } : x.id === 'c2' ? { jibun: '9-2', lat: null, lng: null } : { jibun: '', lat: 37, lng: 127 };
   const P = B.place(L, spot), ids = P.at.flatMap(q => q.list).concat(P.rest).map(x => x.id).sort();
-  check('모든 거래가 한 번씩만: 지번 점 + 동 묶음 = 전체', eq(ids, ['c0', 'c1', 'c2', 'g0', 'g1']) && eq(P.at.map(q => [q.jibun, q.est || false, q.list.length]), [['9-1', false, 2], ['', true, 1]]) && eq(P.rest.map(x => x.id), ['c2', 'g0']), P);
+  check('모든 거래가 한 번씩만: 지번 점 + 동 묶음 = 전체, 추정 위치가 붙어 와도 점을 만들지 않음', eq(ids, ['c0', 'c1', 'c2', 'g0', 'g1']) && eq(P.at.map(q => [q.jibun, q.list.length]), [['9-1', 2]]) && eq(P.rest.map(x => x.id), ['c2', 'g0', 'g1']), P);
   check('화면이 거래를 동 둘레에 흩어 놓지 않음', !/BC\.ring/.test(ui));
-  const CB = require('../assets/comm-bldg.js'), m = CB.jibunMap({ units: [{ d: '가동', j: '9-1', t: [[20261101, 10, 1, 100]] }, { d: '가동', j: '9-2', t: [[20261101, 10.3, 1, 100], [20261102, 10, 2, 100]] }, { d: '가동', j: '9-3', t: [[20261102, 10, 5, 100]] }] });
-  check('지번이 하나로 정해질 때만(다른 지번도 맞으면 안 고름 · 층으로 가려지면 그것 · 통건물은 늘 빈칸)', eq([CB.jibunSure(m, X('a', 'c')), CB.jibunSure(m, X('a', 'c', { date: 20261102, floor: 5 })), CB.jibunSure(m, X('a', 'c', { date: 20261102, floor: null })), CB.jibunSure(m, X('a', 'g', { date: 20261102, floor: 5 })), CB.jibunSure(m, X('a', 'c', { area: 50 }))], ['', '9-3', '', '', ''])); }
+  const CB = require('../assets/comm-bldg.js'), U = (j, ...t) => ({ d: '가동', j, t }), ln = (units, deals) => deals.map(CB.linker({ units }, deals));
+  /* ChatGPT #1092(2027-01-02 12:26Z) 반례: 구분 공장·창고(표시 4·7)가 동·계약일·금액·면적·층까지 같은 별도 구분상가의 지번에 이어지던 것 */
+  for (const f of [4, 5, 6, 7]) check(`공장·창고 자료의 거래(표시 ${f})는 값이 모두 같은 구분상가 지번에 잇지 않음 — 혼자여도, 상가 거래와 함께여도`, eq(ln([U('9-1', [20261101, 10, 1, 100, 0, f & 3])], [X('i', 'c', { flag: f })]), ['']) && eq(ln([U('9-1', [20261101, 10, 1, 100, 0, f & 3])], [X('i', 'c', { flag: f }), X('c', 'c', { flag: f & 3 })]), ['', '9-1']));
+  check('통건물은 잇지 않음', eq(ln([U('9-1', [20261101, 10, 1, 100, 0, 0])], [X('g', 'g')]), ['']));
+  check('모두 같고 하나뿐이면 이음(층 없음끼리, 소수 둘째 자리 면적도)', eq([ln([U('9-1', [20261101, 10.04, 1, 100, 0, 0])], [X('a', 'c')]), ln([U('9-1', [20261101, 10, null, 100, 0, 0])], [X('a', 'c', { floor: null })])], [['9-1'], ['9-1']]));
+  check('다른 지번도 맞으면 잇지 않음', eq(ln([U('9-1', [20261101, 10, 1, 100, 0, 0]), U('9-2', [20261101, 10, 1, 100, 0, 0])], [X('a', 'c')]), ['']));
+  check('면적·층·직거래 표시·날짜·금액·동 가운데 하나라도 다르면 잇지 않음', [{ area: 10.3 }, { floor: 2 }, { floor: null }, { flag: 1 }, { flag: 2 }, { date: 20261102 }, { amt: 101 }, { dong: '나동' }].every(o => ln([U('9-1', [20261101, 10, 1, 100, 0, 0])], [X('a', 'c', o)])[0] === ''));
+  check('값이 같은 지도 거래가 공개 거래보다 많으면 어느 것도 잇지 않음(지번이 가려진 다른 거래가 섞임), 수가 같으면 이음', eq([ln([U('9-1', [20261101, 10, 1, 100, 0, 0])], [X('a', 'c'), X('b', 'c')]), ln([U('9-1', [20261101, 10, 1, 100, 0, 0], [20261101, 10, 1, 100, 0, 0])], [X('a', 'c'), X('b', 'c')])], [['', ''], ['9-1', '9-1']]));
+  check('지번이 가려진 줄에는 잇지 않음', eq(ln([U('9**', [20261101, 10, 1, 100, 0, 0])], [X('a', 'c')]), ['']));
+  check('목록에 까닭: 통건물·공장·창고', /통건물/.test(B.hidden(X('g', 'g'))) && /공장·창고/.test(B.hidden(X('i', 'c', { flag: 4 }))) && /BC\.hidden\(x\)/.test(ui) && /위치 비공개/.test(ui)); }
 check('위치 안내 문구', (ui.match(/정확한 위치가 아니라 동네 위치예요/g) || []).length >= 3);
-check('추정 위치는 점선·약 100m 설명', /추정 위치/.test(ui) && /약 100m/.test(ui) && /dashed/.test(ui));
+check('추정 위치를 지도·목록·안내 어디에도 쓰지 않음', ![ui, map0, read('assets/map-bld.js'), read('assets/comm-view.js')].some(t => /추정 위치|위치 추정|(?<!cur)\.est\b/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))));
 check('땅: LAND_ENABLED 또는 미리 보기일 때만(머리줄·땅 지도 링크)', /CFG\.LAND_ENABLED === true \|\| lsGet\('jdj_land_preview'\) === '1'/.test(ui) && /if \(landOn\(\) && !el\.querySelector/.test(ui) && /if \(S\.k === 'land' && !landOn\(\)\) S\.k = 'bld'/.test(ui) && /landOn\(\) \? `<a class="ghost"/.test(ui));
 const RIVAL = /직방|호갱노노|아실|네이버 ?부동산|리치고|밸류맵|디스코|땅야|부동산플래닛|KB ?부동산|다방|피터팬|랜드북/;
 check('다른 회사 이름 없음', !RIVAL.test(ui + core + read('map/index.html')));

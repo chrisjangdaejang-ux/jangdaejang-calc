@@ -7,6 +7,7 @@
    그것도 소수 셋째 자리로 맞춰 씀. 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만.
    계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.305785, 지분 거래 뺀 일반 거래(직거래 포함), 3건 미만이면 값 없음.
    대표 시세(st.rp, 12/26 기간 하나 규칙 — bldmap-core recent 와 같음): 이 구 마지막 계약일부터 최근 3개월(5건부터), 모자라면 최근 1년. 3년 값(st.um)은 흐름·대조용.
+   거래 한 건을 건물(지번)에 잇는 규칙은 linker 하나.
    브라우저 window.JDJ_CBLD · node require(시험: node tools/comm-bldg-test.js) */
 (function (root) {
   'use strict';
@@ -99,24 +100,20 @@
   }
   const title = b => b.name ? `${b.name}` : `${b.dong} ${b.jibun}`;
 
-  /** 동 카드 상가 목록에 지번 붙이기: '동|계약일|금액' → [[지번, 전용, 층]…] (bmap 면적은 소수 한 자리라 면적으로 잇지 않고 가장 가까운 면적·같은 층으로 고름) */
-  function jibunMap(doc) {
-    const m = new Map();
-    for (const u of (doc && doc.units) || []) for (const x of u.t || []) { const k = [u.d, x[0], x[3]].join('|'); (m.get(k) || m.set(k, []).get(k)).push([u.j, +x[1], x[2]]); }
-    return m;
-  }
-  /** 상가 지도 거래(d: {dong, date, amt, area, floor, k}) → 지번 | '' (구분상가만) */
-  function jibunFor(m, d) {
-    if (!m || !d || d.k !== 'c') return '';
-    const c = m.get([d.dong, d.date, d.amt].join('|')); if (!c || !c.length) return '';
-    const best = c.slice().sort((p, q) => (Math.abs(p[1] - d.area) + (p[2] === d.floor ? 0 : 0.5)) - (Math.abs(q[1] - d.area) + (q[2] === d.floor ? 0 : 0.5)))[0];
-    return Math.abs(best[1] - d.area) <= 1 ? String(best[0]) : '';
-  }
-
-  /** 상가 지도 거래 → 지번 | '' — 지도에 점을 찍을 때. 같은 동·계약일·금액이고 면적 1㎡ 안, 층까지 같은 거래의 지번이 하나로 모일 때만(다른 지번이 함께 맞으면 고르지 않음) */
-  function jibunSure(m, d) {
-    if (!m || !d || d.k !== 'c') return ''; const c = (m.get([d.dong, d.date, d.amt].join('|')) || []).filter(x => Math.abs(x[1] - d.area) <= 1 && (x[2] == null || d.floor == null || x[2] === d.floor)), J = new Set(c.map(x => String(x[0])));
-    return J.size === 1 ? [...J][0] : '';
+  /** 거래 → 국토교통부가 공개한 지번 | ''. 거래를 건물에 잇는 길은 이 함수 하나(지도 점 · 상세 단추 · 통합 지도 카드, ChatGPT #1092 반례)
+      먼저 원천과 종류를 나눔: 여기 문서(units)는 '상업업무용 · 집합'뿐 → 통건물(k g)과 '공장·창고' 자료의 거래(표시 4)는 값이 모두 같아도 잇지 않음.
+      그다음 동·계약일·금액·층·면적(지도 자료는 소수 한 자리라 0.05㎡ 안)·직거래/지분 표시가 모두 같은 공개 거래의 지번이 하나뿐이고,
+      그런 지도 거래 수가 공개 거래 수보다 많지 않을 때만(값이 같은 다른 건물 거래가 섞였을 수 있으면 잇지 않음) */
+  const srcOf = d => !d || d.k !== 'c' ? '' : (+d.flag & 4) ? 'indu' : 'comm';
+  function linker(doc, deals) {
+    const M = new Map(), N = new Map(), k0 = (a, b, c) => [a, b, c].join('|'), fl = v => v == null || v === '' ? '' : String(v), sig = d => [d.dong, d.date, d.amt, fl(d.floor), d.area, (+d.flag || 0) & 3].join('|');
+    for (const u of (doc && doc.units) || []) for (const x of u.t || []) { const k = k0(u.d, x[0], x[3]); (M.get(k) || M.set(k, []).get(k)).push([String(u.j), +x[1], fl(x[2]), (+x[5] || 0) & 3]); }
+    for (const d of deals || []) if (srcOf(d) === 'comm') N.set(sig(d), (N.get(sig(d)) || 0) + 1);
+    return d => {
+      if (srcOf(d) !== 'comm') return ''; const n = N.get(sig(d)); if (!n) return '';
+      const c = (M.get(k0(d.dong, d.date, d.amt)) || []).filter(x => Math.abs(x[1] - d.area) <= 0.051 && x[2] === fl(d.floor) && x[3] === ((+d.flag || 0) & 3)), J = new Set(c.map(x => x[0]));
+      return J.size === 1 && n <= c.length && !/\*/.test(c[0][0]) ? c[0][0] : '';
+    };
   }
 
   /** 건물 거래 한 건씩(최근 순) → [{date, area, floor, amt, up(3.3㎡당), um(㎡당), nh, direct, share}] */
@@ -146,7 +143,7 @@
     }).sort((a, b) => b.n - a.n);
   }
 
-  const API = { PY, lastDay, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, jibunSure, find, title, dot, med };
+  const API = { PY, lastDay, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, linker, srcOf, find, title, dot, med };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_CBLD = API;
 })(typeof window !== 'undefined' ? window : globalThis);
