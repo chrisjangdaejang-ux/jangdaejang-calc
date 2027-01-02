@@ -186,14 +186,16 @@
   /** 토지 원자료 줄 → 시·군·구 마지막 계약일(YYYYMMDD 숫자) */
   function landLastDay(rows) { let m = 0; for (const r of rows || []) { const d = +String((r && r.date) || '').replace(/\D/g, '').slice(0, 8); if (d > m) m = d; } return m; }
   /** 토지 원자료 줄 → 읍·면·동(·지목)별 대표 3.3㎡당 — {end, rows:[{dong, jimok, lead, m3, y1, label, why, v(만원/3.3㎡ | null), n}]} (값 큰 순, 값 없는 곳은 뒤)
+      opt.from 이 있으면(작년·작년 상반기처럼 말한 달력 기간) 3개월·1년 대신 그 기간(from~end) 전체 거래의 가운데값(3건부터)
       opt.dong · opt.jimok 으로 좁힘, opt.byJimok 이면 동 × 지목마다, 아니면 동마다(모든 지목) */
   function landRecent(rows, opt) {
-    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = +periodFrom(end, 12) || 0, G = new Map();
+    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = opt.from ? +opt.from : +periodFrom(end, 12) || 0, G = new Map();
+    const all = L => { const x = { months: 0, from: String(f12), to: String(end), n: unitRows(L, 'p', 'l').length, cnt: L.length, v: stat(L, 'p', 'l') }; return { lead: x.v != null ? x : null, m3: null, y1: x, label: x.v != null ? '물어보신 기간' : '', why: '' }; };
     for (const r of rows || []) { const d = landDeal(r); if (!d.date || d.date < f12 || d.date > end || !(d.area > 0) || !(d.amt > 0)) continue;
       if (opt.dong && d.dong !== opt.dong) continue; if (opt.jimok && d.jimok !== opt.jimok) continue;
       const k = d.dong + (opt.byJimok ? '|' + d.jimok : ''); (G.get(k) || G.set(k, []).get(k)).push(d); }
     const out = [];
-    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = recent(L, end, 'p', 'l');
+    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = opt.from ? all(L) : recent(L, end, 'p', 'l');
       out.push({ dong, jimok: opt.byJimok ? jm : (opt.jimok || ''), lead: r.lead, m3: r.m3, y1: r.y1, label: r.label, why: r.why, v: r.lead ? r.lead.v : null, n: r.lead ? r.lead.n : r.y1.n }); }
     out.sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || b.n - a.n);
     return { end, rows: out };
