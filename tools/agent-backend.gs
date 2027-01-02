@@ -16169,9 +16169,10 @@ function ownerLedgerSeen(P) {
 function pushLatGet(P) {
   const out = {}, S = {}, M = {};
   try {
-    const sh = book().getSheetByName(SH_PUSH), ln = pushLine(sh ? pushRows(sh) : []);   // 보고를 받을 때와 똑같은 규칙(pushLine.sent)으로 이음 — 지금 번호이고 계정이 맞는 발송 가운데 도착보다 먼저인 가장 늦은 것
+    const sh = book().getSheetByName(SH_PUSH), ln = pushLine(sh ? pushRows(sh) : []);   // 보고를 받을 때와 똑같은 규칙(pushLine.sent)으로 이음 — 지금 번호이고 계정이 맞는 발송 가운데 하나로 정해지는 것만
     pushReports().forEach(x => { if (x.kind !== 'om' && x.kind !== 'dy' || x.step !== 'rx' && x.step !== 'shown') return; const d = x.day + x.kind, q = d + x.k + x.ref; if (!S[d]) S[d] = pushSends(P, x.kind, x.day).map(y => Object.assign({ w: ln.sent(y) }, y));
-      const s = S[d].filter(y => y.ref === x.ref && y.w && y.w.ok && y.w.now === x.k && y.at <= x.at + 60000).sort((a, b) => b.at - a.at)[0]; if (s && !(M[q] && M[q].at <= x.at)) M[q] = { k: x.k.slice(1), at: x.at, min: Math.max(0, Math.floor((x.at - s.at) / 60000)) }; });
+      const L = S[d].filter(y => y.ref === x.ref && y.w && y.w.ok && y.w.now === x.k && y.at <= x.at + 60000), s = L.length === 1 ? L[0] : null;   // 같은 원고를 두 번호로 보낸 뒤 한 기기로 합쳐졌으면 어느 발송의 도착인지 알 수 없음 → 지연을 지어내지 않고 모름으로 둠
+      if (s && !(M[q] && M[q].at <= x.at)) M[q] = { k: x.k.slice(1), at: x.at, min: Math.max(0, Math.floor((x.at - s.at) / 60000)) }; });
     Object.keys(M).sort((a, b) => M[a].at - M[b].at).forEach(q => { (out[M[q].k] = out[M[q].k] || []).push([M[q].at, M[q].min]); });
   } catch (e) {}
   return out;
@@ -16517,7 +16518,6 @@ function ownerSendWatch(nowD) {
 
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */
 function pushList(b) {
-  try { pushPrune(); } catch (e) {}
   const rows = pushRows(pushSheet()), want = pushCodes(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
   /* 앱 기기 제외: 깨우기 신호는 웹 푸시 방식이라 앱 주소로 보내면 404 → '만료'로 읽혀 멀쩡한 앱 신청 줄이 지워짐 */
   const pick = rows.filter(r => isAppRow(r) ? false : b.mode === 'u' ? String(r[3] || '').split(',').some(c => want.indexOf(c) >= 0) : Number(r[2]) === 1);
@@ -16548,10 +16548,10 @@ function pushDone(b) {
 /** 번호 바뀐 표식: 지난 것만 표식마다 골라 지움(같은 칸의 아직 안 지난 것은 둠). '오늘 끝' 표시를 두지 않아 쓰기에 실패하면 다음 실행(30분 뒤)이 다시 함 → {left: 못 지운 줄 수} */
 function pushMovedPrune(now) {
   const sh = book().getSheetByName(SH_PUSH); let left = 0; if (!sh) return { left: 0 };
-  pushRows(sh).forEach((r, i) => { const c = String(r[7]); if (!/"m":/.test(c)) return; try { const all = JSON.parse(c).m, keep = pushMovedGet(c, now); if (!Array.isArray(all) || keep.length !== all.length) sh.getRange(i + 2, 8).setValue(pushMovedPut(c, keep)); } catch (e) { left++; } });
+  pushRows(sh).forEach((r, i) => { const c = String(r[7]); if (!/"m":/.test(c)) return; try { const all = JSON.parse(c).m, keep = pushMovedGet(c, now); if (Array.isArray(all) && keep.length === all.length) return; if (String(sh.getRange(i + 2, 1).getValue()) !== String(r[0])) throw new Error('moved'); sh.getRange(i + 2, 8).setValue(pushMovedPut(c, keep)); } catch (e) { left++; } });
   return { left: left };
 }
-/** 30분마다(briefWatch). 신청·끄기와 줄 번호가 엇갈리지 않게 같은 잠금 안에서 */
+/** 30분마다(briefWatch). 줄을 지우거나 고치는 정리는 여기 한 곳, 신청·끄기와 같은 잠금 안에서만 — 잠금 밖에서 부르면 그사이 줄이 밀려 남의 줄에 씀(#998 8307134631) */
 function pushCleanup() {
   const lock = LockService.getScriptLock(); if (!lock.tryLock(20000)) return; let left = 0;
   try { left = pushMovedPrune(Date.now()).left; } catch (e) { left = -1; } try { pushPrune(); } catch (e) {} finally { lock.releaseLock(); }
@@ -16564,9 +16564,9 @@ function pushPrune(now) {
   const sh = book().getSheetByName(SH_PUSH); if (!sh) return 0;
   const rows = pushRows(sh), cut = ymd(new Date(now.getTime() - PUSH_KEEP_DAYS * 864e5));
   const last = r => [r[4], r[5], r[6]].map(v => v instanceof Date ? ymd(v) : String(v || '')).filter(v => /^\d{4}-\d{2}-\d{2}$/.test(v)).sort().pop() || '';
-  let del = 0;
-  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut && pushTraceDrop(String(rows[i][0]).slice(1))) { ownerGoneAlert(String(rows[i][0]), '180일 정리'); sh.deleteRow(i + 2); del++; }
-  P.setProperty('PUSH_PRUNE', d);   // 다 지운 뒤에만 '오늘 끝' — 도중에 실패하면 다음 실행이 이어서
+  let del = 0, left = 0;
+  for (let i = rows.length - 1; i >= 0; i--) if (last(rows[i]) < cut) { if (!pushTraceDrop(String(rows[i][0]).slice(1))) { left++; continue; } ownerGoneAlert(String(rows[i][0]), '180일 정리'); sh.deleteRow(i + 2); del++; }
+  if (!left) P.setProperty('PUSH_PRUNE', d);   // 지우기로 한 것을 모두 지운 뒤에만 '오늘 끝' — 하나라도 남으면 30분 뒤 다시
   return del;
 }
 
