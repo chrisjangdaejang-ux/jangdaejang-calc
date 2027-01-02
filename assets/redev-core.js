@@ -135,6 +135,38 @@
     return { head: head, rows: rows, none: none, note: '최근 1년 전세 보증금 변화 = 같은 단지(건물)·같은 평형의 최근 3개월 순수 전세 중간값을 1년 전과 비교한 값들의 중간값이에요(국토교통부 전월세 실거래). 주변 전세 흐름일 뿐, 이 구역 이주 때문이라고 볼 근거는 아니에요.' };
   }
 
+  /* 재건축 구역 = 지금 서 있는 아파트 단지인지(대표 1/2 — 구역을 눌러도 거래·그래프가 보이게). 짐작하지 않음(1/2 독립 검증 반례 반영):
+     구역 이름이 단지 여럿('우성1·2차')이면 하나로 정하지 않음 · 대표 지번을 알면 같은 동·같은 지번(산 구별)이면서 이름도 통하는 단지가 하나뿐일 때만 · 대표 지번을 모르면 이름이 똑같은 단지가 그 시·군·구에 하나뿐일 때만
+     · 지번을 가린 단지, 재개발처럼 여러 집이 섞인 구역은 잇지 않음. units = price/{구}.json units [구, 동, 단지, 면적대, 전용, …, 8 지번] · umd = 구역 동 이름(알 때) */
+  var APX = /아파트|맨션|맨숀|재건축|정비사업|정비구역|\s|[()\-.]/g, nj = function (x) { return String(x || '').replace(/\s+/g, ''); };
+  var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)(?=\d)/g, '$1-').replace(/(\d+)(단지|차)/g, '$1'); };   // '1차2단지'는 '1-2' — 번호를 붙여 '12단지'로 만들지 않음
+  /* 단지가 여럿인 이름: 번호 사이 이음표('1·2차'·'1/2차'·'1-2차'·'1차 및 제2차'), '차'나 '단지'가 두 번('1차 2차'), 이름 두 개('가람1차와 나람2차') */
+  var MANY = function (n) { n = String(n || '').replace(/제\s*(?=\d)/g, ''); return /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\/+\-]|및|와|과)\s*[가-힣]*\d/.test(n) || /[·,ㆍ&\/]/.test(n) || (n.match(/\d\s*차/g) || []).length > 1 || (n.match(/\d\s*단지/g) || []).length > 1; };
+  function aptOf(z, units, umd) {
+    if (!z || z.t !== 'rb' || MANY(z.n)) return null;
+    var av = String(z.addr && z.addr.v || ''), m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가))\s*((?:산\s*)?\d+(?:-\d+)?)(?:번지)?(?=\s|$|일)/.exec(av), by = {}, L = [];
+    if (/[*＊]/.test(av)) return null;   // 대표 주소가 가려진 구역은 이름이 같아도 확인 못 함
+    if (m && umd && m[1] !== umd && String(umd).split(' ').pop() !== m[1]) return null;   // 구역 자료의 동과 주소의 동이 다르면 확인 전까지 잇지 않음
+    (units || []).forEach(function (u) { if (String(u[0]) !== String(z.g) || !/^산?\d+(-\d+)?$/.test(nj(u[8]))) return; var k = [u[1], u[8], u[2]].join('|'); if (!by[k]) L.push(by[k] = { g: String(u[0]), d: u[1], j: String(u[8]), n: u[2], units: [] }); by[k].units.push(u); });
+    var dongOk = function (x, d) { return !d || x.d === d || x.d.split(' ').pop() === d; }, out = function (x, how) { return x.length === 1 ? Object.assign({ by: how }, x[0]) : null; };
+    var stems = function (x) { var b = x.d.split(' ').pop().replace(/\d*가$/, ''), o = [b, b.replace(/동$/, ''), b.replace(/[일이삼사오육칠팔]?동$/, '')]; return o.filter(function (q, i) { return q.length >= 2 && o.indexOf(q) === i; }); };
+    if (m) {
+      var par = (/\(([^)]*)\)/.exec(av) || [])[1] || '', zk = nk(z.n) + ' ' + nk(par), zd = (String(z.n || '').match(/\d+/g) || []);
+      /* 이름이 통함 = 동 이름과 숫자를 뺀 뒤 한쪽이 다른 쪽을 통째로 담고(또는 낱말 순서만 다르고), 둘 다 숫자가 있으면 그 숫자도 같음 */
+      var near = function (x) { var n = nk(x.n).replace(/\d+/g, ' '), zs = zk.replace(/\d+/g, ' '), nd = String(x.n).match(/\d+/g) || [];
+        stems(x).forEach(function (q) { var n2 = n.split(q).join(' ').trim(), z2 = zs.split(q).join(' ').trim(); if (n2.length >= 2 && z2.length >= 2) { n = n2; zs = z2; } });
+        /* 구역 이름이 동 이름뿐('하단1')이면 글자로는 근거가 없음 — 번호까지 같을 때만('목동7단지' = '목동신시가지7') */
+        if (stems(x).some(function (q) { return zk.replace(/\d+|\s/g, '') === q; }) && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
+        if (zd.length && nd.length && !zd.every(function (v) { return nd.indexOf(v) >= 0; })) return false;   // '1차2단지'와 '1차3단지'는 다른 곳 — 번호가 모두 맞아야
+        var nn = n.replace(/\s/g, ''), srt = function (w) { return w.split('').sort().join(''); }, edge = function (big, sm) { var k = big.indexOf(sm), e = big.lastIndexOf(sm); return k === 0 || (e >= 0 && e + sm.length === big.length); }; if (nn.length < 2) return false;
+        return zs.split(/\s+/).concat(zs.replace(/\s/g, '')).some(function (w) { return w.length >= 2 && (edge(nn, w) || edge(w, nn) || srt(w) === srt(nn)); }); };
+      var at = L.filter(function (x) { return nj(x.j) === nj(m[2]) && dongOk(x, m[1]); });
+      return at.length === 1 && near(at[0]) ? out(at, 'addr') : null;
+    }
+    var k = nk(z.n); if (k.length < 3) return null;
+    return out(L.filter(function (x) { if (!dongOk(x, umd)) return false; var n = nk(x.n);
+      return n === k || stems(x).some(function (q) { return q + n === k || (k.indexOf(q) < 0 && n === q + k); }); }), 'name');
+  }
   function nbHref(site, nb) { return site + 'mine/?sd=' + encodeURIComponent(nb.sd) + '&d=' + encodeURIComponent([nb.g, nb.d, nb.j, nb.n].join('|')) + '&b=' + encodeURIComponent(nb.b); }
 
   /* 과거로 돌아가 맞혀 본 결과 표: [{stage, typ, n, hit, rate, brate, ok, exp, act}] */
@@ -148,7 +180,7 @@
   }
 
   var api = { TYPES: TYPES, COLOR: COLOR, STAGES: STAGES, SHORT: SHORT, SG: SG, PLAIN: PLAIN, esc: esc, typeName: typeName, stageGroup: stageGroup, filter: filter, sort: sort,
-    yrs: yrs, ym: ym, speed: speed, timeline: timeline, mv: mv, nbHref: nbHref, holdRows: holdRows, regName: regName, started: started };
+    yrs: yrs, ym: ym, speed: speed, timeline: timeline, mv: mv, nbHref: nbHref, aptOf: aptOf, holdRows: holdRows, regName: regName, started: started };
   root.JDJ_REDEV = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

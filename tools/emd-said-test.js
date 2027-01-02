@@ -1,0 +1,25 @@
+/* 이번 말의 읍·면·동·리를 빠뜨리지 않기(asst-req emdSaid · assistant-v2) — node tools/emd-said-test.js (인터넷·AI 안 씀)
+   2027-01-02: '애월읍 하귀1리'처럼 읍·면과 리를 함께 말하면 말없이 시·군 전체나 읍 전체로 조회하고, 화면이 덧붙이는 조회에서 말한 동이 빠지던 것.
+   법정동 사전의 모든 동·읍·면을 함수로, 그 일부를 비서 전체 경로(가짜 AI·가짜 결과)로 봄. 실제 거래 자료는 쓰지 않음 */
+'use strict';
+const path = require('path'), A = f => require(path.join(__dirname, '..', 'assets', f)), B = global.JDJ_BJD = A('bjd.json'), Q = A('asst-req.js'), V2 = A('assistant-v2.js'), T = A('assistant-tools.js'), LLM = A('llm-gateway.js'), G = A('guide-core.js');
+let ok = 0, bad = 0; const t = (n, c, x) => { if (c) ok++; else if (bad++ < 20) console.log('실패 ' + n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); };
+const S = Object.keys(B.g).map(c => { const s = B.sd[c.slice(0, 2)] || []; return { code: c, name: B.g[c], sido: s[0], short: s[1] || '' }; }).filter(x => x.sido), SD = [...new Map(S.map(x => [x.sido, { name: x.sido, short: x.short }])).values()];
+const say = (s, c) => Q.emdSaid(s, [c], B).map(x => x.dong);
+S.forEach(s => (B.d[s.code] || []).forEach(d => { if (d.length < 2) return; const gu = `${s.sido} ${s.name}`, em = /(읍|면)$/.test(d), eq = (q, w) => { const r = say(q, s.code); t(q, r.length === w.length && r.every((x, i) => x === w[i]), r); };
+  eq(`${gu} ${d} 땅 시세`, [d]); eq(`${gu} ${d}에서 제일 싼 빌라는?`, [d]); eq(`${d} 말고 ${gu} 전체 시세`, []); if (em) { eq(`${gu} ${d} 가상1리 땅 시세`, [`${d} 가상1리`]); eq(`${gu} ${d} 가상리는?`, [`${d} 가상리`]); } }));
+t('읍·면과 리의 이름이 같아도 읍·면만으로는 모자람', !Q.emdIn({ emd: '내수읍', ri: '내수리' }, { region: '청주시 청원구', dong: '내수읍' }) && Q.emdIn({ emd: '내수읍', ri: '내수리' }, { dong: '내수읍 내수리' }) && Q.emdIn({ emd: '내수읍', ri: '내수리' }, { region: '충북 청주시 청원구 내수읍 내수리' }) && Q.emdIn({ emd: '내수읍', ri: '내수리' }, { dong: '내수리' }) && !Q.emdIn({ emd: '증평읍', ri: '증평리' }, { region: '증평군', dong: '증평읍' }));
+/* 리 이름표(ri.json)와 지역 이름 한 함수(place-read.js)가 있는 판이면 전국 리도 모두 */
+{ let RI = null; try { RI = A('ri.json'); A('place-read.js'); } catch (e) { RI = null; } if (RI) { let n = 0; Object.keys(RI.g).forEach(c => Object.keys(RI.g[c]).forEach(e => String(RI.g[c][e]).split(' ').filter(Boolean).forEach(r => { const s0 = S.find(x => x.code === c), w = `${e} ${r}리`; if (!s0) return; n++; for (const q of [`${s0.sido} ${s0.name} ${w} 땅 시세`, `${s0.name}에서 ${w}에 있는 땅`]) { const z = Q.emdSaid(q, [c], B, RI).map(x => x.dong); t(q, z.length === 1 && z[0] === w, z); } }))); console.log(`전국 리 ${n}곳`); } else console.log('리 이름표가 없는 판 — 전국 리는 보지 않음'); }
+t('붙여 쓴 종류', say('화양동상가 시세', '11215').join() === '화양동');
+t('사전에 없는 말은 동으로 읽지 않음', !say('광진구 상가 활동이 많은 곳', '11215').length && !say('목동신시가지 7단지', '11470').length);
+async function go(q, calls) { let n = 0; const ran = [], outs = [], TL = { NAMES: Object.keys(T.TOOLS), TOOLS: T.TOOLS, checkCall: T.checkCall, run: async c => { ran.push([c.tool, Object.assign({}, c.args), c.id]); return { ok: true, value: { head: '결과', rows: ['1. 가'], total: 3 } }; } };
+  const gw = LLM.create({ on: true, provider: 'server', code: 'jdj-test-2026', dev: 'abcdefgh12345678', post: async b => { if (b.action === 'llmStatus') return { ok: true, live: true }; (b.items || []).forEach(x => x.type === 'function_call_output' && outs.push(x.output)); const c = calls[n++]; return c ? { ok: true, live: true, tier: 'luna', model: 'x', won: 0, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'e' + n + '_' + ok, name: c[0], arguments: JSON.stringify(c[1]) }] } : { ok: true, live: true, tier: 'luna', model: 'x', won: 0, step: 'final', text: '찾아봤어요.' }; } });
+  await V2.create({ gw, retryMs: 0, E: { G, sggList: S, sidoList: SD, today: '2026-12-31' }, TL }).handle(q, null, { turns: [], users: [] }); return { ran, outs: outs.join(' ') }; }
+(async () => { let i = 0; const TOOL = [['area_trades', '땅 시세 알려줘', { kind: 'land', deal: 'sale' }], ['nonres_rank', '가장 비싼 땅 알려줘', { kind: 'land', metric: 'hi' }], ['area_trades', '상가 매매 시세 알려줘', { kind: 'shop', deal: 'sale' }]];
+  for (const s of S) { const L = (B.d[s.code] || []).filter(d => d.length > 1), E = L.filter(d => /(읍|면)$/.test(d)), d = (i % 2 && E.length ? E : L)[i % ((i % 2 && E.length ? E : L).length)]; if (!d) continue; const em = /(읍|면)$/.test(d), full = em ? `${d} 가상1리` : d, gu = `${s.sido} ${s.name}`, [tool, w, base] = TOOL[i++ % 3], q = `${gu} ${full} ${w}`, key = em ? '가상1리' : d, has = x => `${x[1].region || ''} ${x[1].dong || ''}`.indexOf(key) >= 0;
+    let r = await go(q, [[tool, Object.assign({}, base, { region: gu, dong: full })]]); t(`${q} — 바른 조회와 덧붙은 조회 모두 그 곳까지`, r.ran.length && r.ran.every(has), r.ran);
+    if (em) { r = await go(q, [[tool, Object.assign({}, base, { region: `${gu} ${full}` })]]); t(`${q} — 지역 글 끝의 리를 떼지 않음`, r.ran.length && r.ran.every(has), r.ran); }
+    const w0 = [tool, Object.assign({}, base, { region: gu })]; r = await go(q, [w0, w0, w0]); t(`${q} — 빠뜨린 조회는 되풀이해도 돌려줌`, !r.ran.length && r.outs.indexOf(key) >= 0, r.ran);
+    r = await go(`${gu} ${w}`, [w0]); t(`${gu} ${w} — 동을 말하지 않았으면 그대로`, r.ran.some(x => x[2] === 'v2') && r.ran.every(x => !x[1].dong), r.ran); }
+  console.log(`말한 읍·면·동·리: 통과 ${ok}, 실패 ${bad}`); process.exit(bad ? 1 : 0); })();

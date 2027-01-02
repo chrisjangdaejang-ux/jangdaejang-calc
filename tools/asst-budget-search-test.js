@@ -49,7 +49,11 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('2턴: 모두 전세 10억 이하·통근 30분 이내·서울 구', it.length && it.every(x => x.price <= 100000 && x.commute <= 30 && x.commute > 0 && ['강남구', '송파구', '서초구', '광진구', '성동구', '강동구', '노원구'].indexOf(x.gu) >= 0), it.map(x => [x.apt, x.price, x.commute]));
   check('2턴: 노원구(삼성역 30분 밖)는 빠짐', !it.some(x => x.gu === '노원구'));
   check('2턴: 줄마다 기준 월·계약 건수·가까운 역·추정 분·환승', r2.value.rows.every(t => /20\d\d년 \d+월/.test(t) && /최근 6개월 계약 \d+건/.test(t) && /역\([^)]+\) 도보 \d+분/.test(t) && /약 \d+분\(추정 \d+~\d+분/.test(t) && /환승/.test(t)), r2.value.rows);
-  check('2턴: 단지 상세 링크·지도 링크', it.every(x => /^mine\/\?sd=s00&d=/.test(x.detail) && /^map\/\?sd=s00&d=/.test(x.map)) && r2.links.length === it.length);
+  check('2턴: 전세 후보는 전월세 화면 링크·지도 링크', it.every(x => /^jeonse\/\?k=a&g=\d{5}&d=\d{5}%7C/.test(x.detail) && /^map\/\?sd=s00&d=/.test(x.map)) && r2.links.length === it.length);
+  /* 매매 기록 없이 전월세 계약만 있는 단지(Codex #1069): 매매 화면·지도는 이 단지를 모르므로 전월세 화면으로만 */
+  for (const deal of ['jeonse', 'wolse']) { const one = mkE({ loadNR: async (f, c) => { let D; try { D = FX('rent/' + c + '.json'); } catch (e) { return null; } if (!D || !D.units) return D; const u = D.units.find(r => r[0] === '상계동' && (Array.isArray(r[10]) ? r[10] : []).filter(x => x && (deal === 'jeonse' ? !(x[4] > 0) : x[4] > 0)).length > 1); return Object.assign({}, D, { units: u ? [Object.assign(u.slice(), { 1: '전월세만시험단지', 3: '9999-9' })] : [] }); } });
+    const r0 = await call({ deal, max: 300000, ...(deal === 'wolse' ? { rent_max: 1000 } : {}), region: '서울 노원구 상계동', kind: 'apt' }, one), J = (r0.tbl && r0.tbl.hrefs) || [], I0 = (r0.value && r0.value.items) || [];
+    check(`전월세만: ${deal} 후보의 표·단추가 전월세 화면, 지도 주소는 없음`, r0.ok && J.length === 1 && /^jeonse\/\?k=a&g=\d{5}&d=.*9999-9/.test(J[0]) && !/"(mine|map)\//.test(JSON.stringify([J, r0.links, I0])), [r0.why, J, r0.links, I0]); }
   check('2턴: 추정 가정·출처(국토교통부·역 위치)', r2.assume.some(t => /추정/.test(t)) && r2.src.length === 2 && /실거래/.test(r2.asOf), [r2.assume, r2.src]);
   check('2턴: 호가가 아닌 실거래·3개월 중간값 한계를 notes 에', r2.value.notes.some(t => /실거래 기준/.test(t) && /호가/.test(t)));
   check('2턴: 제외 이유(30분 초과·역 없음) 밝힘', r2.value.notes.some(t => /통근 30분을 넘는 단지 \d+곳 제외/.test(t)));
@@ -164,7 +168,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('바로 가기: 통계 순 표에 단지 상세 주소', v1.tbl && Array.isArray(v1.tbl.hrefs) && v1.tbl.hrefs.length === v1.tbl.rows.length && v1.tbl.hrefs.every(h => /^mine\/\?/.test(h)), v1.tbl && v1.tbl.hrefs);
   { const HY = require('../assets/assistant-hybrid.js'), es = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const h = HY.tblH({ head: ['단지', '전용'], rows: [['상계동 보람아파트', '69㎡'], ['나쁜 주소', '1']], hrefs: ['mine/?d=1', 'javascript:alert(1)'] }, es, u => '../' + u);
-    check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트 ›<\/a>/.test(h) && !/javascript:/.test(h), h);
+    check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트\s›<\/a>/.test(h) && !/javascript:/.test(h), h);
     const hs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
     check('바로 가기: 답 카드로 주소 전달(msg.hy.tbl.hrefs)', /hrefs: Array\.isArray\(v\.tbl\.hrefs\)/.test(hs)); }
   { const bs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-budget-search.js'), 'utf8');

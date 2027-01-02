@@ -54,47 +54,8 @@ check('수원 → 수원시 4개 구', ((R.regionOf('수원 가장 비싼 아파
 
 /* ④ 순위 계산 — 대구(공개 실거래 일부). 대표 12/12 09:55: 기준 하나·실제 거래 달만·6개월 2건 이상·튀는 값 제외 */
 const D = R.regionOf('대구에서 가장 비싼 아파트는?', IX), gu = c => (FX.sgg[c] || {}).name;
-const hi = R.rank(FX.units, FX.months, M, { metric: 'hi' });
-check('대구 총액 1위: 수성구 두산위브더제니스', hi.rows[0] && hi.rows[0].apt === '두산위브더제니스', hi.rows[0]);
-check('총액 순 하나로(내림차순)', hi.rows.every((r, i) => !i || hi.rows[i - 1].price >= r.price));
-check('모든 줄: 최근 6개월 2건 이상·최근 3개월 안 실제 거래 달', hi.rows.every(r => r.n6 >= 2 && FX.months.indexOf(r.at) >= FX.months.length - 3));
-const pp = R.rank(FX.units, FX.months, M, { metric: 'pp' }); check('전용 3.3㎡당 순 하나로(내림차순)', pp.rows.every((r, i) => !i || pp.rows[i - 1].ppy >= r.ppy) && pp.rows[0].apt === '수성범어W', pp.rows[0]);
-/* 대표 12/13 08:36 '청담동 고급빌라' — 소규모(1~2개 동·30세대 이하) 등기상 아파트도: 동 하나만·거래 드물어도(최근 1년 1건)·세대수 있으면 30세대 이하만 */
-{
-  const L = FX.months.length, z = n => new Array(n).fill(0);
-  const sr = v => z(L - 1).map(() => v).concat([v]), cn = k => { const a = z(L); a[L - 1 - k] = 1; return a; };
-  const U = [
-    ['11680', '청담동', '소규모A', 'b', 200, 0, sr(30000), cn(5), '1-1', { hh: 18 }],     // 18세대 · 5달 전 1건 → 포함
-    ['11680', '청담동', '대단지B', 'b', 84, 0, sr(20000), cn(1), '2-1', { hh: 900 }],     // 900세대 → 제외
-    ['11680', '청담동', '모름C', 'b', 150, 0, sr(25000), cn(2), '3-1', 1],               // 세대수 없음·1년 1건 → 포함(확인 중)
-    ['11680', '삼성동', '소규모D', 'b', 180, 0, sr(28000), cn(1), '4-1', { hh: 20 }]      // 다른 동 → 제외
-  ];
-  const Mx = { counts: a => a, toPrice: (ppy, a) => Math.round(ppy * a / 3.3058) };
-  const S = R.rank(U, FX.months, Mx, { metric: 'hi', small: true, dong: '청담동' });
-  check('소규모: 청담동·30세대 이하·세대수 모름은 거래 드문 단지만', S.rows.map(r => r.apt).sort().join() === '모름C,소규모A', S.rows);
-  const C = R.card(S, { name: '강남구' }, 'hi', () => '강남구');
-  check('소규모 카드: 등기상 아파트·세대수 표시·최근 1년', /청담동 소규모 아파트/.test(C.head) && C.ex2.some(r => /등기상 아파트\(18세대\)/.test(r[0])) && C.ex2.some(r => /세대수 확인 중/.test(r[0])) && C.ex2.every(r => /최근 1년/.test(r[1])), C);
-  const N0 = R.rank(U, FX.months, Mx, { metric: 'hi' });
-  check('소규모 아님: 기존 기준(최근 6개월 2건 이상) 그대로', N0.rows.length === 0, N0.rows);
-}
-const lo = R.rank(FX.units, FX.months, M, { metric: 'lo' }); check('가장 싼: 전용 40㎡ 이상·2건 이상', lo.rows.length && lo.rows.every(r => r.area >= 40 && r.n6 >= 2), lo.rows[0]);
-const vol = R.rank(FX.units, FX.months, M, { metric: 'vol' }); check('거래 많은 1위: 대구월배2차아이파크', vol.rows[0] && vol.rows[0].apt === '대구월배2차아이파크', vol.rows[0]);
-const su = R.rank(FX.units, FX.months, M, { metric: 'hi', codes: ['27260'] }); check('수성구로 좁히면 수성구 단지만', su.rows.length && su.rows.every(r => r.code === '27260'));
-/* 튀는 값·빈 달 이어 쓰기·1건 */
-const fake = (apt, band, area, ppy, cnt) => ['27260', '범어동', apt, band, area, 99, ppy, cnt, 'x', {}];
-const z = n => Array(n).fill(0);
-const S0 = Array(36).fill(5000), c0 = '0'.repeat(30) + '111111';
-const T = [fake('정상', '84㎡대', 84.9, S0, c0), fake('튀는값', '84㎡대', 84.9, S0.slice(0, 35).concat([15000]), c0), fake('빈달이어씀', '84㎡대', 84.9, Array(36).fill(9000), '1'.repeat(30) + '000000'), fake('한건', '84㎡대', 84.9, Array(36).fill(9500), '0'.repeat(35) + '1')];
-const tr = R.rank(T, FX.months, M, { metric: 'hi' });
-check('튀는 값(지난 1년 중간값의 1.6배 넘음)·빈 달 값·6개월 1건은 순위 밖', tr.rows.map(r => r.apt).join() === '정상' && tr.skip.odd >= 1 && tr.skip.stale >= 1 && tr.skip.few >= 1, { rows: tr.rows.map(r => r.apt), skip: tr.skip });
-const gp = { '27260': 1940 }, hg = R.rank(FX.units, FX.months, M, { metric: 'pp', guPpy: c => gp[c] || 0 });
-check('거래 적은 평형이 구 중간값 3.5배 넘으면 제외(수성범어W 99㎡대 2건 8,024만 원 = 수성구 4.1배)', !hg.rows.some(r => r.apt === '수성범어W' && r.band === '99㎡대'), hg.rows.map(r => r.apt + r.band));
-const C = R.card(hi, D, 'hi', gu);
-check('카드: 제목 곳 수 = 줄 수(대표 09:55 "5곳인데 4줄")·줄마다 쌓기(stack)', new RegExp(C.ex2.length + '곳$').test(C.head) && C.stack === true && C.ex2.length <= 5, { head: C.head, n: C.ex2.length });
-check('카드: 기준(총액 순)·전용 3.3㎡당 표기·건수·기준 기간·출처·호가 구분', /최근 거래 총액 순/.test(C.ex) && /전용 3\.3㎡당/.test(C.ex2[0][1]) && /최근 6개월 \d+건/.test(C.ex2[0][1]) && /2026년 \d+월~2026년 \d+월 계약 국토교통부 실거래/.test(C.asOf) && /호가/.test(C.ex), C);
-check('카드: 가장동 단지 후보 없음', !JSON.stringify(C).includes('가장동'));
-check('카드(거래 많은): 최근 1년', /최근 1년/.test(R.card(vol, D, 'vol', gu).asOf));
-
+/* 순위 계산은 deal-rank.js(실제 계약) — 여기서는 도구로 부른 결과와 카드 모양만. 계산 전수 대조는 tools/rank-national-test.js·rank-true-test.js */
+const DR = require('../assets/deal-rank.js'), rowsFor = async (k, g) => [['가나', 260000, 171.47, 47], ['다라', 240000, 204.07, 5], ['마바', 180000, 84.9, 12], ['사아', 90000, 59.9, 3], ['자차', 50000, 49.5, 2], ['카타', 30000, 39.5, 1]].map((x, i) => ({ date: '202612' + String(10 + i), dong: '범어동', name: x[0] + '단지' + g, jibun: '1', floor: x[3], area: x[2], amt: x[1], direct: i % 2, sub: '' }));
 /* ④-2 이어 묻기(대표 09:56 '3.3㎡당 가장 비싼 순으로'가 기본 답으로) */
 const P0 = { reg: D, metric: 'hi', opt: {} };
 [['3.3㎡당 가장 비싼 순으로', f => f.metric === 'pp'], ['평당가 순으로 다시', f => f.metric === 'pp'], ['총액 순으로', f => f.metric === 'hi'], ['싼 순으로 보여줘', f => f.metric === 'lo'], ['거래 많은 순', f => f.metric === 'vol'],
@@ -102,10 +63,7 @@ const P0 = { reg: D, metric: 'hi', opt: {} };
  ['5억 이상만', f => f.opt.pMin === 50000], ['더 보여줘', f => f.opt.off === 5], ['달서구에서 가장 싼 순으로', f => f.metric === 'lo' && f.reg.codes[0] === '27290']]
   .forEach(([q, ok]) => { const f = R.follow(q, P0, IX); check(`이어 묻기: ${q}`, f && ok(f), f); });
 ['고마워요', '은마 시세 알려줘', '양도세 얼마예요', '네'].forEach(q => check(`이어 묻기 아님: ${q}`, !R.follow(q, P0, IX), R.follow(q, P0, IX)));
-const f84 = R.follow('84㎡만', P0, IX), r84 = R.rank(FX.units, FX.months, M, Object.assign({ metric: f84.metric }, f84.opt));
-check('84㎡만: 전용 76~92㎡ 평형만', r84.rows.length && r84.rows.every(r => r.area >= 76 && r.area <= 92), r84.rows.map(r => r.area));
-const fm = R.follow('더 보여줘', P0, IX), rm = R.rank(FX.units, FX.months, M, Object.assign({ metric: fm.metric }, fm.opt)), cm = R.card(rm, D, 'hi', gu);
-check('더 보여줘: 6위부터', rm.off === 5 && (!rm.rows.length || /^6\./.test(cm.ex2[0][0])), cm.head);
+{ const f84 = R.follow('84㎡만', P0, IX), fm = R.follow('더 보여줘', P0, IX); check('84㎡만: 전용 76~92㎡', f84.opt.aMin === 76 && f84.opt.aMax === 92, f84.opt); check('더 보여줘: 6위부터', fm.opt.off === 5, fm.opt); }
 
 /* ⑤ 화면 연결 */
 const GJ = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
@@ -120,6 +78,8 @@ check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용
   if (pw) {
     const css = (GJ.match(/\.gb\.card[^{]*\{[^}]*\}/g) || []).join('\n');
     const esc = x => String(x).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]);
+    const K0 = await DR.collect({ kind: 'apt', metric: 'hi', codes: ['27260'], months: 3, n: 5, rep: true, today: '2027-01-02', dataTo: '202612', rowsFor }), C = DR.card(K0, '대구 수성구', '최근 3개월', gu);
+    check('카드: 제목·기간·단지마다 실제 계약·계약 건수와 단지 수', /실제 최고 계약/.test(C.head) && /2026\.10\.01~2026\.12\.31/.test(C.asOf) && C.stack === true && C.ex2.length === 5 && /^26억 원 · 전용 3\.3㎡당/.test(C.ex2[0][1]) && /계약 6건 · 단지 6곳/.test(C.ex), C);
     const li = C.ex2.map(r => `<li class="st"><b>${esc(r[0])}</b><span>${esc(r[1])}</span></li>`).join('');
     const html = `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0;font-family:sans-serif}.wrap{padding:0 12px}.gb{border:1px solid #ddd;border-radius:14px;padding:12px}${css}</style><div class="wrap"><div class="gb bot card"><h3>${esc(C.head)}</h3><p>${esc(C.ex)}</p><ul>${li}</ul></div></div>`;
     let br = null;
@@ -134,17 +94,18 @@ check('guide.js: 순위 카드 이어 묻기(rk)·단추로도 순위(btn 허용
       await br.close();
     } else console.log('브라우저 없음 — 화면 넘침 확인 건너뜀');
   } else console.log('playwright 없음 — 화면 넘침 확인 건너뜀');
-check('guide.js: 구 중간값(index sgg.s) 넘겨줌', /guPpy: c =>/.test(GJ));
+check('guide.js: 순위 카드도 도구와 같은 계산(deal-rank)', /JDJ_DEALRANK/.test(GJ) && /DRK\.collect\(/.test(GJ) && /DRK\.card\(R/.test(GJ));
 /* ⑦ 실제 AI 도구 region_rank(화면 카드와 같은 자료·규칙) */
 (async () => {
   const TL = require('../assets/assistant-tools.js'), OS = path.join(__dirname, 'fixtures', 'owner-seq');
   const ix = JSON.parse(fs.readFileSync(path.join(OS, 'index.json'), 'utf8'));
-  const E = { ix, M, loadSido: async sid => JSON.parse(fs.readFileSync(path.join(OS, sid + '.json'), 'utf8')).units };
+  const ROW = g => [[20261210, '범어동', '1', '가단지' + g, 171.47, 47, 260000, 0, ''], [20261211, '범어동', '2', '나단지' + g, 84.9, 5, 180000, 0, ''], [20261105, '범어동', '3', '다단지' + g, 84.2, 9, 90000, 1, '']], zl = require('zlib');
+  const E = { ix, M, loadSido: async () => [], loadAux: async p => (/^tx\/apt\/27\d{3}$/.test(p) ? { y: { 2026: 3 }, at: 'r2', to: '20261211' } : null), getBin: async p => zl.gzipSync(JSON.stringify({ r: ROW(p.split('/')[2]) })) };
   const run = async a => TL.run({ tool: 'region_rank', args: a }, E);
   let r = await run({ region: '대구', metric: 'hi' });
-  check('도구 region_rank: 대구 총액 순 5곳·기준 기간·출처', r.ok && r.value.rows.length === 5 && /5곳/.test(r.value.head) && /국토교통부 실거래/.test(r.asOf) && /총액 순/.test(r.basis[0]), r);
+  check('도구 region_rank: 대구 실제 최고 계약 5건·기준 기간·출처', r.ok && r.value.rows.length === 5 && /실제 최고 계약/.test(r.value.head) && /\d{4}\.\d{2}\.\d{2}~/.test(r.asOf) && /국토교통부/.test(r.src[0].t) && r.tbl.rows.length === 5, r);
   r = await run({ region: '대구 수성구', metric: 'pp', area: 84 });
-  check('도구 region_rank: 수성구·84㎡·3.3㎡당 순', r.ok && r.value.rows.every(x => /수성구/.test(x) && /전용 (7[6-9]|8\d|9[0-2])(\.\d)?㎡/.test(x)) && /3\.3㎡당/.test(r.value.head), r);
+  check('도구 region_rank: 수성구·84㎡·3.3㎡당 순', r.ok && r.value.rows.length === 2 && r.value.rows.every(x => /수성구/.test(x) && /전용 (7[6-9]|8\d|9[0-2])(\.\d)?㎡/.test(x)) && /3\.3㎡당/.test(r.value.head), r);
   r = await run({ region: '중구', metric: 'hi' }); check('도구 region_rank: 같은 이름 구는 되묻기', !r.ok && r.why === 'need', r);
   r = await run({ region: '가나다', metric: 'hi' }); check('도구 region_rank: 지역 못 찾으면 되묻기', !r.ok && r.why === 'need', r);
   r = await run({ region: '대구', metric: 'hi', offset: 5 }); check('도구 region_rank: offset 5 → 6위부터', r.ok && /^6\./.test(r.value.rows[0]), r.value && r.value.rows[0]);

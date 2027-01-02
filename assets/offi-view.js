@@ -312,7 +312,7 @@
     <div class="panel">
       <div class="dhead"><div><h2>${esc(O.nameOf(u))}</h2><div class="loc">${esc(sidoName(S.g))} ${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)}${window.JDJ_PLAIN && JDJ_PLAIN.ageText(u.by) ? ` · ${JDJ_PLAIN.ageText(u.by, null, '준공')}` : ''} · 대표 전용 ${u.a}㎡</div>${MJ ? `<div class="mapj-row">${MJ.btn(mjo, 'top', '', 'offi_to_map')}</div>` : ''}</div></div>
       <div class="stats">
-        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? '최근 3개월 거래 없음' : '최근 매매가 없어요'}${ltTxt ? ' · ' + ltTxt : ''}</div></div>
+        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last || any ? '추정값(㎡당 가운데값 × 전용 ' + u.a + '㎡) · ' : ''}${last ? ymL(last.at) + ' 기준' : any ? '최근 3개월 거래 없음' : '최근 매매가 없어요'}${ltTxt ? ' · ' + ltTxt : ''}</div></div>
         <div class="st"><div class="k">임대수익률(표면)</div><div class="v">${y ? O.pct(y.r) : '확인 불가'}</div><div class="d">${y ? (u.rk && u.rk.g ? `${esc(sggName(S.g))} 오피스텔 ${u.rk.g[2]}곳 중 ${O.rankText(u.rk.g)}` : ymL(y.at) + ' 기준') : '매매·월세 계약이 적어요'}</div></div>
         <div class="st"><div class="k">1년 변동</div><div class="v">${chTxt(c1)}</div><div class="d">매매 시세 기준</div></div>
         <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(c3)}</div><div class="d">매매 시세 기준</div></div>

@@ -511,7 +511,7 @@
     let from = back(3), perLab = '최근 3개월';
     const dong = R.dong || '';
     let J = [], W = [];
-    const collect = () => { J = []; W = []; docs.forEach(d => d.units.forEach(u => { if (dong && u[0] !== dong) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] < from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); })); };
+    const collect = () => { J = []; W = []; docs.forEach(d => d.units.forEach(u => { if (dong && !(root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null)).dongIs(u[0], dong)) return; (Array.isArray(u[10]) ? u[10] : []).forEach(r => { if (!Array.isArray(r) || +r[0] < from || +r[0] > last || r[5] === 1) return; const a = +r[1] || +u[4] || 0; if (+r[4] > 0) W.push({ a, dep: +r[3], mr: +r[4] }); else if (+r[3] > 0) J.push({ a, dep: +r[3] }); }); })); };
     collect();
     if (J.length + W.length < 5) { from = back(12); perLab = '최근 1년'; collect(); }
     if (J.length + W.length < 5) return null;

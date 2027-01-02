@@ -25,7 +25,7 @@ const E = { L, G, today: '2026-12-23', loadAux: p => Promise.resolve(get(p)), ix
   check('preTools 가 leasePre 를 부름(맨 앞 후보)', /const l = await leasePre\(t, E\)/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8')));
   /* 대표 12/24 22:05: 동에 짝이 없으면 숨기지 않고 시·군·구 전체로(밝힘) */
   { const r2 = await AT.TOOLS.region_lease.run({ kind: 'offi', region: '창원시 성산구', dong: '대방동' }, E);
-    check('동에 거래가 없으면 시·군·구 전체로 넓히고 밝힘', r2.ok && /대방동에는 최근 3년 매매·전월세가 함께 신고된 거래가 없어 .*전체로/.test(r2.value.head), r2.value); }
+    check('동에 거래가 없으면 시·군·구 전체로 넓히고 밝힘', r2.ok && /^창원시 성산구 대방동 오피스텔: 최근 3개월.* 0건 .*최근 3년 안에 매매·전월세가 함께 신고된 곳이 없어/.test(r2.value.head) && r2.value.ref_area && r2.value.rows.every(x => /^참고: .*성산구 전체/.test(x)), r2.value); }
   /* ChatGPT 12/25 00:33 반례: 같은 건물 50㎡ — 매매 2억(2026.12.01)·전세 1억(2025.06.01), 기준 2026.12.25 → 1년 매매는 그대로, 전세가율만 최근 3년 짝(1곳 — 참고)으로 · 표·근거가 같은 기간·짝 수 */
   { const HB = require('../assets/assistant-hybrid.js');
     const mk = (sd, jd) => ({ today: '2026-12-25', L, G, tradesFor: async k => (/rent/.test(k) ? { sd: '경상남도', gu: '창원시 성산구', dong: '', rows: [{ dong: '중앙동', name: 'A빌', area: 50, dep: 10000, mon: 0, date: jd }] } : { sd: '경상남도', gu: '창원시 성산구', dong: '', rows: [{ dong: '중앙동', name: 'A빌', area: 50, amt: 20000, date: sd }] }) });

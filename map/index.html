@@ -46,6 +46,7 @@
 <script src="../assets/map-kinds.js?v=4"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=11"></script>
+<script src="../assets/place-read.js?v=1"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/home-query.js?v=8"></script>
 <script src="../assets/mapjump.js?v=4"></script>
@@ -1156,7 +1157,7 @@ function bEnsure(gs){
     if (BF[g] && BF[g].st === 'ok' && K && K.shows(S.kd, 'land') && MAP && MAP.zoom() >= 13) ltEnsure(g);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
-    J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
+    Promise.all([J(DATA + 'bmap/' + g + '.json'), window.JDJ_TLIST && window.JDJ_TLIST.primeEnds ? window.JDJ_TLIST.primeEnds() : null]).then(([doc]) => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
       /* 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D — bmap 은 지난달까지, 거래 목록·내 비서 원자료 tx 는 이번 달까지): 먼저 그리고, 받으면 다시 */
       const BCX = window.JDJ_BMAPC; if (doc && BCX && BCX.withRecent && window.JDJ_TLIST) BCX.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !BF[g] || BF[g].doc !== doc) return; BF[g].doc = m; bBuild(g); render(); if (BL && BL.it && BL.it.code === g) blDraw(); if ($('q') && $('q').value.trim() && $('sres') && $('sres').innerHTML) runSearch(); }).catch(() => {}); });   // 검색 결과 건수도 합친 자료로 다시(검색 건수 = 카드 목록 건수)
     if (K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);

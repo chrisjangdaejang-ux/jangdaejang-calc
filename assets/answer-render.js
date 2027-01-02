@@ -7,7 +7,11 @@
    예전에는 assets/assistant-hybrid.js 안에 있던 함수(md·tblH·tradeTablesH·calcViewsH·CSS)를 글자 그대로 옮겼어요(12/22, 화면 변화 없음). */
 (function (root) {
   'use strict';
-  function md(text, e) {
+  const PL = () => root.JDJ_PLINK || null;   // 이름 잇기(assets/place-link.js) — 이 파일은 다른 파일을 부르지 않고, 화면이 먼저 읽어 둔 것만 씀
+  /** opt.places(도구가 준 부동산 — place-link compact) · opt.href: AI 가 글로 다시 쓴 표·목록의 줄이 그 가운데 정확히 하나일 때만 이름을 이음 */
+  function md(text, e, opt) {
+    const P = opt && Array.isArray(opt.places) && opt.places.length ? opt.places : null, pl = P ? PL() : null;
+    const goRow = (cells, html) => { if (!pl) return html; const p = pl.match(cells.join(' | '), P); if (!p) return html; let d = 0; return html.map(h => { if (d) return h; const h2 = pl.wrap(h, p, e, opt.href); if (h2 !== h) d = 1; return h2; }); };
     const lines = String(text || '').replace(/\r/g, '').split('\n'), out = []; let list = null, olN = 0;
     /* 12/18 밤: AI 가 가린 지번을 역슬래시 없이 '7**' 로 적으면 굵은 글씨 표시로 먹혀 '7'만 보였음.
        숫자 바로 뒤 별표 묶음은 가린 지번으로 보고 전각 '＊'로 — 굵은 글씨가 열려 있으면 마지막 두 개는 닫는 표시로 남김.
@@ -40,7 +44,7 @@
         if(rows.length && ![head,...rows].flat().some(x=>/참고\s*[·・:]\s*(일반 정보|언론 보도)/.test(x))) {
           flush();
           const wide = head.length >= 3 ? ' hy-t-wide' : '';
-          out.push(`<div class="hy-tw${wide ? ' hy-tw-x' : ''}" tabindex="0" role="region" aria-label="답변 표"><table class="hy-t hy-t2 hy-mdtable${wide}"><thead><tr>${head.map(c=>`<th scope="col">${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map((c,k)=>k===0?`<th scope="row">${inl(c)}</th>`:`<td>${inl(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+          out.push(`<div class="hy-tw${wide ? ' hy-tw-x' : ''}" tabindex="0" role="region" aria-label="답변 표"><table class="hy-t hy-t2 hy-mdtable${wide}"><thead><tr>${head.map(c=>`<th scope="col">${inl(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${goRow(row,row.map(inl)).map((c,k)=>k===0?`<th scope="row">${c}</th>`:`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
           i=j-1; continue;
         }
       }
@@ -49,12 +53,12 @@
       if (rf) { flush(); out.push(`<p class="hy-ref"><span class="k">참고 · ${rf[1]}</span> ${inl(rf[2])}</p>`); continue; }   // 대표 12/22: 일반 지식 숫자도 그대로
       const t = l.trim(), m1 = /^[-•*]\s+(.+)$/.exec(t), m2 = /^(\d{1,2})[.)]\s+(.+)$/.exec(t);
       /* 12/22 운영 화면: 번호 목록 사이에 설명 문단이 끼면 항목마다 '1.'로 보이던 것 → 글에 적힌 번호부터(start) */
-      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [], start: m2 ? (+m2[1] === 1 && olN > 0 ? olN + 1 : +m2[1]) : 1 }; } if (m2) olN = list.start + list.items.length; list.items.push(inl(m1 ? m1[1] : m2[2])); continue; }   // olN: 같은 소제목 안에서 '1.'만 반복해 써도 이어지는 번호
+      if (m1 || m2) { const ty = m1 ? 'ul' : 'ol'; if (!list || list.t !== ty) { flush(); list = { t: ty, items: [], start: m2 ? (+m2[1] === 1 && olN > 0 ? olN + 1 : +m2[1]) : 1 }; } if (m2) olN = list.start + list.items.length; { const s0 = m1 ? m1[1] : m2[2]; list.items.push(goRow([s0], [inl(s0)])[0]); } continue; }   // olN: 같은 소제목 안에서 '1.'만 반복해 써도 이어지는 번호
       flush();
       if (!t) continue;
       const hd = /^#{1,6}\s+(.+)$/.exec(t);
       if (hd || /^\*\*[^*\n]+\*\*$/.test(t)) olN = 0;   // 새 소제목이면 번호 다시
-      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${inl(t)}</p>`);
+      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${pl ? pl.wrapText(inl(t), P, e, opt.href) : inl(t)}</p>`);
     }
     flush();
     return out.join('');
@@ -74,7 +78,9 @@
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
     /* 거래 줄(trade-list rowLink): 아파트·오피스텔·빌라 → 내 집 상세, 구분상가 → 개별 부동산 화면(주소는 data-paddr — 누를 때 이 탭 안에만 넘김, 주소창에 남기지 않음) */
-    const H = Array.isArray(T.hrefs) ? T.hrefs : [], PA = Array.isArray(T.paddrs) ? T.paddrs : [], go = (c, k) => { const u = String(H[k] || ''), pa = u === 'parcel/' ? String(PA[k] || '').slice(0, 80) : ''; return u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${e(c)} ›</a>` : cellH(c, e); };
+    /* 물건을 특정할 수 없는 줄(지번 비공개·동네 평균): 이름은 그대로, 까닭과 [동네 거래 보기]를 따로 */
+    const WY = Array.isArray(T.whys) ? T.whys : [], AR = Array.isArray(T.areas) ? T.areas : [], spot = k => (WY[k] ? `<small class="tl-sub">${e(WY[k])}</small>` : '') + (/^trades\/\?[^"<>\s]*$/.test(AR[k] || '') ? `<a class="hy-area" href="${e(href ? href(AR[k]) : AR[k])}" data-track="asst_tbl_area">동네 거래 보기</a>` : ''), whyN = WY.indexOf('지번 비공개') >= 0 ? '지번 비공개: 국토교통부가 지번을 가려 공개한 거래라 어느 건물·땅인지 특정할 수 없어, 이름을 상세 화면에 잇지 않았어요.' : '';
+    const H = Array.isArray(T.hrefs) ? T.hrefs : [], PA = Array.isArray(T.paddrs) ? T.paddrs : [], go = (c, k) => { const u = String(H[k] || ''), pa = u === 'parcel/' ? String(PA[k] || '').slice(0, 80) : ''; return u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${e(c)}\u00a0›</a>` : cellH(c, e) + spot(k); };
     const cols = Math.max(Array.isArray(T.head) ? T.head.length : 0, T.rows.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0));
     const wideCls = cols >= 3 ? ' hy-tw-x' : '';
     const sortTag = T.sort_basis && (!T.cap || String(T.cap).indexOf(T.sort_basis) < 0) ? ` <span class="hy-sort-tag">${e(T.sort_basis)}</span>` : '';
@@ -82,10 +88,10 @@
     /* 접기(fold = 펼쳐 둘 줄 수 — 기간별 거래 표: 최근 1개월만 펼치고 3개월·6개월·1년은 [다른 기간 보기], 대표 12/24 22:17).
        접힌 줄도 화면 글(HTML)에 그대로 있어 숫자는 빠지지 않고, 단추(체크 상자 + 이름표)로만 보이기/숨기기 — 자바스크립트 없음 */
     const f = T.fold > 0 && T.fold < T.rows.length ? T.fold : 0, id = f ? 'hyf' + (++FID) + Math.random().toString(36).slice(2, 6) : '';
-    const tw = `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map(x => `<th scope="col">${e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${cellH(c, e)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note && !f ? `<p class="hy-m hy-tnote">${e(T.note)}</p>` : ''}</div>`;
+    const tw = `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map((x, k) => `<th scope="col">${T.hhrefs && /^mine\/\?[^"<>\s]*$/.test(T.hhrefs[k] || '') ? `<a class="hy-tgo" href="${e(href ? href(T.hhrefs[k]) : T.hhrefs[k])}" data-track="asst_tbl_go">${e(x)}\u00a0›</a>` : e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${cellH(c, e)}</td>`).join('')}</tr>`).join('')}</tbody></table>${(T.note || whyN) && !f ? `<p class="hy-m hy-tnote">${e([T.note, whyN].filter(Boolean).join(' '))}</p>` : ''}</div>`;
     if (!f) return tw;
     const lab = T.foldLabel || '다른 기간 보기';
-    return `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(lab)}">${tw}<label class="tl-fold-btn" for="${id}"><span class="o">${e(lab)} ▾</span><span class="c">접기 ▴</span></label></div>${T.note ? `<p class="hy-m tl-note">${e(T.note)}</p>` : ''}`;
+    return `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(lab)}">${tw}<label class="tl-fold-btn" for="${id}"><span class="o">${e(lab)} ▾</span><span class="c">접기 ▴</span></label></div>${T.note || whyN ? `<p class="hy-m tl-note">${e([T.note, whyN].filter(Boolean).join(' '))}</p>` : ''}`;
   }
 
   function tradeTablesH(groups, e, href) {
@@ -119,7 +125,9 @@
     + '.hy-kpis .hy-kpi{background:var(--surface,#FFFFFF);border:1px solid var(--brand-line,#B8DDD0)}.hy-kpis .hy-kpi dd{color:var(--brand-strong,#096F55)}'
     + '.hy-ch{background:#FFFBEB;border:1px solid #F3D9A4;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
     + '.hy-wls{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hy-wl{display:block;border:1px solid var(--line,#E1E8E5);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--text,#192D32);background:var(--surface,#FFFFFF)}.hy-wl b{display:block;font-size:15px}.hy-wl small{display:block;font-size:12.5px;color:var(--text-sub,#4A5E63);margin-top:2px;word-break:keep-all}.hy-wp{display:block;font-weight:800;color:var(--brand-strong,#096F55);margin-top:2px}.hy-wo{display:block;font-size:13px;font-weight:800;color:var(--brand-strong,#096F55);margin-top:6px}.hy-wait{color:var(--text-sub,#4A5E63);font-size:14px;margin:6px 0 0}'
-    + '.hy-tgo{color:var(--brand-strong,#096F55);font-weight:800;text-decoration:none;display:inline-block;min-height:32px;padding:4px 0}.hy-tgo:hover{text-decoration:underline}'
+    + '.hy-tgi{display:inline;padding:10px 0}'
+    + '.hy-area{display:inline-block;padding:11px 0;font-size:12.5px;font-weight:600;color:var(--text-sub,#4A5E63);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}'
+    + '.hy-tgo{color:var(--brand-strong,#096F55);font-weight:800;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;display:inline-block;min-width:44px;padding:11px 0;word-break:keep-all}.hy-tgo:hover{text-decoration-thickness:2px}.hy-tgo:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px;border-radius:4px}'
     + '.hy-tw{position:relative;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;margin-top:10px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:var(--surface,#FFFFFF)}'
     + '.hy-tw:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px}'
     + '.hy-t{width:100%;border-collapse:collapse;font-size:14px;line-height:1.5}.hy-t th,.hy-t td{padding:9px 10px;border-bottom:1px solid var(--line,#E1E8E5);text-align:left;vertical-align:top}.hy-t tbody tr:last-child th,.hy-t tbody tr:last-child td{border-bottom:0}'
@@ -191,11 +199,11 @@
   /** 구조(S) → AI 답 본문 HTML(말풍선 틀·단추 줄은 assistant-hybrid 가 붙임) */
   /* 대표 12/23 22:46: 첫 문단(결론)도 AI 답 본문 그대로 — 따로 상자(hy-lead)로 꾸미지 않음 */
   function body(S, h) {
-    const e = h.esc, href = h.href || (x => x);
+    const e = h.esc, href = h.href || (x => x), mo = { places: S.places, href };
     const missH = S.miss.length ? `<p class="hy-miss">${S.miss.map(x => md(x, e).replace(/^<p>|<\/p>$/g, '')).join('<br>')}</p>` : '';
     const metaH = (S.asOf.length ? `<p class="hy-m"><b>기준</b> ${S.asOf.map(e).join(' · ')}</p>` : '') + (S.assume.length ? `<p class="hy-m"><b>가정</b> ${S.assume.map(e).join(' · ')}</p>` : '') + (S.sources.length ? `<p class="hy-m"><b>근거</b> ${S.sources.map(x => x.url ? `<a href="${e(x.url)}" target="_blank" rel="noopener">${e(x.t)}</a>` : e(x.t)).join(' · ')}</p>` : '');
-    const rest0 = S.body.map(x => md(x, e)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 비어 있는 설명 칸은 만들지 않음
-    return `<div class="hy-ai">${S.conclusion ? md(S.conclusion, e) : ''}${kpisH(S.kpis, e)}${missH}${calcViewsH(S.calc, e)}${S.tables.map(t => tblH(t, e, href)).join('')}${tradeTablesH(S.tradeTables, e, href)}${chartsH(S.charts, e)}${rest ? `<div class="hy-explain">${rest}</div>` : ''}${metaH ? `<div class="hy-evidence">${metaH}</div>` : ''}${S.ask ? md(S.ask, e) : ''}</div>`;
+    const rest0 = S.body.map(x => md(x, e, mo)).join(''), rest = rest0.replace(/<[^>]*>/g, '').trim() ? rest0 : '';   // 비어 있는 설명 칸은 만들지 않음
+    return `<div class="hy-ai">${S.conclusion ? md(S.conclusion, e, mo) : ''}${kpisH(S.kpis, e)}${missH}${calcViewsH(S.calc, e)}${S.tables.map(t => tblH(t, e, href)).join('')}${tradeTablesH(S.tradeTables, e, href)}${chartsH(S.charts, e)}${rest ? `<div class="hy-explain">${rest}</div>` : ''}${metaH ? `<div class="hy-evidence">${metaH}</div>` : ''}${S.ask ? md(S.ask, e) : ''}</div>`;
   }
   const CHART_CSS = '.hy-chart{margin:12px 0 8px;padding:12px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:var(--surface,#FFFFFF)}.hy-chart figcaption{font-size:13.5px;font-weight:800;color:var(--text,#192D32);margin:0 0 8px}.hy-chart-s{margin:8px 0 4px;font-size:12.5px;font-weight:700;color:var(--text-sub,#4A5E63)}.hy-bars{list-style:none;margin:0;padding:0;display:grid;gap:5px}.hy-bars li{display:grid;grid-template-columns:46px 1fr auto;align-items:center;gap:8px;font-size:13px;font-variant-numeric:tabular-nums}.hy-bars .b{height:10px;background:var(--surface-muted,#F1F5F3);border-radius:999px;overflow:hidden}.hy-bars .b i{display:block;height:100%;background:var(--brand,#087F60);border-radius:999px}.hy-bars.hy-bars-alt .b i{background:var(--brand-strong,#096F55)}.hy-bars .v{font-weight:700;min-width:52px;text-align:right;color:var(--text,#192D32)}';
   const API = { body, md, tblH, tradeTablesH, calcViewsH, chartsH, kpisH, CSS: CSS + CHART_CSS };

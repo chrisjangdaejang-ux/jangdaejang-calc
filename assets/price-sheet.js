@@ -44,7 +44,7 @@
   /* 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20) '거래 목록은 실제 마지막 계약일까지'. 엔진 scripts/apt_recent.py 의 price_recent/{구}.json.
      시세(중간값)·점수에는 쓰지 않고 개별 거래 목록에만 더함. 규칙은 assets/trade-list.js recentOf 와 같음(시세 파일 끝 달 다음 날부터, 같은 평형 구간, 해제 제외) */
   const RECX = {}, PTO = {};
-  const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
+  const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null).then(v => (root.JDJ_TLIST && root.JDJ_TLIST.primeEnds ? root.JDJ_TLIST.primeEnds().then(() => v) : v)) : Promise.resolve(null);
   const mEnd = ym => { ym = String(ym || ''); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
   function withRecent(u) {
     const base = Array.isArray(u && u[11]) ? u[11] : [], g = u && String(u[0]), rec = RECX[g], TL = root.JDJ_TLIST;
@@ -64,7 +64,7 @@
   function sggLast(g, units) {
     g = String(g || ''); const r = RECX[g]; let m = r && /^\d{8}$/.test(String(r.last)) ? String(r.last) : '';
     for (const u of units || []) { const L = Array.isArray(u && u[11]) ? u[11] : []; if (L.length && String(u[0]) === g) { const d = String(L[0][0]); if (/^\d{8}$/.test(d) && d > m) m = d; } }
-    return m;
+    const TL = (root && root.JDJ_TLIST) || (typeof window === 'undefined' && typeof require === 'function' ? require('./trade-list.js') : null); return TL && TL.periodEnd && m ? TL.periodEnd(m, TL.endNow(['apt']) || (r && r.to ? TL.lastOfMonth(r.to) : '')).to : m;   // 끝 날 규칙은 trade-list periodEnd 한 곳(r.to = 자료 마지막 달)
   }
   /** 단지·평형(u) 최근 months 개월 실거래(구 마지막 계약일 기준, 이번 달 신고분 포함) → {n, from, to, med(금액 가운데), ppy(전용 3.3㎡당 가운데)} | null */
   function bandRecent(u, months, units) {
@@ -602,7 +602,7 @@
     const sp = { months: t.months, fs: opts.fs || 12.5, h: opts.h || 190, L: opts.jr ? 44 : 54, min: pts ? 1 : 2,
       lines: opts.jr ? [{ a: jr, c: '#0E7A4F', w: 2.4 }] : [{ a: t.j, c: '#14A06B', w: 2.2 }, { a: t.s, c: '#087F60', w: 2.6, pts, unk }],
       fmtY: opts.jr ? (v => Math.round(v) + '%') : eok, aria: opts.jr ? '전세가율 추이' : pts ? '매매 실거래(점)·전세 시세 추이' : '매매·전세 시세 추이',
-      empty: opts.jr ? '전세가율을 계산할 달(매매·전세 거래가 모두 있는 달)이 적어요.' : pts ? (unk.some(Boolean) ? '이 기간엔 그래프로 그릴 수 있는 거래값이 없어요. 기간 단추에서 더 긴 기간을 눌러 보세요.' : '이 기간엔 거래가 없었어요. 기간 단추에서 더 긴 기간을 눌러 보세요.') : '차트로 보여 드릴 거래가 없어요.',
+      empty: opts.jr ? '전세가율을 계산할 달(매매·전세 거래가 모두 있는 달)이 적어요.' : pts ? (unk.some(Boolean) ? '이 기간엔 그래프로 그릴 수 있는 거래값이 없어요. 기간 단추에서 더 긴 기간을 눌러 보세요.' : '이 기간엔 거래가 없었어요. 기간 단추에서 더 긴 기간을 눌러 보세요.') : t.s.concat(t.j).some(v => v > 0) ? '이 기간에 그래프로 그릴 수 있는 시세가 한 달치뿐이라 추이 그래프를 그릴 수 없어요. 아래 거래 목록을 봐 주세요.' : '차트로 보여 드릴 거래가 없어요.',
       pre: pts ? SPARSE_PTS : opts.sparse ? SPARSE : '' };
     if (pts) { sp.noFill = true; opts = Object.assign({}, opts, { noFill: true }); }
     let gu = null;
