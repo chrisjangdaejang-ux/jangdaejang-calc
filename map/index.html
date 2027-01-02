@@ -978,7 +978,7 @@ let PENDING = null;
    점수 없는 단지·평형도 시세(같은 계산: 최근 3개월 실거래 중간값, 없으면 마지막 거래 참고)로 보여 줘요. 파일이 없으면 예전처럼 점수 단지만. */
 let PMI = null;
 const GU = {}, GUP = {};
-const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json'));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
+const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json').then(j => { if (!j) delete GUP[g]; return j; }, e => { delete GUP[g]; throw e; }));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
 function pmIndex(){
   if (PMI === null) { PMI = 'wait'; J(DATA + 'pmap/index.json').then(j => { PMI = j && j.g ? j.g : 'err'; render(); }).catch(() => { PMI = 'err'; }); }
   return PMI;
@@ -990,7 +990,7 @@ function ensureGu(codes){
     GU[g] = { st: 'wait' }; want++;
     /* 공개 pmap/{구}.json 은 {v, g, d:[단지 줄]}(엔진 pmap.py · map-core mergeGu 와 같은 모양) — 예전 units 검사로 모두 '자료 없음' 처리돼 점수 단지만 보였음(12/25 운영 확인) */
     guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j, nx: j.nx || [], pr: j.pr } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
-      .catch(() => { GU[g] = { st: 'err' }; });
+      .catch(() => { GU[g] = { st: 'err' }; if (FOC && FOC.want.length) focusResolve(); });
   }
   return want;
 }
@@ -998,7 +998,7 @@ function ensureGu(codes){
 function guApply(g){
   const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  G.done = true; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  G.done = true; C.mergeGu(s, G.j, id, IX.months.length, guCtr(g)); delete G.j;
   return true;
 }
 /** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
@@ -2233,6 +2233,8 @@ const ym3Span = (at, lastD) => { const a = String(at || '').slice(0, 6); if (!/^
   let end = `${y}${p2(m)}${p2(eom.getUTCDate())}`; if (/^\d{8}$/.test(d) && d.slice(0, 6) === a && d < end) end = d;
   const s8 = `${st.getUTCFullYear()}${p2(st.getUTCMonth() + 1)}01`, f = t => `${t.slice(4, 6)}.${t.slice(6, 8)}`;
   return `${s8.slice(0, 4)}.${f(s8)}~${s8.slice(0, 4) === end.slice(0, 4) ? '' : end.slice(0, 4) + '.'}${f(end)} 계약`; };
+/** '월별 시세(날짜) 금액' 조각: 월별 시세는 마지막 세 달 안에 거래가 있을 때만 있음. 없으면 빈 글자 — 빈 날짜로 적거나 대표값을 월별 시세라고 부르지 않음(1/2: 전국 14,459평형에서 '월별 시세( 기준)') */
+const monBit = (at, won, lastD) => /^\d{6}$/.test(String(at || '')) && won ? ` · 월별 시세(${atText(at, lastD)}) ${won}` : '';
 const atText = (at, lastD) => { const r = rentAt(at, lastD); return /계약분까지$/.test(r) ? r : (ym3Span(at, lastD) || r); };
 /** 신규 계약 줄에는 평형만('84㎡대 최근 3개월 가운데값' → '84㎡대') — 기간은 앞 글자(최근 3개월 | 최근 1년)가 이미 말해서, 1년 값에 '최근 3개월'이 같이 붙던 것(12/27 운영 확인) */
 const bandOf = b => String(b || '').replace(/\s*최근 3개월 가운데값$/, '');
@@ -2663,7 +2665,7 @@ function openCard(d, band, keep){
     <p class="meta">${esc(meta)}</p>
     ${d.bands.length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.bands.map(u => `<button type="button" data-b="${esc(u[3])}" class="${u[3] === b.band ? 'on' : ''}" aria-pressed="${u[3] === b.band}">${esc(u[3])}</button>`).join('')}</div>` : ''}
     <dl class="kv">
-      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
+      <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(b.q3 ? (b.mprice > 0 ? M.won(b.mprice) : '') : M.won(b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''}${esc(monBit(b.at, b.mprice > 0 ? M.won(b.mprice) : ''))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
       ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
@@ -2771,7 +2773,7 @@ function cardTrades(d, b, then){
       const r12 = r3 && r3.n < C.PERIOD_MIN && P.bandRecent ? P.bandRecent(u, 12, g.units || []) : null, rr = r3 && r3.n >= C.PERIOD_MIN ? r3 : r12 && r12.n > 0 && r12.med > 0 ? r12 : null;
       const lab = rr === r12 ? '최근 1년' : '최근 3개월', why = rr === r12 ? ` — 최근 3개월 거래가 ${r3.n ? r3.n + '건뿐이라' : '없어'} 1년 값` : '';
       if (rr && rr.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(rr.med); if ($('r3Y')) $('r3Y').textContent = rr.ppy ? C.ppyText(rr.ppy) : '';
-        sb.textContent = `${lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${why}${rr.n < C.PERIOD_MIN ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${atText(sb.dataset.at, rr.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
+        sb.textContent = `${lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${why}${rr.n < C.PERIOD_MIN ? ' · 거래가 적어 참고용' : ''}${monBit(sb.dataset.at, sb.dataset.mp, rr.to)}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
       else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }
     const sm = M.bandSummary(u, IX.months), cls = c => !c ? '' : c.pct > 0.0005 ? 'up' : c.pct < -0.0005 ? 'dn' : '';
     const arrow = c => !c ? '-' : (c.pct > 0.0005 ? '▲ ' : c.pct < -0.0005 ? '▼ ' : '') + M.pctTxt(c.pct);
@@ -2871,19 +2873,22 @@ const sdOfCode = code => { const nm = sggOf(code).sido; const s = nm && IX.sido.
 /* 시·군·구 좌표가 없을 때: 그 시·도 가운데(서울로 잘못 열리지 않게) */
 const sidoPt = code => { const id = sdOfCode(code), g = id && GEO && GEO.sido[id], s = id && IX.sido.find(x => x.id === id); return g && g.c ? { lat: g.c[1], lng: g.c[0], name: s ? s.name : '' } : null; };
 /* 지도를 만들기 전에 처음 보여 줄 자리 정하기(좌표 파일 sNN_xy.json 만 — 작고 빨라요) */
+/** 구 기준점 [경도, 위도](map-geo) — 단지 위치가 그 구 것인지 볼 때(map-core guPlaces) */
+const guCtr = g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return c ? [c[0], c[1]] : null; };
 async function focusInit(){
   if (!F.on || !MJ) return null;
   const sds = F.items.length ? [...new Set(F.items.map(x => x.sd))] : (F.g && sdOfCode(F.g) ? [sdOfCode(F.g)] : []);
-  const XY = {};
-  await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = (x && x.xy) || {}; }) : null; }));
+  const XY = {}, NM = {}, LOT0 = {}, KNOWN = {};   // NM = 단지 이름까지 맞춘 자리, LOT0 = 점수 자료의 지번 자리, KNOWN = 구 파일에 있는 이름
+  await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = {}; const q = (x && x.xy) || {}; for (const k in q) if (C.nearGu(q[k], guCtr(k.split('|')[0]))) XY[id][k] = q[k]; }) : null; }));
   /* 점수 단지가 아니어서 sNN_xy 에 없는 단지: 그 구의 시세 목록 단지 좌표(pmap/{구}.json, 공개 주소 좌표)로 — 예전엔 '동 가운데'로만 열렸어요 */
-  const guNeed = [...new Set(F.items.filter(it => !(XY[it.sd] || {})[xyKey(it.d)]).map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
-  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !j.xy) return; ensureGu([g]); const id = sdOfCode(g); XY[id] = Object.assign({}, j.xy, XY[id] || {}); })));
+  F.items.forEach(it => { LOT0[it.d] = (XY[it.sd] || {})[xyKey(it.d)] || null; });
+  const guNeed = [...new Set(F.items.map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
+  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), q = C.guPlaces(j, g, guCtr(g)); Object.assign(NM, q.at); KNOWN[g] = q.known; XY[id] = XY[id] || {}; for (const k in q.at) { const l = xyKey(k); if (XY[id][l] === undefined) XY[id][l] = q.at[k]; } }).catch(() => null)));   // 예전에는 공개 파일에 없는 칸 xy 를 기다려 구 파일의 자리를 하나도 못 썼음(1/2: 전국 단지의 절반이 이 길)
   FOC = { keys: new Set(), want: [], pt: null, miss: [] };
   const pts = [];
   if (F.items.length) {
     for (const it of F.items) {
-      const p = (XY[it.sd] || {})[xyKey(it.d)], k = String(it.d).split('|');
+      const k = String(it.d).split('|'), kn = KNOWN[k[0]], p = NM[String(it.d)] || (kn ? null : LOT0[it.d]);   // 이름까지 같은 자리만. 구 파일을 못 받았을 때만 점수 자료의 지번 자리(점수 단지 16,468곳은 모두 구 파일에 이름이 있음 1/3)
       FOC.keys.add(fkey(it.sd, it.d)); FOC.want.push(it);
       if (Array.isArray(p)) pts.push([p[1], p[0]]);
       else FOC.miss.push({ it, code: k[0], dong: k[1], apt: k[3] || F.name || '' });
@@ -2911,7 +2916,7 @@ async function focusInit(){
 function focusResolve(){
   if (!FOC || !FOC.want.length) return;
   if (FOC.want.some(it => !SD[it.sd] || SD[it.sd].st === 'wait')) return;
-  if (FOC.want.some(it => { const d = SD[it.sd].byKey && SD[it.sd].byKey.get(it.d), g = String(it.d).split('|')[0]; return !d && !guReady(g) && (ensureGu([g]), true); })) return;   // 점수 없는 단지: 구 파일을 받으면 ensureGu 가 다시 부름
+  if (FOC.want.some(it => { const d = SD[it.sd].byKey && SD[it.sd].byKey.get(it.d), g = String(it.d).split('|')[0]; const G = GU[g]; return !d && !(G && (G.st === 'err' || G.done)) && (ensureGu([g]), true); })) return;   // 점수 없는 단지: 구 파일을 받으면 ensureGu 가 다시 부름
   const got = FOC.want.map(it => ({ it, d: SD[it.sd] && SD[it.sd].byKey ? SD[it.sd].byKey.get(it.d) : null }));
   FOC.got = got; FOC.want = [];
   render();
@@ -2972,7 +2977,7 @@ function miniCard(d, band){
   const f = (b.u[9] && typeof b.u[9] === 'object') ? b.u[9] : null, rl = f && f.rl && MJ.railText(f.rl), bk = MJ.backHref(F);
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(sggName(d.code))} ${esc(d.dong)} · ${esc(b.band)} · 빨간 테두리가 이 단지예요</p>
-    <dl class="kv"><dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><small>${esc(M.ymLabel(b.at))} 기준 최근 3개월 실거래 중간값</small>` : '최근 3개월 실거래가 없어요'}</dd>
+    <dl class="kv"><dt>최근 시세</dt><dd>${b.price > 0 ? `<b>${esc(M.won(b.price))}</b><small>${esc(b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${P0().rangeTxt(b.q3.from, b.q3.to)} 계약) ${b.q3.n.toLocaleString()}건 가운데값` : `${ym3Span(b.at)} 실거래 가운데값`)}</small>` : '최근 3개월 실거래가 없어요'}</dd>
     ${rl ? `<dt>신설역</dt><dd>${esc(rl)}${f.rl.pl ? '<small>아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요</small>' : ''}</dd>` : ''}</dl>
     <div class="acts">${bk ? `<a href="${esc(bk)}" class="ghost" data-back="1" data-track="map_back">← 결과로 돌아가기</a>` : ''}<button type="button" id="fxMore">단지 정보 더 보기</button></div>`;
   $('sheet').classList.add('mini');
