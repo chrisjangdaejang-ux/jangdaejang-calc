@@ -82,7 +82,8 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     }
     /** 지금 화면에 건물이 하나하나 그려졌나 — 지도의 동 묶음·추정 위치 말풍선을 걷어도 되는 때(건물 자료를 못 받았거나 건물이 없으면 예전 말풍선 그대로) */
     const each = () => on() && boot === 'ok' && cv.style.display !== 'none' && perf.n > 0 && !ST.stat().err;
-    let was = false; const flip = () => { const e = each(); if (e !== was) { was = e; if (H.changed) H.changed(); } };
+    /* 답이 바뀔 때마다 화면에 알려 말풍선을 다시 그리게 함. 확대하는 동안 그림판을 감춘 사이(hid)에는 화면이 '아니오'를 듣고 동 묶음을 찍으므로, 건물이 다시 그려지면 답이 전과 같아도 꼭 알림 — 묶음이 남지 않게(1/2 실제 화면 검사에서 찾음) */
+    let was = false, hid = false; const flip = () => { const e = each(); if (e !== was || (e && hid)) { was = e; hid = false; if (H.changed) H.changed(); } };
     /** 화면 가운데에서 가장 가까운 건물의 법정동 {g, dong} — 이름표로 확인되는 필지번호만 */
     function dongAt() {
       if (!NM || !each()) return null; const c = MAP.center(), X = C.wx(c.lng), Y = C.wy(c.lat); let m = Infinity, p = '';
@@ -115,7 +116,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       if (note._h !== h) { note.innerHTML = h; note._h = h; } note.hidden = !h; const th = h ? note.offsetHeight + 'px' : ''; if (note._t !== th) { note._t = th; $('mwrap').style.setProperty('--abh', th || '28px'); }
     }
     note.addEventListener('click', e => { if (e.target.closest('[data-ab-list]')) { const M = H.more && H.more(dongAt()); if (M) M.go(); return; } if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
-    if (MAP.onZoomStart) MAP.onZoomStart(() => { cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
+    if (MAP.onZoomStart) MAP.onZoomStart(() => { if (cv.style.display !== 'none') hid = true; cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
 
     /* ---------- 건물 카드 ---------- */
     let SEL = null, seq = 0, want = null;

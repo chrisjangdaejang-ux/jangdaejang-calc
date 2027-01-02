@@ -26,6 +26,11 @@ const VP = { pc: { viewport: { width: 1366, height: 768 } }, ph: { viewport: { w
     await p.fill('#q', '강남구 청담동 9003'); await p.waitForFunction(() => document.querySelector('#sres [data-ab-i]'), null, { timeout: 15000 }).catch(() => {}); const h0 = s.hits.length;
     const z = await p.evaluate(async () => { const t0 = Date.now(), a = await Promise.all([['11380', '신사동', '9003'], ['11680', '청담동', '9001'], ['11380', '신사동', '9999']].map(([code, dong, jibun]) => JDJ_LOTXY({ code, dong, jibun }))); return { ms: Date.now() - t0, a: a.map(x => x && x.length) }; }); await sleep(1500);
     const n = s.hits.slice(h0).filter(x => /\/s\/\d{5}\.json\.gz/.test(x)); t('ph 찾기를 띄운 채 다른 구 지번 자리: 답이 바로 오고 색인을 되풀이해 받지 않음', JSON.stringify(z.a) === '[1,3,0]' && z.ms < 8000 && n.length <= 5, [z, n]); await p.context().close(); s.close(); if (process.env.ONLY === 'lot') { await br.close(); console.log(`lot: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); } }
+  /* 확대를 바꾼 뒤에도 건물별 화면이면 동 묶음·동네 위치 말풍선이 남지 않음(실제 화면 검사에서 찾은 것) */
+  for (const k of ['pc', 'ph']) { const s = await F.serve({ on: true, n: 2000, data: F.BM }), p = await view(k, s, `?k=bld&lat=${F.AT.lat}&lng=${F.AT.lng}&z=18`), R = []; await p.waitForFunction(() => window.__AB && __AB.stat().n > 5 && !__AB.stat().wait, null, { timeout: 20000 }).catch(() => {}); await sleep(800);
+    for (const z of [18, 16, 17, 18, 19, 18]) { await p.evaluate(a => __H.MAP.setView(a[0], a[1], a[2]), [F.AT.lat, F.AT.lng, z]); await sleep(1400); R.push(await p.evaluate(() => [__AB.stat().n > 0 && __H.MAP.zoom() >= 17, document.querySelectorAll('.jm-b.bd, .jm-b.dn, .jm-b.dl').length])); }
+    t(k + ' 확대를 바꿔도 건물별 화면에는 동 묶음 0, 멀리서는 동 묶음', R.every(([b, n], i) => (i === 1 ? !b && n > 0 : b && n === 0)), R); await p.context().close(); s.close(); }
+  if (process.env.ONLY === 'zoom') { await br.close(); console.log(`zoom: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0); }
   for (const k of ['pc', 'ph']) {
     /* 꺼짐: 새 파일·자료 요청 0, 화면에 흔적 0 */
     { const s = await F.serve({ on: false }), p = await view(k, s); await sleep(2500); const r = await p.evaluate(() => ({ ab: typeof __AB, n: document.querySelectorAll('#abNote,.ab-cv').length, ph: document.getElementById('q').placeholder }));
