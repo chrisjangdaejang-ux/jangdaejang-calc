@@ -121,7 +121,7 @@ button.more[hidden]{display:none}
   /* 원자료 전체 연도별 파일(tx, calc #454) — 색인이 있으면 고른 기간의 연도만 받고(기본 최근 1년), 없으면 지금 공개 파일 */
   var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
   if (!TXI && K.txOnly && Object.keys(BAD).length) { failBox('일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요.'); return; }
-  if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
+  if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else { TXI.to = (await T.loadIdx('presale', g, { idx: TXI })).to; if (!TXI.to && (TXI.years || []).some(function (y) { return +y.n > 0; })) { failBox('일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요.'); return; } } }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
   if (jb && k === 'indu') {   // 연도별 원자료는 공장·창고 지번을 모두 가려 둠. 국토교통부가 지번을 공개한 호실 거래는 상가·건물 파일(comm/{구} ind.tr.c, 같은 칸 순서)에 최근 것만 실림 — 실린 범위를 그대로 밝힘
     var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && Array.isArray(CD.ind.n.c) ? +CD.ind.n.c[1] || 0 : 0; docBtn();
     if (!CD) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }

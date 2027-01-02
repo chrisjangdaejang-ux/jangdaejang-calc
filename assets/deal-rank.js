@@ -138,12 +138,12 @@
   /** 보여 줄 줄의 단지 열쇠를 상세 화면과 맞춤 — 연도별 원자료에는 '애월읍'까지만 있고 시세 파일은 '애월읍 하귀1리', 여러 지번 단지는 대표 지번.
       같은 계약(날짜·층·금액·면적)이나 같은 지번·이름이 시세 파일에 정확히 하나일 때만 바꾸고, 아니면 원자료 그대로 둠 */
   async function canon(R, getJ) {
-    if (!R || !getJ) return R; const FILE = { apt: 'price/', rent: 'rent/', villa: 'villa/', vrent: 'rent/v/', offi: 'offi/', orent: 'rent/o/' }, C = {};
-    const L = [].concat(R.rows, R.vol, R.rep, R.year && R.year.top ? [R.year.top] : []).filter(d => FILE[d.src] && d.name && (/^(apt|rent)$/.test(d.src) || /(읍|면)$/.test(d.dong)));
+    if (!R || !getJ) return R; const FILE = { apt: 'price/', rent: 'rent/', villa: 'villa/', vrent: 'rent/v/', offi: 'offi/', orent: 'rent/o/', comm: 'comm/' }, C = {};
+    const L = [].concat(R.rows, R.vol, R.rep, R.year && R.year.top ? [R.year.top] : []).filter(d => FILE[d.src] && (d.name || d.src === 'comm') && (/^(apt|rent)$/.test(d.src) || /(읍|면)$/.test(d.dong)));
     await Promise.all(Array.from(new Set(L.map(d => FILE[d.src] + d.g))).map(async p => { C[p] = await Promise.resolve(getJ(p)).catch(() => null); }));
     L.forEach(d => { const j = C[FILE[d.src] + d.g]; if (!j) return; const U = new Map(), put = (dg, jb, n, u) => { const k = [dg, S(jb), n].join('|'); if (!U.has(k)) U.set(k, { dg, jb: S(jb), n, t: [] }); if (u) U.get(k).t.push(u); };
       const RT = /rent$/.test(d.src);   /* 전월세 줄은 전월세 화면(jeonse/)이 읽는 자료 rent/ 에 맞춤 — [동, 이름, 면적대, 지번, …, 10: 최근 계약] */
-      if (RT) (j.units || []).forEach(u => put(u[0], u[3], u[1] || '', u[10])); else if (Array.isArray(j.b)) j.b.forEach(b => put(b.d, b.j, b.n || '')); else (j.units || []).forEach(u => (Array.isArray(u) ? put(u[1], u[8], u[2], u[11]) : put(u.d, u.j, u.n)));
+      if (d.src === 'comm') (j.units || []).forEach(u => put(u.d, u.j, '')); else if (RT) (j.units || []).forEach(u => put(u[0], u[3], u[1] || '', u[10])); else if (Array.isArray(j.b)) j.b.forEach(b => put(b.d, b.j, b.n || '')); else (j.units || []).forEach(u => (Array.isArray(u) ? put(u[1], u[8], u[2], u[11]) : put(u.d, u.j, u.n)));
       const A = Array.from(U.values()).filter(x => x.dg === d.dong || S(x.dg).indexOf(d.dong + ' ') === 0), one = f => { const H = A.filter(f); return H.length === 1 ? H[0] : null; };
       const deal = x => x.t.some(T => (T || []).some(t => S(t[0]) === d.date && (RT ? +t[3] === +d.dep && (+t[4] || 0) === (+d.mon || 0) : +t[3] === d.amt) && Math.abs(+t[1] - d.area) < 0.02 && (t[2] == null || d.floor == null || +t[2] === d.floor)));
       const h = one(x => x.n === d.name && x.jb === S(d.jibun)) || ((RT || d.src === 'apt') && d.date && one(x => x.n === d.name && deal(x))) || one(x => x.n === d.name);
@@ -159,7 +159,7 @@
   /** 실제 계약 한 줄 */
   function line(d, i, kind, gu) { const K = KIND[kind], u = d.u > 0 && !K.lease ? ` · ${K.un} 3.3㎡당 ${won(d.u)}` : ''; return `${i ? i + '. ' : ''}${nameOf(d, gu)}${K.lease ? ` (${LT[d.src]})` : ''}${sizeT(d, K) ? ' · ' + sizeT(d, K) : ''} — ${priceT(d, K)}${u} (${dot(d.date)} 계약${floorT(d)}${tagT(d) ? ', ' + tagT(d) : ''})${d.odd ? ` — ${d.odd}: 신고 오류나 특수한 거래일 수 있어요` : ''}`; }
   const placeOf = (d, kind, gu, R) => ({ k: KIND[kind].lease ? LP[d.src] : KIND[kind].pk, g: S(d.g), gu: gu(d.g) || '', d: d.dong || '', j: d.jibun || '', n: d.name || '', b: band(d), a: +d.area || 0, deal: KIND[kind].lease || 's', from: R.from, to: R.to });
-  const BE = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '134㎡대'], [1e9, '150㎡ 이상']];
+  const BE = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대'], [1e9, '150㎡ 이상']];
   const band = d => /^(apt|rent)$/.test(d.src) && d.area > 0 ? BE.find(x => d.area < x[0])[1] : '';
   const LAB = { hi: '실제 최고 계약', lo: '실제 최저 계약', pp: '3.3㎡당 가장 비싼 실제 계약', pplo: '3.3㎡당 가장 싼 실제 계약', vol: '거래량 순위' };
   const title = (R, where, per) => `${where} ${KIND[R.kind].lease && R.of ? { apt: '아파트 ', villa: '빌라 ', offi: '오피스텔 ', house: '단독·다가구 ' }[R.of] || '' : ''}${KIND[R.kind].t} ${R.near ? '말한 금액에 가까운 실제 계약' : LAB[R.metric]}(${per ? per + ' ' : ''}${dot(R.from)}~${dot(R.to)})`;

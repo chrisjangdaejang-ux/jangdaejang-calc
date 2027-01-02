@@ -83,10 +83,10 @@
   /* 질문 속 부동산 종류 → 붙여도 되는 거래 표 종류(trade-list KINDS 열쇠) */
   const KIND_SAID = [[/(땅|토지|임야|농지|대지|전원주택|집\s*지)/, ['land']], [/(상가|사무실|구분\s*상가)/, ['comm']], [/(건물|빌딩|꼬마)/, ['bldg']], [/(공장|창고)/, ['factory']],
     [/(단독|다가구)/, ['house', 'hrent']], [/(빌라|다세대|연립)/, ['villa', 'vrent']], [/오피스텔/, ['offi', 'orent']], [/(분양권|입주권)/, ['presale']], [/아파트/, ['apt', 'rent']]];
-  /** 색인에 적힌 공개 자료 마지막 계약일(YYYYMMDD) — 분양권은 단지별 마지막 날 가운데 가장 늦은 날 */
+  /** 색인에 적힌 공개 자료 마지막 계약일(YYYYMMDD) — 분양권은 아래에서 to 를 해제 뺀 날로 바꿔 넣음(trade-list silvLast) */
   function endOfIdx(K, idx) {
     const d8 = x => { const s = String(x == null ? '' : x).replace(/\D/g, ''); return s.length === 8 ? s : ''; };
-    return !idx ? '' : K && K.silv ? (Array.isArray(idx.c) ? idx.c : []).map(c => d8(c && c.last)).sort().pop() || '' : d8(idx.to);
+    return !idx ? '' : d8(idx.to);
   }
   /** 연도 파일을 받을 첫 날(그 해 1월 1일) — since(달력 기간)가 있으면 그 해, 아니면 자료 끝 날(오늘보다 늦으면 오늘)부터 거꾸로 max(말한 기간, 15개월) */
   function loadFrom(L, K, idx, months, since, today) {
@@ -122,7 +122,7 @@
     /* 받을 첫 해 = 공개 자료 끝 날(색인의 마지막 계약일)에서 거꾸로 센 기간의 첫 날이 든 해. '올해 − 1년'으로 정하면 1월에는 자료가 아직 지난해 12월까지라 최근 1년의 앞쪽(2025.12.27~31)이 통째로 빠졌음.
        표에는 어떤 기간을 골라도 최근 1년 줄이 있고, 1년 전 같은 3개월 비교(yoy)까지 세려면 15개월이 필요 */
     const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), useTx = !!((K.tx || K.silv) && L.loadTx);
-    const idx = useTx ? await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code) : null; let from0 = loadFrom(L, K, idx, mo, a.since, E.today);
+    const idx = useTx ? await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code).then(async j => (j && K.silv ? Object.assign({}, j, { to: (await L.loadIdx(hit.k, code, { idx: j, getJ })).to }) : j)) : null; let from0 = loadFrom(L, K, idx, mo, a.since, E.today);
     let all = useTx ? await L.loadTx(hit.k, code, { idx: idx || undefined, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null;
     /* 못 받은 해: 끝 해를 못 받았으면 이 자료로 '최근 거래'를 세지 않음(옛 목록이나 '자료 없음'으로) · 앞쪽 해면 그다음 해부터 센 값이라고 밝힘(아래 loadedFrom). 달력 기간(since)은 rangeTables 가 해마다 따로 밝힘 */
     const lost = all && all.tx && Array.isArray(all.tx.fail) ? all.tx.fail.map(String).sort() : [];
