@@ -155,8 +155,9 @@ async function asstMsgs(A, sn, qa, J, fresh) {
 /* 한 번에 하나(#1030): 화면의 켜기·끄기·다시 연결(assets/asst-push.js one)과 같은 자물쇠 jdj_push. ms 안에 못 쥐면 하지 않고 null. 자물쇠가 없는 옛 브라우저는 서비스 워커 안에서만 차례를 지킴 */
 let pushTurn = Promise.resolve();
 const pushLocks = () => { try { const L = self.navigator && self.navigator.locks; return L && typeof L.request === 'function' ? L : null; } catch (e) { return null; } };
-async function pushOne(ms, fn) {
-  const L = pushLocks(); let got = false;
+async function pushOne(ms, run) {
+  /* loose: 그사이 다른 창이 기다리다 못 참고(25초) 먼저 껐을 수 있나 — 이때는 자물쇠를 믿지 않음 */
+  const L = pushLocks(), t0 = Date.now(), fn = () => run(() => !L || Date.now() - t0 > 24000); let got = false;
   if (L) { const c = new AbortController(), t = setTimeout(() => { if (!got) c.abort(); }, ms); try { return await L.request('jdj_push', { signal: c.signal }, async () => { got = true; return { v: await fn() }; }); } catch (e) { return null; } finally { clearTimeout(t); } }
   const before = pushTurn; let end; pushTurn = before.then(() => new Promise(r => { end = r; if (late) r(); })); let late = false, t;
   const ok = await Promise.race([before.then(() => true), new Promise(r => { t = setTimeout(() => r(false), ms); })]); clearTimeout(t);
@@ -164,7 +165,7 @@ async function pushOne(ms, fn) {
   try { return { v: await fn() }; } catch (e) { return null; } finally { late = true; if (end) end(); }
 }
 self.addEventListener('pushsubscriptionchange', e => {
-  e.waitUntil(pushOne(60000, async () => {
+  e.waitUntil(pushOne(60000, async loose => {
     try {
       /* 12/29 앱을 열지 않아도 계속 오게: 화면이 남긴 kv/pset {id, a, vk}(이 기기 안에만)로 새로 구독하고, SHA-256(예전 auth | 새 주소)로 같은 기기임을 증명.
          서버가 확인하면 예전 설정(아침 켬·끔, 지역) 그대로 새 줄로 바꿈. 증명할 값이 없으면 보내지 않고, 앱을 다음에 열 때 화면(heal)이 맞춤 */
@@ -180,10 +181,11 @@ self.addEventListener('pushsubscriptionchange', e => {
       const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
       if (!k || !prev || !a) return;
       const api = await self.JDJ_ACKQ.api(); if (!api) return;
-      const o1 = await offd(); if (o1) { if (o1 === 'off' || !have) { try { await sub.unsubscribe(); } catch (x) {} } return; }   // 구독하는 사이 껐음
-      await asstPut('pmv', Date.now());   // 옮기는 중 — 화면의 끄기가 '다 지웠다'고 하지 않게
+      /* '옮기는 중'(kv/pmv)을 먼저 적고 그다음에 껐는지 봄 — 화면의 끄기는 거꾸로(껐음을 적고 옮기는 중인지 봄)라 어느 쪽이든 하나는 상대를 봄. 적힌 것이 확인되지 않으면 옮기지 않음(화면이 '다 지웠다'고 잘못 말할 수 있으므로) */
+      const mv = Date.now(), moving = (await kvWait(asstPut('pmv', mv), 1500).catch(() => null)) === true && (await kvWait(kvGet('pmv'), 1500).catch(() => null)) === mv;
+      const o1 = await offd(); if (o1 || !moving) { if (o1 === 'off' || !have) { try { await sub.unsubscribe(); } catch (x) {} } await asstPut('pmv', 0); return; }   // 구독하는 사이 껐음
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
-      const o2 = await offd(); if (o2 === 'off' || o2 && !pushLocks()) {   // 자물쇠가 없으면 읽지 못한 것('unknown')도 거둠(켜 둔 채 확정하지 않음 — 화면이 다음에 맞춤) · 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+      const o2 = await offd(); if (o2 === 'off' || o2 && loose()) {   // 자물쇠를 믿을 수 없으면 읽지 못한 것('unknown')도 거둠(켜 둔 채 확정하지 않음 — 화면이 다음에 맞춤) · 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
         const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
         /* 옮기기 응답을 못 받았어도 서버는 옮겼을 수 있음 — 새 번호는 주소로 스스로 계산해 남김 */
         if (!(u && u.ok)) await asstPut('pset', { id: (await hx(String(sub.endpoint))).slice(0, 32), a: k.a, vk: P.vk || '' });
