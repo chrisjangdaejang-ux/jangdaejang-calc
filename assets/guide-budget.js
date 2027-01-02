@@ -426,13 +426,8 @@
     }).catch(() => { need.filter(r => r.code === c).forEach(r => { X.sus[r.key] = null; }); })));
     return true;
   }
-  function moneyIn(t) {
-    var K = (typeof window !== 'undefined' && window.JDJ_NUM) || null, kv = K && /[억만천백원]/.test(String(t || '')) ? K.money(t) : null; if (kv != null) return Math.round(kv);   // 입력칸 관문과 같은 읽기('3억 2천500만')
-    const s = String(t || '').replace(/[,\s원]/g, ''); if (!s) return null;
-    const m = /^(\d+(?:\.\d+)?)억(?:(\d+)(천)?(만)?)?$/.exec(s); if (m) return Math.round(+m[1] * 10000 + (m[2] ? (m[3] ? +m[2] * 1000 : +m[2]) : 0));
-    const n = /^(\d+(?:\.\d+)?)(천만|천|만)?$/.exec(s); if (!n) return null; const v = +n[1];
-    return n[2] === '천만' || n[2] === '천' ? v * 1000 : n[2] === '만' ? v : v <= 100 ? Math.round(v * 10000) : Math.round(v);
-  }
+  /** 금액 칸 → 만 원(단위 없이 100 이하면 억). 읽기는 입력칸 관문(num-in.js)과 같은 함수 하나 */
+  function moneyIn(t) { return typeof window !== 'undefined' && window.JDJ_NUM ? window.JDJ_NUM.money(t, 100) : null; }
   function nqHtml(st, H) {
     const k = next(ID, st); if (!k) return '';
     const q = Q[k], gus = H.IX && H.IX.sgg ? Object.keys(H.IX.sgg).filter(c => /^11/.test(c)).map(c => H.IX.sgg[c].name).sort((x, y) => x.localeCompare(y, 'ko')) : [];

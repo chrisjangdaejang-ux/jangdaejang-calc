@@ -747,12 +747,8 @@
       <div class="lb">공시가격(만 원, 선택 — 종부세 계산)</div><input type="text" inputmode="numeric" aria-label="${N} 집 공시가격(만 원)" data-hf="pub" value="${h.pub ? Number(h.pub).toLocaleString('ko-KR') : ''}"></div>`;
   }
   /* 금액 글자 → 만원: '30000', '3억 5천', '3억', '2,500' */
-  function moneyIn(t) {
-    t = String(t || '').trim(); if (!t) return null;
-    var K = (typeof window !== 'undefined' && window.JDJ_NUM) || null, kv = K && /[억만천백원]/.test(t) ? K.money(t) : null; if (kv != null) return Math.round(kv);   // 입력칸 관문과 같은 읽기('3억 2천500만')
-    if (/^[\d,]+(\.\d+)?$/.test(t)) return Math.round(parseFloat(t.replace(/,/g, '')));
-    const m = C().moneys(t + (/[억천만]$/.test(t) ? '' : '만')); return m.length ? m[0].v : null;
-  }
+  /** 금액 칸 → 만 원. 읽기는 입력칸 관문(num-in.js)과 같은 함수 하나 */
+  const moneyIn = t => (root.JDJ_NUM ? root.JDJ_NUM.money(t) : null);
 
   function mountFlow(el) {
     if (!el) return;

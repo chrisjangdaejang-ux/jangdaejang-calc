@@ -208,9 +208,8 @@
         shareNote: '공유하면 확인 결과 요약(항목별 신호)만 보내요. 광고 글·금액·전화번호는 들어가지 않아요.' });
       const num = s => { const v = parseFloat(String(s || '').replace(/[^\d.]/g, '')); return isFinite(v) && v > 0 ? v : null; };
       res.querySelector('#adcRe').addEventListener('click', () => {
-        const pv = res.querySelector('#adcP').value, kv = window.JDJ_NUM && /[억만천백원]/.test(pv) ? window.JDJ_NUM.money(pv) : null;   // '3억 5천'도 입력칸 관문과 같은 읽기
-        fix = { price: kv != null ? kv : num(pv), area: num(res.querySelector('#adcA').value), code: res.querySelector('#adcG').value || '' };
-        if (fix.price && fix.price < 1000) fix.price = Math.round(fix.price * 10000);   // '4.98'처럼 억 단위로 넣은 경우
+        const pv = window.JDJ_NUM ? window.JDJ_NUM.money(res.querySelector('#adcP').value, 999) : null;   // '4.98'처럼 억 단위로 넣은 것도 여기서 한 번만 봄
+        fix = { price: pv > 0 ? pv : null, area: num(res.querySelector('#adcA').value), code: res.querySelector('#adcG').value || '' };
         run(true);
       });
     }
