@@ -13,22 +13,23 @@ if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않�
   fs.writeFileSync(OUT, JSON.stringify({ part: 'D', asof: M.asof, raw_sha: M.raw_sha, pub_sha: M.pub_sha, rows }));
   const by = {}; for (const r of rows) { const k = [r.stage, r.type, r.deal, r.check].join(' '), b = by[k] = by[k] || [0, 0, 0, 0, 0, 0]; ['target', 'pass', 'error', 'missing', 'masked', 'unknown'].forEach((x, i) => { b[i] += r[x]; }); }
   console.log('판 종류 거래 검사 | 대상 통과 오류 누락 비공개 확인못함'); for (const k in by) console.log(k + ' | ' + by[k].join(' '));
-  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : rows.some(r => r.stage === 'fixed' && (r.unknown || Object.keys(r.why).some(w => r.missing && !r.error && !r.unknown && !r.masked && !NO_DEAL.test(w)))) ? 3 : 0);
+  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : rows.some(r => r.stage === 'fixed' && (r.unknown || Object.keys(r.miss || {}).some(w => !NO_DEAL.test(w)))) ? 3 : 0);
 }
 (async () => {
   const A = f => require(path.join(W, 'assets', f)), fixed = STAGE === 'fixed'; globalThis.window = undefined;
   const R = A('rep-core.js'); globalThis.JDJ_REP = R; globalThis.JDJ_TLIST = A('trade-list.js'); globalThis.JDJ_MINE = A('mine-core.js'); const K = A('map-kinds.js'); globalThis.JDJ_MAPK = K; const C = A('map-core.js'); globalThis.JDJ_MAPC = C; const P = A('price-sheet.js'), REC = A('rec-core.js');
-  const get = async f => { for (let i = 0; i < 4; i++) { try { const r = await fetch(PUB + f); if (r.status === 404) return null; if (r.ok) return await r.json(); } catch (e) { /* 다시 */ } await new Promise(k => setTimeout(k, 900 * (i + 1))); } throw new Error('못 받음 ' + f); };
+  const OV = path.join(T, 'out'), asked = new Set(), loc = f => { const p = path.join(OV, f); return fixed && fs.existsSync(p) ? JSON.parse(fs.readFileSync(p, 'utf8')) : null; };   // out/ = 엔진 만들기를 끝까지 돌린 파일(D_FULL)
+  const get = async f => { asked.add(f); const o = loc(f); if (o) return o; for (let i = 0; i < 4; i++) { try { const r = await fetch(PUB + f); if (r.status === 404) return null; if (r.ok) return await r.json(); } catch (e) { /* 다시 */ } await new Promise(k => setTimeout(k, 900 * (i + 1))); } throw new Error('못 받음 ' + f); };
   const need = async f => { const j = await get(f); if (!j) throw Object.assign(new Error(f), { status: 404 }); return j; };
   const out = [], SCORE = {}, IX = await get('index.json');
   for (const g of M.codes) {
     const D = rd(g + '.json'), sd = (M.sgg[g] || {}).sido || '', L = {};
-    const put = (type, deal, check, res, why) => { const k = [type, deal, check].join('|'), r = L[k] = L[k] || { type, deal, sido: sd, sgg: g, check, stage: STAGE, target: 0, pass: 0, error: 0, missing: 0, masked: 0, unknown: 0, why: {} }; r.target++; r[res]++; if (res !== 'pass') r.why[why] = (r.why[why] || 0) + 1; };
+    const put = (type, deal, check, res, why) => { const k = [type, deal, check].join('|'), r = L[k] = L[k] || { type, deal, sido: sd, sgg: g, check, stage: STAGE, target: 0, pass: 0, error: 0, missing: 0, masked: 0, unknown: 0, why: {} }; r.target++; r[res]++; if (res !== 'pass') r.why[why] = (r.why[why] || 0) + 1; if (res === 'missing') (r.miss = r.miss || {})[why] = (r.miss[why] || 0) + 1; };
     put('apt', 'all', '지역 이름표', ...(M.noname.includes(g) ? ['error', '공개 색인에 이 시군구가 없음'] : ['pass']));
     /* ---- 아파트 ---- */
     const p = await get(`price/${g}.json`), rc = await get(`price_recent/${g}.json`), pm0 = await get(`pmap/${g}.json`), rt = await get(`rent/${g}.json`);
     if (p) {
-      P.RECX[g] = rc || { u: {} }; P.PTO[g] = p.months[p.months.length - 1]; const pm = fixed && R.freshMap ? await R.freshMap(pm0, g, need) : pm0, cell = new Map(); for (const d of (pm ? pm.d.concat(pm.nx || []) : [])) if (d[6]) for (const b in d[6]) cell.set([d[0], d[2], d[1], b].join('|'), d[6][b]);
+      P.RECX[g] = rc || { u: {} }; P.PTO[g] = p.months[p.months.length - 1]; asked.clear(); const pm = fixed && R.freshMap ? await R.freshMap(pm0, g, need) : pm0; if (fixed && fs.existsSync(OV)) put('apt', 'sale', '미리 센 파일 사용', ...(asked.has(`price/${g}.json`) ? ['error', '판·지문이 안 맞아 원래 파일에서 셈'] : ['pass'])); const cell = new Map(); for (const d of (pm ? pm.d.concat(pm.nx || []) : [])) if (d[6]) for (const b in d[6]) cell.set([d[0], d[2], d[1], b].join('|'), d[6][b]);
       const sid = (IX.sido.find(s => s.name === sd) || {}).id; if (sid && !SCORE[sid]) SCORE[sid] = (await get(sid + '.json')).units; const sc = new Map((SCORE[sid] || []).filter(u => u[0] === g).map(u => [[u[1], u[8], u[2], u[3]].join('|'), u]));
       if (fixed) await R.attach([...sc.values()], [g], () => sid, need);
       const rent = new Map(); for (const u of (rt || {}).units || []) { const k = [u[0], u[3], u[1], u[2]].join('|'); rent.set(k, (rent.get(k) || []).concat(u[10] || [])); }

@@ -59,9 +59,9 @@
     if (!bands.length) return null;
     const band = q.band && bands.some(u => u[3] === q.band) ? q.band : pickBand(bands);
     const u = bands.find(x => x[3] === band && String(x[8]) === String(q.jibun || x[8])) || bands.find(x => x[3] === band);
-    const sm = u && u[6] ? M.bandSummary(u, months) : null;
+    const sm = u && u[6] ? M.bandSummary(u, months, units) : null;
     if (!sm || !(sm.price > 0)) return { none: true, band };
-    return { price: sm.price, at: sm.at, band, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null };
+    return { price: sm.price, at: sm.at, basis: sm.basis, src: sm.src, band, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null };
   }
   /** 같은 평형 다른 단지 선택지(화면 평형 단추) */
   function bandsOf(units, q) { return (units || []).filter(x => x[0] === q.code && x[1] === q.dong && x[2] === q.apt).map(x => x[3]).filter((b, i, a) => a.indexOf(b) === i); }
@@ -93,13 +93,13 @@
     if (!(num(x.dep) > 0)) return it('jr', T, 'n', '보증금 필요', '보증금을 넣으면 계산해요.', [LINE], [RT]);
     const s = x.sale;
     if (!s || s.none || !(s.price > 0)) {
-      const why = x.kind === 'a' ? (s && s.none ? '이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 시세를 지어내지 않아요.' : '단지를 고르면 같은 평형 매매 시세로 계산해요.')
+      const why = x.kind === 'a' ? (s && s.none ? '이 평형은 최근 1년 매매 거래가 없어 지금 시세를 알 수 없어요. 시세를 지어내지 않아요.' : '단지를 고르면 같은 평형 매매 시세로 계산해요.')
         : x.kind === 'v' ? (x.place && x.place.name ? '이 건물은 최근 3년 같은 건물 매매가 적어(3건 미만) 계산하지 않았어요.' : '건물을 고르면 같은 건물 매매가로 계산해요.')
         : '오피스텔은 같은 건물 매매 시세가 부족해 계산하지 않았어요.';
-      return it('jr', T, 'n', '확인 필요', s && s.none && x.kind === 'a' ? '최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요.' : why, [why, LINE], [RT]);
+      return it('jr', T, 'n', '확인 필요', s && s.none && x.kind === 'a' ? '최근 1년 매매 거래가 없어 지금 시세를 알 수 없어요.' : why, [why, LINE], [RT]);
     }
     const r = owe(x) / s.price, p = Math.round(r * 100), lv = r >= 0.9 ? 'r' : r >= 0.8 ? 'y' : 'g';
-    const base = x.kind === 'a' ? `${x.place && x.place.band ? x.place.band + ' ' : ''}매매 시세(그 달까지 3개월 실거래 중간값)` : '같은 건물·면적 매매가(최근 3년 실거래 중간값)';
+    const base = x.kind === 'a' ? `${x.place && x.place.band ? x.place.band + ' ' : ''}매매 시세(${s.basis || '실거래 금액 가운데값'})` : '같은 건물·면적 매매가(최근 3년 실거래 중간값)';
     return it('jr', T, lv, `${p}%`, `${x.senior ? '보증금 + 선순위 채권' : '보증금'} ${won(owe(x))} ÷ 매매 시세 ${won(s.price)}${s.at ? ` (${ym(s.at)})` : ''}`,
       [`전세가율이 높을수록 집을 팔아도 보증금을 다 돌려받지 못할 가능성이 커져요.`, `${base} ${won(s.price)}와 비교했어요.`].concat(senNote(x), [LINE]), [RT]);
   }

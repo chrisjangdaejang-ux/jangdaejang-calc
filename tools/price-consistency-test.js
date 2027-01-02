@@ -19,16 +19,16 @@ const mapOf = u => { const b = C.bandInfo(u, months); return [b.price, b.at]; };
 
 /* ① 헬리오시티 84㎡대 모양(2026-11-25 판 값): 평당 11,280만 × 85.0㎡ */
 const helio = ['11710', '가락동', '헬리오시티', '84㎡대', 85.0, 452, ser(11280), '0'.repeat(36), '913', 1];
-check('헬리오시티 84㎡대: 지도 = 내 집 시세', mapOf(helio), mineOf(helio));
-check('헬리오시티 84㎡대 금액 = 29억(11,280 × 85 ÷ 3.3058 → 100만 원 반올림)', mapOf(helio)[0], 290000);
+/* 시세 = 실거래 금액 가운데값 하나: 지도는 구 파일 칸(엔진이 같은 거래에서 센 것), 내 집은 개별 거래에서 셈 */
+const REP = require('../assets/rep-core.js'), deal = (u, L) => { const x = u.slice(); x[10] = null; x[11] = L.map(([d, p]) => [d, u[4], 5, p, 0, 0]); return x; };
+const both = u => { const c = REP.cellsOf({ months, units: [u] }, null), q = c && c.r[REP.unitKey(u)] && c.r[REP.unitKey(u)][u[3]], m = u.slice(); m.q3 = q ? REP.fromBand(q, c.pr) : null; m.noRep = !q; return [C.bandInfo(m, months).price, M.bandSummary(u, months, [u]).price]; };
+const ymd_ = (i, d) => +(months[months.length - 1 - i] + String(d).padStart(2, '0'));
+const H5 = deal(helio, [[ymd_(0, 20), 289000], [ymd_(0, 12), 291000], [ymd_(0, 5), 285000], [ymd_(1, 20), 293000], [ymd_(1, 9), 290000], [ymd_(5, 9), 100000]]);
+check('3개월 5건: 지도 = 내 집 = 가운데값', both(H5), [290000, 290000]);
+check('3개월 2건뿐이면 둘 다 최근 1년 가운데값', both(deal(helio, [[ymd_(0, 20), 289000], [ymd_(1, 12), 291000], [ymd_(6, 5), 280000]])), [289000, 289000]);
+check('개별 거래가 없으면 둘 다 값 없음(어림으로 메우지 않음)', both(deal(helio, [])), [0, 0]);
 check('옛 판 평당가(11,363)면 29억 2,200만 — 한 화면만 옛 판이면 이렇게 달라 보임', M.toPrice(11363, 85.0), 292200);
 const last2 = ['11710', '가락동', 'X', '59㎡대', 59.9, 10, months.map((_, i) => i === 34 ? 15000 : 0), '0'.repeat(36), '1', 1];
-check('마지막 달 거래 없으면 둘 다 앞 달 값·같은 기준 달', mapOf(last2), mineOf(last2));
-/* 한 평형에 전용 타입이 여럿(칸 13): 고르지 않으면 둘 다 대표 타입(칸 4·6) */
-const multi = helio.slice(0, 10).concat([null, [], {}, [[59.9, 30, 59, 60, ser(14000)], [84.9, 40, 84, 85, 0]]]);
-multi[4] = 84.9;
-check('전용 타입 여럿: 고르지 않으면 지도 = 내 집 시세(대표 타입)', mapOf(multi), mineOf(multi));
-
 /* ② 서버 한 판 고정 */
 const sha = 'a'.repeat(40);
 check('공개 데이터를 커밋 주소에서 받음', S.snapOrigin(sha), `https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-data/${sha}/`);
@@ -45,7 +45,7 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
     for (const u of us) {
       const g = u[0]; if (!P[g]) { const pf = path.join(dir, 'price', g + '.json'); P[g] = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')).units : []; }
       const pu = P[g].find(x => x[1] === u[1] && x[2] === u[2] && x[3] === u[3] && String(x[8]) === String(u[8])); if (!pu) continue;
-      n++; const a = C.bandInfo(u, ix.months), b = M.bandSummary(pu, ix.months);
+      n++; const [x, y] = both(pu), a = { price: x }, b = { price: y };
       if (a.price !== b.price) diff.push(`${u[2]} ${u[3]} 지도 ${a.price} / 내 집 ${b.price}`);
     }
   }

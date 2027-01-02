@@ -29,7 +29,7 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
 check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
-check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && /월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
+check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세로 메우지 않음)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && !/월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 대표값', /const pr = r3ok \? rr\.med/.test(mine) && /qq = repRecent\(x, units, q3\)/.test(mine) && /loanHref\(\{src:'mine', price: \(rr \? rr\.med : 0\)/.test(mine), true);
 { const PS = require('../assets/price-sheet.js'), save = PS.bandRecent;
   const fake = u => (uu, m) => m === 3 ? { n: u.n3, med: u.n3 ? 100 : 0, from: '20260924', to: '20261223' } : { n: u.n12, med: u.n12 ? 200 : 0, from: '20251224', to: '20261223' };

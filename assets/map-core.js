@@ -84,11 +84,12 @@
   /** 엔진 문서 pr = {to, f3, f12}(YYYYMMDD) 모양 확인 */
   function prOk(p) { return !!(p && /^\d{8}$/.test(p.to) && /^\d{8}$/.test(p.f3)); }
   function bandInfo(u, months) {
-    /* 말풍선·카드 큰 숫자 = 최근 3개월 거래 금액 가운데값(엔진 q3 — 내 집 맨 위·AI·price-sheet bandRecent 와 같은 숫자, 대표 원칙 12/26). 없으면 월별 시세 */
-    if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null, src: 'deal' }); }
-    const s = u[6] || [], li = u.noRep ? -1 : M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
-    const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
-    return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), src: ppy > 0 ? 'est' : ld && ld.price > 0 ? 'last' : '', at: li >= 0 && months ? months[li] : '',
+    /* 말풍선·카드 큰 숫자 = 대표값 하나(구 파일의 평형 칸 q3, 또는 rep-core attach 가 붙인 rep — 내 집·AI 와 같은 실거래 금액 가운데값).
+       아직 못 받았으면 pend(확인 중), 받았는데 1년 안 거래가 없으면 마지막 거래. 월별 시세(3.3㎡당 값 × 면적)로 메우지 않음 — mprice 는 '월별 시세'라고 적는 작은 글자에만 */
+    const q = u.q3 && u.q3.med > 0 ? u.q3 : u.rep && u.rep.med > 0 ? u.rep : null, none = !q && (u.noRep || (u.rep === null && !u.repLost));
+    const s = u[6] || [], li = none ? -1 : M().lastIdx(s), mppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
+    const ld = none && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
+    return { u, band: u[3], area: u[4], ppy: q ? q.ppy || 0 : 0, price: q ? q.med : 0, src: q ? 'deal' : ld && ld.price > 0 ? 'last' : '', pend: !q && !none, q3: q, mprice: M().toPrice(mppy, u[4]), mppy, at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? lastReal(u.lx || u, ld) : null };
   }
   /** 마지막 거래 = 그 달 실제 계약 가운데 가장 늦은 한 건 {at(연월), price, d(연월일), area, to(자료 마지막 계약일)} — 말풍선·목록·카드가 같은 값·실제 날짜
@@ -111,6 +112,7 @@
   /** 마지막 거래 뒤 거래가 없던 기간을 사실대로: months = 자료 달 목록(마지막 = 자료 끝 달). '최근 9개월 거래 없음' · '최근 1년 넘게 거래 없음' */
   function quietText(b, months) {
     if (!b || b.price > 0) return '';
+    if (b.pend) return '시세 확인 중';
     const end = months && months.length ? String(months[months.length - 1]) : '';
     if (!b.last || !end) return '최근 3년 거래 없음';
     const g = M().ymDiff(b.last.at, end);
@@ -163,6 +165,7 @@
         fresh.push(v); fxy[[code, dong, jibun].join('|')] = [lng, lat];
       }
     }
+    if (j.rep) for (const u of ui.values()) if (u[0] === code && !u.q3) u.noRep = true;   // 온전한 구 파일에 줄이 없는 점수 평형 = 1년 안 거래 없음
     let n = 0;
     for (const d of danjiList(fresh, fxy, sd)) {
       if (s.byKey.has(d.key)) continue;
@@ -301,8 +304,22 @@
     if (!b) return '';
     if (mode === 'fv') return b.fv != null ? b.fv + '점' : '';
     if (mode === 'jr') return b.jr != null ? '전세 ' + pct(b.jr) : '';
-    return eokShort(b.price);
+    return b.pend ? '확인 중' : eokShort(b.price);
   }
+  /* ---------- 시·도·구·동 요약 말풍선: 고른 거래(매매·전세·월세)·종류·평형을 그대로 따름. 엔진 pmap/sum 의 칸만 쓰고, 값이 없으면 다른 값으로 메우지 않고 까닭을 적음 ---------- */
+  /** box = pmap/sum 의 {pr, c}(시·도·구) 또는 동의 {pr, c}, o = {kd, dl, size} → {v(글자), num(정렬용), n, m} | null */
+  function sumValue(box, o) {
+    const k = o.kd === 'all' ? 'a' : o.kd, kd = k + o.dl, q = box && box.c && box.c[kd] && box.c[kd][o.size || ''], p = box && box.pr && box.pr[kd]; if (!Array.isArray(q) || !Array.isArray(p)) return null;
+    const R = REP(), w = (n, v, d, f) => ({ n: +n || 0, med: +v || 0, dep: d, from: f, to: p[0] }), r = R.choose(w(q[0], q[2], q[4], p[1]), w(q[1], q[3], q[5], p[2])); if (!r) return null;
+    return { v: o.dl === 'w' ? `월세 ${eokShort(r.dep) || 0}/${r.med.toLocaleString('ko-KR')}만` : (o.dl === 'j' ? '전세 ' : '') + ppyText(r.med), num: r.med, n: r.n, m: r.m };
+  }
+  /** 이 단계에서 요약 값을 못 내는 까닭('' = 낼 수 있음). 평형만 요약 자료가 나눠 세고, 나머지 조건은 단지를 하나씩 봐야 걸러짐 */
+  function sumWhy(o) {
+    if (o.kd === 'bld' || o.kd === 'land') return 'kind';
+    if (o.mode === 'jr' && o.size) return 'size';
+    return o.price || o.age || o.hh || o.jg || o.stn || o.hq ? 'cond' : '';
+  }
+  const SUM_WHY = { cond: '가격대·준공·세대수·역 거리 같은 조건은 단지까지 확대해야 걸러져요. 그래서 지금 단계에서는 값을 비워 뒀어요.', size: '평형별 전세가율은 단지까지 확대하면 보여요. 지금 단계 값은 모든 평형을 합친 것이라 비워 뒀어요.', none: '고른 거래·종류의 지역 요약 자료가 아직 없어 값을 비워 뒀어요. 단지·동까지 확대하면 보여요.' };
   function groupText(mode, g) {
     if (mode === 'fv') return g.fv != null ? `평균 ${Math.round(g.fv)}점` : '';
     if (mode === 'jr') return g.jr != null ? `전세 ${pct(g.jr)}` : '';
@@ -338,7 +355,7 @@
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
   const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
-    eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
+    eokShort, ppyText, pct, tone, TONES, mainText, groupText, sumValue, sumWhy, SUM_WHY, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

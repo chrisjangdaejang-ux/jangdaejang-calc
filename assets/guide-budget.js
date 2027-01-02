@@ -160,12 +160,6 @@
   /* ---------- 단지 목록(서울 전체에서 84㎡대·59㎡대, 내 돈으로 살 수 있는 곳) ---------- */
   const obj = v => v && typeof v === 'object' ? v : {};
   const yearOf = IX => +(String((IX && IX.updated) || '').slice(0, 4)) || todayY();   // 같은 자료면 같은 답(준공 연수도 자료 날짜 기준)
-  /** 시세 칸의 기간·건수(대표값을 아직 못 붙였을 때만): bandSummary 시세가 쓴 3개월과 그 안 거래 수 */
-  function span3(u, sm, months, MC) {
-    const c = MC.counts(u[7]), i = months.indexOf(sm.at); if (i < 0) return null;
-    const f = Math.max(0, i - 2); let n = 0; for (let k = f; k <= i; k++) n += c[k] || 0;
-    return { n, from: months[f], to: months[i] };
-  }
   function trackOf(X) {
     const RK = RKc(); const tr = X && X.MH && RK && RK.vcheck ? RK.vcheck(X.MH, '서울특별시') : null;
     return tr ? { n: tr.n, hit: tr.hit, ok: !!tr.ok, where: tr.where } : null;
@@ -220,7 +214,7 @@
     if (!(st.cash > 0)) return { rows: [], n: 0, total: 0, near: [], fvOk, track: TR, th, ctx: K };
     const q = searchQ(st, X, E), S0 = RC.search(q);
     const rows = S0.list.map(x => {
-      const u = x.u, f = obj(x.fx), sm = MC.bandSummary(u, months), sp = u.rep ? { n: u.rep.n, from: u.rep.from, to: u.rep.to } : span3(u, sm, months, MC), age = f.by ? Y - f.by : null;
+      const u = x.u, f = obj(x.fx), sm = MC.bandSummary(u, months), sp = u.rep ? { n: u.rep.n, from: u.rep.from, to: u.rep.to } : null, age = f.by ? Y - f.by : null;
       const capB = L.R.CAP.v.filter(r => r.upTo != null).map(r => r.upTo).find(b => x.P <= b && sm.range && sm.range.hi > b) || null;
       return { key: [x.code, x.dong, x.jb, x.apt].join('|'), u, code: x.code, gu: (sgg[x.code] || {}).name || '', dong: x.dong, apt: x.apt, jibun: x.jb, band: x.band, area: +x.area || 0,
         price: x.P, rep: u.rep || null, at: u.rep ? u.rep.to.slice(0, 6) : sm.at, n3: sp ? sp.n : sm.recent3, p3: sp, n12: sm.cnt12,
@@ -326,7 +320,7 @@
     if (C && C.ex) w.push('연 소득을 넣기 전이라 소득 기준(DSR)을 빼고 계산한 최대예요. 소득이 적으면 대출 한도와 살 수 있는 단지가 줄어요.');
     L.R.notesFor('reg').filter(n => ['toheo', 'movein', 'credit'].indexOf(n.id) >= 0).forEach(n => w.push(n.t));
     w.push(`금리는 연 ${RATE}%로 가정했어요. 실제 금리·은행 심사(신용·다른 대출)에 따라 한도와 매달 갚을 돈이 달라져요.`);
-    w.push('시세는 최근 3개월 실거래 중간값이라 층·향·수리 상태에 따라 실제 가격은 달라요. 호가(집주인이 부르는 값)와 섞지 않았어요.');
+    w.push('시세는 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)이라 층·향·수리 상태에 따라 실제 가격은 달라요. 호가(집주인이 부르는 값)와 섞지 않았어요.');
     if (st.own !== 'first') w.push('지금 집이 있는 분(1주택 이상)은 대출 비율·세금이 달라 이 계산과 맞지 않아요. 대출 한도 계산기에서 보유 주택 수를 골라 다시 보세요.');
     return w;
   }
@@ -335,7 +329,7 @@
     L = L || LC();
     const IX = X.IX || {}, m = IX.months || [], T = R && R.track;
     return [
-      { h: '숫자 출처·갱신', t: `아파트 시세는 국토교통부 실거래가 공개 자료(하루 4번 수집)의 최근 3개월 중간값이고, ${ymK(m[m.length - 1])} 계약분까지 들어 있어요(자료 갱신 ${dDot(IX.updated)}). 대출 규칙은 금융위원회·국토교통부 공식 발표만 정리한 대출 규칙표(${dDot(L.R.ASOF)} 확인)를, 취득세는 세금 계산과 같은 엔진을, 중개보수는 법정 상한 요율을 그대로 써요.`, a: [['대출 규칙표', 'loan/#rules']] },
+      { h: '숫자 출처·갱신', t: `아파트 시세는 국토교통부 실거래가 공개 자료(하루 4번 수집)의 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)이고, ${ymK(m[m.length - 1])} 계약분까지 들어 있어요(자료 갱신 ${dDot(IX.updated)}). 대출 규칙은 금융위원회·국토교통부 공식 발표만 정리한 대출 규칙표(${dDot(L.R.ASOF)} 확인)를, 취득세는 세금 계산과 같은 엔진을, 중개보수는 법정 상한 요율을 그대로 써요.`, a: [['대출 규칙표', 'loan/#rules']] },
       { h: '같은 조건이면 같은 답', t: '조건을 하나씩 고르는 내 집 마련 맞춤 단지 화면과 같은 계산(같은 함수·같은 조건·같은 순서)을 써요. 조건이 같으면 두 화면 어디서 봐도, 언제 물어도 같은 단지·순서·숫자가 나오고, 자료가 새로 들어오면 그때만 바뀌어요.' },
       { h: '점수의 과거 성적', t: T ? (T.ok ? `미래가치 점수를 ${T.where} 단지에 과거에 그대로 써 봤더니 ${T.n}번 중 ${T.hit}번 맞았어요. 그래도 앞날을 약속하지 않아 '참고'로만 보여 드려요.` : `${T.where} 단지에 과거에 써 봤을 때 ${T.n}번 중 ${T.hit}번 맞아 기준에 못 미쳐, 이 화면에는 점수를 싣지 않았어요.`) : '과거 성적 자료를 불러오지 못해 점수를 싣지 않았어요.', a: [['과거 성적 자세히', 'guide/method/#trk']] },
       { h: '위험 신호 기준', t: `특수 거래 의심: 앞 1년 중간값보다 60% 넘게 비싸거나 앞 3개월 중간값보다 30% 넘게 싼 거래(모닝 브리핑과 같은 기준) · 비교 거래 적음: 최근 1년 거래 ${MCc().FEW}건 미만 · 문턱: 최근 1년 시세가 대출 상한이 바뀌는 집값(15억·25억)을 넘은 적이 있음 · 재건축 단계: 서울시 정비사업 추진현황 · 전세가율: ${Math.round(JR_LO * 100)}% 미만 낮은 편, ${Math.round(JR_HI * 100)}% 이상 높은 편 · 토지거래허가: 정부 발표 정책 표.` }
@@ -630,12 +624,12 @@
     const X = await load(H), R = rowsOf(st, X, { L, MC: H.MC }), mc = mainCliff(cliffs(st, L), C && C.P);
     return { head: headOf(st, C), nums: C && C.P ? [{ k: '그때 대출', v: won(C.loan) }, { k: '살 수 있는 단지', v: `${R.n.toLocaleString()}곳` }] : [],
       ex2: R.rows.slice(0, 4).map(r => [`${r.apt} (${r.gu}) ${r.band}`, wonS(r.price)]),
-      ex: [st.rec ? REC_LINE : '', cliffLine(mc), incomeLine(st, C), `내 집 마련 맞춤 단지와 같은 순서(예산에 맞는 단지 먼저, 미래가치 점수 순) · 최근 3개월 실거래 중간값 · 자료 갱신 ${dDot((X.IX || {}).updated)}`].filter(Boolean).join(' '), n: R.n };
+      ex: [st.rec ? REC_LINE : '', cliffLine(mc), incomeLine(st, C), `내 집 마련 맞춤 단지와 같은 순서(예산에 맞는 단지 먼저, 미래가치 점수 순) · 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년) · 자료 갱신 ${dDot((X.IX || {}).updated)}`].filter(Boolean).join(' '), n: R.n };
   }
   /** 대화창 질문 꼴(guide-core chatNext 가 씀) */
   function chatQ(id, st) { const k = next(id, st); if (!k) return null; const q = Q[k]; return { key: k, nf: 1, ext: 1, q, quick: q.opts.slice() }; }
 
-  const API = { ID, IDS, is, Q, ORDER, RATE, SEOUL, ownOf, sggsOf, init, next, set, answer, read, ctxOf, capOf, cliffs, mainCliff, cliffLine, rowsOf, searchQ, hzUnits, hzNow, sameUrl, sameFin, ORDER_LINE, SORT_LINE, sortBarHtml, listHtml, risks, susCount, span3, trackOf,
+  const API = { ID, IDS, is, Q, ORDER, RATE, SEOUL, ownOf, sggsOf, init, next, set, answer, read, ctxOf, capOf, cliffs, mainCliff, cliffLine, rowsOf, searchQ, hzUnits, hzNow, sameUrl, sameFin, ORDER_LINE, SORT_LINE, sortBarHtml, listHtml, risks, susCount, trackOf,
     chipsOf, headOf, keysOf, incomeLine, warnOf, trustOf, basisOf, REC_LINE, SRC, solve, chatQ, chatCard, instant, flow, load, moneyIn, nextLinks, cmpUrl, stationT };
   root.JDJ_GBUDGET = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;

@@ -699,7 +699,7 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
       <li>지금 옮길까, 2년 뒤 다시 볼까: 두 집의 2년 점수를 다섯 대(20%씩)로 나눠 비교하고, 과거에 같은 점수 대 단지들이 평균보다 더 오른 횟수(2년 점수 대별 과거 성적)를 근거로 보여 드려요. 2년 성적이 기준에 못 미치면 '참고'로 표시해요. 단계 사이 집값은 오늘 시세 그대로 두고, 대출 원금 상환과 한 해 모을 돈만 더해요.</li>
       <li>미래가치 전망: 단지 점수(2년·1·3·5·7년)를 과거 여러 때에 그때까지 자료만으로 매긴 뒤 실제 시세와 맞춰 봤어요. 상위 20% 단지가 평균보다 더 오른 횟수가 절반 이상이고 평균으로도 더 오른 기간만 '더 오를 가능성'으로 말하고, 나머지는 '참고'로 보여 드려요.</li>
       <li>새 집 취득세: 세금 계산기와 같은 계산 방식(지방세법 기준). 1주택자는 일시적 2주택 일반세율 1~3% + 지방교육세, 85㎡ 초과 농특세. 2주택 이상은 이 집을 판 뒤 새 집을 사는 것으로 보고 취득 후 주택 수로 중과 여부를 판정. 중개보수는 법정 상한요율 + 부가세</li>
-      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 추정 시세는 최근 3개월 실거래 금액 가운데값(5건이 안 되면 최근 1년, 내 집 시세·지도와 같은 값. 1년 안에 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
+      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 최근 시세는 최근 3개월 실거래 금액 가운데값(5건이 안 되면 최근 1년, 내 집 시세·지도와 같은 값. 1년 안에 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
       <li>중개보수는 법정 상한 요율에 부가세 10%를 더한 최대 금액이에요. 간이과세 중개사무소는 더 적을 수 있어요.</li>
       <li>기존 주담대는 매도 대금으로 상환하고, 매도 대금이 새 집 잔금에 쓰인다고 가정했어요. 실제 세액·한도는 세무사·은행 확인이 필요해요.</li>
       <li>이용 통계: 서비스 개선을 위해 방문 횟수·유입 경로·사용한 기능을 익명으로 집계해요(Google 애널리틱스). 이름·연락처는 수집하지 않으며, 입력한 금액은 저장하지 않고 구간(예: 12~15억)으로만 집계해요.</li>
@@ -1055,7 +1055,7 @@ function priceInfo(u){
   for(let i=s.length-1;i>=0;i--) if(s[i]>0&&(!c||c.charCodeAt(i)>48)) return {price:REC.r100(s[i]*u[4]/GPY), at:m[i]||'', last:true};   // 실제 거래가 있었던 달
   return {price:0, last:false};
 }
-const piTxt=pi=>pi.last&&pi.at?`${pi.at.slice(0,4)}.${pi.at.slice(4)} 마지막 거래 기준 · 최근 1년 거래 없음`:JDJ_REP.repText(pi.rep)||'최근 3개월 실거래 중간값';
+const piTxt=pi=>pi.last&&pi.at?`${pi.at.slice(0,4)}.${pi.at.slice(4)} 마지막 거래 달의 3.3㎡당 값 × 면적(추정) · 최근 1년 거래 없음`:JDJ_REP.repText(pi.rep);
 const repOn=(units,codes)=>JDJ_REP.attach(units,codes,sdIdOf,JDJ_REP.webJ(AG_DATA));   // → {lost:[못 받은 구]}
 function lastNZ(a){ for(let i=a.length-1;i>=Math.max(0,a.length-3);i--) if(a[i]>0) return a[i]; return 0; }
 function unitPrice(u){ return REC.unitPrice(u); }
@@ -1093,7 +1093,7 @@ function makePicker(el, which, onLoc){
         if(which==='home'){ pickHome(u, sd, g); return; }
         const pi=priceInfo(u);
         GAP[which]={u, sido:sd, key:[u[0],u[1],u[2],u[3]].join('|'), name:`${u[2]} ${u[3]}`, area:u[4], price:pi.price};
-        $s('.sel').innerHTML=`${escH(u[2])} ${escH(u[3])} <small>${escH(AG_IX.sgg[g].name)} ${escH(dong)} · 추정 시세 ${fmt(GAP[which].price)}원 (${piTxt(pi)}${!u[9]?` · 최근 3년 거래 ${u[5]}건 기준`:''})</small>`+PBu(u,'switch_pick','sm')+
+        $s('.sel').innerHTML=`${escH(u[2])} ${escH(u[3])} <small>${escH(AG_IX.sgg[g].name)} ${escH(dong)} · 최근 시세 ${fmt(GAP[which].price)}원 (${piTxt(pi)}${!u[9]?` · 최근 3년 거래 ${u[5]}건 기준`:''})</small>`+PBu(u,'switch_pick','sm')+
           (which==='mine'?`<button class="btn ghost" style="margin-top:6px;font-size:13.5px;padding:6px 10px" id="useSale">이 시세를 예상 매도가에 넣기</button>`:'');
         const us=$('useSale'); if(us) us.onclick=()=>{ $('sale').value=GAP.mine.price.toLocaleString(); render(); JDJ.track('gap_use_sale'); toast('예상 매도가에 넣었어요'); };
         if(which==='target'){ $('target').value=GAP.target.price.toLocaleString(); render(); }
@@ -1180,10 +1180,10 @@ function setHomeLoc(sd, g, u){
 }
 function pickHome(u, sd, g){
   const el=$('pkHome'), pi=priceInfo(u), price=pi.price;
-  el.querySelector('.sel').innerHTML=`${escH(u[2])} ${escH(u[3])} <small>${escH(AG_IX.sgg[g].name)} ${escH(u[1])} · 추정 시세 ${fmt(price)}원 (${piTxt(pi)}${!u[9]?` · 최근 3년 거래 ${u[5]}건 기준`:''}) — 예상 매도가에 넣었어요</small>`+PBu(u,'switch_pick','sm');
+  el.querySelector('.sel').innerHTML=`${escH(u[2])} ${escH(u[3])} <small>${escH(AG_IX.sgg[g].name)} ${escH(u[1])} · 최근 시세 ${fmt(price)}원 (${piTxt(pi)}${!u[9]?` · 최근 3년 거래 ${u[5]}건 기준`:''}) — 예상 매도가에 넣었어요</small>`+PBu(u,'switch_pick','sm');
   if(price){ $('sale').value=price.toLocaleString(); }
   GAP.mine={u, sido:sd, key:[u[0],u[1],u[2],u[3]].join('|'), name:`${u[2]} ${u[3]}`, area:u[4], price};
-  const ms=$('pkMine').querySelector('.sel'); if(ms) ms.innerHTML=`${escH(u[2])} ${escH(u[3])} <small>STEP 1에서 고른 지금 집 · 추정 시세 ${fmt(price)}원</small>`+PBu(u,'switch_pick','sm');
+  const ms=$('pkMine').querySelector('.sel'); if(ms) ms.innerHTML=`${escH(u[2])} ${escH(u[3])} <small>STEP 1에서 고른 지금 집 · 최근 시세 ${fmt(price)}원</small>`+PBu(u,'switch_pick','sm');
   JDJ.track('switch_home_pick',{sgg:g});
   setHomeLoc(sd, g, u); drawGap();
 }
@@ -1275,7 +1275,7 @@ function recCard(x, i){
   return `<div class="rc ${on?'on':''}">
       <div class="hd"><div><div class="rk">${i+1}</div><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''} · ${GROUP_NAME[x.g]}</div></div>
         ${FVON()?`<div class="fv"><b>${x.fv!=null?x.fv:'–'}</b><small>${x.fv!=null?'미래가치':'점수 준비 중'}</small></div>`:''}</div>
-      <div class="nums n4"><div><div class="k">추정 시세</div><div class="v">${fmtShort(x.P)}</div><small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
+      <div class="nums n4"><div><div class="k">최근 시세</div><div class="v">${fmtShort(x.P)}</div><small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
       ${fvBlock(x)}
       <ul><li>살 때 드는 돈: 취득세 등 ${fmt(cd.tax)}원 · 중개보수 ${fmt(cd.broker)}원 · 기타 ${fmt(last.etc)}원 · 매수 뒤 남는 현금 ${fmt(x.left)}원</li>${rs.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')}</ul>
       <div class="acts">${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_top')}<button type="button" data-cmp="${escH(k)}" class="${on?'cmpOn':''}">${on?'④에서 비교 중':'지금 집과 비교하기'}</button>${window.JDJ_PRICE?`<a href="${escH(JDJ_PRICE.loanHref({src:'switch', price:x.P, code:x.code, apt:x.apt, band:x.band, area:x.area, own:houses>=2?'multi':'one'}))}" data-track="switch_to_loan">이 집 대출 한도</a>`:''}<a href="../buy/report/?${q}" target="_blank" rel="noopener" data-track="switch_rec_report" data-fin="1">이 지역 리포트</a></div>
@@ -1283,7 +1283,7 @@ function recCard(x, i){
 }
 function nearRow(x){
   const sg=AG_IX.sgg[x.code]||{};
-  return `<div class="nr"><div><b>${escH(x.apt)} ${escH(x.band)}</b><div class="loc">${escH(sg.name)} ${escH(x.dong)} · 추정 시세 ${fmt(x.P)}원${x.hh?` · ${x.hh.toLocaleString()}세대`:''}</div></div>
+  return `<div class="nr"><div><b>${escH(x.apt)} ${escH(x.band)}</b><div class="loc">${escH(sg.name)} ${escH(x.dong)} · 최근 시세 ${fmt(x.P)}원${x.hh?` · ${x.hh.toLocaleString()}세대`:''}</div></div>
     <div class="sh">부족<b>${fmt(x.short)}원</b></div>
     <div class="ln">${x.fv!=null?`미래가치 ${x.fv}점${guRankTxt(x)?' · '+guRankTxt(x):''} · `:''}필요 현금 ${fmt(x.need)}원 · 새 대출 ${fmt(x.nd.loan.L)}원${x.c.capital&&x.P>150000&&x.P<=152000?' · 15억을 조금 넘어 대출 한도가 4억으로 줄어든 단지예요':''}${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_near','sm')}</div></div>`;
 }
@@ -1369,7 +1369,7 @@ function drawRoute(){
       body=`<div class="card"><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''}${x.f&&x.f.sc&&SW.schoolGood(x.f)?' · 학군 좋은 편':''}</div>
         <table><tbody>${saleRows}
         ${routeRow(`이 단계에 쓸 수 있는 자기자본${i>0&&F.save?` <small>한 해 ${fmt(F.save)}원씩 모은 돈 포함</small>`:''}`, fmtW(r.pool), 'sub')}
-        ${routeRow(`추정 시세 <small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small>`, fmtW(x.P))}
+        ${routeRow(`최근 시세 <small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small>`, fmtW(x.P))}
         ${routeRow(`새 대출 <small>${st.key==='after'?'대출 없이 사는 것으로 계산':`${x.nd.loan.full!=null?`규제 한도 ${fmt(x.nd.loan.full)} 중 월 상환 소득의 ${BURDEN}%까지 · `:''}${x.c.rate}% · ${x.c.term}년${ageAt!=null&&x.nd.loan.L>0?` · 만 ${ageAt+x.c.term}세에 상환 끝`:''}`}</small>`, fmtW(x.nd.loan.L))}
         ${routeRow('매달 상환', Math.round(x.mon).toLocaleString()+'만원')}
         ${routeRow(`취득세 등 <small>${(cd.rate*100).toFixed(2).replace(/\.?0+$/,'')}% · 지방교육세${cd.farm?'·농특세':''} 포함</small>`, fmtW(cd.tax))}

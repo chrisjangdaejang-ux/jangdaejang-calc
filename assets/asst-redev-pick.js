@@ -329,9 +329,9 @@
       const sid = (ix && ix.sido || []).find(s => codes.some(c => sgg[c] && sgg[c].sido === s.name));
       let units = null; try { units = sid ? await E.loadSido(sid.id) : null; } catch (e) { units = null; }
       const Y = new Date().getFullYear(), acc = {};
-      (units || []).forEach(u => { if (!u || codes.indexOf(u[0]) < 0 || !(u[4] >= 75 && u[4] <= 90)) return; const x = u[9] && typeof u[9] === 'object' ? u[9] : {}; if (!(+x.by >= Y - 10)) return;
-        const s = u[6] || [], cnt = M.counts ? M.counts(u[7]) : []; let li = -1; for (let i = s.length - 1; i >= Math.max(0, s.length - 12); i--) if ((cnt[i] || 0) > 0 && s[i] > 0) { li = i; break; }
-        if (li < 0) return; const p = M.toPrice(s[li], u[4]); if (p > 0) (acc[u[0]] = acc[u[0]] || []).push(p); });
+      const nu = (units || []).filter(u => { const x = u && u[9] && typeof u[9] === 'object' ? u[9] : {}; return u && codes.indexOf(u[0]) >= 0 && u[4] >= 75 && u[4] <= 90 && +x.by >= Y - 10; }), RP = root.JDJ_REP || req('./rep-core.js');
+      if (RP && nu.length) await RP.attachE(nu, nu.map(u => u[0]), E);   // 대표값(내 집·지도와 같은 값) — 못 받은 구는 값 없이
+      nu.forEach(u => { const p = u.rep ? u.rep.med : 0; if (p > 0) (acc[u[0]] = acc[u[0]] || []).push(p); });
       Object.keys(acc).forEach(c => { if (acc[c].length >= 2) newBy[c] = { med: med(acc[c]), n: acc[c].length }; });
     }
     const range = tradeWindow(E.now instanceof Date ? E.now : new Date());

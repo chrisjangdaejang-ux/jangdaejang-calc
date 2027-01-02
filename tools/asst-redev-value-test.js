@@ -37,10 +37,10 @@ const ord = r => ['lo', 'mid', 'hi'].map(k => r[k]).filter(v => v != null).every
   const r = await run({ zones: '은마, 잠실주공5단지', known: 'n' });   // 구조 어림 시험(조합 공개값은 아래 따로)
   const [em, js] = r.ok ? r.value.items : [];
   check('두 단지: 결과·열 이름', r.ok && JSON.stringify(r.value.cols) === JSON.stringify(['은마', '잠실주공5단지']), r.value);
-  check('시세: 가장 거래 많은 평형의 최근 실거래 중간값(은마 74㎡대 31.4억·잠실주공5 74㎡대 37억 7,700만)', em && em.price === 314000 && /74㎡대/.test(em.priceHow) && js && js.price === 377700, [em && em.price, js && js.price]);
+  check('시세: 가장 거래 많은 평형의 실거래 가운데값(은마 74㎡대 31억 4,500만·잠실주공5 74㎡대 37억 7,700만)', em && em.price === 314500 && /74㎡대/.test(em.priceHow) && js && js.price === 377700, [em && em.price, js && js.price]);
   const tot = x => ['lo', 'mid', 'hi'].every(k => x.contrib[k] == null ? x.total[k] == null : x.total[k] === x.price + x.contrib[k] + x.tax);
   check('총투자금 = 시세 + 분담금 + 취득세(시나리오마다)', em && tot(em) && tot(js) && em.tax > 0, em && { t: em.total, c: em.contrib, tax: em.tax });
-  check('취득세: 무주택 1주택 일반 세율(tax-engine 그대로)', em && em.tax === Math.round(T.acqTax({ price: 314000 * 1e4, houses: 1, adj: false, over85: false }).total / 1e4), em && em.tax);
+  check('취득세: 무주택 1주택 일반 세율(tax-engine 그대로)', em && em.tax === Math.round(T.acqTax({ price: 314500 * 1e4, houses: 1, adj: false, over85: false }).total / 1e4), em && em.tax);
   check('범위 순서: 분담금·총투자금·완공 뒤 가치·차익 모두 낮음≤중간≤높음', [em, js].every(x => x && ord(x.contrib) && ord(x.total) && ord(x.value) && ord(x.gain)), [em && em.contrib, em && em.gain]);
   check('비교 신축: 은마는 구역 자료의 가까운 신축(대치르엘·디에이치자이개포·개포자이프레지던스)', em && em.comps.map(c => c.name).join() === '대치르엘,디에이치자이개포,개포자이프레지던스', em && em.comps);
   check('비교 신축: 잠실주공5단지(가까운 신축 자료 없음) → 같은 구 2015년 이후 단지 가까운 순·값 동떨어진 작은 단지(이트리움송파) 빼기·2015년 전 단지(잠실엘스) 빼기',

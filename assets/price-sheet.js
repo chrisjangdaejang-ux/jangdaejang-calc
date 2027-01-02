@@ -43,7 +43,7 @@
   const supLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? supHave(sgg).then(h => h ? get('sp' + sgg, DATA + 'supply/' + sgg + '.json', j => (SUPX[sgg] = j && j.u ? j : { u: {} })) : null).catch(() => null) : Promise.resolve(null);
   /* 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20) '거래 목록은 실제 마지막 계약일까지'. 엔진 scripts/apt_recent.py 의 price_recent/{구}.json.
      시세(중간값)·점수에는 쓰지 않고 개별 거래 목록에만 더함. 규칙은 assets/trade-list.js recentOf 와 같음(시세 파일 끝 달 다음 날부터, 같은 평형 구간, 해제 제외) */
-  const RECX = {}, PTO = {};
+  const RECX = (root.JDJ_REP && root.JDJ_REP.RECS) || {}, PTO = {};   // 이번 달 신고분은 rep-core 와 같은 곳에
   const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
   const mEnd = ym => { ym = String(ym || ''); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
   function withRecent(u) {
@@ -118,7 +118,7 @@
   }
   /** 구 시세 자료 units: price/{구}.json, 없으면 점수용 sNN 에서 그 구만 */
   function loadSgg(sgg, sd) {
-    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
+    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => { const R = root.JDJ_REP; if (R && R.ENDG) R.ENDG[sgg] = R.endOf(sgg, a[0].units); return a[0]; })
       .catch(() => {
         if (!sd) throw new Error('no data');
         return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
@@ -860,10 +860,11 @@
   }
   function body(u, ix, q, g) {
     const isPrice = !!(g && g.price);
-    const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
+    const m = M(), months = ix.months, sm = m.bandSummary(u, months, g && g.units), last = m.lastDeal(u, months), few = m.isFew(u);
     const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
-    let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
-    if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래${last.n > 1 ? ` ${last.n}건` : ''} · 최근 3년 ${u[5]}건`; }
+    let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.basis;
+    if (sm.price) { /* 대표값(내 집·지도와 같은 값) — 거래가 적으면 basis 에 참고용이라고 적힘 */ }
+    else if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래${last.n > 1 ? ` ${last.n}건` : ''} · 최근 3년 ${u[5]}건`; }
     else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래 · 그 뒤 거래 없음`; }
     const sgg = ix.sgg && ix.sgg[u[0]], link = `${MINE}?sd=${encodeURIComponent(q.sd || '')}&d=${encodeURIComponent([u[0], u[1], u[8], u[2]].join('|'))}&b=${encodeURIComponent(u[3])}`;
     return `<div class="jps-st"><div><div class="k">${k} · ${esc(u[3])}</div><div class="v">${v}</div><div class="d">${esc(d)}</div></div>

@@ -175,8 +175,29 @@
   async function freshMap(doc, g, getJ) {
     if (!doc || !Array.isArray(doc.d)) return doc;
     const { ed, nk } = await edNow(getJ, g); if (ed && doc.ed === ed) { const r = {}; for (const d of doc.d.concat(doc.nx || [])) if (d[6] && typeof d[6] === 'object') r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')] = d[6]; if (setOk({ pr: doc.pr, r }, nk)) return Object.assign({}, doc, { rep: 1 }); }
-    const c = await rawCells(g, getJ), fix = L => (L || []).map(d => { const e = d.slice(0, 6), q = c.r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')]; if (q) e[6] = q; return e; });
+    const c = await rawCells(g, getJ).catch(e => { EDP = null; throw e; }), fix = L => (L || []).map(d => { const e = d.slice(0, 6), q = c.r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')]; if (q) e[6] = q; return e; });
     return Object.assign({}, doc, { rep: 1, pr: c.pr, d: fix(doc.d) }, doc.nx ? { nx: fix(doc.nx) } : {});
+  }
+  /* ---------- 단지·평형 한 줄 → 대표값: 모든 화면·도구가 이 함수 하나(mine-core bandSummary 도 이것을 부름) ----------
+     RECS[구] = 이번 달 신고분(price_recent/{구}) · ENDS = 구 전체 거래의 마지막 계약일. 시세 파일을 직접 받는 곳은 withRec 으로 감싸 둘을 채움 */
+  const RECS = {}, ENDG = {}, ENDW = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function endOf(g, units) {
+    g = String(g || ''); const c = ENDW && Array.isArray(units) ? ENDW.get(units) : null; if (c && c.n === units.length) return c.d;
+    let m = ''; for (const u of units || []) if (u && String(u[0]) === g) for (const t of Array.isArray(u[11]) ? u[11] : []) { const d = ymd(t[0]); if (d > m) m = d; }
+    if (ENDW && Array.isArray(units)) ENDW.set(units, { n: units.length, d: m }); return m;
+  }
+  /** 시세 파일(price/{구}) 받기에 이번 달 신고분을 함께: withRec(구, 시세 파일 약속, getJ) → 시세 파일(그대로). 이번 달 파일이 없거나 못 받으면 시세 파일만으로 */
+  function withRec(g, price, getJ) {
+    return Promise.all([price, RECS[g] ? null : Promise.resolve().then(() => getJ('price_recent/' + g + '.json')).then(j => { if (j && j.u) RECS[g] = j; }).catch(() => null)]).then(([p]) => { const U = Array.isArray(p) ? p : p && p.units; if (Array.isArray(U)) { const e = endOf(g, U); if (e) ENDG[g] = e; } return p; });
+  }
+  /** u = 시세·점수 파일의 한 줄. 붙여 둔 값(u.rep — attach)이 있으면 그것, 개별 거래(u[11])가 있으면 거기서 셈, 둘 다 없으면 null(추정으로 메우지 않음).
+      units = 그 구의 모든 줄(기간 끝 날을 정함, 없으면 전에 받은 구 파일의 것) · months = 자료 달 목록 */
+  function repOf(u, units, months) {
+    if (!u) return null; if (u.rep !== undefined) return u.rep; if (!Array.isArray(u[11])) return null;
+    const g = String(u[0]), TL = root.JDJ_TLIST, rec = RECS[g] || (TL && TL.REC && TL.REC[g]) || null, mo = mEnd((months || [])[(months || []).length - 1]), rc = rec ? mEnd(rec.to) : '', cut = mo > rc ? mo : rc;
+    let L = (Array.isArray(units) && units.length > 1 ? endOf(g, units) : '') || ENDG[g] || endOf(g, [u.base || u]); const rl = rec ? ymd(rec.last) : ''; if (rl > L) L = rl; if (!L) return null;
+    const A = rec && rec.u ? rec.u[unitKey(u)] : null, add = (Array.isArray(A) ? A : []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && ymd(t[0]) > cut && +t[3] > 0 && +t[1] > 0 && (u.ar === undefined || Math.abs(+t[1] - +u.ar) < 0.5));
+    const D = add.length ? add.concat(u[11]) : u[11], to = periodEnd(L, (rec && rec.E) || cut); return choose(dealWin(D, to, 3), () => dealWin(D, to, 12));
   }
   /** 대표값 근거 한 줄: '최근 3개월(2026.09.30~12.29 계약) 10건 가운데값' · 1년이면 까닭, 5건보다 적으면 '거래가 적어 참고용' */
   const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}` : '';
@@ -189,6 +210,12 @@
     await Promise.all(Array.from({ length: Math.min(6, L.length) }, async () => { while (i < L.length) { const g = L[i++]; R[g] = await loadGu(g, sdOf ? sdOf(g) : '', getJ); if (R[g].st !== 'ok') lost.push(g); } }));
     for (const u of units || []) { const G = R[u[0]]; if (G) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음 — 전에 붙어 있던 값도 지움
     return { lost };
+  }
+  /** 비서·길잡이 도구용: E.repJ(경로 → JSON, 실패는 던짐)가 있으면 attach, 없으면 off(그때 부르는 쪽은 값을 내지 않거나 '추정'이라고 밝힘) */
+  function attachE(units, codes, E) {
+    if (!E || typeof E.repJ !== 'function') return Promise.resolve({ lost: [], off: true });
+    const ix = E.ix || {}, sdOf = g => { const n = ((ix.sgg || {})[g] || {}).sido, s = (ix.sido || []).find(x => x.name === n); return s ? s.id : ''; };
+    return attach(units, codes, sdOf, E.repJ);
   }
   /* 화면 금액의 구분(대표 1/2 '실제 거래가격과 추정 시세를 구분'): deal 기간 안 실거래 금액의 가운데값 · last 마지막 실거래가 · est 추정(면적당 값 × 면적 — 대표값으로 쓰지 않음) */
   const SRC_TXT = { deal: '실거래 금액 가운데값', last: '마지막 실거래가', est: '추정 시세(면적당 값 × 면적)' };
@@ -221,7 +248,7 @@
     return { gap, yld };
   }
   const _reset = () => { EDP = null; for (const o of [GU, SDF, RAW]) for (const k in o) delete o[k]; };   // 시험용: 받은 것 잊기
-  const API = { _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { RECS, ENDG, endOf, withRec, repOf, _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, attachE, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);

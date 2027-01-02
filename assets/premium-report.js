@@ -139,7 +139,7 @@
         ${window.JDJ_PRICE ? `<div class="noprint" style="margin-top:10px">${window.JDJ_PRICE.btn({ sd: x.sd, sgg: x.code, dong: x.dong, apt: x.apt, band: x.band, jibun: x.jb }, 'premium')}${window.JDJ_PRICE.loanHref && x.P > 0 ? ` <a class="pr-loan" href="${esc(window.JDJ_PRICE.loanHref({ src: 'premium', price: x.P, code: x.code, apt: x.apt, band: x.band, area: x.area }))}" data-track="premium_to_loan" style="display:inline-flex;align-items:center;min-height:44px;font-weight:700;color:#4338CA;text-decoration:none">이 집 대출 한도 계산하기 ›</a>` : ''}</div>` : ''}
       </div>${f.fv != null ? `<div class="ring" aria-label="미래가치 ${f.fv}점"><b>${f.fv}</b><small>미래가치</small></div>` : ''}</div>
       <div class="pr-stats">
-        <div><span>추정 시세</span><b>${fmtS(x.P)}</b><small>${x.stale ? '최근 3개월 거래 없음 · 마지막 거래 기준' : '최근 3개월 실거래 중간값'}</small></div>
+        <div><span>최근 시세</span><b>${fmtS(x.P)}</b><small>${x.stale ? '최근 1년 거래 없음 — 마지막 거래 달의 3.3㎡당 값 × 면적(추정)' : esc(JDJ_REP.repText(x.rep))}</small></div>
         <div><span>최근 6개월</span><b>${x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'}</b><small>3.3㎡당 가격 변화</small></div>
         <div><span>실거래</span><b>${x.n}건</b><small>자료 기간 거래 수</small></div>
         <div><span>구 평균 대비</span><b>${x.rel == null ? '-' : (x.rel >= 0 ? `${Math.round(x.rel * 100)}% 낮음` : `${Math.round(-x.rel * 100)}% 높음`)}</b><small>3.3㎡당 가격 기준</small></div>
@@ -174,7 +174,7 @@
   function compareHtml(items, ctx) {
     if (items.length < 2) return '';
     const Y = new Date().getFullYear(), rows = [
-      ['추정 시세', x => fmtS(x.P)], ['미래가치(2년)', x => x.f && x.f.fv != null ? `${x.f.fv}점 (${fvRank(x, ctx)})` : '-'],
+      ['최근 시세', x => fmtS(x.P)], ['미래가치(2년)', x => x.f && x.f.fv != null ? `${x.f.fv}점 (${fvRank(x, ctx)})` : '-'],
       ['필요 현금', x => fmtS(money(x).need)], ['월 상환', x => Math.round(money(x).mon).toLocaleString() + '만'],
       ['최근 6개월', x => x.ch == null ? '-' : (x.ch >= 0 ? '+' : '') + (x.ch * 100).toFixed(1) + '%'],
       ['준공·세대', x => ((x.f && PL.ageText(x.f.by, Y)) || '-') + (x.f && x.f.hh ? ` · ${x.f.hh.toLocaleString()}세대` : '')],
@@ -217,8 +217,9 @@
       try {
         const units = await P.sido(p.sd), u = units.find(u => u[0] === p.code && u[1] === p.dong && u[2] === p.apt && u[3] === p.band);
         if (!u) { miss.push(p); continue; }
+        const ra = await JDJ_REP.attach([u], [u[0]], () => p.sd, JDJ_REP.webJ(DATA)); if (ra.lost.length) { miss.push(p); continue; }   // 대표값(내 집·지도와 같은 값)을 못 받으면 추정으로 메우지 않음
         const [code, dong, apt, band, area, n, series] = u, recent = lastNZ(series), ppy = recent || lastAny(series), sp = IX.sgg[code] ? lastNZ(IX.sgg[code].s) : 0;
-        items.push({ jst: PL.jrStats(units), sd: p.sd, jb: u[8], code, dong, apt, band, area, n, series, P: Math.round(ppy * area / PY / 100) * 100, stale: !recent, ch: change6(series), rel: sp ? (sp - ppy) / sp : null, f: (window.JDJ_MINE ? window.JDJ_MINE.cleanFx(u[9]) : u[9]) || null });
+        items.push({ jst: PL.jrStats(units), sd: p.sd, jb: u[8], code, dong, apt, band, area, n, series, P: u.rep ? u.rep.med : Math.round(ppy * area / PY / 100) * 100, stale: !u.rep, rep: u.rep, ch: change6(series), rel: sp ? (sp - ppy) / sp : null, f: (window.JDJ_MINE ? window.JDJ_MINE.cleanFx(u[9]) : u[9]) || null });
       } catch (e) { miss.push(p); }
     }
     /* 보유 기간별 세금·과거 사례·가격 시나리오(assets/premium-extra.js) — 사례·범위 자료는 data/analog/ (없으면 '준비 중' 안내) */

@@ -128,7 +128,7 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
   /* ---------- 금액의 구분(실거래 · 마지막 실거래 · 추정) ---------- */
   { const K = globalThis.JDJ_MAPK, old = { hm: '202610', to: '202612' }, o1 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], [20261215, 5000, 30]], old, G), o2 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], null], old, G);
     t('예전 오피스텔 파일: 면적당 값 × 대표 면적은 대표값으로 안 씀 → 마지막 실거래, 그것도 없으면 추정임을 밝힌 참고', [o1, o2].map(i => { const v = K.valueOf(i, 's'); return [v.main, v.src]; }), [['', 'last'], ['', 'est']]);
-    t('대표값은 deal, 지도 아파트도 구분', [A[0].rep.src, C.bandInfo(Object.assign(U.many.slice(), { q3: A[0].rep }), []).src, C.bandInfo(U.many.slice(), ['202612']).src], ['deal', 'deal', 'est']);
+    t('대표값은 deal, 지도 아파트도 구분', [A[0].rep.src, C.bandInfo(Object.assign(U.many.slice(), { q3: A[0].rep }), []).src, C.bandInfo(U.many.slice(), ['202612']).src], ['deal', 'deal', '']);
     t('구분 글자', Object.keys(R.SRC_TXT), ['deal', 'last', 'est']); }
   console.log(`rep-same: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

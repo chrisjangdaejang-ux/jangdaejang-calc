@@ -30,6 +30,15 @@ def back(d, m):
 jb = lambda x: re.sub(r'^0+(?=\d)', '', re.sub(r'-0*$', '', str(x or '').strip()))
 eom = lambda ym: ym + str(calendar.monthrange(int(ym[:4]), int(ym[4:]))[1])
 up = lambda v: int(v + .5) if v >= 0 else -int(-v + .5)
+MONEY = {'offi': (6,), 'villa': (7,), 'house': (7,), 'orent': (6, 7), 'vrent': (6, 7), 'rent': (6, 7), 'hrent': (4, 5), 'comm': (8,), 'bldg': (8,), 'indu': (8,), 'land': (6,), 'apt': (6,)}; _F = {}
+
+
+def NF(k):
+    """종류마다 공개 거래 줄의 칸 수(공개 색인이 적은 칸 이름)"""
+    if not _F: _F.update({a: len(b.get('f') or []) for a, b in get('tx/index.json')['kinds'].items()})
+    return _F[k]
+
+
 KS = ('offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land')
 
 
@@ -47,6 +56,11 @@ def tx(k, g, E):
             continue
         j = get(f'tx/{k}/{g}/{y}.json.gz', TXB if ix.get('at') == 'r2' else PUB, False)
         if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise SystemExit(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
+        for r in j['r']:      # 줄 하나하나: 칸 수가 색인의 칸 이름 수와 같고, 달력에 있는 날짜이고, 금액·보증금이 음수가 아님
+            if not isinstance(r, list) or len(r) != NF(k): raise SystemExit(f'칸 수가 다른 줄: {k} {g} {y} ({len(r) if isinstance(r, list) else 0}칸, 약속 {NF(k)}칸)')
+            try: datetime.datetime.strptime(str(r[0]), '%Y%m%d')
+            except ValueError: raise SystemExit(f'달력에 없는 날짜: {k} {g} {y} {r[0]}')
+            if any(isinstance(r[c], (int, float)) and r[c] < 0 for c in MONEY[k]): raise SystemExit(f'음수 금액: {k} {g} {y} {r[0]}')
         if any(str(r[0])[:4] != str(y) for r in j['r']): raise SystemExit(f'다른 해의 계약이 섞임: {k} {g} {y}')
         R += j['r']
     return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
@@ -65,7 +79,7 @@ def rep(X, key, val, ok=lambda r: True):
 
 def pairs(S, Q, to):
     """[갭, 수익률] — S (날짜, 금액, 전용), Q (날짜, 보증금, 월세, 전용) 신규 계약. 못 내면 '까닭' 글자"""
-    a3, a12, out = back(to, 3), back(to, 12), []; S = [z for z in S if z[1] and z[1] > 0 and z[2] and z[2] > 0]; Q = [z for z in Q if z[3] and z[3] > 0]
+    a3, a12, out = back(to, 3), back(to, 12), []; S = [z for z in S if z[1] and z[1] > 0 and z[2] and z[2] > 0]; Q = [z for z in Q if z[3] and z[3] > 0 and z[1] >= 0 and z[2] >= 0]
     for X in ([z for z in Q if z[2] == 0 and z[1] > 0], [z for z in Q if z[2] > 0]):
         s, x = ([z for z in Y if a3 <= z[0] <= to] for Y in (S, X)); m = 3
         if len(s) < 5 or len(x) < 5: s, x = ([z for z in Y if a12 <= z[0] <= to] for Y in (S, X)); m = 12
@@ -83,8 +97,8 @@ def one(g, E):
         F = {k: T.submit(tx, k, g, E[k]) for k in KS}; D = {k: T.submit(get, f) for k, f in {'p': f'price/{g}.json', 'rc': f'price_recent/{g}.json', 'r': f'rent/{g}.json'}.items()}
         X = {k: v.result() for k, v in F.items()}; p, rc, rt = (D[k].result() for k in ('p', 'rc', 'r'))
     A = {}; bk = lambda r: '|'.join([str(r[1]), jb(r[2]) or '#' + str(r[3]).strip()]); dong = lambda r: r[1]; new = lambda r: r[-1] != 1
-    A['offi sale'] = rep(X['offi'], bk, lambda r: [r[6]])
-    A['villa sale'] = rep(X['villa'], dong, lambda r: [r[7]]); A['house sale'] = rep(X['house'], dong, lambda r: [r[7]])
+    A['offi sale'] = rep(X['offi'], bk, lambda r: [r[6]], lambda r: (r[4] or 0) > 0)
+    A['villa sale'] = rep(X['villa'], dong, lambda r: [r[7]], lambda r: (r[4] or 0) > 0); A['house sale'] = rep(X['house'], dong, lambda r: [r[7]])
     for t, k, i in (('villa', 'vrent', 6), ('house', 'hrent', 4)):
         A[t + ' jeonse'] = rep(X[k], dong, lambda r: [r[i]], lambda r: new(r) and r[i + 1] == 0 and r[i] > 0)
         A[t + ' wolse'] = rep(X[k], dong, lambda r: [r[i + 1], r[i]], lambda r: new(r) and r[i + 1] > 0)
@@ -105,7 +119,7 @@ def one(g, E):
         for u in p['units']:
             S = [(str(t[0]), t[3], t[1]) for t in u[11] or []] + [(str(t[0]), t[3], t[1]) for t in U.get(f'{u[1]}|{u[8]}|{u[2]}', []) if t[6] != 1 and t[5] == u[3] and str(t[0]) > cut]
             Q = [(str(t[0]), t[3], t[4], t[1]) for t in R[(u[1], u[2], u[3], str(u[8]))] if t[5] != 1]
-            s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to] for m in (3, 12)); s, y = [z for z in s if z and z > 0], [z for z in y if z and z > 0]; v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
+            s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to and z[2] and z[2] > 0] for m in (3, 12)); s, y = [z for z in s if z and z > 0], [z for z in y if z and z > 0]; v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
             apt.append([[u[1], str(u[8]), u[2], u[3]], v] + pairs(S, Q, to))
     return {'g': g, 'A': A, 'apt': apt, 'to': to, 'n': n, 'X': X, 'ri': RI, 'vs': vs, 'vr': vr}
 

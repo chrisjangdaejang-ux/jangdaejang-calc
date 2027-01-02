@@ -222,7 +222,7 @@
     }).join('');
     return head + '<p class="jp-easy"><b>쉽게 말하면:</b> ' + esc(easy) + '</p>' +
       '<div class="tblwrap"><table class="pr-tbl px-scen"><thead><tr><th>기간</th><th>보수<br><small>하위 25%</small></th><th>기준<br><small>가운데</small></th><th>낙관<br><small>상위 25%</small></th><th>과거 검증<br><small>범위 안에 든 비율</small></th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
-      '<p class="px-small">금액은 지금 추정 시세(' + esc(manL(x.P)) + ')에 비율을 곱한 값이에요. 실거래 자료 ' + esc(ymKo(M.to)) + '까지 기준.</p>' +
+      '<p class="px-small">금액은 지금 최근 시세(' + esc(manL(x.P)) + ')에 비율을 곱한 값이에요. 실거래 자료 ' + esc(ymKo(M.to)) + '까지 기준.</p>' +
       '<details class="jp-check"><summary>어떻게 검증했나요?</summary><p>과거의 4월·10월 시점마다 그때까지 나온 자료만으로 범위를 만들어 보고, 그 뒤 실제 결과가 보수~낙관 사이에 들어갔는지 세었어요. ' +
       '범위가 제대로라면 절반쯤 들어가야 해요. 4월 시점과 10월 시점 두 묶음 모두 ' + tg[0] + '~' + tg[1] + '% 안에 든 기간만 실어요. ' +
       '이보다 낮으면 범위가 너무 좁아 실제 결과가 자주 벗어났다는 뜻이에요. 10년은 과거 결과가 확정된 시점이 아직 모자라 검증하지 못했어요. 과거 결과는 앞으로를 보장하지 않으며, 사고팔기를 권하는 정보가 아니에요.</p></details></div>';

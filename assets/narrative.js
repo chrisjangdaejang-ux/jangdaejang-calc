@@ -689,7 +689,7 @@
       if (vsPk != null) parts.push(P.pkIsNow ? '최근 3년 중 가장 높은 값이에요' : `최근 3년 최고였던 ${ymKo(P.pkAt)}보다 ${r1(-vsPk * 100)}% 낮아요`);
       const sum = `${Gs('3.3㎡당')} ${won(P.now)}으로 ${parts.join(', ')}` + (lg != null ? (lead ? `. ${c.dong} 대장 단지예요.` : `. ${c.dong} 대장 ${f.ln || '단지'}보다 ${Math.round((1 - lg) * 100)}% 낮아요.`) : '.');
       const area = c.area || null;
-      const fact = `${c.apt} ${c.band || ''} ${G('3.3㎡당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채 약 ${won(Math.round(P.now * area / 3.3058 / 100) * 100)}).` : '.');
+      const fact = `${c.apt} ${c.band || ''} ${G('3.3㎡당')} 시세는 ${ymKo(P.at)} 기준 ${won(P.now)}이에요` + (area ? `(전용 ${area}㎡ 한 채로 어림하면 약 ${won(Math.round(P.now * area / 3.3058 / 100) * 100)}).` : '.');
       const cmp = [P.gu ? `${SG} 아파트 전체 ${G('3.3㎡당')} 시세는 ${won(P.gu)}` + (P.sd ? `, ${SD} ${P.nsd}개 ${UNIT} 중간값은 ${J(won(P.sd), '이에요', '예요')}.` : '이에요.') : '',
         P.pk && !P.pkIsNow ? `${c.apt}의 최근 3년 최고 시세는 ${ymKo(P.pkAt)} ${J(won(P.pk), '이었어요', '였어요')}.` : '',
         lg != null && !lead ? `${c.dong} 대장 단지 ${f.ln || ''}는 같은 평형 기준 ${c.apt}보다 ${Math.round((1 / lg - 1) * 100)}% 비싸요.` : ''].filter(Boolean).join(' ');
@@ -1163,8 +1163,8 @@
     }
     if (c.pick && c.pick.fv != null) {
       const p = c.pick;
-      const t = `예산 안 미래가치 1위: ${p.apt} ${p.band}(${p.fv}점, ${p.rank}) — 추정 시세 ${W(p.P)}, 매달 상환 ${manS(p.mon)} 원.`;
-      const fact = `${p.apt} ${p.band}는 ${p.sido} ${p.sgg} ${p.dong} 단지예요(추정 시세 ${W(p.P)}).`;
+      const t = `예산 안 미래가치 1위: ${p.apt} ${p.band}(${p.fv}점, ${p.rank}) — 최근 시세 ${W(p.P)}, 매달 상환 ${manS(p.mon)} 원.`;
+      const fact = `${p.apt} ${p.band}는 ${p.sido} ${p.sgg} ${p.dong} 단지예요(최근 시세 ${W(p.P)}).`;
       const cmp = `예산 안에 드는 단지 ${n0(p.total)}곳 중 미래가치 점수가 가장 높아요.` + (p.ch3 != null ? ` 약 3년 3.3㎡당 가격 변동은 ${pctSg(p.ch3)}예요.` : '');
       const so = `그래서 대출·취득세를 다 내고도 ${W(p.left) || '0원'}이 남는 단지 중 가장 먼저 볼 곳이에요.`;
       L.push({ k: 'top', t, d: [fact, cmp, '', so] });
