@@ -52,6 +52,7 @@ Mod._load = function (id) { const m = load0.apply(this, arguments); if (/(^|[\\/
   C.launch = async function () { const b = await l0.apply(C, arguments), c0 = b.newContext.bind(b); b.newContext = async o => { const c = await c0(o); await guard(c); return c; }; b.newPage = async o => { const c = await b.newContext(o), p = await c.newPage(); p.once('close', () => c.close().catch(() => {})); return p; }; return b; }; } return m; };
 process.on('exit', c => {
   if (used) console.log(`운영 서버를 부른 횟수 ${used}(허락 ${MAX})`);
+  if (hits.size) { const o = [...hits.keys()].filter(x => !/tx\/land\//.test(x)); console.log(`운영 서버 대신 저장해 둔 자료로 답함 ${[...hits.values()].reduce((x, y) => x + y, 0)}번(${hits.size}파일${o.length ? ' · 땅 밖: ' + o.slice(0, 6).join(' ') : ''})`); }
   if (!leaks.length) return; const L = [...new Set(leaks)];
   console.log(`실패: 시험이 운영 서버를 ${leaks.length}번 부르려 함(모두 막음)\n  ` + L.slice(0, 12).join('\n  ')); if (!c) process.exitCode = 1;
 });
