@@ -49,11 +49,11 @@ h1{font-size:clamp(27px,6.4vw,40px);margin:6px 0 8px}
 .panel h2 small{display:block;font-size:13.5px;font-weight:500;color:var(--sub2);margin-top:4px;letter-spacing:0}
 .sharebar{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 10px}
 .sharebar .btn{min-height:46px;font-size:15px}
-/* 1/2: 큰 글씨(160%) 360px 에서 '오피스텔'이 '오피스/텔'로 쪼개지던 것 — 칸 최소 폭을 글자 크기(em)로: 모자라면 칸이 다음 줄로 */
-.ktabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,6.4em),1fr));gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:0}
+/* 1/2: 큰 글씨(130·160%) 360px 에서 '오피스/텔'·'단독·/다가구'로 쪼개지던 것 — 칸 최소 폭을 글자 크기(em)로: 모자라면 칸이 다음 줄로(보통 글자 360~412px 는 예전처럼 3+2) */
+.ktabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.4em),1fr));gap:6px;background:var(--gray);border-radius:14px;padding:5px;margin:0}
 .ktabs button{font:inherit;font-size:15px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:46px;padding:0 4px;border-radius:10px;cursor:pointer;word-break:keep-all;line-height:1.25}
 .ktabs button.on{background:#fff;color:var(--blue);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-@media(max-width:520px){.ktabs button{font-size:14.5px}}
+@media(max-width:520px){.ktabs button{font-size:14px;padding:0 2px}}
 .knote{font-size:14px;color:var(--sub);margin:8px 2px 0;min-height:22px}
 .prog{position:sticky;top:57px;z-index:30;background:rgba(255,255,255,.97);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:12px 0;display:flex;align-items:center;gap:12px}
 .prog .bar{flex:1;height:10px;border-radius:5px;background:var(--gray);overflow:hidden}

@@ -1,7 +1,7 @@
 /* 주택 종류 단추(전세 점검표 #ktabs · 전월세 갈아타기 '집 형태' #kind) — 1/2 화면 잘림 검사(목록 밖 화면까지 넓혀 봄)에서 찾음:
    360px 글자 160% 에서 '오피스텔'이 단추 안에서 두 줄로 쪼개짐(칸 수를 5칸·3칸으로 고정해 칸이 글자보다 좁아짐).
    → 칸 최소 폭을 글자 크기(em)로(repeat(auto-fit, minmax(min(100%, 4.6em), 1fr))): 글자가 커지면 칸이 다음 줄로.
-   보는 것: 실제 화면(jeonse/checklist/, switch/rent/)을 로컬로 열고(바깥 요청은 막음) 320·360·390·412·768·1280px × 글자 100·130·160·200% 에서
+   보는 것: 실제 화면(jeonse/checklist/, switch/rent/)을 로컬로 열고(바깥 요청은 막음) 320·360·375·390·412·768·1280px × 글자 100·130·160·200% 에서
             ① 종류 단추 글자가 한 줄 ② 단추가 화면 밖으로 안 나감 ③ 보통 글자(100%)·360px 이상에서 전월세 갈아타기 '집 형태'는 한 줄(예전 모습).
    실행: node tools/kind-tabs-bigfont-0102-test.js */
 const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert');
@@ -25,7 +25,7 @@ const PAGES = [['전세 점검표', 'jeonse/checklist/', '#ktabs button'], ['전
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const base = `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/`;
   const b = await pw.chromium.launch(); let bad = 0, n = 0;
-  for (const [name, url, sel] of PAGES) for (const W of [320, 360, 390, 412, 768, 1280]) {
+  for (const [name, url, sel] of PAGES) for (const W of [320, 360, 375, 390, 412, 768, 1280]) {
     const ctx = await b.newContext({ viewport: { width: W, height: 900 }, serviceWorkers: 'block' });
     await ctx.route('**/*', r => r.request().url().startsWith(base) ? r.continue() : r.abort());
     const p = await ctx.newPage();
@@ -53,6 +53,9 @@ const PAGES = [['전세 점검표', 'jeonse/checklist/', '#ktabs button'], ['전
         return { out, rows: new Set(bs.map(e => Math.round(e.getBoundingClientRect().top))).size };
       }, [S, sel]);
       n++;
+      // 보통 글자 배치는 예전 그대로(ChatGPT QA #1088: 전세 점검표가 휴대폰에서 3+2 → 2+2+1 세 줄이 되던 것): 360~412px 두 줄(3+2) · 768px 이상 한 줄
+      //   (320px 은 칸이 246px 뿐이라 예전 3칸에서 '단독·다가구'가 두 줄로 쪼개졌음 — 2+2+1 로 두는 것이 고침)
+      if (S === 1 && W >= 360 && url === 'jeonse/checklist/' && r.rows !== (W < 520 ? 2 : 1)) r.out.push('보통 글자인데 종류 단추가 ' + r.rows + '줄(예전: ' + (W < 520 ? '3+2 두 줄' : '한 줄') + ')');
       if (S === 1 && W >= 360 && url === 'switch/rent/' && r.rows !== 1) r.out.push('보통 글자인데 집 형태 단추가 한 줄이 아님(' + r.rows + '줄)');
       if (r.out.length) { bad++; console.log('✗', name, W + 'px', Math.round(S * 100) + '%', r.out.join(' / ')); }
     }
@@ -60,5 +63,5 @@ const PAGES = [['전세 점검표', 'jeonse/checklist/', '#ktabs button'], ['전
   }
   await b.close(); srv.close();
   if (bad) { console.log('kind-tabs-bigfont-0102: ' + n + '가지 중 실패 ' + bad); process.exit(1); }
-  console.log('kind-tabs-bigfont-0102: 2화면 × 320·360·390·412·768·1280px × 글자 100·130·160·200% = ' + n + '가지 — 종류 단추 글자 한 줄·화면 안 모두 통과');
+  console.log('kind-tabs-bigfont-0102: 2화면 × 320·360·375·390·412·768·1280px × 글자 100·130·160·200% = ' + n + '가지 — 종류 단추 글자 한 줄·화면 안 모두 통과');
 })().catch(e => { console.error(e); srv.close(); process.exit(1); });
