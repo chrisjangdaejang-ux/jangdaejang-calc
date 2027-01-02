@@ -116,9 +116,11 @@
   /* 오피스텔·빌라 건물: 지도 카드 '실거래 한 건씩'·내 집과 같은 공개 파일(offi/{구} · villa/h/{구}, 없으면 villa/{구} · rent/o·v/{구})의 그 건물 거래를 면적대로 나눠 같은 계산 */
   const jbn = x => String(x == null ? '' : x).trim().replace(/^0+(?=\d)/, '').replace(/-0*$/, '');
   const bnz = n => String(n || '').replace(/\s+/g, '').replace(/\((산)?[\d-]+\)$/, '').replace(/(아파트|오피스텔)$/, '');   // 건물 이름 견주기: 띄어쓰기·뒤에 붙은 (지번)·'아파트/오피스텔'만 무시
+  /* 이름이 없는 건물을 화면은 '청담동 46-3'처럼 동·지번으로 부름 → 이름 없음으로 봄 */
+  const nameless = id => { const j = jbn(id.jibun), L = String(id.dong || '').split(' ').concat([String(id.dong || '').replace(/\s+/g, '')]); let n = String(id.name || '').replace(/\s+/g, ''); if (!j || n.indexOf(j) < 0) return !n; n = n.replace(j, ''); L.filter(Boolean).sort((a, b) => b.length - a.length).forEach(d => { n = n.replace(d, ''); }); return /^[()번지]*(오피스텔|건물)?$/.test(n); };
   /** kind 'o'|'v' · docs { offi | villa, vh, rent } · id { dong, jibun, name } → { to, bands: [gapOf 결과 — 매매나 전월세가 1년 안에 있는 면적대만] } */
   function gapBands(kind, docs, id) {
-    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun), lot = []; let bn = bnz(id.name), other = 0, lotX = false;   // lot = 그 지번의 매매 건물들 · bn = 이 건물 이름(한 지번에 건물이 여럿이면 이름이 같은 것만)
+    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun), lot = []; let bn = nameless(id) ? '' : bnz(id.name), other = 0, lotX = false;   // lot = 그 지번의 매매 건물들 · bn = 이 건물 이름(한 지번에 건물이 여럿이면 이름이 같은 것만)
     if (kind === 'o') { for (const u of (docs.offi && docs.offi.units) || []) { for (const t of u.t || []) up(t[0]); if (u.d === id.dong && jb && jbn(u.j) === jb) lot.push(u); } const nm = new Set(lot.map(u => bnz(u.n))); if (lot.length) { if (nm.size === 1 && !bn) bn = bnz(lot[0].n); else if (!nm.has(bn)) lotX = true; for (const u of lot) if (bnz(u.n) === bn) sale = sale.concat((u.t || []).map(t => [t[0], t[1], t[2], t[3]])); } }
     else { const ta = docs.vh && docs.vh.ta;
       if (ta && Object.keys(ta).length) { for (const k in ta) { const q = k.split('|'), L = ta[k] || []; for (const t of L) up(t[0]); if (q[0] === id.dong && jbn(q[1]) === jb && q.slice(2).join('|') === (id.name || '')) sale = sale.concat(L.map(t => [t[0], t[1], t[2], t[3]])); } }
