@@ -93,8 +93,8 @@
     const depOf = (p, list) => p && p.lead ? median(inWin(list, p.from, p.to).map(r => +r.dep).filter(v => isFinite(v))) : null;
     if (j) j.ref = jr;
     if (w) { w.dep = depOf(w, W.filter(isNew)); w.ref = wr; if (wr) wr.dep = depOf(wr, W); }
-    /* 신규 계약이 3개월에 없지만 갱신 계약은 있으면 '거래가 없어'가 아니라 그대로 밝힘(#927 독립 QA) */
-    for (const [p, r] of [[j, jr], [w, wr]]) if (p && p.why && p.m3 && !p.m3.n && r && r.m3 && r.m3.n) p.why = `최근 3개월은 신규 계약이 없어(갱신 ${r.m3.n}건) 최근 1년 값이에요`;
+    /* 신규 계약이 3개월에 없지만 갱신·구분이 안 적힌 계약은 있으면 '거래가 없어'가 아니라 그대로 밝힘(#927 독립 QA) */
+    for (const [p, r, L] of [[j, jr, J], [w, wr, W]]) if (p && p.why && p.m3 && !p.m3.n && r && r.m3 && r.m3.n) { const q = inWin(L, r.m3.from, r.m3.to), o = q.filter(x => x.renew === '갱신' || x.renew === 1).length, u = q.filter(x => !isNew(x)).length - o; p.why = `최근 3개월은 신규 계약이 없어(${[o ? `갱신 ${o}건` : '', u ? `신규인지 갱신인지 안 적힌 ${u}건` : ''].filter(Boolean).join(', ')}) 최근 1년 값이에요`; }
     return { j, w, basis: '신규 계약' };
   }
   /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
