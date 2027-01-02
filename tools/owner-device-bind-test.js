@@ -164,7 +164,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
     const ctx = { window: win, globalThis: win, navigator: { serviceWorker: { getRegistration: async () => ({}), ready: Promise.resolve({ pushManager: { getSubscription: async () => opt.noSub ? null : sub, subscribe: async () => sub } }) }, userAgent: 'Android' },
       Notification: win.Notification, TextEncoder, fetch: async (u, o) => { posts.push(JSON.parse(o.body)); return { json: async () => ({ ok: true, id: sha32(opt.endpoint), o: opt.sess === SES_OWNER ? 1 : 0, k: 1 }) }; }, atob: s => Buffer.from(s, 'base64').toString('binary'), Promise, Date, JSON, Uint8Array };
     Object.assign(win, { navigator: ctx.navigator, fetch: ctx.fetch, atob: ctx.atob });
-    vm.createContext(ctx); vm.runInContext(AP.replace("typeof window !== 'undefined' ? window : globalThis", 'window'), ctx);
+    Object.assign(ctx, { setTimeout, clearTimeout }); vm.createContext(ctx); vm.runInContext(AP.replace("typeof window !== 'undefined' ? window : globalThis", 'window'), ctx);
     const res = await win.JDJ_APUSH.heal();
     return { res, posts, store: JSON.parse(mem.jdj_apush || 'null') };
   };

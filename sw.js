@@ -152,8 +152,19 @@ async function asstMsgs(A, sn, qa, J, fresh) {
 }
 /* 브라우저가 알림 주소를 스스로 바꿀 때(만료·갱신) — 새 주소를 바로 서버에 알려 알림이 끊기지 않게(대표 12/18: 대표 휴대폰 알림 주소가 바뀐 뒤 서버에서 지워져 아침 비서톡이 못 감).
    설정(중요 알림 지역 등)은 앱을 다음에 열 때 화면이 맞춰요(asst-push.js heal). */
+/* 한 번에 하나(#1030): 화면의 켜기·끄기·다시 연결(assets/asst-push.js one)과 같은 자물쇠 jdj_push. ms 안에 못 쥐면 하지 않고 null. 자물쇠가 없는 옛 브라우저는 서비스 워커 안에서만 차례를 지킴 */
+let pushTurn = Promise.resolve();
+const pushLocks = () => { try { const L = self.navigator && self.navigator.locks; return L && typeof L.request === 'function' ? L : null; } catch (e) { return null; } };
+async function pushOne(ms, fn) {
+  const L = pushLocks(); let got = false;
+  if (L) { const c = new AbortController(), t = setTimeout(() => { if (!got) c.abort(); }, ms); try { return await L.request('jdj_push', { signal: c.signal }, async () => { got = true; return { v: await fn() }; }); } catch (e) { return null; } finally { clearTimeout(t); } }
+  const before = pushTurn; let end; pushTurn = before.then(() => new Promise(r => { end = r; if (late) r(); })); let late = false, t;
+  const ok = await Promise.race([before.then(() => true), new Promise(r => { t = setTimeout(() => r(false), ms); })]); clearTimeout(t);
+  if (!ok) { late = true; if (end) end(); return null; }
+  try { return { v: await fn() }; } catch (e) { return null; } finally { late = true; if (end) end(); }
+}
 self.addEventListener('pushsubscriptionchange', e => {
-  e.waitUntil((async () => {
+  e.waitUntil(pushOne(60000, async () => {
     try {
       /* 12/29 앱을 열지 않아도 계속 오게: 화면이 남긴 kv/pset {id, a, vk}(이 기기 안에만)로 새로 구독하고, SHA-256(예전 auth | 새 주소)로 같은 기기임을 증명.
          서버가 확인하면 예전 설정(아침 켬·끔, 지역) 그대로 새 줄로 바꿈. 증명할 값이 없으면 보내지 않고, 앱을 다음에 열 때 화면(heal)이 맞춤 */
@@ -161,16 +172,19 @@ self.addEventListener('pushsubscriptionchange', e => {
       const old = e.oldSubscription, P = await kvWait(kvGet('pset'), 1500).catch(() => null) || {}, okeys = old && old.toJSON ? (old.toJSON() || {}).keys || {} : {};
       let vk = (old && old.options && old.options.applicationServerKey) || null;
       if (!vk && /^[A-Za-z0-9_-]{80,100}$/.test(String(P.vk || ''))) { const b = atob(P.vk.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((P.vk.length + 3) % 4)); vk = Uint8Array.from(b, c => c.charCodeAt(0)); }
-      const sub = e.newSubscription || await self.registration.pushManager.getSubscription() || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
+      /* 사용자가 껐으면(kv/poff 1) 자동으로 잇지 않음(끄기가 먼저). 껐는지 읽지 못해도('unknown') 새로 구독하거나 서버에 알리지 않음 — 앱을 다음에 열 때 화면이 맞춤 */
+      const offd = async () => { const v = await Promise.race([kvGet('poff', 1), new Promise(r => setTimeout(() => r(undefined), 1500))]).catch(() => undefined); return v === 1 ? 'off' : v === undefined ? 'unknown' : ''; };
+      const o0 = await offd(); if (o0) { if (o0 === 'off') { const s0 = e.newSubscription || await self.registration.pushManager.getSubscription(); if (s0 && s0.unsubscribe) await s0.unsubscribe(); } return; }
+      const have = e.newSubscription || await self.registration.pushManager.getSubscription(), sub = have || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
       const j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys && j.keys.p256dh && j.keys.auth ? { p: String(j.keys.p256dh), a: String(j.keys.auth) } : null;
       const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
       if (!k || !prev || !a) return;
       const api = await self.JDJ_ACKQ.api(); if (!api) return;
-      const offd = async () => (await kvWait(kvGet('poff'), 1500).catch(() => null)) === 1;   // 사용자가 껐으면 자동으로 잇지 않음(끄기가 먼저)
-      if (await offd()) return;
-      await asstPut('pmv', Date.now());   // 옮기는 중 — 화면의 끄기가 '다 지웠다'고 하지 않게
+      /* '옮기는 중'(kv/pmv)을 먼저 적고 그다음에 껐는지 봄 — 화면의 끄기는 거꾸로(껐음을 적고 옮기는 중인지 봄)라 어느 쪽이든 하나는 상대를 봄. 적힌 것이 확인되지 않으면 옮기지 않음(화면이 '다 지웠다'고 잘못 말할 수 있으므로) */
+      const mv = Date.now(), moving = (await kvWait(asstPut('pmv', mv), 1500).catch(() => null)) === true && (await kvWait(kvGet('pmv'), 1500).catch(() => null)) === mv;
+      const o1 = await offd(); if (o1 || !moving) { if (o1 === 'off' || !have) { try { await sub.unsubscribe(); } catch (x) {} } await asstPut('pmv', 0); return; }   // 구독하는 사이 껐음
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
-      if (await offd()) {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+      const o2 = await offd(); if (o2 === 'off' || o2) {   // 읽지 못한 것('unknown')도 거둠(켜 둔 채 확정하지 않음 — 화면이 다음에 맞춤) · 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
         const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
         /* 옮기기 응답을 못 받았어도 서버는 옮겼을 수 있음 — 새 번호는 주소로 스스로 계산해 남김 */
         if (!(u && u.ok)) await asstPut('pset', { id: (await hx(String(sub.endpoint))).slice(0, 32), a: k.a, vk: P.vk || '' });
@@ -180,7 +194,7 @@ self.addEventListener('pushsubscriptionchange', e => {
       if (r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
       await asstPut('pmv', 0);
     } catch (err) {}
-  })());
+  }));
 });
 /* 알림에 원고가 실려 온 경우(대표 12/18 11:37 '사슬을 줄여라' — 서버가 08:00 에 원고 제목·첫 줄·id·해시를 암호화해 직접 실어 보냄):
    서버에 다시 묻지 않고 바로 띄우고, 화면이 같은 원고를 보여 주도록 [오늘, id, 해시]만 남겨요(화면이 사이트 원고 파일의 해시를 다시 확인). 모양이 틀리면 예전 길 */
@@ -211,6 +225,7 @@ function omPayload(e) {
     if (String(j.mid).slice(6, 14) !== String(j.day).replace(/-/g, '')) return null;   // owner-·daily- 둘 다 6글자
     const o = { t: String(j.t), mid: String(j.mid), msha: String(j.msha), day: String(j.day), ti: String(j.ti || '').slice(0, 60), bd: String(j.bd || '').slice(0, 160) };
     if (j.t === 'om' && (j.sq === 'a' || j.sq === 'r') && Number.isFinite(+j.st)) { o.sq = j.sq; o.st = Math.floor(+j.st); }   // 12/24 wk14 몇 번째 발송(a=08:00 첫 발송·r=다시 보냄)·보낸 시각(분)
+    if (j.t === 'dy' && j.na === 1) o.na = 1;   // 로그인 표식이 없는 기기 — [여기서는 그만 받기] 단추(#1017)
     if (Number.isFinite(+j.st) && +j.st > 0) o.lat = Math.max(0, Math.min(1440, Math.floor(Date.now() / 60000) - Math.floor(+j.st)));   // 12/29 보낸 뒤 몇 분 만에 휴대폰에 왔는지(이 기기 안에만)
     return o;
   } catch (err) { return null; }
@@ -225,7 +240,7 @@ async function omShow(o) {
   if (!dup) { try { const ns = await Promise.race([self.registration.getNotifications({ tag: 'jdj-asst' }), new Promise(r => setTimeout(() => r([]), 800))]); dup = (ns || []).some(n => n && n.data && n.data.id === (dy ? 'dy:' : 'om:') + o.mid); } catch (err) {} }
   try { await Promise.race([asstPut(dy ? 'dysend' : 'omsend', [o.day, o.mid, o.msha]), new Promise(r => setTimeout(r, 1500))]); } catch (err) {}
   if (o.lat != null) { try { await Promise.race([asstPut('lat', [o.day, o.lat]), new Promise(r => setTimeout(r, 800))]); } catch (err) {} }   // 12/29 화면이 '알림이 N분 늦었어요 + 고치는 방법'을 보여 줌
-  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup };
+  return { title: '집예보 비서', body: o.bd || o.ti || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.', pv: !dy, id: (dy ? 'dy:' : 'om:') + o.mid, dup, stop: dy && o.na === 1 };
 }
 /* 12/18 engine #410 고객 제보 회신 {t:'rp', rid, ti, bd, re} — 내 비서 대화 줄(inbox)에 넣고, 닉네임(jdj_asst/kv/nick)이 있으면 '○○님' */
 function rpPayload(e) {
@@ -235,14 +250,16 @@ function rpPayload(e) {
     return { rid: String(j.rid), bd: String(j.bd || '').slice(0, 160), re: String(j.re || j.bd || '').slice(0, 600) };
   } catch (err) { return null; }
 }
-function kvGet(k) {
+/** strict: 읽지 못하면 null(없음)이 아니라 undefined */
+function kvGet(k, strict) {
+  const no = strict ? undefined : null;
   return new Promise(res => {
     try {
       const rq = indexedDB.open('jdj_asst', 1);
       rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} };
-      rq.onsuccess = () => { try { const db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = () => { db.close(); res(g.result == null ? null : g.result); }; g.onerror = () => { db.close(); res(null); }; } catch (e) { res(null); } };
-      rq.onerror = () => res(null);
-    } catch (e) { res(null); }
+      rq.onsuccess = () => { try { const db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = () => { db.close(); res(g.result == null ? null : g.result); }; g.onerror = () => { db.close(); res(no); }; } catch (e) { res(no); } };
+      rq.onerror = () => res(no);
+    } catch (e) { res(no); }
   });
 }
 async function rpShow(o) {
@@ -257,7 +274,8 @@ async function rpShow(o) {
 function pushShow(t) {
   const data = { u: asstUrl(t.pv, t.id), id: t.id || '' };
   const acts = Array.isArray(t.actions) && Array.isArray(t.q) ? t.actions.filter((a, i) => a && /^a\d$/.test(a.action) && typeof t.q[i] === 'string').slice(0, 2) : [];   // 맞춤형 비서톡 질문 단추(스위치 켠 기기만)
-  if (acts.length) data.q = t.q.slice(0, acts.length).map(x => String(x).slice(0, 200));   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
+  if (acts.length) data.q = t.q.slice(0, acts.length).map(x => String(x).slice(0, 200));
+  else if (t.stop) acts.push({ action: 'stop', title: '여기서는 그만 받기' });   // 12/25 id = 원고 id(om:·dy:) — 같은 원고가 또 오면 떠 있는 알림으로 중복을 알아봄
   return self.registration.showNotification(t.title, Object.assign({ body: t.body, tag: 'jdj-asst', renotify: !t.dup, icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data }, acts.length ? { actions: acts } : {}))
     .then(() => '', err => self.registration.showNotification(t.title, { body: t.body, tag: 'jdj-asst', renotify: !t.dup, data }).then(() => (err && err.name) || 'Error'));   // 12/25 기본 알림도 같은 자리(tag) — 다시 띄워도 알림이 두 개가 되지 않게
 }
@@ -286,8 +304,46 @@ function asstOpen(u0) {
       : self.clients.openWindow(href).catch(() => null).then(w2 => w2 || c.focus().then(x => { try { (x || c).postMessage({ t: 'jdj-asst-open', m: mid ? decodeURIComponent(mid) : '' }); } catch (y) {} return x; })));
   });
 }
+/* [여기서는 그만 받기](#1017): 한 휴대폰에서 앱과 브라우저가 함께 켜졌는데 로그인하지 않아 같은 사람인지 모를 때, 이 브라우저의 알림만 끔.
+   규칙 하나(8296266656): '그만 받기' 표시가 이 기기에 남은 것을 다시 읽어 확인한 뒤에만 끄고, 껐다고 함. 표시가 없으면 허용이 그대로라 다음에 화면을 열 때 저절로 다시 켜지므로, 못 남기면 아무것도 바꾸지 않고 못 껐다고 함.
+   표시 = kv/pstop 누른 시각(그 뒤 사용자가 직접 다시 켰으면 — 켠 시각이 더 늦음 — 따르지 않음) + kv/poff 1(주소 바뀜이 겹쳐도 새 주소로 잇지 않게 — 화면의 끄기와 같은 표시).
+   표시를 남긴 뒤에는 서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 표시를 걷고 못 껐다고 함.
+   주소가 바뀌는 중이면 예전 주소의 서버 줄(kv/pset)도 먼저 지움 — 늦게 도착한 '옮기기'는 예전 줄이 없으면 서버가 받지 않음. 그 줄을 못 지웠으면 구독 해지가 됐을 때만 껐다고 함.
+   다른 일(다시 연결·주소 바뀜)이 25초 안에 안 끝나면 아무것도 바꾸지 않고 못 껐다고 함 */
+async function stopHere() {
+  const no = k => kvWait(kvGet(k), 1500).catch(() => null).then(v => +v || 0), t = Date.now(), was = await Promise.all([no('pon'), no('ptk')]);   // 누른 바로 그때의 켜기 번호 — 시계가 아니라 '그 뒤에 번호가 바뀌었나'로 나중에 켰는지 앎
+  const r = await pushOne(25000, () => stopDo(t, was, no)), off = !!(r && r.v === true), on = !!(r && r.v === 'on');
+  return self.registration.showNotification('집예보 비서', { body: on ? '그 뒤에 내 비서에서 알림을 다시 켜셔서 계속 받아요.' : off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
+}
+async function stopDo(t, was, no) {
+  const on = await no('pon'), was0 = await no('pstop'); if (on > was[0]) return 'on';   // 누르고 기다리는 사이 화면에서 다시 켰음 → 나중에 누른 켜기가 이김
+  const at = Math.max(t, was[0] + 1, was[1] + 1, was0 + 1), put = async (k, v) => (await kvWait(asstPut(k, v), 1500).catch(() => null)) === true && (await kvWait(kvGet(k), 1500).catch(() => null)) === v;
+  let off = false;
+  try {
+    if (await put('pstop', at) && await put('poff', 1)) {
+      const api = await self.JDJ_ACKQ.api();
+      const call = b => api ? fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : Promise.resolve(null);
+      const hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('');
+      let sub = await self.registration.pushManager.getSubscription(), was = '';
+      const S = await Promise.race([kvGet('pset', 1), new Promise(r => setTimeout(() => r(undefined), 1500))]).catch(() => undefined), pid = S && /^[a-f0-9]{32}$/.test(String(S.id || '')) ? String(S.id) : '';
+      let clean = S !== undefined;   // 예전 주소의 서버 줄이 남지 않았나
+      if (pid && !(sub && (await hx(String(sub.endpoint))).slice(0, 32) === pid)) { const r0 = S.a ? await call({ action: 'pushUnsub', id: pid, pd: await hx(S.a + '|off|' + pid) }) : null; clean = !!(r0 && r0.ok); }
+      if (!sub) off = true;   // 이미 사라짐 — 표시만으로 다시 켜지지 않음
+      for (let i = 0; i < 3 && sub && String(sub.endpoint) !== was; i++) {   // 끄는 사이 주소가 바뀌었으면 새 주소도
+        const ep = was = String(sub.endpoint || '');
+        const r = await call({ action: 'pushUnsub', e: ep });
+        const un = await sub.unsubscribe().catch(() => false);
+        off = un === true || clean && !!(r && r.ok);
+        sub = await self.registration.pushManager.getSubscription().catch(() => null);
+      }
+    }
+  } catch (err) {}
+  if (!off) { await put('pstop', was0); await put('poff', null); }
+  return off;
+}
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  if (e.action === 'stop') { e.waitUntil(stopHere()); return; }   // 창을 열지 않음
   const d = e.notification.data || {}, i = /^a(\d)$/.exec(String(e.action || '')), q = i && Array.isArray(d.q) ? d.q[+i[1]] : '';
   /* 맞춤형 비서톡 질문 단추: 그 질문을 내 비서가 손으로 친 질문처럼 바로 보내도록 주소 끝(#…&ask=)에 — 주소 끝(#)은 서버로 가지 않고, 화면이 읽자마자 지워요 */
   const u = d.u || ASST_URL, uq = q && /^\^q:/.test(q) ? u + (u.indexOf('#') >= 0 ? '&' : '#') + 'ask=' + encodeURIComponent(q.slice(0, 200)) : u;

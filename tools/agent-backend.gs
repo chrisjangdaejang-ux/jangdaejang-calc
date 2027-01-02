@@ -15522,7 +15522,8 @@ function pushBadKeyNote(P, day, n) {
   } catch (e) { return false; }
 }
 /** Worker 에 주는 명단에서는 계정 표식을 뺌(보내는 데 필요 없음) */
-function pushNoAcct(L) { return L.map(t => ({ id: t.id, e: t.e, p: t.p, a: t.a })); }
+/** na:1 = 로그인 표식이 없는 기기 — 같은 사람의 다른 기기인지 서버가 알 수 없어, 알림에 [여기서는 그만 받기] 단추를 붙임(#1017). 계정 표식 자체는 내보내지 않음 */
+function pushNoAcct(L) { return L.map(t => Object.assign({ id: t.id, e: t.e, p: t.p, a: t.a }, t.ac ? {} : { na: 1 })); }
 function pushDailyTrim(sh, now) {
   try {
     if (!sh || sh.getLastRow() < 2) return true;
@@ -16203,7 +16204,7 @@ function pushSecond(b) {
   const R = pushReports(day), seen = R.map(x => x.kind + x.k + '|' + x.ref); first.forEach(f => { if (f.kind === 'om' && R.some(x => x.step === 'view' && x.ref === f.ref)) seen.push('om' + f.k + '|' + f.ref); });   // 확인은 보고 줄 한 곳만 봄. 대표가 어느 화면에서든 그 원고를 봤으면 확인으로 침
   const msg = {}; ['om', 'dy'].forEach(k => { const x = b[k]; if (x && /^[a-f0-9]{64}$/.test(String(x.msha || ''))) msg[k] = String(x.mid) + ':' + x.msha; });
   const arg = { rows: rows, first: first, two: two.filter(x => x.req !== req), seen: seen, on: on, fixed: fx, lat: pushLatGet(P), now: now, msg: msg, app: P.getProperty('APP_PUSH_ON') === '1', admin: ownerAdminAccts() }, plan = push2Plan(arg);
-  const item = p => { const y = parseJ(p.r[7], {}); return { id: String(p.r[0]).slice(1), e: String(p.r[1]).replace(/^'/, ''), p: y.p, a: y.a, kind: p.kind }; };
+  const item = p => { const y = parseJ(p.r[7], {}), t = { id: String(p.r[0]).slice(1), e: String(p.r[1]).replace(/^'/, ''), p: y.p, a: y.a, kind: p.kind }; if (p.kind === 'dy' && !PUSH_ACCT.test(String(p.r[9] || ''))) t.na = 1; return t; };   // na: 첫째 길과 같음(pushNoAcct)
   let M = mine;
   if (!M.length) {   // 처음 잡기: 줄을 적고 다시 읽음
     const take = plan.slice(0, SECOND_LIM); if (!take.length) return { ok: true, items: [], left: 0, skip: 'none' };
