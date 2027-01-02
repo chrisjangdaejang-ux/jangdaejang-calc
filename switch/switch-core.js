@@ -96,7 +96,7 @@
       const [code, dong, apt, band, area, n, series, cnt] = u;
       if (!opt.inArea(code)) continue;
       if (opt.bands && opt.bands.size && !opt.bands.has(band)) continue;
-      if (!REC.lastNZ(series) || REC.recentCnt(cnt) < 1) continue;
+      if (!REC.hasPrice(u)) continue;
       if (opt.exclude && opt.exclude(u)) continue;
       const g = REC.groupOf(code), b = opt.B[g]; if (!b || !b.max) continue;
       const P = REC.unitPrice(u), large = area > 85;
@@ -282,7 +282,7 @@
       const [code, dong, apt, band, area, n, series, cnt] = u;
       if (!opt.inArea(code)) continue;
       if (opt.bands && opt.bands.size && !opt.bands.has(band)) continue;
-      if (!REC.lastNZ(series) || REC.recentCnt(cnt) < 1) continue;
+      if (!REC.hasPrice(u)) continue;
       if (opt.exclude && opt.exclude(u)) continue;
       const f = u[9] || null, hh = f && f.hh ? f.hh : 0;
       if (opt.hhMin && !(hh >= opt.hhMin)) continue;

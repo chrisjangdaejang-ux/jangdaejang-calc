@@ -59,6 +59,7 @@
 <script src="../tax/adjusted-areas.js?v=4"></script>
 <script src="../assets/gongsi.js?v=5"></script>
 <script src="../assets/loan-core.js?v=7"></script>
+<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/rec-core.js?v=9"></script>
 <script src="../assets/hug-core.js?v=1"></script>
 <script src="../chungyak/cy-engine.js?v=8"></script>
@@ -135,7 +136,6 @@
 <script src="../assets/check-core.js?v=18"></script>
 <script src="../assets/asst-tool-check.js?v=1"></script>
 <script src="../assets/asst-tool-build.js?v=2"></script>
-<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/bldmap-core.js?v=6"></script>
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/asst-tool-comm.js?v=4"></script>
@@ -737,6 +737,13 @@ html body.gchat-on .jtab{display:flex!important}
 </main>
 
 <script>
+/* 시세 파일을 받을 때 이번 달 신고분도 함께(대표값의 끝 날과 거래가 내 집과 같게 — assets/rep-core.js withRec) */
+(function () {
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  window.PREC = function (g, p) { return window.JDJ_REP && JDJ_REP.withRec ? JDJ_REP.withRec(g, p, JDJ_REP.webJ(JB.DATA + 'data/')) : p; };
+})();
+</script>
+<script>
 (function () {
   'use strict';
   var A = window.JDJ_ASSIST, MEM = window.JDJ_AMEM, PUSH = window.JDJ_APUSH, TH = window.JDJ_ATHREAD, G = window.JDJ_GUIDE, CFG = window.JDJ_SITE || {}, WC = window.JDJ_WATCH_CORE, app = document.getElementById('app');
@@ -977,7 +984,8 @@ html body.gchat-on .jtab{display:flex!important}
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       forget: function (p) { p = String(p); delete UNITS['ax' + p]; delete UNITS['sd' + p]; var i = p.lastIndexOf('/'); if (i > 0) delete UNITS['nr' + p.slice(0, i) + p.slice(i + 1)]; },   /* 개수가 색인과 다른 파일은 기억을 버리고 다음에 다시 받음 */
       loadAux: function (p) { var k = 'ax' + p, RE = (window.JDJ_ADATA && window.JDJ_ADATA.AUX_RE) || /^(poi\/s\d\d|s\d\d_xy)$/; return RE.test(String(p)) ? (UNITS[k] || (UNITS[k] = J(RAW + p + '.json').then(function (j) { var e = function (x) { return x && typeof x === 'object' && !Object.keys(x).length; }; if (!j || e(j) || e(j.units) || e(j.u) || e(j.b)) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 빈 응답은 기억하지 않고 다음에 다시 받음 · 예산·통근 단지 찾기(budget_search): 역 위치·단지 위치 공개 자료 · 모든 자료 연결(12/15 — future_value·supply_info·danji_facility·future_plans 덧붙임: asst-data-tools.js AUX_RE 허용 목록의 공개 파일만) */
-      loadUnits: function (code) { return UNITS[code] || (UNITS[code] = J(RAW + 'price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); },
+      repJ: window.JDJ_REP ? JDJ_REP.webJ(RAW) : null,   /* 단지 대표값 붙이기(rep-core attachE) */
+      loadUnits: function (code) { return UNITS[code] || (UNITS[code] = PREC(code, J(RAW + 'price/' + code + '.json')).then(function (j) { return (j && j.units) || []; })); },
       /* 단지 전세·전세가율(recent_trades jeonse·jeonseRatio — 12/16 coverage-v1 '은마 전세가율'): 공개 전월세 자료. 단지 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json 먼저(asst-card.js rentQ·guide.js rentDj 와 같은 식), 없으면 구 파일 */
       loadRent: function (code) { return /^\d{5}$/.test(String(code)) ? (UNITS['rent' + code] || (UNITS['rent' + code] = J(RAW + 'rent/' + code + '.json').then(function (j) { if (!j) delete UNITS['rent' + code]; return j || null; }))) : Promise.resolve(null); },
       loadRentDj: function (code, dong, apt) { if (!/^\d{5}$/.test(String(code)) || !dong || !apt || UNITS['rent' + code] || HYE._rqOff) return HYE.loadRent(code); var h = 0, s = dong + '|' + apt; for (var i = 0; i < s.length; i++) h = (Math.imul(h, 31) + s.charCodeAt(i)) >>> 0; var p = 'rent/q/' + code + '/' + (h % 8) + '.json'; return UNITS['rq' + p] || (UNITS['rq' + p] = J(RAW + p).then(function (j) { if (!j || !Array.isArray(j.units)) { delete UNITS['rq' + p]; HYE._rqOff = true; return HYE.loadRent(code); } return j; })); },
@@ -1213,7 +1221,7 @@ html body.gchat-on .jtab{display:flex!important}
     return (CFUT || Promise.resolve(null)).then(function (FD) {
       return { today: TODAY, rate: M && M.rate || null, RSTAT: window.JDJ_RSTAT || null, FC: FCo,
         future: FD ? { D: FD, xyOf: function (d) { var sd2 = String(d && d.code || '').slice(0, 2); return (CXY[sd2] || (CXY[sd2] = J(SITE + 'assets/xy/' + sd2 + '.json'))).then(function (j) { var r = j && j.rows ? j.rows[d.code + '|' + d.dong + '|' + (d.jibun || '')] : null; return r && r.length >= 2 ? [r[0], r[1]] : null; }); } } : null,
-        loadUnits: function (c) { return CTXU[c] || (CTXU[c] = J(JB.DATA + 'data/price/' + c + '.json').then(function (j) { return (j && j.units) || []; })); },
+        loadUnits: function (c) { return CTXU[c] || (CTXU[c] = PREC(c, J(JB.DATA + 'data/price/' + c + '.json')).then(function (j) { return (j && j.units) || []; })); },
         loadRent: function (c) { return CTXR[c] || (CTXR[c] = J(JB.DATA + 'data/rent/' + c + '.json')); },
         loadRentDj: ACARD && ACARD.rentLoader ? (RQL || (RQL = ACARD.rentLoader(function (k, u) { return k.indexOf('rent') === 0 ? (CTXR[k.slice(4)] || (CTXR[k.slice(4)] = J(u))) : (CTXR[k] || (CTXR[k] = J(u).then(function (j) { if (!j) delete CTXR[k]; return j; }))); }, JB.DATA + 'data/', function (k) { return !!CTXR[k.slice(4)]; }))) : null,
         loadBrief: function (c) { return CTXB[c] || (CTXB[c] = J(DATA + c + '.json')); },
@@ -2380,7 +2388,7 @@ html body.gchat-on .jtab{display:flex!important}
     var k = TODAY + '|' + [d.code, d.dong, d.apt, d.band].join('|'); if (k === BASEK) return Promise.resolve(BASE);
     var area = (/(\d+)/.exec(String(d.band || '')) || [])[1]; area = area ? +area : undefined;
     var U = {}, E = { T: window.JDJ_TAX, M: window.JDJ_MINE, A: window.JDJ_ASK_CORE, gongsi: window.JDJ_GONGSI || null, months: [], dataAt: '',
-      loadUnits: function (code) { return U[code] || (U[code] = J(JB.DATA + 'data/price/' + code + '.json').then(function (j) { return (j && j.units) || []; })); } };
+      loadUnits: function (code) { return U[code] || (U[code] = PREC(code, J(JB.DATA + 'data/price/' + code + '.json')).then(function (j) { return (j && j.units) || []; })); } };
     return J(JB.DATA + 'data/index.json').then(function (ix) { E.months = (ix && ix.months) || []; E.dataAt = (ix && ix.updated) || '';
       return ATx.TOOLS.recent_trades.run({ danji: d, area: area }, E); }).then(function (r) {
       if (!r || !r.ok || !r.value || r.value.stale || !(r.value.price > 0)) return null;   // 오래된 거래·값 없음이면 세금·비슷한 가격대 계산 안 함
@@ -2508,7 +2516,7 @@ html body.gchat-on .jtab{display:flex!important}
       var bi = A.bunInfo(x.t);
       return dongFind(bi.place).then(function (h) {
         if (!h) return;
-        return (CTXU[h.g] || (CTXU[h.g] = J(JB.DATA + 'data/price/' + h.g + '.json').then(function (j) { return (j && j.units) || []; }))).then(function (us) { var B = A.bunCompare(bi, us, h.dong); if (B) { B.dong = h.dong; B.g = h.g; BUN[x.id] = B; } });
+        return (CTXU[h.g] || (CTXU[h.g] = PREC(h.g, J(JB.DATA + 'data/price/' + h.g + '.json')).then(function (j) { return (j && j.units) || []; }))).then(function (us) { var B = A.bunCompare(bi, us, h.dong); if (B) { B.dong = h.dong; B.g = h.g; BUN[x.id] = B; } });
       });
     })).catch(function () {});
   }

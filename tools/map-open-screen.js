@@ -1,0 +1,21 @@
+/* 지도 주소(?f=1&sd=&d=&b=)로 왔을 때 그 단지 카드가 그 자리에서 열리는지 — 점수 자료에 좌표가 없는 단지(구 파일에만 좌표가 있음)를 전국에서 고르게 뽑음
+   실행: NODE_USE_ENV_PROXY=1 N=40 node tools/map-open-screen.js   W=390|1280 · SITE_DIR=견줄 화면 코드 폴더 · ONLY=이름. 공개 자료 GET 만 */
+'use strict';
+const fs = require('fs'), path = require('path'), http = require('http'), { chromium } = require('playwright');
+const ROOT = process.env.SITE_DIR || path.join(__dirname, '..'), W = +process.env.W || 1280, N = +process.env.N || 40, PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/';
+const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' }, C0 = new Map();
+const pub = p => { if (!C0.has(p)) C0.set(p, fetch(PUB + p).then(async x => [x.status, Buffer.from(await x.arrayBuffer())]).catch(e => { C0.delete(p); throw e; })); return C0.get(p); }, js = async p => { const [s, b] = await pub(p); return s === 200 ? JSON.parse(b) : null; };
+const srv = http.createServer(async (q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), send = (c, t, b) => { r.writeHead(c, { 'content-type': t }); r.end(b); };
+  try { if (u.startsWith('/jangdaejang-calc/')) { let f = path.join(ROOT, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); return fs.existsSync(f) && fs.statSync(f).isFile() ? send(200, TY[path.extname(f)] || 'application/octet-stream', /map\/index\.html$/.test(f) ? fs.readFileSync(f, 'utf8').replace('function after(){', 'window.__ev = c => eval(c);\nfunction after(){') : fs.readFileSync(f)) : send(404, 'text/plain', ''); }
+    const p = u.replace('/jangdaejang-data/data/', ''), [c, b] = await pub(p); send(c, TY[path.extname(p)] || 'application/octet-stream', b); } catch (e) { send(502, 'text/plain', ''); } });
+(async () => {
+  await new Promise(k => srv.listen(0, '127.0.0.1', k)); const IX = await js('index.json'), gs = Object.keys((await js('pmap/index.json')).g).sort(), L = [];
+  const pick = async (g, f) => { const j = await js(`pmap/${g}.json`), sd = IX.sido.find(s => s.name === (IX.sgg[g] || {}).sido); if (!j || !sd) return; const xy = ((await js(sd.xy || sd.id + '_xy.json')) || {}).xy || {}, c = j.d.filter(r => !xy[[g, r[0], r[2]].join('|')] && (!f || r[1] === f)); const r = c[Math.floor(c.length / 2)]; if (r) L.push({ g, sd: sd.id, r, sg: IX.sgg[g].name }); };
+  if (process.env.ONLY) for (const g of gs) { if (!L.length) await pick(g, process.env.ONLY); } else { await pick('50110', '효성해링턴플레이스제주'); await pick('11710', '송파해링턴타워'); for (let i = 0; L.length < N && i < N * 2; i++) await pick(gs[Math.floor(i * gs.length / N) % gs.length]); }
+  const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: W, height: 850 }, isMobile: W < 700, hasTouch: W < 700, locale: 'ko-KR', serviceWorkers: 'block' }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); let ok = 0; const bad = [];
+  for (const x of L) { const p = await ctx.newPage(), r = x.r, d = [x.g, r[0], r[2], r[1]].join('|'), b = r[5][0][0];
+    await p.goto(`http://127.0.0.1:${srv.address().port}/jangdaejang-calc/map/?f=1&sd=${x.sd}&d=${encodeURIComponent(d)}&b=${encodeURIComponent(b)}`, { waitUntil: 'load' });
+    const v = await p.waitForFunction(() => { const h = document.querySelector('#sheet:not([hidden]) h2'); return h && window.__ev && window.__ev('!!(SEL && SEL.d)') ? { h: h.innerText, c: window.__ev('(c => [c.lat, c.lng])(MAP.center ? MAP.center() : (b => ({lat:(b.n+b.s)/2, lng:(b.e+b.w)/2}))(MAP.bounds()))') } : null; }, null, { timeout: 25000 }).then(h => h.jsonValue()).catch(() => null);
+    const km = v ? Math.hypot((v.c[0] - r[4]) * 111, (v.c[1] - r[3]) * 89) : null; if (v && v.h === r[1] && km < 1.5) ok++; else bad.push(`${x.sg} ${r[0]} ${r[1]}: ${v ? `${v.h} · ${km.toFixed(1)}km 떨어짐` : '카드 안 열림 — ' + await p.evaluate(() => { const s = document.querySelector('#sheet:not([hidden])'); return s ? s.innerText.replace(/\s+/g, ' ').slice(0, 90) : '카드 없음'; })}`); await p.close(); }
+  console.log(`너비 ${W}: 뽑은 단지 ${L.length} · 제자리에서 카드 열림 ${ok} · 안 됨 ${bad.length}`); bad.slice(0, 10).forEach(b => console.log(' ' + b)); await br.close(); srv.close(); process.exit(bad.length ? 1 : 0);
+})().catch(e => { console.error(e.message); process.exit(2); });

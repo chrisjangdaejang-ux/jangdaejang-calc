@@ -96,10 +96,10 @@ check('문구는 LABELS 한 곳(ChatGPT 다듬는 자리)', Object.keys(X.LABELS
     [['헬리오시티 전세 시세', '59는?'], ['mkt_danji_jeonse', 'ctx_band', 'mkt_danji_jeonse'], /헬리오시티 59㎡대 전세/],
     [['헬리오시티 전세 시세', '월세는?'], ['mkt_danji_jeonse', 'ctx_deal', 'mkt_danji_wolse']],
     [['잠실엘스 전세 시세', '반전세는?'], ['mkt_danji_jeonse', 'ctx_deal', 'mkt_danji_wolse']],
-    [['은마 시세', '대출 얼마나 나와?'], ['ctx_money'], /34억 8,400만 원 집이면[\s\S]*규제지역/],
+    [['은마 시세', '대출 얼마나 나와?'], ['ctx_money'], /34억 8,500만 원 집이면[\s\S]*규제지역/],
     [['은마 시세', '종부세는?'], ['ctx_holdtax'], /공시가격: 27억 200만 원/],
     [['은마 시세', '대출 얼마나 나와?', '종부세는?'], ['ctx_money', 'ctx_holdtax'], /공시가격: 27억 200만 원/],
-    [['은마 시세', '대출 얼마나 나와?', '취득세는?'], ['ctx_money', 'ctx_money'], /취득세[\s\S]*34억 8,400만/],
+    [['은마 시세', '대출 얼마나 나와?', '취득세는?'], ['ctx_money', 'ctx_money'], /취득세[\s\S]*34억 8,500만/],
     [['은마 시세', '대출 얼마나 나와?', '대출 없어'], ['ctx_money'], null],
     [['은마 시세', '옆 단지랑 비교해줘'], ['ctx_near'], /은마 옆 단지: 래미안대치팰리스/],
     [['은마 시세', '전세는?'], ['ctx_deal']],
@@ -143,9 +143,9 @@ check('문구는 LABELS 한 곳(ChatGPT 다듬는 자리)', Object.keys(X.LABELS
 
   /* ⑨ 화면 연결 */
   const G = read('assets/guide.js'), H = read('assistant/index.html');
-  check('guide.js: 가리키는 말 풀기 다음에 이어 묻기(follow) — 옆 단지(nearAnswer)·다음 행동(nextBot)·단지 카드 기준 월(asOf)', /root\.JDJ_ACTX\.follow\(t, prev\)/.test(G) && /async function nearAnswer\(S, IX\)/.test(G) && /nextBot\(cx0,/.test(G) && /asOf: at \? `\$\{at\}까지 3개월 실거래 중간값`/.test(G));
+  check('guide.js: 가리키는 말 풀기 다음에 이어 묻기(follow) — 옆 단지(nearAnswer)·다음 행동(nextBot)·단지 카드 기준(asOf)', /root\.JDJ_ACTX\.follow\(t, prev\)/.test(G) && /async function nearAnswer\(S, IX\)/.test(G) && /nextBot\(cx0,/.test(G) && /asOf: F\.basis \|\| ''/.test(G));
   check('guide.js: 시세 답 대화 줄에 문맥(cx) — 단지·지역·거래 종류', /cx: cxM/.test(G) && /kind: 'region', rg: \{ n: MA\.rg \}/.test(G));
-  check('guide.js: 시세 질문 구 파일 열쇠를 단지 시세와 같게(같은 파일 두 번 받지 않음)', /loadPrice: g => getJ\('pg' \+ g/.test(G) && !/getJ\('pr' \+ g/.test(G));
+  check('guide.js: 시세 질문 구 파일 열쇠를 단지 시세와 같게(같은 파일 두 번 받지 않음)', /loadPrice: g => priceOf\(g\)/.test(G) && (G.match(/'pg' \+/g) || []).length === 1);
   check('내 비서 화면: asst-ctx 불러오기 + 입력창 위 이어 보기 단추(starters)', /assets\/asst-ctx\.js\?v=\d+/.test(H) && /AX\.starters\(AX\.interest\(CHAT\.log\(\)\)\)/.test(H));
   console.log(`\n대화 문맥·관심사·다음 행동: ${ok}/${ok + bad} 통과`);
   process.exit(bad ? 1 : 0);

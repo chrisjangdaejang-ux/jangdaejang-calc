@@ -24,6 +24,7 @@
 <script>window.JDJ_CONFIG = { tool:'jsafe', GA4_ID:'G-V2VR9VL7EM', CLARITY_ID:'' };</script>
 <script src="../../assets/track.js?v=3"></script>
 <script src="../../assets/stat.js?v=8"></script>
+<script src="../../assets/rep-core.js?v=2"></script>
 <script src="../../assets/mine-core.js?v=29"></script>
 <script src="../../assets/rent-core.js?v=9"></script>
 <script src="../../assets/hug-core.js?v=1"></script>
@@ -182,7 +183,7 @@ const sggName = c => ((IX && IX.sgg[c]) || {}).name || '';
 const sidoName = c => ((IX && IX.sgg[c]) || {}).sido || '';
 const sdOfCode = c => { const nm = sidoName(c); const s = (IX.sido || []).find(x => x.name === nm); return s ? s.id : ''; };
 /* 구 매매 시세: price/{구}.json, 없으면 시·도 점수 자료에서 그 구만(내 집 시세·길잡이와 같은 순서) */
-const loadSgg = (code, sd) => getJ('price/' + code + '.json').then(j => j.units || []).catch(() => sd ? getJ(sd + '.json').then(j => (j.units || []).filter(u => u[0] === code)) : []);
+const loadSgg = (code, sd) => JDJ_REP.withRec(code, getJ('price/' + code + '.json'), getJ).then(j => j.units || []).catch(() => sd ? getJ(sd + '.json').then(j => (j.units || []).filter(u => u[0] === code)) : []);
 /* 깡통전세 공개 요약: 엔진이 월 1회 만드는 data/rent/kk.json, 못 받으면 이 저장소 data/kkang.json — 전월세 화면·길잡이와 같은 순서 */
 const kkOk = j => j && j.reg && Array.isArray(j.grid) && j.bt ? j : null;
 const kkData = () => KKD || (KKD = getJ('rent/kk.json').then(kkOk).catch(() => null).then(j => j || fetch(JB.SITE + 'data/kkang.json').then(r => r.ok ? r.json() : null).then(kkOk).catch(() => null)));

@@ -1610,11 +1610,11 @@
     const R = findHomes(E.units, E.IX, st, E.MC || root.JDJ_MINE, null, E.xy || null, E.sd || '');
     const ch = findChips(st).join(' · ');
     return { head: `${ch} 아파트 ${R.n.toLocaleString()}곳이에요`,
-      nums: [{ k: '조건에 맞는 단지', v: `${R.n.toLocaleString()}곳`, s: `가격대를 빼면 ${R.all.toLocaleString()}곳` }].concat(R.n && R.lo ? [{ k: '가격 범위', v: `${won(R.lo)} ~ ${won(R.hi)}`, s: `가운데 값 ${won(R.med)} · 최근 3개월 실거래 중간값` }] : []),
+      nums: [{ k: '조건에 맞는 단지', v: `${R.n.toLocaleString()}곳`, s: `가격대를 빼면 ${R.all.toLocaleString()}곳` }].concat(R.n && R.lo ? [{ k: '가격 범위', v: `${won(R.lo)} ~ ${won(R.hi)}`, s: `가운데 값 ${won(R.med)}` }] : []),
       dist: R.dist, tables: R.ex.length ? [{ title: '예시 단지(지도 목록과 같은 ‘거래 많은 순’)', note: '지도(map/)와 같은 필터·같은 대표 평형·같은 순서예요. 순서는 추천이 아니에요.', head: ['단지', '구·동', '평형', '최근 시세', '준공', '역까지'],
         rows: R.ex.map(r => [{ t: r.apt, href: (E.mineUrl ? E.mineUrl(r) : '') }, `${r.gu} ${r.dong}`, r.band, r.price ? won(r.price) : '최근 거래 없음', r.by ? `${r.by}년` : '-', r.sub != null ? `${r.subs ? r.subs.split(' ')[0] + ' ' : ''}도보 ${r.sub}분` : '-']) }] : [],
       same: { t: '같은 조건으로 지도에서 보기', s: '지도 화면을 이 조건(평형·가격대·준공·역 거리)으로 채워 열어요 — 지도는 화면에 보이는 곳만 줄 세워요', href: findMapUrl(st, R, '') },
-      warn: ['시세는 최근 3개월 실거래 중간값이에요. 층·향·수리 상태에 따라 실제 가격은 달라요.'], src: ['molit_rt'] };
+      warn: (E.repLost && E.repLost.length ? [`${E.repLost.map(c => ((E.IX.sgg || {})[c] || {}).name || c).join('·')} 시세는 받지 못해 빠져 있어요. 잠시 뒤 다시 물어봐 주세요.`] : []).concat(['시세는 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)이에요. 층·향·수리 상태에 따라 실제 가격은 달라요.']), src: ['molit_rt'] };
   };
   /* ③ 청약 — 내 가점으로 어디에 */
   /* 청약: chungyak/ 화면과 같은 계산(chungyak/cy-engine.js — noticeSido·bandOf·lottery·cutOf·diag, 상태는 assets/sale-status.js)을 그대로 씀.
@@ -2111,7 +2111,7 @@
 
   S.highBargain = (a, E) => {
     if (!a.facts || !a.facts.price) return { need: ['danji'] };
-    const F = a.facts, nums = [{ k: '최근 실거래 시세', v: won(F.price), s: `${F.apt} ${F.band} · 3개월 실거래 중간값` }];
+    const F = a.facts, nums = [{ k: '최근 실거래 시세', v: won(F.price), s: `${F.apt} ${F.band} · ${F.basis || '실거래 금액 가운데값'}` }];
     if (F.range && F.range.hi) nums.push({ k: '최근 1년 범위', v: `${won(F.range.lo)} ~ ${won(F.range.hi)}`, s: `${F.range.months}개월 거래 기준` });
     let head = `${F.apt} ${F.band} 최근 시세는 ${won(F.price)}예요`;
     if (a.price > 0) {

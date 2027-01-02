@@ -91,7 +91,7 @@ if (bad) process.exit(1);
   const months = Array.from({ length: 24 }, (_, i) => { const t = 2024 * 12 + 10 + i; return String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0'); });   // 2024-11 ~ 2026-10
   const s = months.map((_, i) => 4000 + i * 10);           // 평당가(만원/3.3㎡) 꾸준히 오름
   const cnt = months.map(() => String.fromCharCode(48 + 2)).join('');   // 달마다 2건
-  const u = ['11710', '잠실동', '테스트엘스', '84㎡대', 84.8, 48, s, cnt, '19'];
+  const u = ['11710', '잠실동', '테스트엘스', '84㎡대', 84.8, 48, s, cnt, '19', 1, null, [0, 1, 2].flatMap(i => [5, 15].map(d => [+(months[23 - i] + String(d).padStart(2, '0')), 84.8, 3, Math.round(s[23 - i] * 84.8 / 3.3058 / 100) * 100, 0, 0]))];   // 달마다 2건(지어낸 값)
   const f = A.voiceFacts('테스트엘스', u, months, M);
   t(f && f.head === '테스트엘스 84㎡대', '카드 제목');
   t(f && f.nums[0].k === '최근 시세' && /억/.test(f.nums[0].v), '최근 시세 금액: ' + (f && f.nums[0].v));

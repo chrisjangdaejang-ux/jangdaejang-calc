@@ -226,7 +226,7 @@
     const head = p => headHtml(card, o.logo, S, p, P);
     const sub = [S.sido, S.gu, S.dong].filter(Boolean).join(' ') + ` · 전용 ${S.area}㎡`;
     const key = `<div class="pt-key">
-      <div class="pv"><div class="k">시세(실거래)</div><div class="v">${tr.price ? wonS(tr.price) : '거래 없음'}</div><small>${tr.kind === 'last' ? `${ymK(tr.priceAt)} 마지막 거래` : `최근 3개월 실거래 중간값`}</small></div>
+      <div class="pv"><div class="k">시세(실거래)</div><div class="v">${tr.price ? wonS(tr.price) : '거래 없음'}</div><small>${tr.kind === 'last' ? `${ymK(tr.priceAt)} ${tr.src2 === 'est' ? '마지막 거래 달(추정)' : '마지막 거래'}` : esc(tr.basis || '')}</small></div>
       <div><div class="k">1년 변동</div><div class="v ${cls(tr.ch1)}">${pc(tr.ch1)}</div><small>3.3㎡당 가격 기준</small></div>
       <div><div class="k">전세가율</div><div class="v">${S.jr.pct != null ? S.jr.pct + '%' : '–'}</div><small>${S.jr.at ? `${ymK(S.jr.at)} 기준` : '자료 없음'}</small></div>
       <div><div class="k">최근 1년 거래</div><div class="v">${S.y1.n}건</div><small>${S.y1.x ? `직거래 ${S.y1.x}건 포함 · ` : ''}신고가 ${S.y1.hi}건</small></div></div>`;

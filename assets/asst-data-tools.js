@@ -744,25 +744,25 @@
     const best = [...g.values()].sort((x, y) => y.reduce((s, u) => s + (+u[5] || 0), 0) - x.reduce((s, u) => s + (+u[5] || 0), 0))[0];
     return { d: { code: best[0][0], dong: best[0][1], apt: best[0][2], jibun: String(best[0][8] || '') }, rows: best };
   }
-  /** 평형 한 줄 시세: 최근 3개월 중간값(없으면 마지막 실거래 달) — 화면 내 집 시세와 같은 함수 */
-  function bandNow(u, E) {
+  /** 평형 한 줄 시세: 대표값(3개월 5건부터, 아니면 최근 1년), 1년에도 없으면 마지막 실거래 — 화면 내 집 시세와 같은 함수 */
+  function bandNow(u, E, units) {
     const M = E && E.M; if (!M || !M.bandSummary) return null;
-    let sm = null; try { sm = M.bandSummary(u, E.months || []); } catch (e) { sm = null; }
-    if (sm && sm.price > 0) return { price: sm.price, ppy: sm.ppy, at: String(sm.at || ''), last: false, cnt12: sm.cnt12 };
+    let sm = null; try { sm = M.bandSummary(u, E.months || [], units); } catch (e) { sm = null; }
+    if (sm && sm.price > 0) return { price: sm.price, ppy: sm.ppy, at: String(sm.at || ''), last: false, cnt12: sm.cnt12, basis: sm.basis, src: sm.src };
     const ld = M.lastDeal ? M.lastDeal(u, E.months || []) : null;
-    return ld && ld.price > 0 ? { price: ld.price, ppy: ld.ppy || Math.round(ld.price / u[4] * PY_), at: String(ld.at || ''), last: true, cnt12: 0 } : null;
+    return ld && ld.price > 0 && ld.real ? { price: ld.price, ppy: ld.ppy || Math.round(ld.price / u[4] * PY_), at: String(ld.at || ''), last: true, cnt12: 0 } : null;
   }
   const monthsAgo = (ym, today) => { const a = String(ym || ''), b = String(today || '').replace(/-/g, ''); return a.length >= 6 && b.length >= 6 ? (+b.slice(0, 4) - +a.slice(0, 4)) * 12 + (+b.slice(4, 6) - +a.slice(4, 6)) : 99; };
   /** 비교 신축 2~3곳: 구역 자료의 가까운 신축(nb) → 없으면 같은 구 첫 실거래 2015년 이후 84㎡대(가까운 순 — 위치 자료가 있을 때) */
   async function newComps(z, me, E) {
     const out = [], today = E.today, PICK = '84㎡대';
-    const take = (u, meta) => { const b = bandNow(u, E); if (!b || !(b.ppy > 0) || monthsAgo(b.at, today) > 13) return false; out.push(Object.assign({ name: u[2], dong: u[1], code: u[0], jibun: String(u[8] || ''), band: u[3], area: u[4], ppy: b.ppy, price: b.price, at: b.at, last: b.last }, meta)); return true; };
+    const take = (u, meta, U) => { const b = bandNow(u, E, U); if (!b || !(b.ppy > 0) || monthsAgo(b.at, today) > 13) return false; out.push(Object.assign({ name: u[2], dong: u[1], code: u[0], jibun: String(u[8] || ''), band: u[3], area: u[4], ppy: b.ppy, price: b.price, at: b.at, last: b.last }, meta)); return true; };
     for (const n of (z.nb || []).slice(0, 4)) {
       if (out.length >= 3) break;
       let us = []; try { us = await E.loadUnits(n.g); } catch (e) { us = []; }
       const rows = (us || []).filter(u => u && u[0] === n.g && u[2] === n.n && (!n.j || String(u[8]) === String(n.j)));
       const u = rows.find(x => x[3] === (n.b || PICK)) || rows.find(x => x[3] === PICK);
-      if (u && +u[4] >= 45) take(u, { by: n.by, km: n.km, how: 'nb' });   // 40㎡ 이하 소형(도시형 생활주택 등)은 같은 급 비교가 아님(12/28 월계 '장위지웰에스테이트 4.2억')
+      if (u && +u[4] >= 45) take(u, { by: n.by, km: n.km, how: 'nb' }, us);   // 40㎡ 이하 소형(도시형 생활주택 등)은 같은 급 비교가 아님(12/28 월계 '장위지웰에스테이트 4.2억')
     }
     if (out.length >= 2) return out;
     let us = []; try { us = await E.loadUnits(z.g); } catch (e) { us = []; }
@@ -774,9 +774,9 @@
     xs.sort((p, q) => anyXy ? ((p.km == null ? 99 : p.km) - (q.km == null ? 99 : q.km)) : ((+q.u[5] || 0) - (+p.u[5] || 0)));
     /* 위치 자료가 있으면 3km 안 먼저(2곳 안 되면 가까운 순 그대로) · 작은 단지·나홀로 아파트처럼 값이 동떨어진 곳(가장 비싼 곳의 70% 미만)은 뺌 */
     const near = anyXy ? xs.filter(x => x.km != null && x.km <= 3) : xs, pool0 = [];
-    for (const x of (near.length >= 2 ? near : xs).slice(0, 8)) { const b = bandNow(x.u, E); if (b && b.ppy > 0 && monthsAgo(b.at, today) <= 13) pool0.push(x); }
-    const ppyOf = x => bandNow(x.u, E).ppy, top = Math.max(0, ...pool0.map(ppyOf), ...out.map(o => o.ppy));
-    for (const x of pool0) { if (out.length >= 3) break; if (ppyOf(x) < top * 0.7) continue; take(x.u, { by: +String(x.u[12].f).slice(0, 4), byApprox: true, km: x.km != null ? Math.round(x.km * 10) / 10 : null, how: 'gu' }); }
+    for (const x of (near.length >= 2 ? near : xs).slice(0, 8)) { const b = bandNow(x.u, E, us); if (b && b.ppy > 0 && monthsAgo(b.at, today) <= 13) pool0.push(x); }
+    const ppyOf = x => bandNow(x.u, E, us).ppy, top = Math.max(0, ...pool0.map(ppyOf), ...out.map(o => o.ppy));
+    for (const x of pool0) { if (out.length >= 3) break; if (ppyOf(x) < top * 0.7) continue; take(x.u, { by: +String(x.u[12].f).slice(0, 4), byApprox: true, km: x.km != null ? Math.round(x.km * 10) / 10 : null, how: 'gu' }, us); }
     return out;
   }
   /** 완공 예상: 착공 예상(redev-core speed 의 연도 sp.y, 없으면 같은 유형 과거 구역의 '지금 단계 → 착공' 기간) + 공사 3~4년 */
@@ -834,11 +834,11 @@
       let units = []; try { units = await E.loadUnits(z.g); } catch (e) { units = []; }
       const dj = await danjiOfZone(z, part, units, E);
       let band = null, now = null;
-      if (dj) { band = dj.rows.slice().sort((x, y) => (+y[5] || 0) - (+x[5] || 0))[0]; now = bandNow(band, E); }
+      if (dj) { band = dj.rows.slice().sort((x, y) => (+y[5] || 0) - (+x[5] || 0))[0]; now = bandNow(band, E, units); }
       const pSaid = priceL.find(x => nameHit(x.name, z.n, part)) || (parts.length === 1 && +a.price > 0 ? { v: +a.price } : null);
       if (!pSaid && parts.length > 1 && +a.price > 0 && !priceL.length && pi === 0) it.notes.push('매수가가 하나뿐이라 어느 단지 값인지 몰라 실거래 시세로 계산했어요 — prices 에 "단지 금액"으로 각각 알려 주세요');
       if (pSaid) { it.price = pSaid.v; it.priceHow = a.price_said === 'n' && !priceL.length ? '앞 조회의 후보 진입가(사용자가 말한 값 아님)' : '말씀하신 매수가'; }
-      else if (now) { it.price = now.price; it.priceHow = `${band[3]}(전용 ${band[4]}㎡) ${now.last ? `마지막 실거래 달(${ymKo(now.at)}) 중간값` : `최근 3개월 실거래 중간값(${ymKo(now.at)})`}`; }
+      else if (now) { it.price = now.price; it.priceHow = `${band[3]}(전용 ${band[4]}㎡) ${now.last ? `마지막 실거래 달(${ymKo(now.at)}) 중간값` : `실거래 ${now.basis || '가운데값'}`}`; }
       if (dj) { it.danji = dj.d; it.band = band ? band[3] : ''; it.area = band ? band[4] : 0; }
       if (!(it.price > 0)) { const kx = KE ? [kMpS, KE.avg > 0 ? `공개된 평균 분담금 ${eok(KE.avg)}(${kLab})` : ''].filter(Boolean).join(' · ') : '';
         if (kx) it.knownSrc = KE.src;

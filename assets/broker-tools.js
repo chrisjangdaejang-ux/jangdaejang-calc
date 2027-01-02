@@ -180,10 +180,10 @@
             poi(poi/{시도}.json|null), TAX(tax-engine|null), ADJ(adjusted-areas|null), ask(만원), memo, bd(동), fl(층), date('YYYY-MM-DD') } */
   function listing(c) {
     const M = c.M, u = c.u, IX = c.IX; if (!u || !IX || !M) return null;
-    const months = IX.months, sm = M.bandSummary(u, months), last = M.lastDeal(u, months);
+    const months = IX.months, sm = M.bandSummary(u, months, c.units), last = M.lastDeal(u, months);
     const sg = (IX.sgg || {})[u[0]] || {}, gu = sg.name || u[0], sido = sg.sido || '';
     const sdo = (IX.sido || []).find(s => s.name === sido) || {};
-    const list = M.trades(u), alt = (!sm.price || M.isFew(u)) && last;
+    const list = M.trades(u), alt = !sm.price && last;
     const price = alt ? last.price : sm.price;
     const asOfT = { to: IX.dataTo || months[months.length - 1], at: String(IX.updated || '').slice(0, 10) };
     /* 공인중개사가 아니면(c.kind 'danji') 특정 매물 표시(호가·동·층·메모)를 싣지 않는 '단지 분석 자료' — 공인중개사법 제18조의2 제2항 */
@@ -201,7 +201,7 @@
     /* 3) 가격 흐름 */
     const ser = (u[6] || []).map((v, i) => ({ ym: months[i], v: v > 0 ? v : 0 }));
     S.trend = { src: '국토교통부 아파트 매매 실거래가 공개 자료(직거래 포함, 해제 거래 제외) · 월별 최근 3개월 3.3㎡당 가격 중간값', asOf: asOfT, ser,
-      price, priceAt: alt ? last.at : sm.at, kind: alt ? 'last' : 'median', ppy: alt ? last.ppy : sm.ppy,
+      price, priceAt: alt ? last.at : sm.at, kind: alt ? 'last' : 'median', src2: alt ? (last.real ? 'last' : 'est') : sm.src, basis: alt ? '' : sm.basis, ppy: alt ? last.ppy : sm.ppy,
       ch1: sm.ch1 ? Math.round(sm.ch1.pct * 1000) / 10 : null, ch3: sm.ch3 ? Math.round(sm.ch3.pct * 1000) / 10 : null, ch3From: sm.ch3 ? sm.ch3.fromAt : '',
       cnt12: sm.cnt12, miss: ser.filter(x => x.v > 0).length >= 2 ? '' : '가격 흐름을 그릴 만큼 거래가 없어요.' };
     /* 4) 학교·역 */

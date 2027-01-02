@@ -9,7 +9,10 @@ const P = require('../assets/asst-redev-pick.js'), TL = require('../assets/assis
 let ok = 0, bad = 0;
 const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 500) : ''); } };
 const ZI = FX('zone-index'), DT = FX('zone-detail'), VL = FX('villa'), UN = FX('s04-units'), IX = FX('ix');
-const E = { ix: IX, M, loadSido: async s => s === 's04' ? UN : null,
+/* 대표값 창구: 점수 줄마다 그 달 거래 한 건을 만들어 넣은 가짜 시세 파일(시험용) */
+const MS = IX.months || [], repJ = async p => { const m = /^price\/(\d{5})\.json$/.exec(p); if (!m) throw Object.assign(new Error(p), { status: 404 }); const li = MS.length - 1;
+  return { months: MS, units: UN.filter(u => u[0] === m[1]).map(u => { const x = u.slice(), s = u[6] || [], v = s.slice(-12).filter(z => z > 0).pop(); x[11] = v ? [[+(MS[li] + '05'), u[4], 3, M.toPrice(v, u[4]), 0, 0]] : []; return x; }) }; };
+const E = { ix: IX, M, repJ, loadSido: async s => s === 's04' ? UN : null,
   loadAux: async p => { if (p === 'redev/zone/index') return ZI; let m = /^redev\/zone\/(.+)$/.exec(p); if (m) return DT[m[1]] || null; m = /^villa\/(\d{5})$/.exec(p); return m ? VL[m[1]] || null : null; } };
 
 (async () => {

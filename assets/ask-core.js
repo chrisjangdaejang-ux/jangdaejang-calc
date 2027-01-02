@@ -510,12 +510,12 @@
   /* 말로 물은 단지 1곳 요약(음성 2차, 대표 결정 2026-12-02): 같은 화면 카드 + 읽을 문장.
      지금까지의 실거래 사실만(최근 시세·1년 변화·1년 범위·1년 거래 수) — 미래가치·전망은 넣지 않음(종합 점수 비공개).
      u = 구 시세 파일(price/{구}.json)의 그 단지·평형 행, months = index.json months, M = mine-core */
-  function voiceFacts(apt, u, months, M) {
+  function voiceFacts(apt, u, months, M, units) {
     if (!u || !Array.isArray(u[6]) || !M) return null;
-    const sm = M.bandSummary(u, months); if (!sm || !(sm.price > 0)) return null;
+    const sm = M.bandSummary(u, months, units); if (!sm || !(sm.price > 0)) return null;
     const ym = s => s ? `${String(s).slice(0, 4)}년 ${+String(s).slice(4, 6)}월` : '';
-    const nums = [{ k: '최근 시세', v: M.won(sm.price) + (sm.at ? ` (${ym(sm.at)} 기준)` : '') }];
-    const say = [`${apt} ${sm.band} 최근 시세는 ${M.won(sm.price)}이에요${sm.at ? `. ${ym(sm.at)} 실거래 기준이에요` : ''}.`];
+    const nums = [{ k: '최근 시세', v: M.won(sm.price) + ` (${sm.basis})` }];
+    const say = [`${apt} ${sm.band} 최근 시세는 ${M.won(sm.price)}이에요. ${sm.rep.m === 3 ? '최근 3개월' : '최근 1년'} 실거래 ${sm.rep.n}건의 가운데값이에요.`];
     if (sm.ch1 && isFinite(sm.ch1.pct)) {
       const p = Math.round(sm.ch1.pct * 1000) / 10;
       nums.push({ k: '1년 전보다', v: p === 0 ? '변화 없음' : `${p > 0 ? '+' : ''}${p}%` });

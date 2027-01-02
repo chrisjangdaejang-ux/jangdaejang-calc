@@ -6,7 +6,7 @@
    숫자는 모두 공개 자료·기존 엔진 그대로:
      - 구역·단계·착공까지 기간 통계: data/redev/zones.json(서울시 정비사업 추진현황) + assets/redev-core.js speed()
      - 구역 안 빌라 실거래: data/redev/budget.json(엔진이 만들면) 또는 data/redev-budget.json(tools/redev-budget-build.js — 국토교통부 연립·다세대 매매 실거래 최근 3년)
-     - 아파트 시세: 점수 자료 sNN.json + assets/mine-core.js bandSummary(내 집 시세와 같은 계산) · 준공연도 f.by
+     - 아파트 시세: 점수 자료 sNN.json + assets/mine-core.js rep-core 대표값(내 집 시세와 같은 계산) · 준공연도 f.by
      - 대출로 살 수 있는 최대 집값: assets/loan-core.js ctx·maxPrice(대출 한도 계산기와 같은 함수)
      - 토지거래허가구역·투기과열지구: data/policy.json(정책 표 — 공식 발표를 확인한 정책만)
    법 규정 중 확실하지 않은 것은 '확인 필요' 표시와 법령 링크(scenarios.json src).
@@ -282,7 +282,7 @@
       const u = x.u, f = u[9] && typeof u[9] === 'object' ? u[9] : {}, rb = RC.rebuildOf(u, Y), zz = rb.zone ? zoneOf(IXZ, u, PL) : null;
       const sm = MC ? MC.bandSummary(u, months) : {}, age = rb.age;
       const lf = zz ? left(zz, ZD) : rb.zone ? { t: '착공 예상 없음', s: `준공 ${age != null ? age + '년' : '정보 없음'}`, y: null } : { t: '추진 단계 정보 없음', s: `준공 ${age}년`, y: null };
-      return { key: x.code + '|' + x.dong + '|' + x.apt, u, code: x.code, gu: (sgg[x.code] || {}).name || '', dong: x.dong, apt: x.apt, band: x.band, area: +x.area || 0, price: x.P, at: sm.at, n12: sm.cnt12,
+      return { key: x.code + '|' + x.dong + '|' + x.apt, u, code: x.code, gu: (sgg[x.code] || {}).name || '', dong: x.dong, apt: x.apt, band: x.band, area: +x.area || 0, price: x.P, rep: u.rep || null, at: u.rep ? u.rep.to.slice(0, 6) : sm.at, n12: sm.cnt12,
         by: f.by || null, age, z: zz, rzOnly: rb.zone && !zz, st: rb.zone ? rb.lv : 0, stn: rb.zone ? stName(rb.lv) : '추진 단계 정보 없음', lf, grp: x.grp,
         loan: x.nd ? Math.floor(x.nd.loan.L) : null, need: x.nd ? Math.round(x.nd.need) : null, th: toh(pol, u[0], u[1], 'apt'),
         lim: rb.zone ? limit(pol, { t: 'rb', g: u[0], st: rb.lv }) : (overheat(pol, u[0]) ? { v: 'pre', t: '단계 모름 · 조합설립 뒤 제한' } : { v: 'none', t: '투기과열지구 아님' }) };
@@ -337,7 +337,7 @@
       return `구역 안(공식 경계·구역 대표 지번) 빌라(연립·다세대) 매매 실거래 ${ymK(b.from)}~${ymK(b.to)} 기준이에요. 구역·단계는 서울시 정비사업 추진현황(${ymK(z.asof)} 기준)이에요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
     }
     const m = (X.IX && X.IX.months) || [];
-    return `내 집 마련 맞춤 단지에서 ‘재건축 단지만 보기’를 켜고 같은 조건으로 찾은 목록과 똑같아요(시세 = 최근 3개월 실거래 3.3㎡당 가격 중간값 × 면적, ${ymK(m[m.length - 1])}까지). 재건축 단계는 서울시 정비사업 추진현황 기준이고, 오래된 단지는 값이 싼 곳이 많아 예산보다 많이 싼 단지도 빼지 않았어요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
+    return `내 집 마련 맞춤 단지에서 ‘재건축 단지만 보기’를 켜고 같은 조건으로 찾은 목록과 똑같아요(시세 = 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)). 재건축 단계는 서울시 정비사업 추진현황 기준이고, 오래된 단지는 값이 싼 곳이 많아 예산보다 많이 싼 단지도 빼지 않았어요. 정렬은 고른 기준일 뿐 추천 순위가 아니에요.`;
   }
   /** 표: {head, rows} — 칸 값 {t, href} 는 링크, {t, g} 는 색 */
   function tableOf(id, R, H, lim) {
@@ -346,7 +346,7 @@
     if (id === 'redev_budget') return { title: '예산 안 실거래가 있는 구역', head: ['구역', '구', '단계(10단계 중)', '착공까지(과거 통계)', '구역 안 빌라 실거래(예산 안)', '토지거래허가', '조합원 지위 양도'],
       rows: rows.map(r => [{ t: r.n, href: BASE + 'villa/zone/?z=' + encodeURIComponent(r.id) }, `${r.gu}${r.dong ? ' ' + r.dong : ''}`, `${r.st}단계 ${r.stn}`, r.lf.t + (r.lf.s && r.lf.y != null ? ` · ${r.lf.s}` : ''), `${r.lo === r.hi ? wonS(r.lo) : wonS(r.lo) + '~' + wonS(r.hi)} · ${r.n1}건(전체 ${r.nAll}건 · 최근 ${ymK(r.at)}) · ${r.how}`, { t: r.th.t, g: r.th.v === 'dong' ? 'lo' : 'mid' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
     return { title: '살 수 있는 재건축 단계·노후 단지', head: ['단지', '구·동', '준공', '평형', '최근 실거래 시세', '재건축 단계', '착공까지(과거 통계)', '토지거래허가', '조합원 지위 양도'],
-      rows: rows.map(r => [{ t: r.apt, href: H && H.mineUrl ? H.mineUrl(r) : BASE + 'mine/' }, `${r.gu} ${r.dong}`, r.by ? `${r.by}년(${r.age}년)` : '-', r.band, `${wonS(r.price)}${r.at ? ` · ${ymK(r.at)}` : ''}`, (r.z || r.rzOnly) ? `${r.st}단계 ${r.stn}` : '추진 단계 정보 없음', r.lf.t, { t: r.th.t, g: r.th.v === 'apt' ? 'mid' : 'hi' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
+      rows: rows.map(r => [{ t: r.apt, href: H && H.mineUrl ? H.mineUrl(r) : BASE + 'mine/' }, `${r.gu} ${r.dong}`, r.by ? `${r.by}년(${r.age}년)` : '-', r.band, `${wonS(r.price)}${r.rep ? ` · ${r.rep.lab} ${r.rep.n}건` : r.at ? ` · ${ymK(r.at)}` : ''}`, (r.z || r.rzOnly) ? `${r.st}단계 ${r.stn}` : '추진 단계 정보 없음', r.lf.t, { t: r.th.t, g: r.th.v === 'apt' ? 'mid' : 'hi' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
   }
   /** 화면용 목록(표 대신 카드 줄 — 휴대폰·PC 모두 칸이 잘리지 않게) */
   function rowsHtml(id, R, H, lim) {
@@ -411,7 +411,7 @@
     }
     const n = [{ k: st.cash == null ? '재건축 단계·노후 단지' : '살 수 있는 단지', v: `${R.n.toLocaleString()}곳`, s: `재건축 단계 연결 ${R.zoned}곳 · 추진 단계 정보 없음 ${R.n - R.zoned}곳` }];
     if (R.cap && R.cap.P) n.push({ k: '대출 포함 최대 집값', v: won(R.cap.P), s: `대출 ${won(R.cap.loan)}(담보 비율 ${Math.round(R.cap.ltv * 100)}%${R.cap.ex ? ' · 소득 기준 빼고' : ''}) − 취득세·중개보수 등` });
-    if (R.lo != null) n.push({ k: '시세 범위', v: `${wonS(R.lo)} ~ ${wonS(R.hi)}`, s: '최근 3개월 실거래 중간값' });
+    if (R.lo != null) n.push({ k: '시세 범위', v: `${wonS(R.lo)} ~ ${wonS(R.hi)}`, s: '실거래 금액 가운데값' });
     return n;
   }
 
@@ -570,7 +570,7 @@
     const nums = numsOf(id, st, R, X).slice(0, 2).map(n => ({ k: n.k, v: n.v }));
     const ex2 = id === 'rebuild_live' && st.cash == null ? [] : R.rows.slice(0, 4).map(r => id === 'redev_budget' ? [`${r.n} (${r.gu}) ${r.st}단계`, r.lo === r.hi ? wonS(r.lo) : `${wonS(r.lo)}~${wonS(r.hi)}`] : [`${r.apt} (${r.gu}) ${r.z || r.rzOnly ? r.st + '단계' : r.by + '년'}`, wonS(r.price)]);
     const sn = id === 'redev_budget' ? '단계 높은 순' : ((RCc().sortsFor(true).find(s => s[0] === R.sort) || [0, '재건축 단계 순'])[1]);
-    return { head: headOf(id, st, R), nums, ex2, ex: `${sn}(추천 순위 아님) · ${id === 'redev_budget' ? '구역 안 빌라 최근 3년 실거래' : '최근 3개월 실거래 3.3㎡당 가격 중간값'} 기준이에요.` , n: R.n };
+    return { head: headOf(id, st, R), nums, ex2, ex: `${sn}(추천 순위 아님) · ${id === 'redev_budget' ? '구역 안 빌라 최근 3년 실거래' : '최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)'} 기준이에요.` , n: R.n };
   }
   /** 대화창 질문 꼴(guide-core chatNext 가 씀) */
   function chatQ(id, st) { const k = next(id, st); if (!k) return null; const q = Q[k]; return { key: k, nf: 1, ext: 1, q, quick: q.opts.slice() }; }

@@ -29,7 +29,7 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
 check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
-check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && /월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
+check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세로 메우지 않음)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && !/월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 대표값', /const pr = r3ok \? rr\.med/.test(mine) && /qq = repRecent\(x, units, q3\)/.test(mine) && /loanHref\(\{src:'mine', price: \(rr \? rr\.med : 0\)/.test(mine), true);
 { const PS = require('../assets/price-sheet.js'), save = PS.bandRecent;
   const fake = u => (uu, m) => m === 3 ? { n: u.n3, med: u.n3 ? 100 : 0, from: '20260924', to: '20261223' } : { n: u.n12, med: u.n12 ? 200 : 0, from: '20251224', to: '20261223' };
@@ -39,7 +39,7 @@ check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은
   check('반례 12/28 A: 내 집 계산 근거·계산 방법 글도 대표값 이름(rr.lab — 1년이면 최근 1년), 3개월 고정 문구 없음', [/rr \? `최근 시세 = \$\{rr\.lab\}\(\$\{P\.rangeTxt\(rr\.from, rr\.to\)\} 계약/.test(mine), /r3 && r3\.n > 0 && r3\.med > 0 \? `최근 시세 = 최근 3개월/.test(mine), /3개월 거래가 5건보다 적으면 최근 1년 가운데값/.test(mine)], [true, false, true]);
   check('반례 12/28 B: 주간 성적표 순자산·기록·옆 칸 = 위 최근 시세(bandRep) 값 — 성적표 지난 주 가격을 그대로 쓰지 않음', [/c\.price = Object\.assign\(\{\}, c\.price \|\| \{\}, \{ v: Math\.round\(q\.med\)/.test(rp), /const same = fillSame\(it\);/.test(rp), /Promise\.resolve\(same\)[^\n]*recordNet\(c\)[^\n]*drawSide\(c, it\)/.test(rp), /it\._c = c; fillSame\(it\);\n  drawActs\(it\.p\);\n  if \(it\.mine && recordNet\(c\)\)/.test(rp)], [true, true, true, false]); }
 check('bandRep 3개월 5건 → 3개월', (r => [r.lab, r.n])(PS.bandRep([], [], { n: 5, med: 100, from: 'a', to: 'b' })), ['최근 3개월', 5]); }
-check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이면 1년) · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(rr\.med\)/.test(map) && /월별 시세\(\$\{atText\(sb\.dataset\.at, rr\.to\)\}\) \$\{sb\.dataset\.mp\}/.test(map) && /r3\.n >= C\.PERIOD_MIN \? r3 : r12/.test(map) && !/기준 월별 시세/.test(map), true);
+check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이면 1년) · 월별 시세는 작은 글씨', /\$\('r3B'\)\.textContent = M\.won\(rr\.med\)/.test(map) && /\$\{monBit\(sb\.dataset\.at, sb\.dataset\.mp, rr\.to\)\}/.test(map) && /P\.bandRep\(u, g\.units/.test(map) && !/기준 월별 시세/.test(map), true);
 /* 지도 말풍선: 엔진 pmap 평형 칸(engine #541 — [3개월 수, 1년 수, 3개월 평당 가운데, 3개월 금액 가운데])이 있으면 그 금액(카드·내 집·AI 와 같은 숫자), 없으면 월별 시세 */
 { globalThis.JDJ_MINE = require('../assets/mine-core.js'); globalThis.JDJ_MAPK = require('../assets/map-kinds.js');
   const C = require('../assets/map-core.js'), months = ['202609', '202610', '202611'];
@@ -57,11 +57,11 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이
   const uS = ['88888', '마바동', '마바아파트', '84㎡대', 84.5, 4, [], '', '7', 0, [], [[20261201, 84.5, 3, 100000, 0, 0], [20261101, 84.5, 3, 110000, 0, 0], [20261001, 84.5, 3, 90000, 0, 0], [20260301, 84.5, 3, 80000, 0, 0]]];
   const J = [[20261210, 84.5, 2, 60000, 0, 0], [20261120, 84.5, 2, 50000, 0, 0], [20261020, 84.5, 2, 55000, 0, 0], [20261015, 84.5, 2, 30000, 100, 0], [20260401, 84.5, 2, 40000, 0, 0]];
   const v = P.jrCalc(uS, [uS], J);
-  check('전세가율 3개월: 매매 3건 가운데 10억 · 전세(월세 0만) 3건 가운데 5.5억 → 55%', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to], [3, 3, 100000, 3, 55000, 55, '20260922', '20261221']);
+  check('전세가율: 3개월이 5건씩 안 되면 둘 다 1년(매매 4건 9.5억 · 전세 4건 5.25억 → 55%), 적으면 참고 표시 — 대표값과 같은 규칙', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to, v.few], [12, 4, 95000, 4, 52500, 55, '20251222', '20261221', true]);
   const v2 = P.jrCalc(uS, [uS], J.slice(0, 2).concat([J[4]]));
-  check('전세 3개월 2건뿐 → 1년으로 넓힘(매매 4건·전세 3건)', [v2.months, v2.ns, v2.nj, v2.few, v2.from], [12, 4, 3, false, '20251222']);
+  check('갱신 전세는 빼고 신규만', [v2.months, v2.ns, v2.nj, v2.few, P.jrCalc(uS, [uS], J.map(t => t.slice(0, 5).concat([1])))], [12, 4, 3, true, null]);
   check('둘 다 1년에도 없으면 계산 안 함', P.jrCalc(uS, [uS], []), null);
-  check('근거 한 줄', P.jrSay(v), '최근 3개월(2026.09.22~12.21 계약) 전세 가운데값 ' + require('../assets/mine-core.js').won(55000) + '(3건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(100000) + '(3건)');
+  check('근거 한 줄', P.jrSay(v), '최근 3개월 거래가 적어 최근 1년(2025.12.22~2026.12.21 계약) 전세 가운데값 ' + require('../assets/mine-core.js').won(52500) + '(4건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(95000) + '(4건) · 거래가 적어 참고용');
   const at = fs.readFileSync(path.join(__dirname, '../assets/assistant-tools.js'), 'utf8');
   check('지도 카드·내 집·내 비서가 같은 함수', /P\.jrRecent\(u, units \|\| \[\]\)/.test(map) && /P\.jrRecent\(u0, units\)/.test(mine) && /PS\.jrCalc\(pu, punits/.test(at) && /jeonseOf\(dj, u\[3\], \{ price: sm\.price, at: sm\.at, lastOnly \}, E, u, units\)/.test(at), true);
 }

@@ -202,25 +202,27 @@
     const sgn = c => ((ix.sgg || {})[c] || {}).name || '';
     const PSX = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null);
     const mk = (d, o) => Object.assign({ code: d.code, gu: sgn(d.code), dong: d.dong, apt: d.apt, jibun: d.jibun, sd: sid, hh: d.hh, by: d.by, jr: d.jr || 0 }, o, d.cm ? { cm: d.cm } : {});
-    let items = [], thin = 0, checkedGu = 0, totalGu = 0, skippedGu = [], pendingGu = [], mixedN = 0;
+    let items = [], repLost = [], thin = 0, checkedGu = 0, totalGu = 0, skippedGu = [], pendingGu = [], mixedN = 0;
     const baseAt = to; let lastDay = 0;   // 실제 마지막 계약일(후보 단지 거래 중 가장 늦은 날 — 기준일을 '○월까지'가 아니라 날짜로)
 
     if (deal === 'sale') {
       assume.push('전세가율·전세·갭은 단지 자료의 전세가율(최근 전세 ÷ 매매)로 어림한 값이에요 — 단지 화면에서 실제 전세 계약을 확인하세요');
       const M = E.M || root.JDJ_MINE || req('./mine-core.js'), last = months.length - 1;
+      const RP = root.JDJ_REP || req('./rep-core.js'), inA = u => !((aMin && u[4] < aMin) || (aMax && u[4] > aMax) || (!aMin && !aMax && u[4] < 40)), au = [].concat(...pass.map(d => d.bands.filter(inA)));
+      const RA = RP ? await RP.attachE(au, au.map(u => u[0]), E) : { lost: [], off: true }; repLost = RA.lost.map(sgn);   // 대표값(내 집·지도와 같은 값)
       for (const d of pass) for (const u of d.bands) {
         if ((aMin && u[4] < aMin) || (aMax && u[4] > aMax)) continue;
         if (!aMin && !aMax && u[4] < 40) continue;   // 전용 40㎡ 미만(원룸형·소형)은 3.3㎡당 가격이 튀어 매매 후보에서 뺌(순위 도구 lo 와 같은 규칙) — 평형을 말하면 그대로
         const s = u[6] || [], c = M.counts(u[7]); let li = -1; for (let i = s.length - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
-        if (li < 0 || li < last - 11) continue;
-        const price = M.toPrice(s[li], u[4]); if (!price) continue;
-        const n6 = c.slice(-6).reduce((x, y) => x + y, 0), fresh = li >= last - 2 && n6 >= 2;
+        const rp = RA.off ? null : u.rep; if (RA.off ? (li < 0 || li < last - 11) : !rp) continue;
+        const price = rp ? rp.med : M.toPrice(s[li], u[4]); if (!price) continue;   // 대표값 창구가 없는 곳(시험 등)만 추정 — 답에 '추정'이라고 적음
+        const n6 = c.slice(-6).reduce((x, y) => x + y, 0), fresh = rp ? !rp.few : li >= last - 2 && n6 >= 2;
         /* 1년 가격 흐름(같은 평형 실거래 평당가): li 와 11~13달 앞의 거래 있는 달 — 대표 12/17 '미래가치 2차 출시라도 지금 집예보 통계로 추천' */
         let j1 = -1; for (const off of [12, 11, 13, 10, 14]) { const j = li - off; if (j >= 0 && (c[j] || 0) > 0 && s[j] > 0) { j1 = j; break; } }
         /* 이상값 검사(대표 12/26 공통 규칙 5 — '오 억 대전' 수정타운 +42.6%·공작한양 +49%): 두 달 중 한 달이라도 거래가 3건 미만이면 한 달 가운데값이 튀어 1년 흐름으로 보지 않음 → '거래 적음' */
         const chgFew = j1 >= 0 && ((c[li] || 0) < 3 || (c[j1] || 0) < 3), chg = j1 >= 0 && !chgFew ? Math.round((s[li] / s[j1] - 1) * 1000) / 10 : null;
         if ((u[11] || [])[0] && +u[11][0][0] > lastDay) lastDay = +u[11][0][0];
-        const row = mk(d, { band: u[3], area: u[4], price, at: months[li], n: n6, thin: !fresh, chg, chgFew, jr: (u[9] && typeof u[9] === 'object' && +u[9].jr > 0) ? +u[9].jr : 0, rz: u[9] && u[9].rz && u[9].rz.n ? String(u[9].rz.n) : '' });   // 전세가율은 그 평형 값 · rz 정비사업 이름(공개 자료)
+        const row = mk(d, { band: u[3], area: u[4], price, at: rp ? rp.to.slice(0, 6) : months[li], rep: rp, n: n6, thin: !fresh, chg, chgFew, jr: (u[9] && typeof u[9] === 'object' && +u[9].jr > 0) ? +u[9].jr : 0, rz: u[9] && u[9].rz && u[9].rz.n ? String(u[9].rz.n) : '' });   // 전세가율은 그 평형 값 · rz 정비사업 이름(공개 자료)
         if ((max && price > max) || (min && price < min)) { if (max && price <= max * 1.1 && fresh) nearMiss.push(row); if (max && price > max && fresh) overMax.push(row); continue; }
         const jp = row.jr > 0 ? row.jr * 100 : 0; if ((+a.jr_min > 0 && !(jp >= +a.jr_min)) || (+a.jr_max > 0 && !(jp > 0 && jp <= +a.jr_max))) continue;   // 전세가율 범위 %(단지 자료 jr = 비율)
         /* 갭 상한(engine #333 합의 12/24 — '광명 철산동 6억 갭투자'): 갭 = 매매 중간값 × (1 − 같은 평형 전세가율). 전세가율이 없는 평형은 갭을 몰라 뺌(수는 안내) */
@@ -320,7 +322,7 @@
     const rowTxt = (r, i) => {
       const base = `${i + 1}. ${r.gu ? r.gu + ' ' : ''}${r.dong} ${r.apt} · 전용 ${r.area}㎡`;
       const pr = deal === 'wolse' ? `보증금 ${won(r.price)}${r.rent ? ` · 월세 ${r.rent.toLocaleString('ko-KR')}만 원` : ''}` : `${lab} ${won(r.price)}`;
-      const basis = deal === 'sale' ? `${ymKo(r.at)} 3개월 중간값, 최근 6개월 ${r.n}건` : `${ymKo(r.at)}까지 3개월 중간값, 최근 6개월 계약 ${r.n}건${r.n >= 2 && r.lo !== r.hi ? `(${won(r.lo)}~${won(r.hi)})` : ''}`;
+      const basis = deal === 'sale' ? (r.rep ? (root.JDJ_REP || req('./rep-core.js')).repText(r.rep, 1) : `${ymKo(r.at)} 추정 시세(3.3㎡당 값 × 면적), 최근 6개월 ${r.n}건`) : `${ymKo(r.at)}까지 3개월 중간값, 최근 6개월 계약 ${r.n}건${r.n >= 2 && r.lo !== r.hi ? `(${won(r.lo)}~${won(r.hi)})` : ''}`;
       const cm = r.cm ? ` · ${r.cm.board}(${r.cm.line}) 도보 ${r.cm.walk}분 → ${tgtName} 약 ${r.cm.min}분(추정 ${r.cm.lo}~${r.cm.hi}분${r.cm.xfers ? `, 환승 ${r.cm.xfers}번` : ', 환승 없음'})` : '';
       const vx = sort === 'value' && deal === 'sale' ? `${r.chg != null ? ` · 1년 ${r.chg > 0 ? '+' : ''}${r.chg}%(같은 평형)` : r.chgFew ? ' · 1년 흐름 거래 적음' : ' · 1년 비교 거래 없음'}${r.hh ? ` · ${r.hh.toLocaleString('ko-KR')}세대` : ''}${r.by ? ` · ${r.by}년 준공` : ''}` : '';
       /* 투자 지표(대표 12/24 '상계동 5억 투자'): items 의 jr_pct·jeonse_est·gap_est 와 같은 값 · 정비사업 이름 */
@@ -354,7 +356,8 @@
     if (noGap) miss.push(`전세 자료가 없어 갭을 알 수 없는 평형 ${noGap}곳은 갭 조건에서 뺐어요`);
     if (thin) miss.push(`거래가 적은(최근 6개월 2건 미만) 평형 ${thin}곳은 '참고용'으로 뒤에 두었어요`);
     if (mixedN) miss.push(`같은 평형 전세 계약 금액이 크게 엇갈리는(최저·최고 2.5배 넘음 — 특수 계약·신고 오류일 수 있음) ${mixedN}곳은 대표값으로 보지 않고 '참고용'으로 뒤에 두었어요`);
-    miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 최근 3개월 중간값이라 실제 계약은 위아래로 달라요');
+    if (repLost.length) miss.push(`${repLost.join('·')} 시세는 받지 못해 빠져 있어요. 잠시 뒤 다시 물어봐 주세요`);
+    miss.push('실거래 기준이에요(지금 올라온 매물·호가가 아니에요). 가격은 같은 평형 실거래 가운데값이라 실제 계약은 위아래로 달라요');
     /* 단지 점수 파일에는 계약일이 없어 lastDay 가 0 일 때가 많음 — 후보 구들의 이번 달 신고 중 계약 파일(price_recent last — 거래 목록·지도와 같은 '공개 자료 마지막 계약일')에서 */
     if (!lastDay && deal === 'sale') { const gs = [...new Set(top.map(r => r.code).filter(c => /^\d{5}$/.test(String(c || ''))))].slice(0, 10); const Ls = await Promise.all(gs.map(g => aux('price_recent/' + g)));
       Ls.forEach(j => { if (j && +j.last > lastDay) lastDay = +j.last; }); }

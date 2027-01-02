@@ -401,6 +401,8 @@
     }
     return r;
   }
+  /** 기간 이름: 6 → '최근 6개월', 12 → '최근 1년', 36 → '최근 3년' — 매물 비교 기준과 대표 시세가 한 카드에 있을 때 무엇의 몇 달치인지 늘 이름에 적음(1/2) */
+  function spanName(m) { m = +m || 0; return m >= 12 && m % 12 === 0 ? '최근 ' + m / 12 + '년' : m > 0 ? '최근 ' + m + '개월' : ''; }
   /** 비교 문장: '최근 거래보다 약 5% 낮은 편이에요' (차이가 2% 안이면 '비슷한 편') */
   function diffWord(diff, ref) {
     if (diff == null || !isFinite(diff)) return { dir: '', text: '' };
@@ -772,7 +774,7 @@
   var API = { aptEval: aptEval, periodFromD: periodFromD, PY: PY, bldAreaGuess: bldAreaGuess, MIN_DEALS: MIN_DEALS, SEEN_KEY: SEEN_KEY, SEEN_MAX: SEEN_MAX, HAND_KEY: HAND_KEY, FLOOR_MIN_ALL: FLOOR_MIN_ALL, FLOOR_MIN_GROUP: FLOOR_MIN_GROUP, GROUP_KO: GROUP_KO, URL_KEYS: URL_KEYS,
     median: median, ymAdd: ymAdd, ymLabel: ymLabel, won: won, eok: eok, esc: esc, pctText: pctText,
     toMan: toMan, parsePrice: parsePrice, parseArea: parseArea, pickAptBand: pickAptBand, bandLabelOf: bandLabelOf, commonPyeongRange: commonPyeongRange, parseFloor: parseFloor, guessType: guessType, nameHint: nameHint, parseListing: parseListing, looksLikeListing: looksLikeListing,
-    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, floorNote: floorNote, evaluate: evaluate, diffWord: diffWord, rankText: rankText, similarBands: similarBands, peers: peers,
+    normTrades: normTrades, floorGroup: floorGroup, floorFactor: floorFactor, floorNote: floorNote, evaluate: evaluate, diffWord: diffWord, spanName: spanName, rankText: rankText, similarBands: similarBands, peers: peers,
     gapCash: gapCash, loanHint: loanHint, yieldOf: yieldOf, commStat: commStat, bldEval: bldEval, bldgStat: bldgStat, commEval: commEval,
     nameCover: nameCover, betterNamed: betterNamed, prefillUrl: prefillUrl, hasAmount: hasAmount, readShare: readShare, stash: stash, take: take,
     cleanSeen: cleanSeen, seenParse: seenParse, seenId: seenId, seenSig: seenSig, seenAdd: seenAdd, seenSet: seenSet, seenDel: seenDel, seenHtml: seenHtml, SEEN_CSS: SEEN_CSS, seenWire: seenWire, takeOpen: takeOpen, OPEN_KEY: OPEN_KEY, TYPE_KO: TYPE_KO, seenLoad: seenLoad, seenSave: seenSave, nearWant: nearWant, priceLine: priceLine, inDong: inDong, nameFirst: nameFirst, tailNumOk: tailNumOk, tailNumClash: tailNumClash, inRegion: inRegion, dongHit: dongHit, nameScore: nameScore, sggNear: sggNear, RADII: RADII, pyToExcl: pyToExcl };
