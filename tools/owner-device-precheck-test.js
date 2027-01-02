@@ -17,13 +17,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const sha = t => require('crypto').createHash('sha256').update(t).digest('hex'), AO = 'h' + sha('push|OWNER').slice(0, 24); globalThis.__ADM = ['OWNER'];
   const ky = JSON.stringify({ p: 'P', a: 'A' }), K = c => 'k' + c.repeat(32);
   const row = (c, m, key, own) => [K(c), 'https://fcm.googleapis.com/' + c, m, '', '', '', '', key ? ky : '', own ? 1 : '', own ? AO : ''];
-  const mk = (rows, fixed) => {
+  const mk = (rows, fixed, bad) => {
     const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: fixed || '' }, mails = [], ops = [], notes = [];
-    const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } };
-    const f = new Function('PropertiesService', 'book', 'pushRows', 'SH_PUSH', 'ymd', 'ownerSendNote', 'bOps', 'MailApp', 'Session', 'SITE_NAME', 'WEB_ROOT', 'sha', src + '\nreturn { ownerDevicePlan, ownerDeviceCheck };')(
+    let blind = 0; const P = { getProperty: k => { if (k === 'OWNER_DEV_MAIL' && blind) { blind = 0; if (bad.once0 === '읽기 오류') throw Error('읽기'); return null; } return props[k] == null ? null : props[k]; }, setProperty: (k, v) => { if (bad && k === 'OWNER_DEV_MAIL') { if (bad.once) { props[k] = String(v); bad.once0 = bad.once; bad.once = ''; if (bad.once0 === '적고 나서 오류') throw Error('답 유실'); blind = 1; return; } if (bad.undoOff) throw Error('걷기 실패'); } if (bad && bad.propFail === k) throw Error('속성'); if (bad && bad.mute && k === 'OWNER_DEV_MAIL') return; if (bad && bad.undoFail && k === 'OWNER_DEV_MAIL' && props[k] && bad.mailFail === 0 && bad.undoFail-- > 0) throw Error('걷기 실패'); props[k] = String(v); } };
+    const f = new Function('PropertiesService', 'book', 'pushRows', 'SH_PUSH', 'ymd', 'ownerSendNote', 'bOps', 'MailApp', 'Session', 'SITE_NAME', 'WEB_ROOT', 'sha', 'Utilities', 'parseJ', src + '\nreturn { ownerDevicePlan, ownerDeviceCheck };')(
       { getScriptProperties: () => P }, () => ({ getSheetByName: () => ({}) }), () => rows, '알림신청', () => '2026-12-22',
-      (_, o) => notes.push(o), (key, d, sub, lines) => { ops.push({ key, sub, lines }); return true; },
-      { sendEmail: (to, sub, body) => mails.push({ to, sub, body }) }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', sha);
+      (P, o) => { if (bad && bad.real) return new Function('P', 'o', 'parseJ', bad.real)(P, o, (v, d) => { try { return v ? JSON.parse(v) : d; } catch (e) { return d; } }); if (bad && bad.noLog) return; notes.push(o); props.OWNER_SEND_LOG = JSON.stringify(notes.map((x, i) => Object.assign({ at: i + 1 }, x))); }, (key, d, sub, lines) => { ops.push({ key, sub, lines }); return true; },
+      { sendEmail: (to, sub, body) => { if (bad && bad.mailFail && bad.mailFail--) throw Error('메일'); mails.push({ to, sub, body }); } }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', sha, { getUuid: () => crypto.randomUUID() }, (v, d) => { try { return v ? JSON.parse(v) : d; } catch (e) { return d; } });
     return Object.assign(f, { props, mails, ops, notes });
   };
   let S = mk([row('a', 1, 1, 1)], 'a'.repeat(32));
@@ -33,15 +33,32 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   S = mk([row('a', 0, 1, 1), row('b', 1, 1, 0)], 'a'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 12/22 상황: 대표 줄은 아침 꺼짐·대표 아닌 기기만 켜짐 → 0대(아침 켠 일반 기기를 대표로 세지 않음)', !r.check && r.n === 0 && r.why === 'none', r);
-  check('① 0대 → 운영 메일 1통 + 대표 안내 메일 1통(주소·버튼 이름 그대로)', S.ops.length === 1 && S.mails.length === 1 && /휴대폰 알림 켜기/.test(S.mails[0].body) && /\[알림 설정\]/.test(S.mails[0].body) && S.mails[0].body.indexOf('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/') >= 0 && /집예보에 로그인한 휴대폰에서/.test(S.mails[0].body) && !/카카오/.test(S.mails[0].body), S.mails[0]);
+  check('① 0대 → 메일은 대표 안내 한 통(주소·버튼 이름 그대로, 점검 기록 한 줄 함께)', S.ops.length === 0 && S.mails.length === 1 && /점검 기록 07:00: none/.test(S.mails[0].body) && /휴대폰 알림 켜기/.test(S.mails[0].body) && /\[알림 설정\]/.test(S.mails[0].body) && S.mails[0].body.indexOf('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/') >= 0 && /집예보에 로그인한 휴대폰에서/.test(S.mails[0].body) && !/카카오/.test(S.mails[0].body), S.mails[0]);
   check('① 자동 재지정 없음(고정 번호 그대로)', S.props.PUSH_TEST_DEVICE_ID === 'a'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 같은 점검(같은 날·같은 칸)은 대표 메일 한 번만', S.mails.length === 1, S.mails.length);
   r = S.ownerDeviceCheck({ slot: 'night' });
-  check('① 다른 점검 칸(22:00)은 다시 안내', S.mails.length === 2);
+  check('① 같은 날 22:00 점검도 실패해도 메일은 하루 한 통 · 기록은 점검마다', S.mails.length === 1 && S.notes.length === 3, [S.mails.length, S.notes]);
+  S.props.OWNER_DEV_MAIL = '2026-12-21|night'; r = S.ownerDeviceCheck({ slot: 'morning' }); check('① 다음 날이면 다시 한 통', S.mails.length === 2 && /^2026-12-22\|morning\|/.test(S.props.OWNER_DEV_MAIL), S.props);
+  { const F = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { mailFail: 1 }); F.ownerDeviceCheck({ slot: 'morning' }); const n1 = F.mails.length; F.ownerDeviceCheck({ slot: 'night' }); F.ownerDeviceCheck({ slot: 'night' }); check('① 메일이 실패하면 다음 점검 때 다시(보낸 뒤에는 그날 더 안 보냄)', n1 === 0 && F.mails.length === 1, F.mails.length);
+    /* 8307957803: 메일도 실패하고 '보냈다' 표시를 걷는 것도 실패 → 운영 기록의 실패 줄을 보고 다음 점검 때 다시 · 메일은 갔으면 어떤 경우에도 그날 더 안 보냄 */
+    for (const n of [1, 3]) { const H = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { mailFail: 1, undoFail: n }); H.ownerDeviceCheck({ slot: 'morning' }); H.ownerDeviceCheck({ slot: 'night' }); H.ownerDeviceCheck({ slot: 'night' }); check('① 메일 실패 + 표시 걷기 ' + n + '번 실패 → 다음 점검 때 한 통', H.mails.length === 1, [H.mails.length, H.props, H.notes]); }
+    { const H = mk([row('a', 1, 1, 1)], 'a'.repeat(32), { noLog: 1 }), z = H.ownerDeviceCheck({ slot: 'night' }); check('① 점검 기록을 못 남기면 남겼다고 하지 않음', z.ok === true && z.noted === false && mk([row('a', 1, 1, 1)], 'a'.repeat(32)).ownerDeviceCheck({ slot: 'night' }).noted === true, z); }
+    /* 8308187248: 같은 결과의 점검을 다시 할 때 새 줄이 안 남았는데 앞 점검의 같은 글자를 보고 남겼다고 함 */
+    for (const slot of ['night', 'morning']) { const bad = {}, H = mk([row('a', 1, 1, 1)], 'a'.repeat(32), bad), a = H.ownerDeviceCheck({ slot }); bad.noLog = 1; const b = H.ownerDeviceCheck({ slot }); bad.noLog = 0; const c = H.ownerDeviceCheck({ slot }); check('① 같은 결과를 다시 점검하다 기록을 못 남기면 앞 기록을 이번 것으로 보지 않음 ' + slot, a.noted === true && b.noted === false && c.noted === true && H.notes.length === 2, [a.noted, b.noted, c.noted, H.notes]); }
+    /* 8308567644: 운영 기록이 깨져 있어도(배열이 아님) 점검·안내 메일은 그대로 하고 기록을 새로 시작 · 같은 시각에 같은 결과가 또 적혀도 새 줄로 셈 */
+    const note = gs.match(/function ownerSendNote\(P, o\) \{\n  try \{\n([\s\S]*?setProperty\('OWNER_SEND_LOG'[^\n]*)/)[1];
+    for (const raw of ['{}', '"broken"', '7', 'true', 'null', '{깨짐', '[null,1,{"mid":"device"}]']) for (const slot of ['night', 'morning']) { const H = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { real: note }); H.props.OWNER_SEND_LOG = raw; let z; try { z = H.ownerDeviceCheck({ slot }); } catch (e) { z = { err: String(e) }; }
+      check('① 운영 기록이 깨져 있어도 점검·안내·기록을 그대로 함 ' + raw + ' ' + slot, z.ok === true && z.why === 'none' && z.noted === true && H.mails.length === 1 && Array.isArray(JSON.parse(H.props.OWNER_SEND_LOG)), [z, H.mails.length, H.props.OWNER_SEND_LOG]); }
+    { const H = mk([row('a', 1, 1, 1)], 'a'.repeat(32), { real: note }), N0 = Date.now; Date.now = () => 1798932660000; const z = [1, 2].map(() => H.ownerDeviceCheck({ slot: 'night' }).noted); Date.now = N0; check('① 같은 시각·같은 결과가 두 번 적혀도 둘 다 남긴 것으로 봄', z.every(x => x === true) && JSON.parse(H.props.OWNER_SEND_LOG).length === 2, [z, H.props]); }
+    /* 8308964050: 보냈다는 표시가 오류 없이 안 적혀도(다시 읽으면 없음) 보내지 않음 → 적히면 그때 한 통 */
+    for (const log of [0, 1]) for (const slot of ['night', 'morning']) { const bad = { mute: 1, noLog: log }, H = mk([row('a', 0, 1, 1)], 'a'.repeat(32), bad), z = [1, 2].map(() => H.ownerDeviceCheck({ slot })), n = H.mails.length; bad.mute = 0; H.ownerDeviceCheck({ slot }); H.ownerDeviceCheck({ slot }); check('① 보냈다는 표시가 조용히 안 적히면 메일 0 → 적히면 한 통 ' + slot + (log ? ' · 기록도 안 적힘' : ''), n === 0 && !z.some(x => x.mailed.owner) && H.mails.length === 1, [n, H.mails.length, z]); }
+    /* 8309316315: 표시는 적혔는데 다시 읽기·쓰기 답만 한 번 실패 → 메일을 부르지 않은 것이 확실하므로 다음 점검 때 한 통(빠뜨리지도 겹치지도 않음) */
+    for (const how of ['읽기 오류', '옛 값 읽힘', '적고 나서 오류']) for (const undo of [0, 1]) for (const slot of ['night', 'morning']) { const bad = { once: how, undoOff: undo }, H = mk([row('a', 0, 1, 1)], 'a'.repeat(32), bad); H.ownerDeviceCheck({ slot }); const n = H.mails.length; bad.undoOff = 0; for (let i = 0; i < 3; i++) H.ownerDeviceCheck({ slot }); check('① 표시는 적혔는데 ' + how + (undo ? ' · 표시 걷기도 실패' : '') + ' → 이번엔 안 보내고 다음 점검 때 한 통 ' + slot, n === 0 && H.mails.length === 1, [n, H.mails.length, H.props, H.notes]); }
+    const G = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { propFail: 'OWNER_DEV_MAIL' }); G.ownerDeviceCheck({ slot: 'morning' }); check('① 보냈다는 표시를 못 적으면 보내지 않음', G.mails.length === 0); }
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
-  check('① v220 대표 기기 2대(둘 다 대표)인데 고정 번호 없음 → 받을 1대를 못 정함(multi) · 운영 메일 + 대표 안내 메일(전날 22:00·07:00 에 미리)', !r.check && r.why === 'multi' && r.n === 2 && S.mails.length === 1 && S.ops.length === 1 && /2대/.test(S.ops[0].sub), r);
+  check('① v220 대표 기기 2대(둘 다 대표)인데 고정 번호 없음 → 받을 1대를 못 정함(multi) · 대표 안내 메일 한 통(전날 22:00·07:00 에 미리)', !r.check && r.why === 'multi' && r.n === 2 && S.mails.length === 1 && S.ops.length === 0 && /2대/.test(S.mails[0].body), r);
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], 'c'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① v220 대표 기기 2대 중 하나가 고정 번호 → 그 1대로 정상(08:00 발송 대상과 같음)·메일 없음', r.check && r.why === '' && r.n === 2 && r.fixedOk && S.mails.length === 0, r);
@@ -54,7 +71,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 1대인데 공개 키 없음 → 실패(no_key)', !r.check && r.why === 'no_key' && S.mails.length === 1, r);
   S = mk([row('a', 1, 1, 1)], 'f'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'night' });
-  check('① 1대 정상이지만 고정 번호(예비 길)와 다름 → 운영 메일만(대표 안내 없음 — 대표가 고칠 수 없는 일)', r.check && !r.fixedOk && S.ops.length === 1 && !S.mails.length, r);
+  check('① 1대 정상이지만 고정 번호(예비 길)와 다름 → 기록만(메일 없음 — 대표가 고칠 수 없는 일)', r.check && !r.fixedOk && !S.ops.length && !S.mails.length && /fixed_diff/.test(S.notes[0].result), r);
   check('① 응답·메일에 알림 주소·키·번호 전체 없음', !JSON.stringify(r).includes('fcm.googleapis') && !JSON.stringify(S.ops).includes('a'.repeat(32)) && !JSON.stringify(r).includes('a'.repeat(32)));
   check('① 서버 v196 · PUSH_TOKEN 인증 · 요약 줄 · pushTestClaim 의 v168 규칙(대표=1 아닌 기기 자동 재지정 끔) 그대로', +((/const SERVER_VERSION = 'v(\d+)';/.exec(gs) || [])[1] || 0) >= 196 && /'ownerDeviceCheck'\) return pushTok\(b\) \? ownerDeviceCheck\(b\)/.test(gs) && gs.indexOf('v196 변경 요약') < gs.indexOf('v195 변경 요약') && /const o=err\('device_not_unique_or_inactive'\); o\.d=ownerDeviceDiag/.test(gs));
   const note = new Function('PropertiesService', 'ownerSendNote', cut('function pushTestNote', '/* ===================== v196 대표 기기') + '\nreturn pushTestNote;');
@@ -79,6 +96,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   calls.length = 0;
   r = await M.morning(env, T7, { gas: gas(b => b.action === 'ownerDeviceCheck' ? { ok: false, err: 'unknown' } : b.action === 'pushOmTargets' ? { ok: true, items: [], own: 0, noKey: 0 } : { ok: true }) });
   check('② 예전 서버(unknown)면 07:00 은 예전 점검(pushOmTargets → 0대 보류 메일) 그대로', r.why === 'no_target' && calls.some(x => x.action === 'pushOmTargets') && calls.some(x => x.action === 'pushTestNote' && x.mid === 'device'), [r, calls]);
+  /* 8308187248: 기록이 안 남은 점검은 한 번만 다시 묻고, 그래도 안 남으면 noted:false 를 그대로 알림 */
+  for (const [nm, ans, want, n] of [['계속 못 남김', [false, false], false, 2], ['다시 하니 남음', [false, true], true, 2], ['처음부터 남음', [true], true, 1], ['예전 서버(값 없음)', [undefined], true, 1]]) for (const T of [T22, T7]) {
+    let c = 0; const z = await M.morning(env, T, { gas: async b => b.action === 'ownerDeviceCheck' ? { ok: true, check: false, why: 'none', n: 0, noted: ans[c++], mailed: { ops: false, owner: c === 1 } } : { ok: false } });
+    check('② 점검 기록이 안 남으면 숨기지 않음: ' + nm, z.noted === want && c === n && z.why === 'none' && z.mailed.owner === true, [z, c]);
+  }
 
   /* ③ 08:00 막음 */
   const om = { id: 'owner-20261222-v1', sha256: 'a'.repeat(64) }, st = log => ({ ledger: [], log });
