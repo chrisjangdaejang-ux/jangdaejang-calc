@@ -26,7 +26,7 @@ function look() {
   const cv = [...document.querySelectorAll('main canvas')].filter(e => own(e) && vis(e, 180, 60)).length;
   const tr = [...document.querySelectorAll('main table tr, main li')].filter(e => vis(e, 120, 12) && /\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/.test(e.innerText) && /\d\s*(억|만)/.test(e.innerText)).length;
   const x = (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ');
-  return { u: decodeURIComponent(location.pathname + location.search), g: g + cv, tr, x, doc: !!document.querySelector('#docGo:not([hidden])') || /건축물대장/.test(x), few: (/[^.]{0,40}(그래프를 그릴 수 없|차트로 보여 드릴 값이 적)[^.]{0,40}/.exec(x) || [''])[0].trim(), no: (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했|아직 없어요).{0,20}/.exec(x) || [''])[0] };
+  return { u: decodeURIComponent(location.pathname + location.search), g: g + cv, tr, x, doc: !!document.querySelector('#docGo:not([hidden])') || /건축물대장/.test(x), few: (/[^.]{0,40}(그래프를 그릴 수 없|차트로 보여 드릴 값이 적)[^.]{0,40}/.exec(x) || [''])[0].trim(), no: (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했).{0,20}/.exec(x) || [''])[0] };
 }
 (async () => {
   const srv = await SV.start(0), base = `http://127.0.0.1:${srv.address().port}${L.SITE}`, b = await chromium.launch(), TX = new Map();
@@ -58,13 +58,13 @@ function look() {
       const nm = r.linked ? t.find(x => x.l).n : t.find(x => x.area).n, hh = t.filter(x => x.l).map(x => x.h); if (hh.some(h => h < 24)) r.why.push('누르는 곳이 낮음 ' + Math.min(...hh));
       await a.scrollIntoViewIfNeeded(); await a.click(); await pg.waitForURL(u => !/\/assistant\/$/.test(u.pathname), { timeout: 20000 });
       let d = null; for (let i = 0; i < 40; i++) { await pg.waitForTimeout(500); d = await pg.evaluate(look).catch(() => null); if (d && (NOTRADE[j.k] ? d.x.length > 400 && i > 2 : d.tr && (d.g || d.few))) break; }
+      for (let i = 0; d && !d.doc && r.linked && !NOTRADE[j.k] && i < 6; i++) { await pg.waitForTimeout(400); const z = await pg.evaluate(look).catch(() => null); if (z && z.doc) d.doc = true; }   // 건축물대장·토지 정보로 가는 길(대표 1/2)
       if (process.env.NL_SHOT !== '0' && !(d && d.tr && (d.g || d.few)) && !NOTRADE[j.k]) { fs.mkdirSync('/tmp/cat-e2e', { recursive: true }); await pg.screenshot({ path: `/tmp/cat-e2e/nl_${j.sd}_${j.k}_${j.dv}.png` }).catch(() => {}); }
       if (!d) { r.v = '실패'; r.why.push('도착 화면을 읽지 못함'); return r; }
       r.url = d.u; r.tr = d.tr; r.g = d.g; r.doc = d.doc;
       const w = nm.replace(/^\s*\d+\.\s*/, '').replace(/\s*›$/, '').replace(/\([^()]*\)\s*$/, '').trim().split(/\s+/).filter(Boolean), last = w[w.length - 1] || '', dong = w.filter(z => /(동|읍|면|리|가|로)$/.test(z)).pop() || '', X = norm(d.x);
-      r.same = r.linked ? X.includes(norm(last)) && (!dong || NOTRADE[j.k] || X.includes(norm(dong))) : !dong || X.includes(norm(dong)); if (!r.same) r.why.push('다른 화면: ' + nm.slice(0, 50));
-      if (NOTRADE[j.k]) r.v = r.same && !d.no ? '자료 화면(거래 없는 종류)' : '실패';
-      else if (r.same && d.tr && d.g) r.v = r.linked ? '정상' : '이을 수 없음(까닭+동네 거래)';
+      r.same = r.linked ? X.includes(norm(last)) && (!dong || NOTRADE[j.k] || X.includes(norm(dong))) : !dong || X.includes(norm(dong)); if (!r.same) r.why.push('다른 화면: ' + nm.slice(0, 50)); if (r.linked && !NOTRADE[j.k] && !d.doc) r.why.push('대장·토지 길 없음');
+      if (NOTRADE[j.k]) { r.v = r.same && !d.no ? '자료 화면(거래 없는 종류)' : '실패'; r.why.push(d.no); } else if (r.same && d.tr && d.g) r.v = r.linked ? '정상' : '이을 수 없음(까닭+동네 거래)';
       else if (r.same && d.tr && d.few) { r.v = '거래 적어 그래프 없음'; r.why.push(d.few.slice(0, 60)); }
       else { r.v = miss.length ? '자료 못 받음' : '실패'; r.why.push(`거래 ${d.tr}·그래프 ${d.g}`, d.no, miss.slice(0, 2).join(' · ')); }
       await pg.goBack({ waitUntil: 'domcontentloaded' }); let bk = ''; for (let i = 0; i < 12; i++) { await pg.waitForTimeout(400); bk = await pg.evaluate(s => { const z = [...document.querySelectorAll('.gch-log table.hy-t2 tbody th')].find(x => x.innerText.trim().indexOf(s) === 0); if (!z) return '답 없음'; const q = z.getBoundingClientRect(); return q.bottom > 0 && q.top < innerHeight ? '' : '보던 줄이 화면 밖 ' + Math.round(q.top); }, nm.split('\n')[0]).catch(() => '읽는 중'); if (!bk) break; }
