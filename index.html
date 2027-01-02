@@ -449,7 +449,7 @@ body.lay-home .sit>a:hover,body.lay-home .sit>a.swpick-on{background:var(--blue-
     <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg></span>
     <div class="tx"><h2 id="hshareT">집예보를 친구에게 알려 주세요</h2>
       <p>집 보러 다니는 친구, 이사 고민하는 가족에게 링크 하나만 보내 주세요. 회원가입 없이 바로 써 볼 수 있어요.</p>
-      <p class="ref" id="hshareRef" hidden>모닝 브리핑 친구 초대: 초대 링크로 온 친구가 이용권을 결제하면 두 분 모두 1개월 무료예요 · <a href="brief/manage/#inv" data-track="home_share_ref">내 초대 링크 받기 ›</a></p></div>
+      <p class="ref" id="hshareRef" data-paid hidden>모닝 브리핑 친구 초대: 초대 링크로 온 친구가 이용권을 결제하면 두 분 모두 1개월 무료예요 · <a href="brief/manage/#inv" data-track="home_share_ref">내 초대 링크 받기 ›</a></p></div>
     <button type="button" class="go" data-jsh="home_cta"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12"/><path d="M7.5 7.5 12 3l4.5 4.5"/><path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>공유하기</button>
   </section>
   <script>/* 친구 초대 혜택(서버 BRIEF_REF · brief-core.js REF)은 유료 이용권이 열린 뒤에만 안내(assets/config.js PAID_OPEN) */ (function(){ var S = window.JDJ_SITE || {}; if (S.PAID_OPEN) document.getElementById('hshareRef').hidden = false; })();</script>
