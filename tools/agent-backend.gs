@@ -15944,6 +15944,7 @@ function pushTestClaim(b) {
   if (b && b.mid != null && !omSendWindow(now)) return { ok: false, err: 'not_send_window' };
   if (b && b.mid != null && b.retryUnshown !== true && omCfFirst(P, now)) { ownerSendNote(P, { mid: b.mid, result: 'info:cf_first' }); return { ok: false, err: 'cf_first' }; }
   if (b && b.mid != null && push2Rows(kDay(now)).some(x => x.kind === 'om')) return { ok: false, err: 'second_used' };
+  if (b && b.mid != null) pushCloseFirst(P, now);
   const ledger=ownerLedgerSeen(P);
   const sh=book().getSheetByName(SH_PUSH);
   if(!sh)return {ok:false,err:'device_not_registered'};
@@ -16139,19 +16140,25 @@ function pushLatGet(P) {
 /** 휴대폰이 받은 원고로 볼 줄인가: 그날은 띄운 것(shown), 닫은 지난날은 남겨 둔 도착 줄(rx) — 지난 원고가 지운 뒤 '못 받음'으로 바뀌지 않게 */
 function pushGot(x) { return x.step === 'shown' || x.step === 'rx' && x.day < kDay(Date.now()); }
 function pushClosed(P) { return String(P.getProperty('PUSH_CLOSED') || '').slice(0, 10) === kDay(Date.now()); }   // 날짜+j = 판단까지, 날짜 = 지우기까지 끝남
+/** old[k] 가 참인 줄(제목 아래 k 번째)을 아래부터 이어진 묶음으로 지움. 시트는 제목 아래 모든 줄을 지울 수 없어 빈 줄을 먼저 둠 */
+function pushDropRows(sh, old) {
+  if (old.every(x => x) && sh.getMaxRows() <= old.length + 1) sh.insertRowsAfter(sh.getMaxRows(), 10);
+  for (let e = old.length - 1; e >= 0; e--) if (old[e]) { let a = e; while (a > 0 && old[a - 1]) a--; sh.deleteRows(a + 2, e - a + 1); e = a; }
+}
 /** 지난 줄 지우기. 처리방침: 표시·누름 기록은 다음 아침 소식을 보낼 때까지, 날짜별 발송 결과(둘째 장부)는 7일.
     닫은 날의 보고에서는 표시·누름·열람 구분을 모두 지우고, 기기마다 '언제 도착했는지' 최근 두 번(종류마다)만 7일 — 잘 받는 기기 고르기·끊긴 대표 기기 찾기에 씀(방침의 수집 항목 '알림 도착(늦은 시간 포함)').
     남길 줄과 빈칸을 한 번에 덮어써 지움(쓰기 하나라 지우다 만 상태가 없음). 빈 줄 빼기는 실패해도 됨 */
-function push2Trim(P, now) {
+function push2Trim(P, now, must) {
   pushOldDrop(P); const day = kDay(now), cut = pushClosed(P) ? day : kDay(now - 864e5), far = kDay(now - LAT_KEEP_DAYS * 864e5), sh = book().getSheetByName(SH_ARR), n = sh ? sh.getLastRow() : 0;
   if (n > 1) { const A = sh.getRange(2, 1, n - 1, ARRH.length).getValues(), stay = [], G = {}, c = {}, one = {};
     A.forEach(r => { const d = kCell(r[0]), q = [d, r[1], r[2], r[5]].join('|'), at = Number(r[3]) || 0; if (!r[1]) return; if (d >= cut) { const w = q + '|' + r[4]; if (!one[w]) stay.push(r); one[w] = 1; } else if (d >= far && at && (r[4] === 'rx' || r[4] === 'shown') && !(G[q] && G[q][3] <= at)) G[q] = [d, r[1], r[2], at, 'rx', r[5]]; });
     const V = Object.keys(G).map(q => G[q]).sort((x, y) => y[3] - x[3]).filter(r => (c[r[1] + r[2]] = (c[r[1] + r[2]] || 0) + 1) <= 2).reverse().concat(stay);
-    if (V.length < A.length || A.some(r => kCell(r[0]) < cut && r[4] !== 'rx')) { sh.getRange(2, 1, A.length, ARRH.length).setValues(V.concat(A.slice(V.length).map(() => ARRH.map(() => '')))); SpreadsheetApp.flush();
-      try { if (V.length < A.length) { if (!V.length && sh.getMaxRows() <= n) sh.insertRowsAfter(n, 10); sh.deleteRows(2 + V.length, A.length - V.length); } } catch (e) {} } }
+    if (V.length < A.length || A.some(r => kCell(r[0]) < cut && r[4] !== 'rx')) {
+      try { sh.getRange(2, 1, A.length, ARRH.length).setValues(V.concat(A.slice(V.length).map(() => ARRH.map(() => '')))); SpreadsheetApp.flush(); }
+      catch (e) { if (!must) throw e; pushDropRows(sh, sh.getRange(2, 1, sh.getLastRow() - 1, ARRH.length).getValues().map(r => kCell(r[0]) < cut && (r[4] !== 'rx' || kCell(r[0]) < far))); SpreadsheetApp.flush(); return; }   // 08:10 에는 08:20 에 다시(도착 시간을 살림), 발송 직전에도 덮어쓰기가 안 되면 지금 줄을 다시 읽어 줄째로 지움
+      try { pushDropRows(sh, A.map((r, k) => k >= V.length)); } catch (e) {} } }
   const L = ownerTestLedger(P); if (Array.isArray(L)) { const t = ownerLedgerText(L); if (t !== P.getProperty('PUSH_TEST_LEDGER')) P.setProperty('PUSH_TEST_LEDGER', t); }   // 새 발송이 없어도 7일 지난 기기 번호·계정 표식을 지움
-  const s2 = book().getSheetByName(SH_2ND), m = s2 ? s2.getLastRow() : 0; if (m < 2) return; const old = s2.getRange(2, 1, m - 1, 1).getValues().map(v => kCell(v[0]) < far); if (old.every(x => x) && s2.getMaxRows() <= m) s2.insertRowsAfter(m, 10);
-  for (let e = old.length - 1; e >= 0; e--) if (old[e]) { let a = e; while (a > 0 && old[a - 1]) a--; s2.deleteRows(a + 2, e - a + 1); e = a; }
+  const s2 = book().getSheetByName(SH_2ND), m = s2 ? s2.getLastRow() : 0; if (m > 1) pushDropRows(s2, s2.getRange(2, 1, m - 1, 1).getValues().map(v => kCell(v[0]) < far));
 }
 /** 오늘 첫째 길로 보낸 사람들 {kind, who, k(첫 기기), st, at, ref} — 대표 원고는 장부, 공용은 기기별 선점 줄에서. 기록이 깨졌으면 오류로 멈춤 */
 function pushFirsts(P, rows, day) {
@@ -16262,10 +16269,12 @@ function pushJudge(P, now, day) {
 function pushCloseDay(P, now, must) {
   const d = new Date(now + 9 * 3600000), day = kDay(now); if (d.getUTCHours() * 60 + d.getUTCMinutes() < 490) return { ok: true, skip: 'early' }; if (P.getProperty('PUSH_CLOSED') === day) return { ok: true };
   if (!pushClosed(P)) { try { pushJudge(P, now, kDay(now - 864e5)); } catch (e) { if (!must) throw e; } P.setProperty('PUSH_CLOSED', day + 'j'); }
-  push2Trim(P, now); P.setProperty('PUSH_CLOSED', day); return { ok: true };
+  push2Trim(P, now, must); P.setProperty('PUSH_CLOSED', day); return { ok: true };
 }
-/** 첫 발송을 잡기 전: 아직 안 지웠으면 지움. 실패해도 발송은 막지 않고 다음 요청에서 다시. 메일은 여기서 보내지 않음(발송을 늦추지 않게) */
-function pushCloseFirst(P, now) { try { pushCloseDay(P, now, true); } catch (e) {} }
+/** 첫 발송(대표·예비 길·공용)을 잡기 전: 아직 안 지웠으면 지움. 그래도 안 되면 발송은 막지 않고 다음 요청에서 다시 지우며, 보관 기한을 넘겼다고 운영 메일을 적어 둠(보내는 것은 09:10 — 발송을 늦추지 않게) */
+function pushCloseFirst(P, now) {
+  try { pushCloseDay(P, now, true); } catch (e) { const day = kDay(now); try { pushTell(P, now, 'push-keep-' + day, 'day-' + day, 'keep', '알림 표시·누름 기록을 보관 기한 안에 지우지 못함 — ' + day, ['어제의 표시·누름 기록을 다음 아침 발송 전에 지워야 하는데 기록 시트가 쓰기와 지우기를 모두 거절했어요.', '발송은 그대로 했고, 지우기는 요청마다·09:10 집계 때 다시 해요. 오늘도 남아 있으면 시트 \'' + SH_ARR + '\' 를 확인해 주세요.']); } catch (x) {} }
+}
 /** 09:10 뒤 오늘 대표 원고의 확인 없는 날 판단 */
 function pushMorningSum(P, now) {
   const d = new Date(now + 9 * 3600000); if (d.getUTCHours() * 60 + d.getUTCMinutes() < 550) return { ok: true, skip: 'early' };
