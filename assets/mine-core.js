@@ -21,24 +21,29 @@
   const MAX_HOMES = 5;
 
   /* ---------- 기본 ---------- */
-  /** 월별 거래 건수 — 시세 행을 통째로 넣어요: counts(u). 건수 글자를 읽는 규칙은 이 함수 하나예요(다른 파일도 이 함수를 부름).
-      월별 합이 거래 수(u[5])와 같으면 그대로. 2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있어, 다를 때는 근거가 있을 때만 되살려요.
-        ① 개별 거래 목록(u[11])이 거래 수만큼 온전하고, 잘리지 않은 달의 건수가 목록과 모두 같으면 → 잘린 달을 목록에서
-        ② 목록이 아예 없는 행(점수 목록)이고 잘린 달이 하나뿐이면 → 모자란 수
-      그 밖에는 되살리지 않고 결과에 unsure = true 를 달아요 — 부르는 쪽은 수를 보여 주지 말고 '확인 안 됨'으로(cntTxt). 글자만 넣으면 적힌 그대로 돌려줘요. */
-  function counts(x) {
+  /** 월별 거래 건수 — 시세 행을 통째로 넣어요: counts(u, months). 건수 글자를 읽는 규칙은 이 함수 하나예요(다른 파일도 이 함수를 부름).
+      개별 거래 목록(u[11])이 있으면 목록을 달마다 세어 글자와 견줘요. months(자료의 달 목록)를 주면 실제 달로, 안 주면 거래가 있는 마지막 칸 = 목록의 가장 늦은 달로 맞춰요.
+      2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있어, 잘린 달만 목록으로(목록이 아예 없는 점수 행은 잘린 달이 하나일 때만 모자란 수로) 되살려요.
+      거래 수(u[5])·월별 글자·목록이 서로 안 맞으면 되살리지 않고 결과에 unsure = true 를 달아요 — 부르는 쪽은 수를 보여 주지 말고 '확인 안 됨'으로(cntTxt). 글자만 넣으면 적힌 그대로 돌려줘요. */
+  function counts(x, months) {
     const row = Array.isArray(x), out = []; for (const ch of String((row ? x[7] : x) || '')) out.push(Math.max(0, ch.charCodeAt(0) - 48));
-    if (!row || !out.length) return out;
-    let miss = +x[5] || 0, hi = -1, nz = 0; out.forEach((n, i) => { miss -= n; if (n === 74) nz++; if (n > 0) hi = i; });
-    if (miss === 0) return out;
-    const bad = () => { out.unsure = true; return out; };
-    if (!nz || miss < 0) return bad();
-    if (!Array.isArray(x[11])) { if (nz > 1) return bad(); out[out.indexOf(74)] += miss; return out; }
-    if (x[11].length !== +x[5]) return bad();
-    const by = new Map(); let last = 0;
-    for (const t of x[11]) { const m = Math.floor(t[0] / 10000) * 12 + Math.floor(t[0] / 100) % 100; by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
-    const r = out.map((n, i) => by.get(last - (hi - i)) || 0);      // 거래가 있는 마지막 칸 = 목록의 가장 늦은 달
-    return r.reduce((a, b) => a + b, 0) === +x[5] && out.every((n, i) => n === r[i] || n === 74 && r[i] > 74) ? r : bad();
+    if (!row) return out;
+    if (x.part) { out.unsure = true; return out; }      // 지도용으로 줄인 행(map-kinds aptU): 마지막 거래 달 건수만 있음 → 기간 합은 모름
+    const total = +x[5] || 0, sum = a => a.reduce((p, q) => p + q, 0), bad = () => { out.unsure = true; return out; };
+    if (!out.length) return total ? bad() : out;
+    const miss = total - sum(out), nz = out.filter(n => n === 74).length;
+    if (!Array.isArray(x[11])) {
+      if (miss === 0) return out;
+      if (nz !== 1 || miss < 0) return bad();
+      out[out.indexOf(74)] += miss; return out;
+    }
+    if (x[11].length !== total || miss < 0 || miss > 0 && !nz) return bad();
+    const mi = v => Math.floor(v / 100) * 12 + v % 100, by = new Map(); let last = 0, hi = -1; out.forEach((n, i) => { if (n > 0) hi = i; });
+    for (const t of x[11]) { const m = mi(Math.floor(t[0] / 100)); by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
+    const at = Array.isArray(months) && months.length ? months.length === out.length ? i => mi(+months[i]) : null : i => last - (hi - i);
+    if (!at) return bad();
+    const r = out.map((n, i) => by.get(at(i)) || 0);
+    return sum(r) === total && out.every((n, i) => n === r[i] || n === 74 && r[i] > 74) ? r : bad();
   }
   /** 끝에서 n 달 건수 합 — 확인 안 된 행이면 null */
   const cntSum = (c, n) => c.unsure ? null : c.slice(-n).reduce((a, b) => a + b, 0);
@@ -495,13 +500,13 @@
       price: 그 달 거래(직거래 포함)가 모두 이 평형 대표 전용㎡(칸 4, ±0.5㎡) 거래이고 개별 거래(칸 11)로 건수가 맞으면 실제 거래 금액의 중앙값(real = true),
       아니면 3.3㎡당 가격 × 칸 4 ÷ 3.3058 환산(100만 원 반올림) — 1건뿐인 달이 '30억 5,000만' 대신 '30억 4,800만'처럼 환산 오차로 보이지 않게 */
   function monthDeals(u, months) {
-    const c = counts(u), mm = Array.isArray(u[10]) ? u[10] : null, out = [], tr = Array.isArray(u[11]) ? u[11] : [];
+    const c = counts(u, months), mm = Array.isArray(u[10]) ? u[10] : null, out = [], tr = Array.isArray(u[11]) ? u[11] : [];
     let k = 0;
     for (let i = 0; i < c.length; i++) if (c[i] > 0) {
       const p = mm ? (mm[k] || 0) : (u[6] ? u[6][i] || 0 : 0); k++;
       const ym = String(months[i]), mt = tr.filter(x => String(Math.floor(x[0] / 100)) === ym);
       const real = mt.length === c[i] && mt.every(x => Math.abs(x[1] - u[4]) <= 0.5);
-      out.push({ at: months[i], n: c.unsure ? null : c[i], ppy: p, price: real ? Math.round(median(mt.map(x => x[3]))) : toPrice(p, u[4]), own: !!mm, real });
+      out.push({ at: months[i], n: c.unsure && !u.part ? null : c[i], ppy: p, price: real ? Math.round(median(mt.map(x => x[3]))) : toPrice(p, u[4]), own: !!mm, real });
     }
     return out.reverse();
   }
@@ -539,7 +544,7 @@
   /* ---------- 한 평형 요약 ---------- */
   /** months: index.json 의 months(YYYYMM 36개) */
   function bandSummary(u, months) {
-    const s = u[6], c = counts(u), area = u[4], n = s.length;
+    const s = u[6], c = counts(u, months), area = u[4], n = s.length;
     const li = lastIdx(s), ppy = li >= 0 ? s[li] : 0;
     const r3 = cntSum(c, 3);
     const y1 = s.slice(-12).filter(v => v > 0);
@@ -588,14 +593,14 @@
   /** span 개월(12·36) 구간: 단지 평당가·구 평당가·단지 거래 건수·구 거래 건수 */
   function trend(u, sgg, months, span) {
     const n = months.length, st = Math.max(0, n - span);
-    const c = counts(u);
+    const c = counts(u, months);
     return {
       months: months.slice(st), ppy: u[6].slice(st), sgg: sgg && sgg.s ? sgg.s.slice(st) : [],
       cnt: c.unsure ? [] : c.slice(st), sggCnt: sgg && sgg.c ? sgg.c.slice(st) : []
     };
   }
   /** 거래량: 최근 12개월 합 vs 그 전 12개월 합 */
-  function volume(u) { const c = counts(u); return c.unsure ? { last12: null, prev12: null, pct: null } : volumeCounts(c); }
+  function volume(u, months) { const c = counts(u, months); return c.unsure ? { last12: null, prev12: null, pct: null } : volumeCounts(c); }
   /** 월별 건수 배열 → 최근 12개월 합 vs 그 전 12개월 합 (구 전체 건수 index.json sgg.c 에도 씀) */
   function volumeCounts(c) {
     c = (c || []).map(v => +v || 0); const n = c.length, sum = a => a.reduce((x, y) => x + y, 0);

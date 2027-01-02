@@ -317,9 +317,13 @@
     if (floor) for (let k = 0; k < 36; k++) if (mIdx(ymAdd(to, k - 35)) <= mIdx(floor)) a[k] = null;
     return a;
   }
+  const okYm = v => /^(19|20)\d\d(0[1-9]|1[0-2])$/.test(String(v)), okYmd = v => { const s = String(v); if (!/^\d{8}$/.test(s)) return false; const d = new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6) - 1, +s.slice(6))); return d.getUTCMonth() === +s.slice(4, 6) - 1 && d.getUTCDate() === +s.slice(6) && +s.slice(0, 4) > 1900; };
   /** 파일 하나 → { to, arr(36달, 끝 칸 = to), v } 또는 null(모양이 안 맞음) */
   function serX(kd, F, I, old) {
     if (!F) return null;
+    if (F.to != null && !okYm(F.to)) return null;
+    /* 거래 줄 → {by: {연월: 건수}, lo: 가장 오래된 달, n} · 날짜가 달력에 없거나 자료 기간(끝 달까지 36달) 밖이면 null */
+    const rowsBy = t => { const by = {}; let lo = '999999'; for (const r of t) { const d = String(r && r[0]), m = d.slice(0, 6); if (!okYmd(d) || m > String(F.to) || m < ymAdd(F.to, -35)) return null; by[m] = (by[m] || 0) + 1; if (m < lo) lo = m; } return { by, lo, n: t.length }; };
     if (kd === 'villa') {
       if (!F.ta || !/^\d{6}$/.test(String(F.to))) return null;
       const now = todayYm(), to = mIdx(F.to) > mIdx(now) - 1 ? ymAdd(now, -1) : String(F.to);   // 끝 달 = 지난달(이번 달 파일은 신고가 막 시작이라 뺌)
@@ -337,10 +341,16 @@
       const ind = F.ind, okN = v => Number.isInteger(v) && v >= 0, ok36 = a => Array.isArray(a) && a.length === 36 && a.every(okN), n36of = k => ((ind && ind.n || {})[k] || [])[1];
       if (F.im) {
         if (!ok36(F.im.c) || !ok36(F.im.g)) return null;
-        if (['c', 'g'].some(k => F.im[k].reduce((x, y) => x + y, 0) !== (okN(n36of(k)) ? n36of(k) : 0))) return null;      // 따로 적힌 3년 거래 수와 달라도 모름
+        /* 따로 적힌 [최근 1년, 3년] 거래 수·거래 목록과 달마다 맞아야 함(목록이 잘렸으면 목록이 시작하는 달 뒤만) */
+        const add = a => a.reduce((x, y) => x + y, 0), bad = ['c', 'g'].some(k => { const a = F.im[k], n = (ind && ind.n || {})[k], t = (ind && ind.tr || {})[k] || [], s = add(a);
+          if (n == null ? s > 0 || t.length : !(Array.isArray(n) && n[0] === add(a.slice(-12)) && n[1] === s)) return true;
+          const L = rowsBy(t); if (!L || t.length > s) return true; const full = t.length === s;
+          return a.some((v, i) => { const m = ymAdd(F.to, i - 35), w = L.by[m] || 0; return full || m > L.lo ? w !== v : w > v; }); });
+        if (bad) return null;
         return { to: String(F.to), arr: F.im.c.map((v, i) => v + F.im.g[i]), v: F.v };
       }
       if (!ind || !['c', 'g'].some(k => okN(n36of(k)))) return null;
+      for (const k of ['c', 'g']) { const n = (ind.n || {})[k], L = rowsBy((ind.tr || {})[k] || []); if (!L) return null; const last12 = Object.keys(L.by).filter(m => m > ymAdd(F.to, -12)).reduce((x, m) => x + L.by[m], 0); if (n != null && (!Array.isArray(n) || !okN(n[0]) || !okN(n[1]) || n[0] > n[1] || last12 > n[0] || L.n === n[1] && last12 !== n[0])) return null; }
       let floor = ''; const rows = [];
       if (['c', 'g'].some(k => { const a = (ind.tr || {})[k], t = Array.isArray(a) ? a.length : 0; return okN(n36of(k)) ? t > n36of(k) || n36of(k) > 0 && !t : t > 0; })) return null;      // 거래 수와 목록이 어긋나면 모름
       ['c', 'g'].forEach(k => {

@@ -724,7 +724,7 @@ function render(d, map, units){
   /* 다른 평형 전세가율(세입자 보호): 80% 이상 평형은 맨 위에 그 평형 이름으로, 차트 아래 '다른 평형' 줄마다 표시 */
   const RJ = window.JDJ_RENT;   // 다른 평형 전세가율도 jrRecent(같은 기준) — fillJr 가 받은 뒤 #jrTop·#jrOther 에 채움
   const HI = M.highs(u0, hist, sm.price || (last ? last.price : 0));
-  const dp = M.dongPosition(units, u), gp = M.sggPosition(sgg, u, IX.months), vol = M.volume(u0);
+  const dp = M.dongPosition(units, u), gp = M.sggPosition(sgg, u, IX.months), vol = M.volume(u0, IX.months);
   const sv = sgg && sgg.c ? M.volumeCounts(sgg.c) : null;
   const arTxt = ALT ? '' : ` (${esc(BN(S.band))})`, arD = ALT ? `전용 ${u[4]}㎡ · ` : '';
   /* 최고가는 평형 안 모든 면적 중 최고 — 고른 면적과 다른 면적의 최고가면 '최근 시세와 비교'는 빼요(다른 면적끼리 비교하지 않게) */
@@ -737,7 +737,7 @@ function render(d, map, units){
     <td class="num" data-l="${M.isFew(x) ? '거래 달·3.3㎡당 가격' : '최근 1년 실거래 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : q12 && q12.n > 0 ? (q12.lo === q12.hi ? M.won(q12.lo) : `${M.won(q12.lo)}<br>~ ${M.won(q12.hi)}`) : '-'}</span></td>
     <td class="num" data-l="1년 거래"><span class="sv">${M.cntTxt(q12 ? q12.n : b.cnt12)}</span></td></tr>`; }).join('');
-  const c = M.counts(u);
+  const c = M.counts(u, IX.months);
   const mrows = []; for (let i = IX.months.length - 1; i >= Math.max(0, IX.months.length - 12); i--) {
     const p = u[6][i]; mrows.push(`<tr><td style="white-space:nowrap">${ym(IX.months[i])}<br><small>${M.cntTxt(c.unsure ? null : c[i])}</small></td><td class="num">${p ? manK(p) : '-'}</td><td class="num">${p ? M.won(M.toPrice(p, u[4])).replace(/원$/, '') : '-'}</td></tr>`); }
   const sdo = IX.sido.find(x => x.name === sidoName(d.code)) || {};

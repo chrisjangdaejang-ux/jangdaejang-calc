@@ -398,7 +398,7 @@
       if (src.rent) for (const [m, v] of offSeries(src.rent[9], src.rentBase)) line.set(m, v);
       for (const c of ((src.rent && src.rent[10]) || [])) if (c[4] > 0) dots.push([ym(c[0]), c[4], c[0]]);
     } else if (tab === 'cnt') {
-      const c = M().counts(src.u);
+      const c = M().counts(src.u, src.months);
       if (!c.unsure) src.months.forEach((m, i) => { if (i < c.length) line.set(String(m), c[i]); });
     }
     return { line, dots };
@@ -523,8 +523,8 @@
       say.push(p === 0 ? '1년 전과 같은 수준이에요.' : `1년 전보다 ${Math.abs(p)}% ${p > 0 ? '올랐' : '내렸'}어요.`);
     }
     if (sm.range && sm.range.lo > 0 && sm.range.hi > sm.range.lo) nums.push({ k: '최근 1년 범위', v: `${M.won(sm.range.lo)} ~ ${M.won(sm.range.hi)}` });
-    nums.push({ k: '최근 1년 거래', v: M().cntTxt(sm.cnt12) });
-    say.push(`최근 1년 거래는 ${(sm.cnt12 || 0).toLocaleString('ko-KR')}건이에요.`);
+    nums.push({ k: '최근 1년 거래', v: M.cntTxt(sm.cnt12) });
+    say.push(sm.cnt12 == null ? '최근 1년 거래 건수는 확인되지 않았어요.' : `최근 1년 거래는 ${M.cntTxt(sm.cnt12)}이에요.`);
     return { head: `${apt} ${sm.band}`, nums, say, at: sm.at, stale: !!sm.stale };
   }
 
