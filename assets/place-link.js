@@ -21,6 +21,8 @@
     if (!r) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
     return (l.href || '').replace(/&from=asst$/, '');
   }
+  /** 화면에 적은 부동산 이름 → 그 부동산 상세로 가는 이름(이을 수 없으면 글자 그대로). html 은 이미 글자 처리한 이름, base 는 사이트 처음 주소('../' 등) */
+  function a(p, html, base, track) { const h = (linkOf(p).href || '').replace(/&from=asst$/, ''); return h ? `<a class="plk" href="${(base || '') + h.replace(/&/g, '&amp;').replace(/"/g, '%22')}"${track ? ` data-track="${track}"` : ''}>${html}</a>` : html; }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
@@ -159,7 +161,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
