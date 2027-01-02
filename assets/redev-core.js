@@ -140,9 +140,10 @@
      · 지번을 가린 단지, 재개발처럼 여러 집이 섞인 구역은 잇지 않음. units = price/{구}.json units [구, 동, 단지, 면적대, 전용, …, 8 지번] · umd = 구역 동 이름(알 때) */
   var APX = /아파트|맨션|맨숀|재건축|정비사업|정비구역|\s|[()\-.]/g, nj = function (x) { return String(x || '').replace(/\s+/g, ''); };
   var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)/g, '$1'); };
-  var MANY = /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\-]|및|와|과)\s*\d|[·,ㆍ&]/;
+  /* 단지가 여럿인 이름: 번호 사이 이음표('1·2차'·'1/2차'·'1-2차'·'1차 및 제2차'), '차'나 '단지'가 두 번('1차 2차'), 이름 두 개('가람1차와 나람2차') */
+  var MANY = function (n) { n = String(n || '').replace(/제\s*(?=\d)/g, ''); return /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\/+\-]|및|와|과)\s*[가-힣]*\d/.test(n) || /[·,ㆍ&\/]/.test(n) || (n.match(/\d\s*차/g) || []).length > 1 || (n.match(/\d\s*단지/g) || []).length > 1; };
   function aptOf(z, units, umd) {
-    if (!z || z.t !== 'rb' || MANY.test(String(z.n || ''))) return null;
+    if (!z || z.t !== 'rb' || MANY(z.n)) return null;
     var av = String(z.addr && z.addr.v || ''), m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가))\s*((?:산\s*)?\d+(?:-\d+)?)(?:번지)?(?=\s|$|일)/.exec(av), by = {}, L = [];
     if (/[*＊]/.test(av)) return null;   // 대표 주소가 가려진 구역은 이름이 같아도 확인 못 함
     if (m && umd && m[1] !== umd && String(umd).split(' ').pop() !== m[1]) return null;   // 구역 자료의 동과 주소의 동이 다르면 확인 전까지 잇지 않음
@@ -156,7 +157,7 @@
         stems(x).forEach(function (q) { var n2 = n.split(q).join(' ').trim(), z2 = zs.split(q).join(' ').trim(); if (n2.length >= 2 && z2.length >= 2) { n = n2; zs = z2; } });
         /* 구역 이름이 동 이름뿐('하단1')이면 글자로는 근거가 없음 — 번호까지 같을 때만('목동7단지' = '목동신시가지7') */
         if (stems(x).some(function (q) { return zk.replace(/\d+|\s/g, '') === q; }) && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
-        if (zd.length && nd.length && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
+        if (zd.length && nd.length && !zd.every(function (v) { return nd.indexOf(v) >= 0; })) return false;   // '1차2단지'와 '1차3단지'는 다른 곳 — 번호가 모두 맞아야
         var nn = n.replace(/\s/g, ''), srt = function (w) { return w.split('').sort().join(''); }, edge = function (big, sm) { var k = big.indexOf(sm), e = big.lastIndexOf(sm); return k === 0 || (e >= 0 && e + sm.length === big.length); }; if (nn.length < 2) return false;
         return zs.split(/\s+/).concat(zs.replace(/\s/g, '')).some(function (w) { return w.length >= 2 && (edge(nn, w) || edge(w, nn) || srt(w) === srt(nn)); }); };
       var at = L.filter(function (x) { return nj(x.j) === nj(m[2]) && dongOk(x, m[1]); });
