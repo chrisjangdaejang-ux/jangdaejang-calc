@@ -9,19 +9,21 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
 (async () => {
   const gs = rd('tools/agent-backend.gs'), cut = (a, b) => { const i = gs.indexOf(a), j = gs.indexOf(b, i); if (i < 0 || j < 0) throw Error('못 찾음 ' + a); return gs.slice(i, j); };
   const SB = '3934f8' + '1'.repeat(26), CR = '1b00f6' + '2'.repeat(26), NEW = 'abcdef' + '3'.repeat(26), now = Date.now(), D = 864e5;
+  const sha = t => crypto.createHash('sha256').update(t).digest('hex'), AO = 'h' + sha('push|OWNER').slice(0, 24);   // 운영자 계정 표식
   const mk = (cur, lat, log, rows) => {
-    const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: cur }; if (lat !== undefined) props.PUSH_LAT = typeof lat === 'string' ? lat : JSON.stringify(lat); if (log) props.OWNER_SEND_LOG = JSON.stringify(log);
+    const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: cur }; if (typeof lat === 'string') { try { lat = JSON.parse(lat); } catch (e) { lat = {}; } } if (log) props.OWNER_SEND_LOG = JSON.stringify(log);
     const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = v; } }, notes = [];
-    const src = gs.match(/^const PUSH_HOSTS = .*$/m)[0] + '\nconst ownerTestLedger = P => JSON.parse(P.getProperty("PUSH_TEST_LEDGER") || "[]");\n' + cut('function pushKeyCell', '/** 대표 표시:') + cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function pushRxPlan', '/** v206 진단(pushDiag)') + cut('function pushOmTargetsPlan', 'function pushOmTargets()');
-    const api = new Function('PropertiesService', 'ownerSendNote', 'OWNER_MID', src + '\nreturn { ownerCurBind, pushRxSave, pushLatPlan, pushLatGet, ownerBindKeep, pushOmPick };')({ getScriptProperties: () => P }, (_, o) => notes.push(o.result), /^owner-(\d{8})-v\d{1,3}$/);
+    const LED = P => JSON.parse(P.getProperty("PUSH_TEST_LEDGER") || "[]");
+    const src = gs.match(/^const PUSH_HOSTS = .*$/m)[0] + '\n' + cut('function pushKeyCell', '/** 대표 표시:') + cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function ownerAdminAccts', 'function pushOmTargets()') + 'const PUSH_ACCT = /^h[0-9a-f]{24}$/, hashOf = t => "h" + sha(t), bAdminIds = () => ["OWNER"];\n';
+    const api = new Function('PropertiesService', 'ownerSendNote', 'OWNER_MID', 'sha', 'ownerLedgerSeen', 'pushLatGet', src + '\nreturn { ownerCurBind, ownerBindKeep, pushOmPick };')({ getScriptProperties: () => P }, (_, o) => notes.push(o.result), /^owner-(\d{8})-v\d{1,3}$/, sha, LED, () => lat || {});   // 지연·수신은 보고 줄에서 계산한 값(아래 ⑤ 가 그 계산을 실제 서버로 확인)
     return Object.assign(api, { props, notes, P, rows: rows || [row(SB, 1), row(CR, 1)] });
   };
-  const row = (id, own, m, key, ep) => ['k' + id, ep || 'https://fcm.googleapis.com/x', m === undefined ? 1 : m, '', '', '', '', key === undefined ? JSON.stringify(REAL()) : key, own];
-  const L = (sb, cr, a1, a2) => ({ '3934f8': [[now - (a1 || 0.1) * D, sb]], '1b00f6': [[now - (a2 || 0.1) * D, cr]] });
+  const row = (id, own, m, key, ep) => ['k' + id, ep || 'https://fcm.googleapis.com/x', m === undefined ? 1 : m, '', '', '', '', key === undefined ? JSON.stringify(REAL()) : key, own, AO];
+  const L = (sb, cr, a1, a2) => ({ [SB]: [[now - (a1 || 0.1) * D, sb]], [CR]: [[now - (a2 || 0.1) * D, cr]] });
   let S = mk(SB, L(1, 21)); S.ownerCurBind(CR, S.rows);
   check('제때 받는 삼성 인터넷이 대표일 때 늦는 크롬을 열어도 그대로', S.props.PUSH_TEST_DEVICE_ID === SB, S.props);
   check('그때 08:00 원고는 정확히 1대(삼성 인터넷)', S.pushOmPick(S.rows, S.props.PUSH_TEST_DEVICE_ID).items.map(x => x.id).join() === SB);
-  S = mk(CR, { '1b00f6': [[now, 21]] }); S.ownerCurBind(SB, S.rows); check('지금 상황: 늦는 크롬 → 로그인한 삼성 인터넷으로 옮김', S.props.PUSH_TEST_DEVICE_ID === SB);
+  S = mk(CR, { [CR]: [[now, 21]] }); S.ownerCurBind(SB, S.rows); check('지금 상황: 늦는 크롬 → 로그인한 삼성 인터넷으로 옮김', S.props.PUSH_TEST_DEVICE_ID === SB);
   S = mk(SB, L(1, 21)); S.ownerCurBind(NEW, S.rows.concat([row(NEW, 1)])); check('기록 없는 새 휴대폰은 예전처럼 옮김', S.props.PUSH_TEST_DEVICE_ID === NEW);
   S = mk(SB, L(1, 2)); S.ownerCurBind(CR, S.rows); check('둘 다 제때면 지금 연 기기로(예전 그대로)', S.props.PUSH_TEST_DEVICE_ID === CR);
   S = mk(SB, L(30, 21)); S.ownerCurBind(CR, S.rows); check('지금 기기도 늦으면 붙잡지 않음', S.props.PUSH_TEST_DEVICE_ID === CR);
@@ -33,19 +35,20 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
     S = mk(SB, L(1, 21, 1, 1), null, [a, row(CR, 1), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('A 못 씀(' + n + ') → B 1대로 발송', S.props.PUSH_TEST_DEVICE_ID === CR && one(S) === CR, one(S)); }
   S = mk(SB, L(1, 21), null, [row(SB, 1), row(CR, 1), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('3대 모두 정상: A 지킴 · 정확히 1대', one(S) === SB);
   S = mk(SB, L(1, 21), null, [row(SB, 1), row(CR, ''), row(NEW, 1)]); S.ownerCurBind(CR, S.rows); check('방금 확인된 B(표시 반영 전 줄)여도 1대', one(S) === SB);
-  const led = (recvBy, ago) => [{ status: 'accepted', at: now - ago * 60000, done: now - ago * 60000, to: ['3934f8'], recvBy }];
-  for (const [n, l, want] of [['최근 발송 못 받음 → 옮김', led([], 60), CR], ['최근 발송 받음 → 지킴', led(['3934f8'], 60), SB], ['보낸 지 10분 안 → 아직 판단 안 함', led([], 5), SB]]) { S = mk(SB, L(1, 21)); S.props.PUSH_TEST_LEDGER = JSON.stringify(l); S.ownerCurBind(CR, S.rows); check(n, one(S) === want, one(S)); }
+  const led = (recvBy, ago) => [{ status: 'accepted', at: now - ago * 60000, done: now - ago * 60000, to: [SB], recvBy }];
+  for (const [n, l, want] of [['최근 발송 못 받음 → 옮김', led([], 60), CR], ['최근 발송 받음 → 지킴', led([SB], 60), SB], ['보낸 지 10분 안 → 아직 판단 안 함', led([], 5), SB]]) { S = mk(SB, L(1, 21)); S.props.PUSH_TEST_LEDGER = JSON.stringify(l); S.ownerCurBind(CR, S.rows); check(n, one(S) === want, one(S)); }
   /* 무작위 3대 4,000가지: 대표 확인된 새 기기를 쓸 수 있으면 어떤 상태에서도 발송 대상은 정확히 1대 */
   let zero = 0; const pickR = a => a[Math.floor(Math.random() * a.length)], keys = [undefined, undefined, JSON.stringify({ p: 'A'.repeat(80), a: 'A'.repeat(22) }), '{}', '{', '', '{"p":"P"}', '{"p":"P","a":"A"}'];
-  for (let i = 0; i < 4000; i++) { const lat = {}; [SB, CR, NEW].forEach(x => { if (Math.random() < .7) lat[x.slice(0, 6)] = [[now - Math.random() * 9 * D, pickR([0, 1, 5, 6, 10, 21, 90])]]; });
-    S = mk(pickR([SB, NEW, 'zz', '']), lat, null, [row(SB, pickR([0, 1]), pickR([0, 1]), pickR(keys)), row(CR, 1), row(NEW, pickR([0, 1]), pickR([0, 1]), pickR(keys))]); S.props.PUSH_TEST_LEDGER = JSON.stringify(pickR([[], led([], 60), led(['3934f8'], 60)])); S.ownerCurBind(CR, S.rows); if (S.pushOmPick(S.rows, S.props.PUSH_TEST_DEVICE_ID).items.length !== 1) zero++; }
+  for (let i = 0; i < 4000; i++) { const lat = {}; [SB, CR, NEW].forEach(x => { if (Math.random() < .7) lat[x] = [[now - Math.random() * 9 * D, pickR([0, 1, 5, 6, 10, 21, 90])]]; });
+    S = mk(pickR([SB, NEW, 'zz', '']), lat, null, [row(SB, pickR([0, 1]), pickR([0, 1]), pickR(keys)), row(CR, 1), row(NEW, pickR([0, 1]), pickR([0, 1]), pickR(keys))]); S.props.PUSH_TEST_LEDGER = JSON.stringify(pickR([[], led([], 60), led([SB], 60)])); S.ownerCurBind(CR, S.rows); if (S.pushOmPick(S.rows, S.props.PUSH_TEST_DEVICE_ID).items.length !== 1) zero++; }
   check('무작위 4,000가지에서 0대 발송 0번', zero === 0, zero);
-  for (const bad of ['{', '[]', 'null', '{"3934f8":"x","1b00f6":[[]]}', '{"3934f8":[[1,"a"]],"1b00f6":[null]}']) { S = mk(SB, bad); S.ownerCurBind(CR, S.rows); check('기록이 깨져도 멈추지 않고 예전처럼 ' + bad, S.props.PUSH_TEST_DEVICE_ID === CR); }
-  S = mk(SB, { '3934f8': [[now, 1]] }, [{ at: now, mid: 'x', result: 'rx:1b00f6:a:+21m' }]); S.ownerCurBind(CR, S.rows); check('이 판 이전의 크롬 지연(+21분)도 발송 로그에서 읽음', S.props.PUSH_TEST_DEVICE_ID === SB);
-  S = mk(SB); for (let i = 0; i < 7; i++) S.pushRxSave(S.P, SB, 'om', now, { t: 'rx', k: 'om', q: 'a', dl: i, mid: 'owner-20261229-v1' });
-  check('도착 지연은 기기마다 최근 5개', JSON.parse(S.props.PUSH_LAT)['3934f8'].map(x => x[1]).join() === '2,3,4,5,6', S.props.PUSH_LAT);
-  S = mk(SB); S.pushRxSave(S.P, SB, 'omt', now, { t: 'rx', k: 'omt', q: 'a', dl: 30, mid: 'owner-20261229-v1' }); check('시험 알림은 지연 기록에 섞지 않음', !S.props.PUSH_LAT);
-  let m = {}; for (let i = 0; i < 14; i++) m = S.pushLatPlan(m, (0xa00000 + i).toString(16), 1, now + i); check('기기 최대 10대', Object.keys(m).length === 10);
+  for (const bad of ['{', '[]', 'null', `{"${SB}":"x","${CR}":[[]]}`, `{"${SB}":[[1,"a"]],"${CR}":[null]}`]) { S = mk(SB, bad); S.ownerCurBind(CR, S.rows); check('기록이 깨져도 멈추지 않고 예전처럼 ' + bad, S.props.PUSH_TEST_DEVICE_ID === CR); }
+  S = mk(SB, { [SB]: [[now, 1]], ['1b00f6' + '9'.repeat(26)]: [[now, 21]] }); S.ownerCurBind(CR, S.rows); check('1/2 앞 6자만 같은 다른 기기의 지연은 이 기기 것이 아님', S.props.PUSH_TEST_DEVICE_ID === CR);
+  { const R0 = [row(SB, 1), row(CR, 1)]; R0[0][9] = 'h' + '0'.repeat(24); S = mk(SB, L(1, 21), null, R0); S.ownerCurBind(CR, R0); check('1/2 지금 기기가 더는 운영자 계정이 아니면 붙잡지 않음', S.props.PUSH_TEST_DEVICE_ID === CR); }
+  { /* ⑤ 지연은 보고 줄에서: 보낸 시각 ~ 처음 온 확인. 시험 알림·누름·앱에서 본 것은 섞지 않음, 늦은 보고도 원래 시각으로 */
+    const E = require('./gs-harness')({ now: '2026-12-29T08:30:00+09:00' }), t0 = E.now, mid = 'owner-20261229-v1', H = 'a'.repeat(64), P = E.ctx.PropertiesService.getScriptProperties(), A = b => E.post(Object.assign({ action: 'pushAck', id: SB, mid }, b)); E.ctx.pushSheet().appendRow(['k' + SB, 'https://fcm.googleapis.com/x', 1]);
+    E.props.PUSH_TEST_LEDGER = JSON.stringify([{ request: 'c', sha: 'cf', at: t0, day: '2026-12-29', mid, msha: H, status: 'accepted', to: [SB] }]); E.now = t0 + 5 * 60000; A({ t: 'rx', k: 'omt' }); A({ t: 'clk', k: 'om' }); check('시험 알림·누름은 지연 기록에 섞지 않음', !E.ctx.pushLatGet(P)[SB]);
+    E.now = t0 + 40 * 60000; A({ t: 'om', msha: H, late: 10 }); const a = E.ctx.pushLatGet(P)[SB][0][1]; A({ t: 'rx', k: 'om', late: 19 }); const b = E.ctx.pushLatGet(P)[SB]; check('지연 = 보낸 뒤 처음 온 확인까지(늦게 온 보고는 원래 시각)', a === 30 && b.length === 1 && b[0][1] === 21, [a, b]); }
   check('대표 표시는 대표 카카오 확인 때만(부르는 조건 그대로)', (gs.match(/ownerCurBind\(/g) || []).length === 3 && /if \(own === 1\) \{ try[^\n]*ownerCurBind/.test(gs) && /if \(own === 1\) ownerCurBind/.test(gs));
 
   const M = await import(pathToFileURL(path.join(ROOT, 'worker/src/morning.js')).href), T0 = Date.parse('2026-12-29T08:31:00+09:00'), text = '가'.repeat(60) + '\n' + '나'.repeat(30);
