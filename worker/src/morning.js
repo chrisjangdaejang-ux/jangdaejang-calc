@@ -406,6 +406,8 @@ export async function secondMorning(env, now, deps) {
     if (!c || !c.ok) { why = c ? c.err || 'server' : 'server'; if (!c || c.err === 'server') pend = req; break; }
     const L = Array.isArray(c.items) ? c.items : []; more = c.left > 0; if (c.skip && !L.length) { why = c.skip; break; }
     if (L.length > SECOND_MAX || L.some(t => !t || !text[t.kind])) { why = 'targets_bad'; break; }
+    /* 보내기 직전에 '이 번호로 시작함'을 저장소에 먼저 남김(begin) — 도중에 꺼졌다 같은 번호로 되살아나도 다시 보내지 않음. 못 남기면 보내지 않음(#1067 지적 2) */
+    if (L.length && deps.begin) { try { await deps.begin(req); } catch (e) { why = 'begin'; pend = req; break; } }
     const res = await Promise.all(L.map(async t => { let out = false; const net = (u, o) => { if (!open()) throw Error('late'); out = true; return (deps.fetch || fetch)(u, o); };
       try { if (!open()) return [t.id, 'late']; const r = await (deps.sendOne || sendOne)(t, text[t.kind], env, now, net, OM_TOPIC, SECOND_TTL), k = sendClass(r); return [t.id, k === 'ok' ? 'accepted' : k === 'rej' ? 'failed' : 'unknown']; } catch (e) { return [t.id, out ? 'unknown' : 'late']; } }));
     used += L.length; res.forEach(x => { sum.n++; sum[{ accepted: 'okN', unknown: 'unk', failed: 'bad', late: 'late' }[x[1]]]++; });
