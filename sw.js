@@ -152,8 +152,19 @@ async function asstMsgs(A, sn, qa, J, fresh) {
 }
 /* 브라우저가 알림 주소를 스스로 바꿀 때(만료·갱신) — 새 주소를 바로 서버에 알려 알림이 끊기지 않게(대표 12/18: 대표 휴대폰 알림 주소가 바뀐 뒤 서버에서 지워져 아침 비서톡이 못 감).
    설정(중요 알림 지역 등)은 앱을 다음에 열 때 화면이 맞춰요(asst-push.js heal). */
+/* 한 번에 하나(#1030): 화면의 켜기·끄기·다시 연결(assets/asst-push.js one)과 같은 자물쇠 jdj_push. ms 안에 못 쥐면 하지 않고 null. 자물쇠가 없는 옛 브라우저는 서비스 워커 안에서만 차례를 지킴 */
+let pushTurn = Promise.resolve();
+const pushLocks = () => { try { const L = self.navigator && self.navigator.locks; return L && typeof L.request === 'function' ? L : null; } catch (e) { return null; } };
+async function pushOne(ms, fn) {
+  const L = pushLocks(); let got = false;
+  if (L) { const c = new AbortController(), t = setTimeout(() => { if (!got) c.abort(); }, ms); try { return await L.request('jdj_push', { signal: c.signal }, async () => { got = true; return { v: await fn() }; }); } catch (e) { return null; } finally { clearTimeout(t); } }
+  const before = pushTurn; let end; pushTurn = before.then(() => new Promise(r => { end = r; if (late) r(); })); let late = false, t;
+  const ok = await Promise.race([before.then(() => true), new Promise(r => { t = setTimeout(() => r(false), ms); })]); clearTimeout(t);
+  if (!ok) { late = true; if (end) end(); return null; }
+  try { return { v: await fn() }; } catch (e) { return null; } finally { late = true; if (end) end(); }
+}
 self.addEventListener('pushsubscriptionchange', e => {
-  e.waitUntil((async () => {
+  e.waitUntil(pushOne(60000, async () => {
     try {
       /* 12/29 앱을 열지 않아도 계속 오게: 화면이 남긴 kv/pset {id, a, vk}(이 기기 안에만)로 새로 구독하고, SHA-256(예전 auth | 새 주소)로 같은 기기임을 증명.
          서버가 확인하면 예전 설정(아침 켬·끔, 지역) 그대로 새 줄로 바꿈. 증명할 값이 없으면 보내지 않고, 앱을 다음에 열 때 화면(heal)이 맞춤 */
@@ -172,7 +183,7 @@ self.addEventListener('pushsubscriptionchange', e => {
       const o1 = await offd(); if (o1) { if (o1 === 'off' || !have) { try { await sub.unsubscribe(); } catch (x) {} } return; }   // 구독하는 사이 껐음
       await asstPut('pmv', Date.now());   // 옮기는 중 — 화면의 끄기가 '다 지웠다'고 하지 않게
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
-      if (await offd() === 'off') {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+      const o2 = await offd(); if (o2 === 'off' || o2 && !pushLocks()) {   // 자물쇠가 없으면 읽지 못한 것('unknown')도 거둠(켜 둔 채 확정하지 않음 — 화면이 다음에 맞춤) · 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
         const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
         /* 옮기기 응답을 못 받았어도 서버는 옮겼을 수 있음 — 새 번호는 주소로 스스로 계산해 남김 */
         if (!(u && u.ok)) await asstPut('pset', { id: (await hx(String(sub.endpoint))).slice(0, 32), a: k.a, vk: P.vk || '' });
@@ -182,7 +193,7 @@ self.addEventListener('pushsubscriptionchange', e => {
       if (r && r.ok && r.id) await asstPut('pset', { id: r.id, a: k.a, vk: P.vk || '' });
       await asstPut('pmv', 0);
     } catch (err) {}
-  })());
+  }));
 });
 /* 알림에 원고가 실려 온 경우(대표 12/18 11:37 '사슬을 줄여라' — 서버가 08:00 에 원고 제목·첫 줄·id·해시를 암호화해 직접 실어 보냄):
    서버에 다시 묻지 않고 바로 띄우고, 화면이 같은 원고를 보여 주도록 [오늘, id, 해시]만 남겨요(화면이 사이트 원고 파일의 해시를 다시 확인). 모양이 틀리면 예전 길 */
@@ -295,26 +306,37 @@ function asstOpen(u0) {
 /* [여기서는 그만 받기](#1017): 한 휴대폰에서 앱과 브라우저가 함께 켜졌는데 로그인하지 않아 같은 사람인지 모를 때, 이 브라우저의 알림만 끔.
    규칙 하나(8296266656): '그만 받기' 표시가 이 기기에 남은 것을 다시 읽어 확인한 뒤에만 끄고, 껐다고 함. 표시가 없으면 허용이 그대로라 다음에 화면을 열 때 저절로 다시 켜지므로, 못 남기면 아무것도 바꾸지 않고 못 껐다고 함.
    표시 = kv/pstop 누른 시각(그 뒤 사용자가 직접 다시 켰으면 — 켠 시각이 더 늦음 — 따르지 않음) + kv/poff 1(주소 바뀜이 겹쳐도 새 주소로 잇지 않게 — 화면의 끄기와 같은 표시).
-   표시를 남긴 뒤에는 서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 표시를 걷고 못 껐다고 함 */
+   표시를 남긴 뒤에는 서버 줄 삭제와 이 브라우저 구독 해지 가운데 하나라도 되면 더 오지 않음. 둘 다 안 되면 표시를 걷고 못 껐다고 함.
+   주소가 바뀌는 중이면 예전 주소의 서버 줄(kv/pset)도 먼저 지움 — 늦게 도착한 '옮기기'는 예전 줄이 없으면 서버가 받지 않음. 그 줄을 못 지웠으면 구독 해지가 됐을 때만 껐다고 함.
+   다른 일(다시 연결·주소 바뀜)이 25초 안에 안 끝나면 아무것도 바꾸지 않고 못 껐다고 함 */
 async function stopHere() {
+  const r = await pushOne(25000, stopDo), off = !!(r && r.v);
+  return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
+}
+async function stopDo() {
   const at = Date.now(), put = async (k, v) => (await kvWait(asstPut(k, v), 1500).catch(() => null)) === true && (await kvWait(kvGet(k), 1500).catch(() => null)) === v;
   let off = false;
   try {
     if (await put('pstop', at) && await put('poff', 1)) {
       const api = await self.JDJ_ACKQ.api();
+      const call = b => api ? fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : Promise.resolve(null);
+      const hx = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('');
       let sub = await self.registration.pushManager.getSubscription(), was = '';
+      const S = await Promise.race([kvGet('pset', 1), new Promise(r => setTimeout(() => r(undefined), 1500))]).catch(() => undefined), pid = S && /^[a-f0-9]{32}$/.test(String(S.id || '')) ? String(S.id) : '';
+      let clean = S !== undefined;   // 예전 주소의 서버 줄이 남지 않았나
+      if (pid && !(sub && (await hx(String(sub.endpoint))).slice(0, 32) === pid)) { const r0 = S.a ? await call({ action: 'pushUnsub', id: pid, pd: await hx(S.a + '|off|' + pid) }) : null; clean = !!(r0 && r0.ok); }
       if (!sub) off = true;   // 이미 사라짐 — 표시만으로 다시 켜지지 않음
       for (let i = 0; i < 3 && sub && String(sub.endpoint) !== was; i++) {   // 끄는 사이 주소가 바뀌었으면 새 주소도
         const ep = was = String(sub.endpoint || '');
-        const r = api ? await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: ep }), signal: AbortSignal.timeout(15000) }).then(x => x.json()).catch(() => null) : null;
+        const r = await call({ action: 'pushUnsub', e: ep });
         const un = await sub.unsubscribe().catch(() => false);
-        off = un === true || !!(r && r.ok);
+        off = un === true || clean && !!(r && r.ok);
         sub = await self.registration.pushManager.getSubscription().catch(() => null);
       }
     }
   } catch (err) {}
   if (!off) { await put('pstop', 0); await put('poff', null); }
-  return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
+  return off;
 }
 self.addEventListener('notificationclick', e => {
   e.notification.close();
