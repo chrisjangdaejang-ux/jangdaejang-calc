@@ -1450,6 +1450,7 @@ function narSw(x){
     if(!N.head){ box.innerHTML=''; return; }
     box.innerHTML=JDJ_NAR.html(N,{id:'narSws', closed:had});
     JDJ_NAR.bind(box.firstElementChild);
+    if(window.JDJ_PLINK && JDJ_PLINK.mark && x && x.code) JDJ_PLINK.mark(box, [{g:String(x.code), d:x.dong, n:x.apt, j:(x.u&&x.u[8])||x.jibun||'', b:x.band}], AG_DATA, '../');   // 설명 글 속 단지 이름도 그 단지 상세로
     if(had) open.forEach(k=>{ const b=box.querySelector(`.nar-more[data-nar-k="${k}"]`), d=b&&$(b.getAttribute('aria-controls')); if(d){ d.hidden=false; b.setAttribute('aria-expanded','true'); b.textContent='접기'; } });
   }catch(e){ console.warn('nar',e); box.innerHTML=''; }
 }
