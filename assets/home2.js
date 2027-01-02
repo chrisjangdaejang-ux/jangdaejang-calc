@@ -417,8 +417,8 @@
     var BD = DATA + 'brief/';
     return Promise.all([J(BD + 'index.json'), J(BD + 'qa.json')]).then(function (r) {
       var IX = r[0], QA = r[1], td = A.todayKST(), briefs = {}, el = $('h2Today');
-      if (!IX) { put(el, 'fail', { t: '맞춤 소식을 불러오지 못했어요' }, reToday); return; }
-      var have = {}; (IX.areas || []).forEach(function (a) { have[a.g] = 1; });
+      if (!IX || !Array.isArray(IX.areas)) { put(el, 'fail', { t: '맞춤 소식을 불러오지 못했어요' }, reToday); return; }
+      var have = {}; IX.areas.forEach(function (a) { if (a) have[a.g] = 1; });
       return Promise.all(want.map(function (g) { return !have[g] ? null : J(BD + g + '.json').then(function (x) { briefs[g] = x && x.g === g ? x : null; }); })).then(function () {
         var list, broke = false;
         try { list = A.proactive({ today: td, qa: QA, M: M, briefs: briefs, wks: {}, prefs: prefs, plans: plans, watch: on ? all : wl, homes: hm, mem: sum }) || []; } catch (e) { list = []; broke = true; }
@@ -450,12 +450,12 @@
     var c = null; try { c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null; } catch (e) {}
     var at = '', n, hi, dr, top = null, kind = '';
     if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || [])[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
-    else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
+    else if (M && M.kr && M.kr.n > 0) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
     if (!kind) {   // 정말 0건 = 오늘 파일을 받았고 그 안의 건수가 0. 아니면 못 받음·계산 못 함
       /* 새벽에는 어제 파일도 읽을 수 있어(today-core dayOk) 날짜까지 오늘인지 봄 — 어제 0건을 '오늘 거래 없음'이라고 하지 않게(ChatGPT #1078) */
-      var zero = (c && c.n === 0 && Tf.date === td) || (M && M.kr && M.kr.n === 0 && M.date === td), old = !zero && !(Tf && Tf.date === td) && !(M && M.date === td);   // 오늘 것이 하나도 없으면 아직 못 받음
-      put(nb, zero ? 'none' : old || !(Tf || M) ? 'fail' : 'calc', zero ? { t: '오늘 새로 신고된 거래가 없어요' } : old || !(Tf || M) ? { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' } : {}, reNews); return;
+      var zero = !!(c && c.n === 0 && Tf.date === td), bad = !zero && !!(Tf && Tf.date === td);   // 오늘 파일은 받았는데 건수를 읽지 못함. 아침 브리핑의 0건만으로는 '오늘 없음'이라고 하지 않음(그 뒤 자료를 못 받은 것)
+      put(nb, zero ? 'none' : bad ? 'calc' : 'fail', zero ? { t: '오늘 새로 신고된 거래가 없어요' } : bad ? {} : { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' }, reNews); return;
     }
     var row = '';
     if (top && TD) {
