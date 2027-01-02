@@ -41,6 +41,7 @@ function look(T) {
   /* 견줄 글: 상세 맨 위 칸(이름·지번·면적·준공·시세)과 매매(전월세 화면은 그 화면 표) 거래 줄 */
   if (/^(mine|jeonse)$/.test(T.p)) { const P = [...S.querySelectorAll('.panel')]; o.top = (P[0] ? P[0].innerText : '').replace(/\u2060/g, '').replace(/\s+/g, ' ').slice(0, 1500);
     const TB = [...S.querySelectorAll('table')].filter(t => /계약일/.test(t.innerText.slice(0, 40)) && /(거래금액|보증금)/.test((t.querySelector('thead') || t).textContent)), t0 = T.p === 'jeonse' ? TB[0] : TB.find(t => /거래금액/.test(t.querySelector('thead').textContent)); o.rows = t0 ? [...t0.querySelectorAll('tbody tr')].map(r => r.textContent.replace(/\u2060/g, '').replace(/\s+/g, ' ').trim()) : null; }
+  { const B = T.p === 'mine' && S.querySelector('#jrNow,#ofGap > div,#vlGap > div'), dl = B ? [...B.querySelectorAll('dl.jps-gap')] : []; o.gapBox = !!B; o.gapWait = !!B && !dl.length && !B.querySelector('.jps-note'); o.gaps = dl.map(x => { const r = {}; x.querySelectorAll('dt').forEach(t => { const v = t.nextElementSibling, b = v && v.querySelector('b'), m = v && v.querySelector('small'); r[t.textContent.trim()] = [b ? b.textContent.trim() : '', m ? m.textContent.trim() : '']; }); return r; }); }
   const x = tx(A); o.few = [...A.querySelectorAll('.jps-note,#grTip,.cm-chart,#zchart')].map(tx).filter(s => /그릴 수 없어요|보여 드릴 값이 적/.test(s))[0] || '';
   o.no = (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했).{0,20}/.exec(x) || [''])[0];
   if (T.p === 'trades') o.loc = tx(document.getElementById('scope')); else if (T.p === 'zone') { const z = document.getElementById('zmain'); o.loc = z ? z.dataset.id || '' : ''; o.mk = /(따로 골라낼 수 없어요|하나로 확인하지 못했어요|특정할 수 없어요)/.test(x) ? 'why' : ''; o.al = [...S.querySelectorAll('a[href*="trades/?k="]')].filter(a => vis(a, 40, 20)).length; }
@@ -86,14 +87,24 @@ const before = (d, mo) => { const y = +d.slice(0, 4), m = +d.slice(4, 6) - 1, q 
 async function oracle(T, J) {
   const g = T.g; let deals = [], last = '', by = null, area = null, n = null; const up = d => { d = d8(d); if (d > last) last = d; };
   if (T.p === 'mine' && T.sec === '#res') { const P = await J('price/' + g), R = await J('price_recent/' + g); if (!P) return null; const ms = P.months || [], end = m => { const y = +m.slice(0, 4), q = +m.slice(4, 6); return m + String(new Date(Date.UTC(y, q, 0)).getUTCDate()).padStart(2, '0'); }, cut = [P.hist && P.hist.to, ms[ms.length - 1]].filter(Boolean).map(m => end(String(m))).sort().pop(), cut2 = R && R.to ? [cut, end(String(R.to))].sort().pop() : cut;
-    P.units.forEach(u => (u[11] || []).slice(0, 1).forEach(t => up(t[0]))); if (R && R.last) up(R.last); const u = P.units.find(x => x[1] === T.d && x[2] === T.n && String(x[8] || '') === T.j && x[3] === T.b); if (!u) return null;
+    P.units.forEach(u => (u[11] || []).slice(0, 1).forEach(t => up(t[0]))); if (R && R.last) up(R.last); { const E = R && /^\d{8}$/.test(String(R.E || '')) ? String(R.E) : cut2; if (E && last < before(E, 3)) last = E; }   /* 석 달 넘게 거래가 없던 시·군·구는 전국 끝 날부터 */ const u = P.units.find(x => x[1] === T.d && x[2] === T.n && String(x[8] || '') === T.j && x[3] === T.b); if (!u) return null;
     const A = ((R && R.u && R.u[[u[1], u[8] == null ? '' : u[8], u[2]].join('|')]) || []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && d8(t[0]) > cut2); deals = A.concat(u[11] || []).map(t => [d8(t[0]), +t[1], +t[3]]); by = u[9] && u[9].by || null; area = u[4]; }
   else if (T.p === 'mine' && T.sec === '#ofRes') { const P = await J('offi/' + g); if (!P) return null; P.units.forEach(u => (u.t || []).forEach(t => up(t[0]))); const u = P.units.find(x => x.d === T.d && (jn(x.j) === jn(T.j) || '#' + x.n === T.j)); if (!u) return null; deals = (u.t || []).map(t => [d8(t[0]), +t[1], +t[3]]); by = u.by; area = u.a; n = deals.length; }
   else if (T.p === 'mine' && T.sec === '#vlRes') { const H = await J('villa/h/' + g), P = await J('villa/' + g); const b = P && (P.b || []).find(x => x.d === T.d && jn(x.j) === jn(T.j) && (x.n || '') === (T.n || '')); if (!b) return null; const ta = H && H.ta; if (ta) for (const k in ta) ta[k].forEach(t => up(t[0])); const L = ta && ta[[b.d, b.j, b.n || ''].join('|')]; deals = L ? L.map(t => [d8(t[0]), +t[1], +t[3]]) : (b.tr || []).map(t => [d8(t[0]), +t[2], +t[1]]); by = b.y; n = L ? deals.length : null; }
   else if (T.p === 'mine' && T.sec === '#cmRes') { const P = await J('comm/' + g); const u = P && (P.units || []).find(x => x.d === T.d && x.j === T.j); if (!u) return null; P.units.forEach(x => (x.t || []).forEach(t => up(t[0]))); deals = (u.t || []).map(t => [d8(t[0]), +t[1], +t[3]]); by = u.by; area = u.a; }
   else if (T.p === 'jeonse') { const P = await J('rent/' + ({ a: '', v: 'v/', o: 'o/' })[T.k] + g); const u = P && (P.units || []).find(x => x[0] === T.d && String(x[3]) === T.j && x[1] === T.n && (!T.b || x[2] === T.b)); if (!u) return null; (P.units || []).forEach(x => (x[10] || []).slice(0, 1).forEach(t => up(t[0]))); deals = (u[10] || []).map(t => [d8(t[0]), +t[1], +t[3], 0, +t[4] || 0]); }
   else return undefined;
-  deals = deals.filter(t => t[0].length === 8 && (t[2] > 0 || t[4] > 0)).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)); return { deals, last, by, area, n };
+  deals = deals.filter(t => t[0].length === 8 && (t[2] > 0 || t[4] > 0)).sort((a, b) => (a[0] < b[0] ? 1 : a[0] > b[0] ? -1 : 0)); const X = { deals, last, by, area, n }, GO = (() => { try { return require('./gap-own.js'); } catch (e) { return null; } })(); if (GO && T.p === 'mine') { if (T.sec === '#res') X.end = last; X.want = await GO.want(T, J, X); } return X;
+}
+/* 매매-전세 차이·전세가율·수익률: 면적대마다 화면의 값 ↔ 따로 센 정답(tools/gap-own.js). 못 내는 값은 화면에도 숫자가 없어야 통과 */
+function gaps(d, W) {
+  const I = ['매매-전세 차이', '전세가율', '월세 수익률'], out = [], all = (v, w) => I.forEach(k => out.push([k, v, w])); if (!d.gapBox) { all('확인 안 됨', '이 판 화면에 칸이 없음'); return out; } if (d.gapWait) { all('확인 안 됨', '칸이 채워지지 않음'); return out; }
+  const S = d.gaps || []; if (S.length !== W.bands.length) { all('오류', `면적대 수 화면 ${S.length} ↔ 정답 ${W.bands.length}`); return out; } if (!S.length) { all('누락', W.why ? '지번이 가려져 계산하지 않음(화면도 까닭만)' : '최근 1년 매매·신규 전월세가 없음(화면도 숫자 없음)'); return out; }
+  for (const b of W.bands) { const s = S.find(x => (x[I[0]] || [])[1] && x[I[0]][1].indexOf(b.band + ' ') === 0); if (!s) { I.forEach(k => out.push([k, '오류', '화면에 ' + b.band + ' 줄이 없음'])); continue; }
+    const t = k => (s[k] || ['', ''])[0], g = b.g, y = b.y, gt = t(I[0]), gv = /더 높음/.test(gt) ? -won(gt.replace('전세가 ', '')) : won(gt) || (/^0/.test(gt) ? 0 : null);
+    const c = (k, no, ok, w) => out.push([k, no ? (t(k) ? '오류' : '누락') : ok ? '통과' : '오류', no ? (t(k) ? '낼 수 없는 값인데 숫자가 있음' : '같은 기간·면적의 거래가 없음(화면도 숫자 없음)') : ok ? '' : w]);
+    c(I[0], !g, g && gv === g[3], `${b.band} 화면 ${gt} ↔ 정답 ${g && g[3]}`); c(I[1], !g, g && t(I[1]) === Math.round(g[4] * 100) + '%', `${b.band} 화면 ${t(I[1])} ↔ 정답 ${g && g[4]}`); c(I[2], !y, y && Math.abs(parseFloat(t(I[2]).replace(/[^\d.]/g, '')) - y[3] * 100) < 0.051, `${b.band} 화면 ${t(I[2])} ↔ 정답 ${y && y[3]}`); }
+  return out;
 }
 /** 화면 글 ↔ 기대값 → [[항목, 통과|오류|누락|확인 안 됨, 까닭]] */
 function values(T, d, X) {
@@ -109,10 +120,10 @@ function values(T, d, X) {
   if (T.p === 'mine' && T.sec === '#res') { const w = mo => { const f = before(X.last, mo); return X.deals.filter(t => t[0] >= f && t[0] <= X.last); }, a3 = w(3), a = a3.length >= 5 ? a3 : w(12), B = d.big || {}, m0 = /(최근 3개월|최근 1년)\(([\d.~]+) 계약\) ([\d,]+)건 가운데값/.exec(B.k || ''), m = m0 && [m0[0], m0[1], m0[3], B.v, m0[1] === (a === a3 ? '최근 3개월' : '최근 1년')];
     if (!a.length) add('시세(실거래 가운데값)', m ? '오류' : '통과', m ? '1년 안 거래가 없는데 값이 있음' : ''); else if (!m) add('시세(실거래 가운데값)', '확인 안 됨', '맨 위 칸에서 못 읽음'); else { const ok = m[4] && +m[2].replace(/,/g, '') === a.length && won(m[3]) === Math.round(mid(a.map(t => t[2]))); add('시세(실거래 가운데값)', ok ? '통과' : '오류', ok ? '' : `화면 ${m[1]} ${m[2]}건 ${m[3]} ↔ 원자료 ${a.length}건 ${mid(a.map(t => t[2]))}`); } }
   else if (T.p === 'mine') { const has = /(최근 시세|마지막 시세|환산)/.test(top); add('추정 시세 구분', !has ? '누락' : /(추정|어림)/.test(top) ? '통과' : '오류', has && !/(추정|어림)/.test(top) ? '면적당 값으로 낸 시세인데 추정이라고 적지 않음' : ''); }
-  const gp = /매매-전세 차이/.test(top + ' ' + (d.gap || '')); add('매매-전세 차이', gp ? '확인 안 됨' : '확인 안 됨', gp ? '검사기 값 연결 전' : '이 판 화면에 칸이 없음');
+  if (X.want) gaps(d, X.want).forEach(x => add(x[0], x[1], x[2]));
   return out;
 }
-module.exports = { oracle, values, won, target, look, judge, gate };
+module.exports = { gaps, oracle, values, won, target, look, judge, gate };
 if (require.main !== module) return;
 
 const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', '140')[0], T0 = Date.now(), left = () => SEC * 1000 - (Date.now() - T0), MODE = arg('mode', 'ask')[0], LIVE = process.env.NL_BASE || '', STAGE = LIVE ? 'now' : 'fixed';   // NL_BASE = 지금 공개된 사이트 주소(읽기만)
@@ -140,7 +151,7 @@ const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', 
   const vput = (ty, g, dv, item, v, w) => { const q = gOf(g) || {}, k = [ty[0], ty[1], g, dv + '·' + item].join('|'); let o = VT.get(k); if (!o) VT.set(k, o = { type: ty[0], deal: ty[1], sido: q.sido || '', sgg: String(g || ''), check: (dv === 'pc' ? 'PC' : '휴대폰') + '·' + item, stage: STAGE, target: 0, pass: 0, error: 0, missing: 0, masked: 0, unknown: 0, why: {} }); o.target++; o[KEY[v]]++; if (v !== '통과' && w) o.why[w] = (o.why[w] || 0) + 1; };
   const check = async (T, d, head) => { let X; try { X = await oracle(T, JP); } catch (e) { vput(tyOf(T), T.g, head.dv, '원자료 받기', '확인 안 됨', '원자료를 못 받음'); return; } for (const [k, v, w] of values(T, d, X)) { vput(tyOf(T), T.g, head.dv, k, v, v === '오류' ? k + ' 다름' : w); if (v === '오류') console.log(`값 다름 | ${head.sd} ${head.dv} ${head.h} | ${tyOf(T).join(' ')} ${k} | ${w}`); } };
   const say = r => { r.why = (r.why || []).filter(Boolean); out.push(r); console.log([r.v, `${r.sd} ${r.k} ${r.dv}${r.at ? ' ' + r.at : ''}`, r.n || '', r.d ? `거래 ${r.d.tr}·그래프 ${r.d.g}` : '', r.h || '', r.why.join(' / ')].join(' | ')); };
-  const arrive = async (pg, T, masked, gu) => { let d = null, j = null; for (let i = 0; i < 60; i++) { await pg.waitForTimeout(i < 5 ? 200 : 400); d = await pg.evaluate(look, T).catch(() => null); j = judge(T, d, gu, masked); if (d && j.v !== '실패') break; } return { d, j }; };
+  const arrive = async (pg, T, masked, gu) => { let d = null, j = null; for (let i = 0; i < 60; i++) { await pg.waitForTimeout(i < 5 ? 200 : 400); d = await pg.evaluate(look, T).catch(() => null); j = judge(T, d, gu, masked); if (d && j.v !== '실패' && !(d.gapWait && i < 45)) break; } return { d, j }; };
 
   let ZI = null; const zonesIn = async g => { ZI = ZI || JP('redev/zone/index'); const z = await ZI, q = gOf(g); if (!z || !(z.n > 0)) return 1; const s = JSON.stringify(z.z); return s.indexOf('"' + g) >= 0 || s.indexOf(q.name.split(' ').pop()) >= 0 ? 1 : 0; };   // 구역 목록을 받았고 그 시·군·구가 한 번도 안 나올 때만 0
   /* ① 비서에게 물어 나온 표 */

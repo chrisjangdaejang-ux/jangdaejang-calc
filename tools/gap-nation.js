@@ -7,14 +7,7 @@ const path = require('path'), A = f => require(path.join(__dirname, '..', 'asset
 const P = A('price-sheet.js'), R = A('rep-core.js'), K = A('map-kinds.js'), AT = A('assistant-tools.js'), M = A('mine-core.js'), CORE = A('ask-core.js'), B = process.env.DATA_URL || 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-data/gh-pages/data/', T0 = Date.now(), SEC = +arg('sec', '280');
 const J = async (p, opt) => { for (let k = 0; ; k++) try { const r = await fetch(B + p + '.json', { signal: AbortSignal.timeout(40000) }); if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return await r.json(); } catch (e) { if (k > 2) throw new Error(p + ' ' + e.message); await new Promise(z => setTimeout(z, 800 * (k + 1))); } };
 const N = {}, inc = (k, n) => { N[k] = (N[k] || 0) + (n === undefined ? 1 : n); }, ex = [], bad = (k, x) => { inc('다름 · ' + k); if (ex.length < 25) ex.push([k].concat(x)); }, why = v => (v.ok ? (v.few ? '값(참고)' : '값') : v.why.replace(/\(.*\)/g, '').trim());
-/* 따로 센 정답(제품의 계산 함수를 쓰지 않음): 거래 묶음과 끝 날·면적 범위만 받아 날짜 → 가운데값 → 차이·비율·수익률. 못 내면 null */
-const back = (d, n) => { const y = +d.slice(0, 4), m = +d.slice(4, 6), da = +d.slice(6), L = (Y, M) => new Date(Date.UTC(Y, M, 0)).getUTCDate(), t = y * 12 + m - 1 - n, Y = Math.floor(t / 12), M = t % 12 + 1, z = new Date(Date.UTC(Y, M - 1, da === L(y, m) ? L(Y, M) : Math.min(da, L(Y, M))) + 864e5); return z.toISOString().slice(0, 10).replace(/-/g, ''); };
-const md = a => { const b = a.slice().sort((x, y) => x - y), n = b.length, h = n >> 1; return n % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
-function own(sale, rent, to, lo, hi) {
-  const A = a => a >= lo && a < hi, S = sale.filter(t => +t[3] > 0 && A(+t[1])).map(t => [String(t[0]), +t[3], +t[1]]), N2 = rent.filter(t => t[5] !== 1 && A(+t[1])).map(t => [String(t[0]), +t[3] || 0, +t[4] || 0, +t[1]]);
-  const two = Q => { for (const m of [3, 12]) { const f = back(to, m), s = S.filter(t => t[0] >= f && t[0] <= to), q = Q.filter(t => t[0] >= f && t[0] <= to); if (m === 3 && (s.length < 5 || q.length < 5)) continue; if (!s.length || !q.length) return null; const a = md(s.map(t => t[2])), b = md(q.map(t => t[3])); return Math.abs(Math.round(a * 100) / 100 - Math.round(b * 100) / 100) > Math.max(3, Math.round(a * 100) / 100 * .06) ? null : [m, s.length, q.length, Math.round(md(s.map(t => t[1]))), Math.round(md(q.map(t => t[1]))), md(q.map(t => t[2]))]; } };
-  const g = two(N2.filter(t => !t[2] && t[1] > 0)), y = two(N2.filter(t => t[2] > 0)); return { g: g && [g[0], g[1], g[2], g[3] - g[4], +(g[4] / g[3]).toFixed(6)], y: y && y[3] > y[4] ? [y[0], y[1], y[2], +(y[5] * 12 / (y[3] - y[4])).toFixed(6)] : null };
-}
+const { own } = require('./gap-own.js');   // 따로 센 정답(제품의 계산 함수를 쓰지 않음)
 const mine = v => ({ g: v.ok ? [v.m, v.ns, v.nj, v.gap, +v.r.toFixed(6)] : null, y: v.yld != null ? [v.ym, v.yns, v.nw, +v.yld.toFixed(6)] : null }), jb0 = x => String(x || '').trim().replace(/^0+(?=\d)/, '').replace(/-0*$/, '');
 (async () => {
   const ix = await J('index'), G = (arg('only', '') ? arg('only', '').split(',') : Object.keys(ix.sgg)).slice(+arg('skip', '0')); let done = 0; const lost = [];
