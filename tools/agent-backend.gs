@@ -16353,21 +16353,24 @@ function ownerDevicePlan(rows, fixedId) {
 }
 function ownerDeviceCheck(b) {
   const slot = b && b.slot === 'night' ? 'night' : 'morning', P = PropertiesService.getScriptProperties();
-  const stale = typeof ownerStaleSweep === 'function' ? ownerStaleSweep(P, '') : [];   // v204 2번 연속 못 받은 대표 줄 정리(다른 대표 기기가 받았을 때만)
+  /* 점검은 보기만 함 — 대표 표시·고정 번호를 바꾸는 정리(ownerStaleSweep)는 수신 확인이 들어올 때만(#1096: 받은 기기가 그 뒤 아침을 껐으면 대표를 그쪽으로 옮겨 다음 날 아무 데도 안 감) */
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
   const fx1 = /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', all = ownerDevicePlan(rows, fx1), p = ownerDevicePlan(ownerAuthRows(rows), fx1), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
   if (p.why === 'none' && all.n) { p.why = 'auth'; p.n = all.n; p.ids = all.ids; }   // 대표 표시 기기는 있는데 지금 운영자 계정으로 확인되지 않음
-  ownerSendNote(P, { mid: 'device', result: 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n });   // 기록만(check: 는 메일 없음)
-  /* 메일은 하루 한 통까지(대표 안내 한 통에 점검 내용도 함께). 보냈다는 표시를 먼저 적고, 메일이 실패하면 걷어 다음 점검 때 다시. 표시를 못 적으면 보내지 않음(되풀이 방지).
+  const note0 = 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n; ownerSendNote(P, { mid: 'device', result: note0 });   // 기록만(check: 는 메일 없음)
+  const logs = () => (parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).filter(e => e && e.mid === 'device').map(e => String(e.result)), noted = logs().pop() === note0;   // 남았는지 다시 읽어 확인
+  /* 메일은 하루 한 통까지(대표 안내 한 통에 점검 내용도 함께). 보냈다는 표시(날짜|칸|번호)를 먼저 적고 보냄 — 표시를 못 적으면 보내지 않음(되풀이 방지).
+     메일이 실패하면 표시를 걷고(세 번까지) 실패 줄(check:mail_failed:번호)도 남김 → 둘 중 하나만 되어도 다음 점검 때 다시. 둘 다 안 되면 그날은 더 보내지 않음(보냈는지 알 수 없으면 겹쳐 보내지 않는 쪽).
      기기는 정상인데 예비 길의 고정 번호만 다른 것은 대표가 고칠 수 없는 일이라 기록(check:…:fixed_diff)만 */
   let own = false;
   if (!p.ok) {
     const what = p.why === 'auth' ? '대표 휴대폰은 있지만 지금 운영자 계정으로 로그인이 확인되지 않음 — 대표 계정으로 로그인한 채 내 비서를 한 번 열면 저절로 다시 확인돼요' : p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'multi' ? '대표 휴대폰이 ' + p.n + '대라 받을 기기 1대를 정할 수 없음(중복 방지 — 서버가 아무 기기나 고르지 않음)' : '대표 기기에 원고를 실을 공개 키가 없음';
     const K = 'OWNER_DEV_MAIL', last = String(P.getProperty(K) || '');
-    if (last.slice(0, 10) !== day) {
+    if (last.slice(0, 10) !== day || logs().indexOf('check:mail_failed:' + last.split('|')[2]) >= 0) {
+      const no = Utilities.getUuid().slice(0, 8);
       try {
-        P.setProperty(K, day + '|' + slot);
+        P.setProperty(K, day + '|' + slot + '|' + no);
         try {
           MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
           '대표님, ' + (slot === 'night' ? '내일 아침 8시 30분' : '오늘 아침 8시 30분') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
@@ -16379,11 +16382,11 @@ function ownerDeviceCheck(b) {
           '켜신 뒤에는 따로 하실 일이 없어요. 다음 점검에서 정상으로 확인되면 비서톡이 그대로 갑니다.',
             '(점검 기록 ' + when + ': ' + p.why + ' · 기기 번호 앞 6자 ' + (p.ids.join(', ') || '없음') + ' · 대표 기기를 자동으로 바꾸지 않아요)'].join('\n'));
           own = true;
-        } catch (e) { P.setProperty(K, last); }
+        } catch (e) { ownerSendNote(P, { mid: 'device', result: 'check:mail_failed:' + no }); for (let i = 0; i < 3; i++) { try { P.setProperty(K, last.slice(0, 10) === day ? '' : last); break; } catch (x) {} } }
       } catch (e) {}
     }
   }
-  return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, stale: stale, mailed: { ops: false, owner: own } };
+  return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, noted: noted, mailed: { ops: false, owner: own } };
 }
 /* v196 대표 아침 보고 한 줄(대표 12/22 10:08 승인): 오늘 대표 원고(id owner-YYYYMMDD-…)가 접수됐는지·휴대폰 수신(ACK)·화면 표시, 안 갔으면 사유.
    GET opsStat.owner.line 으로 일일 보고가 그대로 옮김(원고 id·시각·사유 코드만 — 주소·기기 번호 없음). */
