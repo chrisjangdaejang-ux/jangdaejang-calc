@@ -56,7 +56,9 @@ const other = (k, v, t) => { const W = WORDS[k], hit = x => { const g = new RegE
     const numUsed = []; const q = { task: f.task, kind: null, deal: null, conds: [], from: {} };
     /* 종류·거래: 말했으면 그 글자와 같은 뜻이어야 하고, 말하지 않았으면 이어받거나(아래) 기본값. 이번 말에 다른 종류·거래가 있으면 되돌림 */
     [['kind', KINDS, KT], ['deal', DEALS, DT]].forEach(([k, L, N]) => { if (!f[k]) return; const v = src(k, f[k]); if (!v) return; if (L.indexOf(v) < 0) return no(k, '모르는 값이에요'); if (!same(k, v, f[k].said)) return no(k, `'${f[k].said}'은(는) ${N[v]}을(를) 말한 글자가 아니에요`); q[k] = v; q.from[k] = 'now'; });
-    ['kind', 'deal'].forEach(k => { const o = other(k, q[k], t); if (o.length && !(k === 'deal' && f.task === 'ratio')) no(k, q[k] ? `이번 말에 '${o[0]}'도 있어요 — 종류·거래마다 질문표를 따로 쓰세요` : `이번 말의 '${o[0]}'을(를) ${k} 에 적으세요`); });
+    /* 지역·단지 이름으로 쓴 글자는 종류·거래를 부르는 말로 다시 읽지 않음(구례군 '토지면') */
+    const tn = [f.place, f.dong, f.danji].concat(f.places || [], f.danjis || []).filter(x => x && nz(x.said)).reduce((z, x) => z.split(String(x.said)).join(' '.repeat(String(x.said).length)), t);
+    ['kind', 'deal'].forEach(k => { const o = other(k, q[k], tn); if (o.length && !(k === 'deal' && f.task === 'ratio')) no(k, q[k] ? `이번 말에 '${o[0]}'도 있어요 — 종류·거래마다 질문표를 따로 쓰세요` : `이번 말의 '${o[0]}'을(를) ${k} 에 적으세요`); });
     /* 대상: 이름 글자가 그 조각 안에 있어야 함 */
     if (f.place) { const v = src('place', f.place); if (v) { const rg = turn.ix && AR().regionOf(String(f.place.said), turn.ix); if (!rg) no('place', `'${f.place.said}'에서 지역을 읽지 못했어요`); else if (rg.kind === 'amb') no('place', `같은 이름의 지역이 여러 곳이에요: ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')}`); else { q.rg = rg; q.from.place = 'now'; } } }
     if (Array.isArray(f.places) && f.places.length) { q.rgs = []; f.places.slice(0, 5).forEach(p => { const v = src('places', p), rg = v && turn.ix && AR().regionOf(String(p.said), turn.ix); if (v && (!rg || rg.kind === 'amb')) no('places', `'${p.said}'을(를) 지역 하나로 읽지 못했어요`); else if (rg) q.rgs.push(rg); }); if (q.rgs.length > 1) { q.rg = q.rgs[0]; q.from.place = 'now'; } else no('places', '비교할 지역을 둘 이상 적으세요'); }
