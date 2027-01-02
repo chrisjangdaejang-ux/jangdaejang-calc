@@ -6,6 +6,9 @@
      2) Leaflet(assets/leaflet, 사이트 안에 있는 1.9.4) + 배경 타일
         · VWORLD_KEY 가 있으면 브이월드 배경지도(국토교통부 공간정보 오픈플랫폼, 서비스 URL 로 제한된 공개 키)
         · 없으면 OpenStreetMap 공식 타일 — 정식 오픈 전 미리 보기용(공식 타일은 대량·상업 서비스용이 아님)
+   배경지도 교체 준비(대표 2027-01-02 13:59) — 기본은 지금 그대로(카카오). 주소 끝 ?bg=v 로 연 탭에서만 브이월드 배경지도로 미리 보기(끄기 ?bg=off).
+     키는 저장소에 적지 않고 구글 서버 action=vwKey 로 받아 이 탭 메모리에서만 써요(assets/asst-parcel.js 와 같은 길). 등록한 주소에서만 통하는 키라 다른 주소·해외에서는 안 될 수 있어요.
+     그리기 전에 타일 한 장을 먼저 받아 보고, 안 되면 지금 지도로 돌아가 이유를 알려 줘요 — 빈 지도를 보여 주지 않게.
    타일·SDK 는 다른 주소(외부)라 sw.js 가 캐시하지 않는다.
    window.JDJ_MAPE.create(el, {lat, lng, zoom}) → Promise<지도>
      지도 = { kind, zoom(), bounds() {w,s,e,n}, center() {lat,lng}, project(lat,lng) {x,y}, size() {w,h},
@@ -38,15 +41,45 @@
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자' } })
   };
 
+  /* ---------- 배경지도 미리 보기(?bg=v — 이 탭에서만) ---------- */
+  /** 주소 표시 → 켬 'v' · 끔 '' (지도가 주소를 새로 쓰면 ?bg 가 사라져서 탭 저장소에 기억) */
+  function bgWant(search, ss) {
+    const m = /[?&]bg=(v|off)(?:&|$)/.exec(String(search || ''));
+    try { if (m && ss) { if (m[1] === 'v') ss.setItem('jdj_bg', 'v'); else ss.removeItem('jdj_bg'); } } catch (e) {}
+    if (m) return m[1] === 'v' ? 'v' : '';
+    try { return ss && ss.getItem('jdj_bg') === 'v' ? 'v' : ''; } catch (e) { return ''; }
+  }
+  const later = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  function vwKey() {
+    const api = (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || CFG.API || ''; if (!api) return Promise.resolve(null);
+    return later(fetch(api + '?action=vwKey').then(r => r.ok ? r.json() : null).then(j => j && j.ok && /^[0-9A-F-]{20,60}$/i.test(String(j.key || '')) ? String(j.key) : null).catch(() => null), 10000);
+  }
+  /** 타일 한 장이 실제로 그림으로 오는지(서울 시청 근처, 확대 12) */
+  function probe(url) {
+    return later(new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth >= 128); i.onerror = () => ok(false); i.src = url.replace('{z}', 12).replace('{y}', 1586).replace('{x}', 3492); }), 8000).then(x => x === true);
+  }
+  function bgNote(t) {
+    let n = document.getElementById('jmBg'); if (!n) { n = document.createElement('div'); n.id = 'jmBg'; n.setAttribute('role', 'status'); n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:70;max-width:calc(100vw - 24px);padding:6px 12px;border-radius:10px;background:#192D32;color:#fff;font-size:12.5px;line-height:1.4;pointer-events:none'; document.body.appendChild(n); }
+    n.textContent = t;
+  }
+  async function preview(el, v) {
+    const key = await vwKey(); if (!key) return { why: '지도 키를 받지 못했어요' };
+    if (!await probe(TILES.vworld(key).url)) return { why: '지도 그림을 받지 못했어요' };
+    return { map: await leaflet(el, v, 'vworld', key) };
+  }
+
   /* ---------- Leaflet ---------- */
-  async function leaflet(el, v, tiles) {
+  async function leaflet(el, v, tiles, key) {
     if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); }
     const L = root.L;
     const map = L.map(el, { zoomControl: false, minZoom: 6, maxZoom: 19, tap: false, preferCanvas: true, zoomSnap: 1, wheelPxPerZoomLevel: 120,
       maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }).setView([v.lat, v.lng], v.zoom);
-    const t = tiles === 'vworld' ? TILES.vworld(CFG.VWORLD_KEY) : TILES.osm();
+    const t = tiles === 'vworld' ? TILES.vworld(key || CFG.VWORLD_KEY) : TILES.osm();
     const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o)).addTo(map);
-    if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
+    if (key) {                      // 미리 보기: 다른 지도로 몰래 바꾸지 않고 몇 장을 못 받았는지 그대로 보여 줌(비교하려고 여는 화면)
+      let ok = 0, no = 0; const say = () => bgNote('배경지도 시험 중 · 브이월드(국토교통부) · 받은 그림 ' + ok + '장' + (no ? ' · 못 받음 ' + no + '장' : ''));
+      layer.on('tileload', () => { ok++; say(); }); layer.on('tileerror', () => { no++; say(); }); say();
+    } else if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
       let bad = 0; layer.on('tileerror', () => { if (++bad === 6) { map.removeLayer(layer); const o = TILES.osm(); L.tileLayer(o.url, o.o).addTo(map); } });
     }
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
@@ -130,6 +163,10 @@
   }
 
   async function create(el, v) {
+    if (bgWant(typeof location !== 'undefined' ? location.search : '', (() => { try { return root.sessionStorage; } catch (e) { return null; } })()) === 'v') {
+      const t = await preview(el, v); if (t.map) return t.map;
+      bgNote('배경지도 시험: 브이월드 ' + t.why + '. 지금 지도로 보여 드려요.');
+    }
     const p = plan();
     if (p.kind === 'kakao') {
       try { return await kakao(el, v); } catch (e) { el.innerHTML = ''; }
@@ -137,7 +174,7 @@
     }
     return leaflet(el, v, p.tiles);
   }
-  const API = { create, plan, TILES, KZ, ZK };
+  const API = { create, plan, TILES, KZ, ZK, bgWant };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
