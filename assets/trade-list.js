@@ -345,17 +345,19 @@
   const txSame = (want, sum, n) => (want.md5 ? sum === want.md5 : want.n != null ? n === want.n : true);
   async function txYear(kind, g, y, getBin, at, idx, reIdx) {
     let want = txWant(idx, y); const key = kind + '|' + g + '|' + y, hit = TXC[key];
-    if (hit && (!hit.ver || (!hit.stale && txSame(want, hit.ver.md5, hit.ver.n)))) return hit;   // 색인이 새로 바뀌었으면 외워 둔 옛 줄을 쓰지 않음
+    /* 지문이 없는 색인은 건수만으로 판을 알 수 없어 색인의 끝 날·받은 때까지 같아야 외워 둔 줄을 씀 */
+    const gen = i => JSON.stringify([i && i.to, i && i.at]); let gs = gen(idx);
+    if (hit && (!hit.ver || (!hit.stale && txSame(want, hit.ver.md5, hit.ver.n) && (want.md5 || hit.ver.gen === gs)))) return hit;   // 색인이 새로 바뀌었으면 외워 둔 옛 줄을 쓰지 않음
     const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
     const get = async again => { const m = want.md5, u = txUrl(p, at), b = getBin ? await getBin(again && m ? p + '?m=' + m : p, at) : await fetch(m ? u + '?m=' + m : u, again ? { cache: 'reload' } : undefined).then(r => r.ok ? r.arrayBuffer() : null);
       if (!b) return null; const j0 = await gunzipJson(b); if (!j0 || !Array.isArray(j0.r)) return null; const n = j0.r.length;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
       return { j: j0, ver: { md5: want.md5 ? md5(b) : '', n } }; };
-    let F = await get(false).catch(() => null), same = F && txSame(want, F.ver.md5, F.ver.n);
+    let F = await get(!want.md5 && !!hit).catch(() => null), same = F && txSame(want, F.ver.md5, F.ver.n);
     if (F && !same) { const F2 = await get(true).catch(() => null); if (F2) { F = F2; same = txSame(want, F.ver.md5, F.ver.n); } }
     if (F && !same && reIdx) { const i2 = await reIdx(), w2 = txWant(i2, y); if (i2 && (w2.md5 || w2.n != null)) { if (txSame(w2, F.ver.md5, F.ver.n)) { want = w2; same = true; } else if (w2.md5 && w2.md5 !== want.md5) { want = w2; const F3 = await get(true).catch(() => null); if (F3) { F = F3; same = txSame(want, F.ver.md5, F.ver.n); } } } }
     if (!F) { if (reIdx) await reIdx(); return null; }   // 파일이 없어진 것일 수도 있어 색인을 새로 받아 봄(바뀌었으면 loadSrc 가 연도부터 다시)
     const j = F.j, L = [];
-    L.ver = F.ver; if (!same) L.stale = { y: String(y), got: F.ver.n, want: want.n };
+    L.ver = F.ver; L.ver.gen = gen(reIdx && reIdx.got ? reIdx.got() || idx : idx); if (!same) L.stale = { y: String(y), got: F.ver.n, want: want.n };
     for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
     return (TXC[key] = L);
   }
@@ -367,20 +369,25 @@
     if (X.st !== 'ok' || !Array.isArray(ix.years)) return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
     const f = ymd(o.from), t = ymd(o.to), base = dataBase() + 'data/silv/' + g + '/', anew = typeof fetch === 'function' ? p => fetch(base + p + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
     const live = i => i.years.filter(y => y && (+y.n > 0)), inY = i => live(i).map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    /* 색인 판 = 만든 날 + 그 해 줄 + 단지 사전. 판이 같을 때만 외워 둔 줄을 씀 — 건수가 같아도 정정·해제·이름이 바뀐 새 판이면 다시 받음(1/2 ChatGPT #1064: 새 색인 2건인데 옛 1건을 완전하다고 함) */
-    const sigY = (i, y) => JSON.stringify([i.built || i.d || '', i.to || '', i.years.find(v => v && String(v.y) === y) || 0, (Array.isArray(i.c) ? i.c : []).length]);
-    /* 색인 건수(years[].n — 해제 뺀 수, raw — 해제 포함)와 견줌 */
-    const same = (j, yi) => j.rows.length === +yi.n || j.rows.length === +yi.raw || j.rows.filter(r => r && r[6] !== 1).length === +yi.n, good = j => !!j && Array.isArray(j.rows);
+    /* 색인 판 = 색인 내용 전부(그 해 줄·단지 사전·해제 수·만든 날). 판이 같을 때만 외워 둔 줄을 쓰고, 지문이 없는 동안은 10분까지만(같은 날 금액만 정정되면 색인으로는 알 수 없음).
+       engine presale.py: n = 그 해 공개 파일의 줄 수(해제 포함), raw = 금액·면적이 빈 원자료까지 센 수 → 맞는지는 n 으로만 봄(1/2 ChatGPT #1064) · md5 = 그 해 파일 지문(있으면) */
+    const mark = v => { const u = JSON.stringify(v); let h = u.length; for (let k = 0; k < u.length; k++) h = (h * 31 + u.charCodeAt(k)) | 0; return h; };
+    const good = j => !!j && Array.isArray(j.rows), sigI = new Map(), sigOf = i => { if (!sigI.has(i)) sigI.set(i, mark(i)); return sigI.get(i); };
+    const bytes = (y, again) => (typeof fetch === 'function' ? fetch(base + y + '.json', again ? { cache: 'reload' } : undefined).then(r => r.ok ? r.arrayBuffer() : null).then(b => (b ? { j: JSON.parse(new TextDecoder().decode(b)), sum: md5(b) } : null)).catch(() => null) : Promise.resolve(null));
+    const before = {};
     let fresh = null; const reIdx = () => fresh || (fresh = anew('index').then(i => (i && Array.isArray(i.years) ? i : null)));
     const readY = async (i, y, re) => {
-      const key = 'presale|' + g + '|' + y, s = sigY(i, y), yi = live(i).find(v => String(v.y) === y) || {}, hit = TXC[key]; if (hit && !hit.stale && hit.sig === s) return hit;
-      let j = (await read1('silv/' + g + '/' + y, o.getJ)).j || null;
-      const mark = v => { const u = JSON.stringify(v.rows); let h = u.length; for (let k = 0; k < u.length; k++) h = (h * 31 + u.charCodeAt(k)) | 0; return h; };
-      if (hit && good(j) && mark(j) === hit.mark && anew) { const j1 = await anew(y); if (good(j1)) j = j1; }   // 색인은 새 판인데 내용이 옛것 그대로: 캐시일 수 있어 한 번 건너뜀(이 파일에는 지문이 없음)
-      if (good(j) && !same(j, yi) && anew) { const j2 = await anew(y); if (good(j2)) j = j2; if (!same(j, yi) && re) await re(); }
-      if (!good(j)) { if (re) await re(); return null; }
+      const key = 'presale|' + g + '|' + y, yi = live(i).find(v => String(v.y) === y) || {}, sum = /^[0-9a-f]{32}$/.test(String(yi.md5 || '')) ? String(yi.md5) : '', s = sigOf(i), hit = TXC[key], old = y in before ? before[y] : (before[y] = hit || null);   // old = 이번 읽기 전에 외워 둔 줄(이번에 막 받은 것과 견주지 않음)
+      if (hit && !hit.stale && (sum ? hit.sum === sum && hit.sig === s : hit.sig === s && Date.now() - hit.at < 6e5)) return hit;
+      let j = null, sure = false;                             // sure = 이 색인의 그 해 파일이 맞다고 확인됨
+      if (sum) { let B = await bytes(y); if (!B || B.sum !== sum) B = await bytes(y, true) || B; if (B && good(B.j)) { j = B.j; sure = B.sum === sum; } }
+      if (!j) { j = (await read1('silv/' + g + '/' + y, o.getJ)).j || null; sure = good(j) && !sum && j.rows.length === +yi.n; }
+      /* 지문이 없고 전에 읽은 적이 있으면: 색인은 바뀌었는데 내용이 그대로일 때 캐시를 건너뛰고 다시 받음. 그래도 그대로거나 못 받으면 정정이 아직 안 온 것일 수 있어 완전하다고 하지 않음(다음에 다시 물어봄) */
+      if (!sum && anew && good(j) && (!sure || (old && old.sig !== s && mark(j.rows) === old.mark))) { const j2 = await anew(y); if (good(j2)) j = j2; sure = good(j2) && j.rows.length === +yi.n && !(old && old.sig !== s && mark(j.rows) === old.mark); }
+      if (!sure && re) await re();
+      if (!good(j)) return null;
       const C = {}; for (const c of Array.isArray(i.c) ? i.c : []) if (c && c.id != null) C[c.id] = c;
-      const L = []; L.sig = s; L.mark = mark(j); if (!same(j, yi)) L.stale = { y, got: j.rows.length, want: +yi.n };
+      const L = []; L.sig = s; L.sum = sum; L.at = Date.now(); L.mark = mark(j.rows); if (!sure) L.stale = { y, got: j.rows.length, want: +yi.n };
       for (const r of j.rows) {
         if (!Array.isArray(r) || r[6] === 1) continue;       // 해제 거래 뺌
         const c = C[r[0]] || {}, d = ymd(r[1]); if (!d || !pos(r[4])) continue;
@@ -390,7 +397,7 @@
     };
     const readAll = (i, re) => Promise.all(inY(i).map(y => readY(i, y, re).catch(() => null)));
     let parts = await readAll(ix, anew ? reIdx : null); const i2 = fresh ? await fresh : null;
-    if (i2 && JSON.stringify([i2.built, i2.to, i2.years]) !== JSON.stringify([ix.built, ix.to, ix.years])) { ix = i2; parts = await readAll(ix, null); }   // 새 색인이면 연도 목록부터 다시(위 연도별 파일과 같은 규칙)
+    if (i2 && sigOf(i2) !== sigOf(ix)) { ix = i2; parts = await readAll(ix, null); }   // 새 색인이면 연도 목록부터 다시(위 연도별 파일과 같은 규칙)
     const ys = inY(ix), all = live(ix);
     const out = [], fail = [], stale = parts.filter(L => L && L.stale).map(L => L.stale);
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
@@ -419,7 +426,8 @@
     /* 색인 세대: 파일이 색인과 안 맞으면 색인을 한 번 새로 받고, 색인이 바뀌었으면 '그 색인으로' 연도 목록부터 다시 잡아 모든 해를 다시 견줌.
        (처음 잡은 연도 목록을 그대로 쓰면 새 색인에만 있는 새해 파일을 읽지도 않고 0건·완전이라고 말함 — 1/2 ChatGPT #1064) 다시 받은 색인과도 안 맞는 해는 txYear 가 stale 로 밝힘 */
     const sig = i => JSON.stringify([i.y, i.yd || 0, i.to || '', i.miss || 0]);
-    let fresh = null; const reIdx = o.getBin ? null : () => fresh || (fresh = fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).then(i => (i && i.y && typeof i.y === 'object' ? i : null)).catch(() => null));
+    let fresh = null; const reIdx = o.getBin ? null : () => fresh || (fresh = fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).then(i => (got = i && i.y && typeof i.y === 'object' ? i : null)).catch(() => null));
+    let got = null; if (reIdx) reIdx.got = () => got;
     const readAll = (i, re) => Promise.all(inY(i).map(y => txYear(K.tx, g, y, o.getBin, i.at, i, re).catch(() => null)));
     let parts = await readAll(idx, reIdx); const i2 = fresh ? await fresh : null;
     if (i2 && sig(i2) !== sig(idx)) { idx = i2; parts = await readAll(idx, null); }
@@ -452,7 +460,10 @@
     const give = async (v, p, ok) => { const X = v !== undefined ? (v && typeof v === 'object' ? { st: 'ok', j: v } : { st: 'lost' }) : await read1(p, o.getJ); return X.st === 'ok' && !(ok && ok(X.j)) ? { st: 'lost' } : X; }, NO = { st: 'none' };
     const A = K.txOnly ? NO : await give(o.d1, K.file(g), SHAPE[kind]), B = K.file2 && !K.txOnly ? await give(o.d2, K.file2(g), SHAPE2[kind]) : { st: 'ok', j: null };
     if (A.st === 'ok') {
-      const R = (rowsOf(kind, A.j, B.j || null, g) || []), y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
+      let R = rowsOf(kind, A.j, B.j || null, g) || [];
+      /* 새 색인이 덮는 해(공개 시작 연도~끝 연도)는 색인 말이 맞음: 거기 없다는 해의 거래를 옛 파일에서 되살리지 않음(1/2 ChatGPT #1064). 못 받은 해와 색인 시작 전만 옛 파일로 */
+      if (tx) { const I = tx.tx.idx || {}, a0 = String(I.pub || I.from || '').slice(0, 4), b0 = String(I.to || '').slice(0, 4), ms0 = (tx.miss || []).map(m => String(m).slice(0, 4)); if (/^\d{4}$/.test(a0) && b0 >= a0) R = R.filter(r => { const y = r.date.slice(0, 4); return y < a0 || y > b0 || ms0.indexOf(y) >= 0; }); }
+      const y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
       if (!R.length && tx && !tx.miss) return tx;             // 색인이 '거래 없음'이라고 확인해 준 지역
       const newer = S.st === 'lost' || !!(tx && tx.miss), up = newer ? coverEnd(A.j, R) : '';   // 더 새 연도별 파일이 있어야 하는데 못 받음
       const ms = B.st === 'lost' || (newer && !up) ? [ALL_LOST] : ((tx && tx.miss) || []).filter(y => y <= y0);   // 옛 파일이 덮지 못하는(첫 거래 해까지의) 못 받은 연도는 그대로 남김
