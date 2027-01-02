@@ -362,7 +362,7 @@
     const kT = a.lease ? `${K.t.replace(/\s*전월세$/, '')} ${a.lease === 'j' ? '전세' : '월세'}` : K.t, nm = `${r.gu} ${r.dong || a.dong}`.trim(), last = r.rows.length ? r.rows.reduce((m, x) => (x.date > m ? x.date : m), '') : '', first = r.all.length ? r.all.reduce((m, x) => (x.date < m ? x.date : m), '99999999') : '';
     const val = K.rent ? [Y.s.jn ? `전세 가운데값 ${won(Y.s.jmed)}(신규 ${Y.s.jn}건)` : '', Y.s.wn ? `월세 가운데값 보증금 ${won(Y.s.wdep)}·월 ${won(Y.s.wmon)}(신규 ${Y.s.wn}건)` : ''].filter(Boolean).join(' · ') : Y.s.med ? `거래가 가운데값 ${won(Y.s.med)}${Y.s.mn < Y.n ? `(${Y.s.mn}건 기준)` : ''}` : '';
     /* 리를 알 수 없는 읍·면 거래가 1년 안에 있으면 '0건'이 아니라 '확인된 것만 0건'이라고 밝힘 */
-    const em = new Set(String(a.dong).split(',').map(x => x.trim()).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), fy = L.periodFrom(r.to, 12), un = em.size ? r.all.filter(x => x.ri === '' && em.has(String(x.dong).trim()) && x.date >= fy && x.date <= r.to).length : 0;
+    const em = new Set(String(a.dong).split(',').map(x => x.trim()).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), fy = L.periodFrom(r.to, 12), un = em.size ? r.all.filter(x => (!a.lease || (a.lease === 'j' ? x.mon === 0 && x.dep > 0 : x.mon > 0)) && x.ri === '' && em.has(String(x.dong).trim()) && x.date >= fy && x.date <= r.to).length : 0;
     const say = `${r.ri && !un ? r.ri + '. ' : ''}${nm} ${kT}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}${un ? ` — 리까지 확인된 거래만 센 값이에요. 어느 리인지 알 수 없는 ${[...em].join('·')} 거래가 최근 1년에 ${un}건 더 있어요` : ''}.`;
     const zero = { cap: `${nm} · ${kT} 기간별 거래 수·중간값`, head: ['기간', '거래 수'], months: [3, 12], rows: [[`최근 3개월\n${A.t}`, `${A.n}건`], [`최근 1년\n${Y.t}`, `${Y.n}건`]], note: last ? `마지막 거래는 ${L.dateKo(last)}이에요.` : '공개 자료에서 이 동의 거래를 찾지 못했어요.' };
     return { known: true, n3: A.n, n12: Y.n, last, name: nm, gu: r.gu, say, zero };
@@ -703,8 +703,10 @@
      ① 비주거 순위 '참고 칸'(이런 거래도 있었어요 — 대표 12/19) ② 단지 비교 표(+재건축 단계) ③ 예상 매도가별 양도세 표·놓치기 쉬운 조건 ④ 필지 정확도 질문 하나 ⑤ 미래 계획 근처 단지 링크 */
   function v1extras(msg, results, t) {
     const r = { results: results || [] }, won = m => { const T = TL(); return T && T.won ? T.won(m) : String(m); };
+    { const T = TLS(); if (T && T.factFirst) msg.hy.t = T.factFirst(msg.hy.t, r.results); }   // 물은 동의 0건·마지막 거래일이 답에서 빠지지 않게
     { const nr = (r.results || []).filter(x => x && x.tool === 'nonres_rank' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.notes) && x.r.value.notes.length).pop();
-      if (nr && String(msg.hy.t || '').indexOf(nr.r.value.noteHead) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nr.r.value.noteHead + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
+      const nh = (nr && nr.r.value.noteHead) || '함께 알아 둘 것';   // 이름이 없는 결과에서 'undefined'가 그대로 나가던 것(1/2)
+      if (nr && String(msg.hy.t || '').indexOf(nh) < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n**' + nh + '**\n' + nr.r.value.notes.map(x => '- ' + x).join('\n'); }
     const dcr = !msg.hy.tbl && (r.results || []).filter(x => x && x.tool === 'danji_compare' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && Array.isArray(x.r.value.head)).pop();
     if (dcr) { const v = dcr.r.value, rows = v.rows.map(rw => rw.map(c => String(c == null ? '' : c)));
       const rz = (r.results || []).filter(x => x && x.tool === 'redev_zone' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.zones)).map(x => x.r.value.zones).reduce((a, b) => a.concat(b), []);

@@ -15,10 +15,12 @@
   /* 엔진과 같은 면적대 칸(전용㎡) — 거래 한 건의 면적으로 상세 화면의 평형을 고름 */
   const BINS = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대'], [1e9, '150㎡ 이상']];
   const bandOf = a => (+a > 0 ? BINS.find(b => +a < b[0])[1] : '');
+  /** 읍·면까지만 알고 어느 리인지 모르는 줄(ri='' 또는 리 칸이 없는 예전 자료)은 건물로 잇지 않음 — 다른 리에 같은 지번·이름이 있을 수 있음(1/2 #1069) */
+  const noRi = (kind, r) => r.ri === '' || (/^(apt|offi|villa|rent|orent|vrent)$/.test(kind) && /^[가-힣0-9]+(읍|면)$/.test(S(r.dong)));
   const RK = { rent: 'apt', orent: 'offi', vrent: 'villa', hrent: 'house' };
   /** 거래 목록(trade-list rowsOf)의 한 줄 → 그 부동산 상세 주소. 전월세 줄은 전월세 상세로. 이을 수 없으면 '' */
   function rowHref(kind, r, g, gu) {
-    if (!r) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
+    if (!r || noRi(kind, r)) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
     return (l.href || '').replace(/&from=asst$/, '');
   }
   /** 화면에 적은 부동산 이름 → 그 부동산 상세로 가는 이름(이을 수 없으면 글자 그대로). html 은 이미 글자 처리한 이름, base 는 사이트 처음 주소('../' 등) */
