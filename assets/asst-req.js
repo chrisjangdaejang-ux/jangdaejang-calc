@@ -175,6 +175,11 @@
     const type = name === 'budget_search' || name === 'price_check' || name === 'acq_tax' ? KMAP[k || 'apt'] || '' : KMAP[k] || '';
     return { type, trade: /^(jeonse|wolse)$/.test(l) ? l : /^(jeonse|wolse|rent|sale)$/.test(d) ? d : k === 'house_rent' || name === 'region_lease' ? 'rent' : name === 'area_trades' || name === 'budget_search' ? 'sale' : '' }; }
   const isLease = c => /^(jeonse|wolse|rent)$/.test(c.trade), SAYS_LEASE = t => /(전세|월세|전월세|임대)/.test(String(t || ''));
+  /** 이번 말이 묻는 거래 종류 — 물린 말('월세 말고')과 거래를 묻는 것이 아닌 말('전세가율'·'전세 끼고'·'월세 수익')은 뺌 */
+  function tradesOf(t) { const s0 = String(t || '').replace(/전세\s*가율|(?:전세|월세|전월세)\s*(?:를|을)?\s*(?:끼|안고|승계|놓|주고|받)|(?:월세|임대|전세)\s*(?:없는|없이|없고|수익|수입|보증\s*보험|대출|자금|사는|살고|살다|만기)/g, '·'), out = new Set();
+    [[/전월세|전\s*[·,]?\s*월세/, ['jeonse', 'wolse']], [/(?<!전)전세|(?<!전)월세|매매|매입|팔린|매물가/, null]].forEach(([re, v]) => { const g = new RegExp(re.source, 'g'); let m, n = 0; while ((m = g.exec(s0)) && n++ < 30) { if (negAt(s0, m.index + m[0].length)) continue; (v || [/전세/.test(m[0]) ? 'jeonse' : /월세/.test(m[0]) ? 'wolse' : 'sale']).forEach(x => out.add(x)); } }); return out; }
+  /** 이번 말의 거래 종류와 도구 호출의 거래 종류가 다르면 말한 종류들, 아니면 null */
+  const tradeOff = (c, t) => { const S = tradesOf(t); return !S.size || !c.trade || S.has(c.trade) || (c.trade === 'rent' && (S.has('jeonse') || S.has('wolse'))) ? null : [...S]; };
   function kindOf(name, a) {
     a = a || {}; const k = String(a.kind || '');
     switch (name) {
@@ -242,7 +247,7 @@
   /* '같은 예산으로'처럼 이어받을 칸을 하나로 말한 것 */
   const only1 = t => { const cf = w => new RegExp(`(?<![가-힣])(?:같은|동일한?|그|이|비슷한)\\s*(?:${w})|(?<![가-힣])(?:${w})(?:은|는|도)?\\s*(?:그대로|같|똑같|동일)`).test(String(t)); return cf('예산|금액|가격|값|돈') ? 'p' : cf('면적|평형|평수|크기|넓이') ? 'a' : cf('기간') ? 't' : ''; };
   const negNum = (t, v) => negWord(t, new RegExp('(?<![\\d.])' + String(v).replace('.', '\\.') + '(?![\\d.])'));
-  const KL = { price_min: '가격 하한', price_max: '가격 상한', min: '가격 하한', max: '가격 상한', area: '면적', months: '기간', period: '기간', metric: '순서', deal: '거래', dong: '동' };
+  const KL = { price_min: '가격 하한', price_max: '가격 상한', min: '가격 하한', max: '가격 상한', area: '면적', months: '기간', period: '기간', metric: '순서', order: '순서', deal: '거래', dong: '동' };
   /** o = { money: 글 → [{v, i, s}], prev: 앞 말들(사용자·비서, 최신이 앞), strip: 글에서 지역·종류 이름을 뺀 나머지, places: 이번 말의 지역 글자들, won, months: 이번 말의 기간(개월) 배열, tries }
       → { stop } | { kept: [이어받은 조건 말] } — args 의 cond_said·carry_said 는 대조 뒤 뺌(도구 칸이 아님) */
   function condSource(name, args, t, o) { const AL = String(args.alone || ''), cs = fl(args.cond_said), cr = fl(args.carry_said); delete args.cond_said; delete args.carry_said; delete args.alone; if (!CT.test(name)) return { kept: [] };
@@ -253,6 +258,8 @@
     const say = (k, v) => (k === 'period' && /^m\d+$/.test(String(v)) ? say('months', +String(v).slice(1)) : PRICE[k] ? `${W(+v)} ${PRICE[k] === 'lo' ? '이상' : '이하'}` : k === 'area' ? `전용 ${v}㎡ 안팎` : k === 'pyeong' ? `${v}평대` : /^py/.test(k) ? `${v}평${k === 'py_min' ? ' 이상' : k === 'py_max' ? ' 이하' : ''}` : AREAS[k] ? `${v}㎡ ${{ area_min: '이상', area_over: '초과', area_max: '이하', area_under: '미만', gfa_max: '이하(연면적)', land_min: '이상(대지)', land_max: '이하(대지)' }[k]}` : k === 'months' ? `최근 ${v % 12 ? v + '개월' : v / 12 + '년'}` : k === 'deal' || k === 'lease' ? ({ rent: '전월세', jeonse: '전세', wolse: '월세' }[v] || v) : k === 'renew' ? ({ new: '신규 계약만', renew: '갱신 계약만' }[v] || v) : k === 'metric' ? ({ lo: '낮은 순', pp: '3.3㎡당 순', pplo: '3.3㎡당 낮은 순', vol: '거래 많은 순' }[v] || v) : String(v));
     const CF = only1(t), fOf = k => typeOf(k) || (/^(metric|deal|lease|kind)$/.test(k) ? 'x' : 'z');   /* '같은 예산으로'는 금액만 이어받음(무엇을 묻는지 — 순서·거래 — 는 따로) */
     const carry = (k, v, had) => { if (okR && (LF && fOf(k) !== 'x' ? inLast(k, v, LF) : had) && !freed(t, fOf(k)) && (!CF || fOf(k) === 'x' || CF === fOf(k))) { kept.push(say(k, v)); return true; } return false; };
+    /* 거래 목록의 높은 순·낮은 순(order)도 순위의 순서(metric)와 같은 기준으로 */
+    if (/^(high|low)$/.test(String(args.order || '')) && !/평당|3\.3/.test(t)) { const mine = args.order === 'low' ? NAMES.metric.lo : NAMES.metric.hi, op = args.order === 'low' ? NAMES.metric.hi : NAMES.metric.lo; if (op.test(t) && !negWord(t, op) && !mine.test(t)) bad.push('order'); }
     Object.keys(args).forEach(k => { const v = args[k]; if (v == null || v === '' || (Array.isArray(v) && !v.length)) return;
       if (PRICE[k] && +v > 0) { if ((o.made || []).some(m => near(m, +v))) return;   /* 이번 질문에서 도구가 계산해 준 값(살 수 있는 금액 등) */ if (+v < 1000 && new RegExp('(^|[^\\d.])' + +v + '(?![\\d.]|\\s*(억|천|평|㎡|년|개월|층))').test(String(t))) return;   /* '월세 65 이하'처럼 단위 없이 말한 값 */ const hit = here.filter(m => near(+m.v, +v) || (/^\s*대/.test(String(t).slice(m.i + String(m.s || '').length)) && +v >= +m.v && +v <= +m.v + (+m.v >= 1e4 ? 1e4 : 1e3))); if (hit.length) { const d = dirOf(t, hit[0]); if (d && d !== PRICE[k]) dir.push([k, v, d]); return; }
         if (okC && here.some(m => !dirOf(t, m) && +v >= +m.v * 0.7 && +v <= +m.v * 1.3)) return;   /* '5억쯤'을 범위로 */ if (carry(k, v, prev.some(x => o.money(x).some(m => near(+m.v, +v) ? !dirOf(x, m) || dirOf(x, m) === PRICE[k] : (!dirOf(x, m) || /비슷|근처|안팎/.test(cr)) && +v >= +m.v * 0.7 && +v <= +m.v * 1.3)))) return; bad.push(k); }
@@ -269,7 +276,7 @@
     return { kept: [...new Set(kept)] }; }
   /** 금액·면적·기간·신규 같은 거르는 조건이 있는 조회인지(동·단지 이름은 아님) */
   const narrowed = a => Object.keys(filters(a)).some(k => k !== 'dong' && k !== 'name');
-  const API = { condSource, carryMiss, narrowed, callOf, isLease, SAYS_LEASE, HOME, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
+  const API = { condSource, carryMiss, narrowed, callOf, tradesOf, tradeOff, isLease, SAYS_LEASE, HOME, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
