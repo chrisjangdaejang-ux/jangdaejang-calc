@@ -16308,8 +16308,8 @@ function pushTell(P, now, key, mid, note, sub, lines) {
   if (note) ownerSendNote(P, { mid: mid, result: note });
 }
 /** 보낼 것을 보냄 → 보낸 key 들. 한 통마다: ① '지금 보냄'(go: 이번 번호)을 적고 다시 읽어 확인 ② 메일 ③ 날짜만 남김(보냄).
-    ①이 확인되지 않았거나 메일이 실패하면 아직 안 간 것이 확실 → go 를 걷고 실패 줄(told:retry 번호)도 남김: 둘 중 하나만 되어도 다음에 다시 보냄.
-    go 가 남아 있는데 실패 줄이 없으면 갔는지 알 수 없음(③이 안 적혔거나 도중에 멈춤) → 겹쳐 보내지 않고 끝냄(운영 기록에 told:unsure) */
+    ①이 확인되지 않았거나, 메일 기능이 응답하지 않거나 한도가 0이라 부르지 않았거나, 부른 뒤 오류가 났지만 남은 한도가 그대로면 안 간 것이 확인됨 → go 를 걷고 실패 줄(told:retry 번호)도 남김: 둘 중 하나만 되어도 다음에 다시 보냄.
+    부른 뒤 오류가 났는데 한도가 줄었거나 알 수 없음 · go 가 남아 있는데 실패 줄이 없음(③이 안 적혔거나 도중에 멈춤) = 갔는지 알 수 없음 → 겹쳐 보내지 않고 끝냄(운영 기록에 told:unsure) */
 function pushMailOut(P, now) {
   const sent = [], date = ymd(new Date(now)), save = j => propPut(P, 'PUSH_TOLD', JSON.stringify(j)); let bad = null;
   const ops = k => ((parseJ(P.getProperty('BRIEF_OPS'), null) || {}).k || []).indexOf(k) >= 0, log = () => { const L = parseJ(P.getProperty('OWNER_SEND_LOG'), null); return Array.isArray(L) ? L : []; };
@@ -16317,10 +16317,12 @@ function pushMailOut(P, now) {
     const j = pushTold(P), x = j[k]; if (!x || !x.s) return;
     if (x.go && !log().some(e => e && e.result === 'told:retry ' + x.go)) { j[k] = x.d; try { save(j); if (ops(k)) sent.push(k); else ownerSendNote(P, { mid: k, result: 'told:unsure' }); } catch (e) { bad = bad || e; } return; }
     const id = Utilities.getUuid().slice(0, 8), back = () => { ownerSendNote(P, { mid: 'mail', result: 'told:retry ' + id }); for (let i = 0; i < 3; i++) { try { const q = pushTold(P); if (q[k] && q[k].go === id) { delete q[k].go; save(q); } break; } catch (e) {} } };
+    const left = () => { try { const n = MailApp.getRemainingDailyQuota(); return typeof n === 'number' ? n : null; } catch (e) { return null; } }, q0 = left(); if (!ops(k) && !(q0 > 0)) return;   // 지금은 부를 수 없음 — 아무것도 적지 않고 다음에
     try { j[k] = Object.assign({}, x, { go: id }); save(j); } catch (e) { bad = bad || e; back(); return; }
     let ok = true; try { ok = bOps(k, date, x.s, x.l) || ops(k); } catch (e) {}   // bOps 의 오류는 메일을 보낸 뒤 하루 목록을 적다가 난 것 → 보낸 것으로 봄
-    if (!ok) { back(); return; }
-    sent.push(k); try { const q = pushTold(P); q[k] = x.d; save(q); } catch (e) { bad = bad || e; }
+    if (!ok && left() === q0) { back(); return; }
+    if (ok) sent.push(k); else ownerSendNote(P, { mid: k, result: 'told:unsure' });
+    try { const q = pushTold(P); q[k] = x.d; save(q); } catch (e) { bad = bad || e; }
   });
   if (bad) throw bad; return sent;
 }
