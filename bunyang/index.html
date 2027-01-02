@@ -490,11 +490,11 @@ async function dealUnits(x, d) {
   const box = d.querySelector('.dul'), b = +d.dataset.b, sc = d.dataset.sc, byDong = x.dg && sc === x.dg;
   try {
     const sd = await sdIdOf(x.sd), g = await JDJ_PRICE.loadSgg(x.g, sd);
-    const tr = c => { let n = 0; for (const ch of String(c || '').slice(-6)) n += ch.charCodeAt(0) - 48; return n; };
+    const tr = u => JDJ_MINE.counts(u).slice(-6).reduce((a, b) => a + b, 0);
     const last = a => { for (const v of (a || []).slice(-3).reverse()) if (v > 0) return v; return 0; };
-    const us = g.units.filter(u => u[0] === x.g && (!byDong || u[1] === x.dg) && u[9] && bandOf(+u[4]) === b && last(u[6]) && tr(u[7]))
-      .sort((p, q) => tr(q[7]) - tr(p[7]) || p[2].localeCompare(q[2], 'ko'));
-    box.innerHTML = us.length ? `<ul>${us.map(u => `<li><span>${esc(u[2])}<small>${esc(u[1])} · ${esc(u[3])} · 최근 6개월 ${tr(u[7])}건</small></span>${JDJ_PRICE.btn({ sd, sgg: u[0], dong: u[1], apt: u[2], band: u[3], jibun: u[8] }, 'bunyang_deal', { cls: 'sm' })}</li>`).join('')}</ul>`
+    const us = g.units.filter(u => u[0] === x.g && (!byDong || u[1] === x.dg) && u[9] && bandOf(+u[4]) === b && last(u[6]) && tr(u))
+      .sort((p, q) => tr(q) - tr(p) || p[2].localeCompare(q[2], 'ko'));
+    box.innerHTML = us.length ? `<ul>${us.map(u => `<li><span>${esc(u[2])}<small>${esc(u[1])} · ${esc(u[3])} · 최근 6개월 ${tr(u)}건</small></span>${JDJ_PRICE.btn({ sd, sgg: u[0], dong: u[1], apt: u[2], band: u[3], jibun: u[8] }, 'bunyang_deal', { cls: 'sm' })}</li>`).join('')}</ul>`
       : '<p class="why">단지 목록을 찾지 못했어요.</p>';
   } catch (e) { d.dataset.done = ''; box.innerHTML = '<p class="why">단지 목록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; }
 }

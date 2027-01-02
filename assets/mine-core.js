@@ -21,7 +21,20 @@
   const MAX_HOMES = 5;
 
   /* ---------- 기본 ---------- */
-  function counts(cnt) { const out = []; for (const ch of String(cnt || '')) out.push(Math.max(0, ch.charCodeAt(0) - 48)); return out; }
+  /** 월별 거래 건수 — 시세 행을 통째로 넣어요: counts(u). 건수 글자를 읽는 규칙은 이 함수 하나예요(다른 파일도 이 함수를 부름).
+      2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있었어요. 월별 합이 거래 수(u[5])보다 모자라면 모자란 수로, 잘린 달이 여럿이면 개별 거래 목록(u[11])으로 되살려요.
+      글자만 넣으면 되살릴 근거가 없어 적힌 그대로 돌려줘요. */
+  function counts(x) {
+    const row = Array.isArray(x), out = []; for (const ch of String((row ? x[7] : x) || '')) out.push(Math.max(0, ch.charCodeAt(0) - 48));
+    if (!row) return out;
+    const full = []; let miss = +x[5] || 0, hi = -1; out.forEach((n, i) => { miss -= n; if (n === 74) full.push(i); if (n > 0) hi = i; });
+    if (!full.length || miss <= 0) return out;
+    if (full.length === 1) { out[full[0]] += miss; return out; }
+    if (!Array.isArray(x[11]) || x[11].length !== +x[5]) return out;
+    const by = new Map(), mi = t => Math.floor(t[0] / 10000) * 12 + Math.floor(t[0] / 100) % 100; let last = 0;
+    for (const t of x[11]) { const m = mi(t); by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
+    return out.map((n, i) => by.get(last - (hi - i)) || 0);      // 거래가 있는 마지막 칸 = 목록의 가장 늦은 달
+  }
   /** 마지막 실거래 평당가 위치(최근 3개월 안), 없으면 -1 */
   function lastIdx(arr) { for (let i = arr.length - 1; i >= Math.max(0, arr.length - 3); i--) if (arr[i] > 0) return i; return -1; }
   function median(a) {
@@ -473,7 +486,7 @@
       price: 그 달 거래(직거래 포함)가 모두 이 평형 대표 전용㎡(칸 4, ±0.5㎡) 거래이고 개별 거래(칸 11)로 건수가 맞으면 실제 거래 금액의 중앙값(real = true),
       아니면 3.3㎡당 가격 × 칸 4 ÷ 3.3058 환산(100만 원 반올림) — 1건뿐인 달이 '30억 5,000만' 대신 '30억 4,800만'처럼 환산 오차로 보이지 않게 */
   function monthDeals(u, months) {
-    const c = counts(u[7]), mm = Array.isArray(u[10]) ? u[10] : null, out = [], tr = Array.isArray(u[11]) ? u[11] : [];
+    const c = counts(u), mm = Array.isArray(u[10]) ? u[10] : null, out = [], tr = Array.isArray(u[11]) ? u[11] : [];
     let k = 0;
     for (let i = 0; i < c.length; i++) if (c[i] > 0) {
       const p = mm ? (mm[k] || 0) : (u[6] ? u[6][i] || 0 : 0); k++;
@@ -517,7 +530,7 @@
   /* ---------- 한 평형 요약 ---------- */
   /** months: index.json 의 months(YYYYMM 36개) */
   function bandSummary(u, months) {
-    const s = u[6], c = counts(u[7]), area = u[4], n = s.length;
+    const s = u[6], c = counts(u), area = u[4], n = s.length;
     const li = lastIdx(s), ppy = li >= 0 ? s[li] : 0;
     const r3 = c.slice(-3).reduce((a, b) => a + b, 0);
     const y1 = s.slice(-12).filter(v => v > 0);
@@ -566,14 +579,14 @@
   /** span 개월(12·36) 구간: 단지 평당가·구 평당가·단지 거래 건수·구 거래 건수 */
   function trend(u, sgg, months, span) {
     const n = months.length, st = Math.max(0, n - span);
-    const c = counts(u[7]);
+    const c = counts(u);
     return {
       months: months.slice(st), ppy: u[6].slice(st), sgg: sgg && sgg.s ? sgg.s.slice(st) : [],
       cnt: c.slice(st), sggCnt: sgg && sgg.c ? sgg.c.slice(st) : []
     };
   }
   /** 거래량: 최근 12개월 합 vs 그 전 12개월 합 */
-  function volume(u) { return volumeCounts(counts(u[7])); }
+  function volume(u) { return volumeCounts(counts(u)); }
   /** 월별 건수 배열 → 최근 12개월 합 vs 그 전 12개월 합 (구 전체 건수 index.json sgg.c 에도 씀) */
   function volumeCounts(c) {
     c = (c || []).map(v => +v || 0); const n = c.length, sum = a => a.reduce((x, y) => x + y, 0);

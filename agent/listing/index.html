@@ -305,7 +305,7 @@ async function render(prof){
   /* 학군·생활(공개 data/life) · 믿을 만한 정도(공개 점수 묶음 cf) — 자료가 있을 때만 */
   S.life = life ? { F: life, o: JDJ_LIFE.unit(life, [u[0], u[1], u[8]].join('|')) } : null;
   S.fac = fac ? { F: fac, o: JDJ_FAC.unit(fac, [u[0], u[1], u[8]].join('|'), u[2]) } : null;   // 단지 시설(관리사무소 등록 자료) — 없으면 칸 없음
-  S.conf = fx && fx.fv != null && window.JDJ_CONF ? JDJ_CONF.build(fx, { MH, sido, cnt: M.counts(u[7]) }) : null;
+  S.conf = fx && fx.fv != null && window.JDJ_CONF ? JDJ_CONF.build(fx, { MH, sido, cnt: M.counts(u) }) : null;
   out.innerHTML = sheetHtml(S, prof);
   $('acts').hidden = SHARED && !PROF;
   document.title = `${S.apt} ${S.band} ${S.title} | ${SITE}`;

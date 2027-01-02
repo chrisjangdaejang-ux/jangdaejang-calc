@@ -128,7 +128,8 @@
   const sortId = v => SORTS.some(s => s[0] === v) || v === RB_SORT[0] ? v : 'rec';
   /** 실제로 쓰는 정렬: '재건축 단계 순'은 재건축 단지만 볼 때만, 아니면 추천 순 */
   const sortEff = (v, rb) => { const id = sortId(v); return id === RB_SORT[0] && !rb ? 'rec' : id; };
-  function cnt12(u) { let s = 0; for (const ch of String((u && u[7]) || '').slice(-12)) s += ch.charCodeAt(0) - 48; return s; }
+  const MINE = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
+  function cnt12(u) { return u ? MINE().counts(u).slice(-12).reduce((a, b) => a + b, 0) : 0; }      // 월별 건수는 내 집 시세와 같은 함수 하나로
   const fxOf = x => (x.fx && typeof x.fx === 'object') ? x.fx : {};
   const ko = (a, b) => String(a || '').localeCompare(String(b || ''), 'ko');
   /** 점수 → 집값 → 이름 → 동·평형·구 코드 */

@@ -737,7 +737,7 @@ function render(d, map, units){
     <td class="num" data-l="${M.isFew(x) ? '거래 달·3.3㎡당 가격' : '최근 1년 실거래 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : q12 && q12.n > 0 ? (q12.lo === q12.hi ? M.won(q12.lo) : `${M.won(q12.lo)}<br>~ ${M.won(q12.hi)}`) : '-'}</span></td>
     <td class="num" data-l="1년 거래"><span class="sv">${q12 ? q12.n : b.cnt12}건</span></td></tr>`; }).join('');
-  const c = M.counts(u[7]);
+  const c = M.counts(u);
   const mrows = []; for (let i = IX.months.length - 1; i >= Math.max(0, IX.months.length - 12); i--) {
     const p = u[6][i]; mrows.push(`<tr><td style="white-space:nowrap">${ym(IX.months[i])}<br><small>${c[i]}건</small></td><td class="num">${p ? manK(p) : '-'}</td><td class="num">${p ? M.won(M.toPrice(p, u[4])).replace(/원$/, '') : '-'}</td></tr>`); }
   const sdo = IX.sido.find(x => x.name === sidoName(d.code)) || {};

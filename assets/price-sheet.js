@@ -495,7 +495,7 @@
   }
   /** 최근 3년 월별 매매 건수(u[7]) → Map(연월 → 건수) */
   function cntMap(u, months) {
-    const c = M().counts(u && u[7]), mp = new Map();
+    const c = M().counts(u), mp = new Map();
     (months || []).forEach((ym, i) => { if (i < c.length) mp.set(ym, c[i]); });
     return mp;
   }

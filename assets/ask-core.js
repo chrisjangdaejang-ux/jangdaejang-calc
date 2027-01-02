@@ -363,7 +363,7 @@
   /** 거래 회전율: 최근 12개월 매매 건수(모든 평형) ÷ 세대수 */
   function turnover(bands, hh) {
     if (!(hh > 0) || !bands || !bands.length) return null;
-    const n = bands.reduce((s, u) => s + M().counts(u[7]).slice(-12).reduce((a, b) => a + b, 0), 0);
+    const n = bands.reduce((s, u) => s + M().counts(u).slice(-12).reduce((a, b) => a + b, 0), 0);
     return { r: n / hh, n, hh };
   }
   /** 이긴 쪽: dir 1 = 클수록, -1 = 작을수록. 값이 2개 미만이거나 1등이 같으면 -1 */
@@ -397,7 +397,7 @@
       if (src.rent) for (const [m, v] of offSeries(src.rent[9], src.rentBase)) line.set(m, v);
       for (const c of ((src.rent && src.rent[10]) || [])) if (c[4] > 0) dots.push([ym(c[0]), c[4], c[0]]);
     } else if (tab === 'cnt') {
-      const c = M().counts(src.u && src.u[7]);
+      const c = M().counts(src.u);
       src.months.forEach((m, i) => { if (i < c.length) line.set(String(m), c[i]); });
     }
     return { line, dots };

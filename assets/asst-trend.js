@@ -65,7 +65,7 @@
     const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0; };
     for (const u of units || []) {
       if (!u || !set.has(u[0])) continue;
-      const s = u[6] || [], c = M.counts(u[7]), k = s.length; if (k < 6) continue;
+      const s = u[6] || [], c = M.counts(u), k = s.length; if (k < 6) continue;
       let li = -1; for (let i = k - 1; i >= k - 2; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
       if (li < 0) continue;
       const prev = [], pn = []; for (let i = li - 3; i < li; i++) if (i >= 0 && (c[i] || 0) > 0 && s[i] > 0) { prev.push(s[i]); pn.push(c[i]); }

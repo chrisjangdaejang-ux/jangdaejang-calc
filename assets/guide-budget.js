@@ -162,7 +162,7 @@
   const yearOf = IX => +(String((IX && IX.updated) || '').slice(0, 4)) || todayY();   // 같은 자료면 같은 답(준공 연수도 자료 날짜 기준)
   /** 시세 칸의 기간·건수: bandSummary 시세(최근 3개월 실거래 중간값)가 쓴 3개월과 그 안 거래 수 */
   function span3(u, sm, months, MC) {
-    const c = MC.counts(u[7]), i = months.indexOf(sm.at); if (i < 0) return null;
+    const c = MC.counts(u), i = months.indexOf(sm.at); if (i < 0) return null;
     const f = Math.max(0, i - 2); let n = 0; for (let k = f; k <= i; k++) n += c[k] || 0;
     return { n, from: months[f], to: months[i] };
   }

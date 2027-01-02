@@ -275,7 +275,7 @@
       <div class="stats">
         <div class="st key"><div class="k">최근 전세 시세 (전용 ${u.a}㎡)</div><div class="v">${r.jNow ? won(r.jNow.v) : '확인 불가'}</div><div class="d">${r.jNow ? ymL(r.jNow.at) + ' 기준' : '최근 3개월 전세 계약이 없어요'}</div></div>
         <div class="st"><div class="k">전세가율</div><div class="v">${r.jr ? Math.round(r.jr.v * 100) + '%' : '확인 불가'}</div><div class="d">${r.jr ? `전세 ÷ 매매 · ${ymL(r.jr.at)} 기준` : '같은 시기 매매·전세 시세가 함께 있어야 계산해요'}</div></div>
-        <div class="st"><div class="k">최근 1년 전세 계약</div><div class="v">${r.nj}건</div><div class="d">최근 3년 목록 ${r.nj3}건</div></div>
+        <div class="st"><div class="k">최근 1년 전세 계약</div><div class="v">${r.nj}건</div><div class="d">최근 3년 ${r.nj3}건${r.nj3 >= 30 ? " 이상(최근 30건만 목록에)" : ""}</div></div>
         <div class="st"><div class="k">최근 1년 월세 계약</div><div class="v">${r.nw}건</div><div class="d">${r.wDep != null && r.wRent != null ? `중간값 ${won(r.wDep)} / 월 ${r.wRent.toLocaleString()}만 · ${wNote}` : '계약이 없어요'}</div></div>
       </div>
       ${r.jr && P() ? P().jrChip(r.jr.v, r.jr.at, '../jeonse/checklist/') : ''}
