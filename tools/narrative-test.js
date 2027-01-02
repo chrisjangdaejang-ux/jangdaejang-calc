@@ -184,7 +184,7 @@ has(st, 'nar_open:', 'stat.js 이벤트 허용');
 
 /* 실제 자료(옆에 jangdaejang-data 가 있으면): 전국 모든 단지·평형에 문장 규칙 적용 */
 {
-  const D = require('./verdict.js').real(['index.json', 'evidence.json', 'model_h.json', 'supply.json', 'model.json'], rd => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json']), '');
+  const D = require('./verdict.js').real(['index.json', 'evidence.json', 'model_h.json', 'supply.json', 'model.json'], rd => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json']));
   if (fs.existsSync(path.join(D, 'index.json'))) {
     const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(D, f))); } catch (e) { return null; } };
     const IXr = rd('index.json'), EVr = rd('evidence.json'), MHr = rd('model_h.json'), SPr = rd('supply.json'), Mr = rd('model.json') || {};

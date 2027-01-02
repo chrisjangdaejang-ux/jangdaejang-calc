@@ -86,13 +86,13 @@ check('동 요약은 단지 묶음에 넣지 않고 단지보다 뒤에 자리(+
 check('화면 문구에 실시간 없음', /실시간/.test(html.slice(html.indexOf('시세 목록의 모든 아파트 단지'), html.indexOf('function viewIds'))), false);
 
 /* 실제 공개 파일(선택) */
-const SITE = require('./verdict.js').real(['pmap/index.json', 'pmap/11680.json', 's00.json', 's00_xy.json'], null, process.argv[2] ? process.argv[3] || '.' : ''), dir = process.argv[2] || path.join(SITE, 'pmap');
+const SITE = require('./verdict.js').real(['pmap/index.json', 'pmap/11680.json', 's00.json', 's00_xy.json']), dir = path.join(SITE, 'pmap');
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const I = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const n = Object.values(I.g).reduce((a, b) => a + b[4], 0);
   if (Object.keys(I.g).length > 200) check(`실제 자료: 전국 구 ${Object.keys(I.g).length}개 · 단지 ${n.toLocaleString()}곳(3만 곳 넘음)`, n > 30000, true);
   const g = JSON.parse(fs.readFileSync(path.join(dir, '11680.json'), 'utf8'));
-  const sdir = process.argv[2] ? process.argv[3] : SITE;
+  const sdir = SITE;
   if (sdir && fs.existsSync(path.join(sdir, 's00.json'))) {
     const su = JSON.parse(fs.readFileSync(path.join(sdir, 's00.json'), 'utf8')).units, sx = JSON.parse(fs.readFileSync(path.join(sdir, 's00_xy.json'), 'utf8')).xy;
     const S0 = { st: 'ok', units: su, list: C.danjiList(su, sx, 's00') }; S0.byKey = new Map(S0.list.map(d => [d.key, d]));

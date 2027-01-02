@@ -50,7 +50,7 @@ check('공개 파일은 trackrecord.json 하나', (page.match(/data\/[a-z_/]+\.j
 check('자세한 기록 링크', page.includes('href="detail/"'), true);
 
 /* 실제 자료(선택): 묶음 숫자만 있고 단지 키·가중치 없음 */
-const src = process.argv[2] || path.join(require('./verdict.js').real(['trackrecord.json']), 'trackrecord.json');
+const src = path.join(require('./verdict.js').real(['trackrecord.json']), 'trackrecord.json');
 if (src && fs.existsSync(src)) {
   const R = JSON.parse(fs.readFileSync(src, 'utf8')), s = JSON.stringify(R);
   check('실제: 아파트 전국 1년 있음', !!C.pick(R, 'apt', '전국', 12), true);

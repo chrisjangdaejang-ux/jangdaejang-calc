@@ -25,6 +25,31 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     ['공용 check 실패 → 1', `require('${V}').check('ㄱ', false)`, 1],
     ['공개 자료 폴더를 못 채움 → 3', `require('${V}').real(['index.json'])`, 3, { JDJ_DATA_ORIGIN: 'https://jdj-no-such-host.invalid/', JDJ_DATA_DIR: T, GITHUB_RUN_ID: 'vt' + process.pid }]
   ];
+  /* ChatGPT #1066 반례: 404 · 깨진 내용 · 묻는 값이 다른 성공 · 빈 색인 · 없는 경로 · 일부만 받음 (가짜 서버는 이 컴퓨터 밖 주소처럼 보이게 fetch 를 바꿔 끼운 뒤 도우미를 부름) */
+  const fake = (rule, body) => `const f0 = async (u, o) => { const s = String(u); ${rule} }; globalThis.fetch = f0; delete require.cache[require.resolve('${V}')]; delete global.__x; const V = require('${V}'); ${body}`, P = 'https://data.example/a.json', eat = u => `await fetch('${u}').then(r => r.json()).catch(() => null);`;
+  const runF = async (rule, body) => { const f = path.join(T, 'y.js'); fs.writeFileSync(f, fake(rule, `(async () => { ${body} })()`)); return new Promise(k => cp.execFile(process.execPath, [f], { env }, (e, o) => k({ c: e ? e.code : 0, out: String(o) }))); };
+  const R2 = 'return new Response(';
+  for (const [n, rule, body, want] of [
+    ['404 는 원래 없음이 아니라 확인 못 함', `${R2}'', { status: 404 });`, eat(P), 3],
+    ['시험이 까닭을 적은 404 는 통과', `${R2}'', { status: 404 });`, eat(P) + `V.none('${P}', '이 지역에는 그 종류가 없음');`, 0],
+    ['200 인데 내용이 깨짐', `${R2}'{', { status: 200 });`, eat(P), 3],
+    ['묻는 값이 다른 주소의 성공이 지우지 않음', `${R2}'{}', { status: /A/.test(s) ? 500 : 200 });`, eat(P + '?region=A') + eat(P + '?region=B'), 3],
+    ['같은 주소를 다시 받아 성공', `globalThis.n = (globalThis.n || 0) + 1; ${R2}'{}', { status: globalThis.n < 2 ? 500 : 200 });`, eat(P + '?v=1') + eat(P + '?v=2'), 0]]) { const r = await runF(rule, body); check(n, r.c === want, [r.c, r.out]); }
+  { const D = path.join(T, 'd'), w = (f, v) => { const p = path.join(D, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); };
+    const go = (body, arg, e) => new Promise(k => { const f = path.join(T, 'z.js'); fs.writeFileSync(f, `const V = require('${V}'), fs = require('fs'); ${body}`); cp.execFile(process.execPath, [f].concat(arg || []), { env: Object.assign({}, env, e) }, (er, o) => k({ c: er ? er.code : 0, out: String(o) })); });
+    w('index.json', { sgg: { 11110: { sido: '서울' }, 11140: { sido: '서울' }, 50110: { sido: '제주' } } }); w('k/11110.json', { a: 1 }); w('k/50110.json', { a: 1 }); w('e.json', { status: 'ok', sgg: {} }); w('bad.json', '{'); w('nul.json', 'null');
+    const more = "(rd, codes) => codes.map(c => 'k/' + c + '.json')", real = f => `const d = V.real(['${f}'], ${more});`;
+    check('준 경로가 있으면 시·도마다 한 곳', (await go(real('index.json') + "if (fs.readdirSync(d + '/k').length !== 2) process.exit(1)", D)).c === 0);
+    check('없는 경로 → 3', (await go(real('index.json'), T + '/nothing')).c === 3);
+    check('전국인데 한 곳이 빠짐 → 3', (await go(real('index.json'), D, { JDJ_NATION: '1' })).c === 3);
+    check('달라고 하지 않은 파일은 안 보임', (await go("const d = V.real(['index.json']); if (fs.existsSync(d + '/k')) process.exit(1)", D)).c === 0);
+    for (const f of ['e.json', 'bad.json', 'nul.json']) check(`빈·깨진 자료(${f}) → 3`, (await go(`V.real(['${f}'])`, D)).c === 3);
+    check('색인에 확인할 것이 없음 → 3', (await go("V.real(['index.json'], () => [])", D)).c === 3);
+    check('견준 것이 0개 → 3', (await go("V.need('거래', 0)")).c === 3); check('견준 것이 모자람 → 3', (await go("V.need('거래', 5, 10)")).c === 3); check('충분하면 통과', (await go("V.need('거래', 10, 10)")).c === 0); }
+  /* 실제 자료를 쓰는 시험은 없는 경로를 주면 모두 통과가 아니어야 함(시험 파일마다 실제로 실행) */
+  { const L = fs.readdirSync(__dirname).filter(f => /-test\.js$/.test(f) && f !== 'verdict-test.js' && /(verdict\.js'\)|\bV)\.real\(\[/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))), green = [];
+    for (const f of L) { const r = await new Promise(k => cp.execFile(process.execPath, [path.join(__dirname, f), T + '/nothing'], { env, timeout: 60000, maxBuffer: 1 << 26 }, e => k(e ? e.code : 0))); if (r === 0) green.push(f); }
+    check(`실제 자료 시험 ${L.length}개: 자료가 없으면 하나도 통과가 아님`, L.length >= 26 && !green.length, green); }
   fs.writeFileSync(path.join(T, 'playwright.js'), 'module.exports = { chromium: { launch: async () => { throw Error("no") } } }');
   for (const [n, b, want, e] of C) { const r = await run(b, e); check(n, r.c === want, [r.c, r.out]); }
   /* 실행 도구: 네 가지를 따로 세고, 적히지 않은 확인 못 함은 빨간불 */

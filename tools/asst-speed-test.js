@@ -84,7 +84,7 @@ const check = (name, cond, got) => { if (cond) ok++; else { bad++; console.log('
   check('오타 찾기 편집 거리 계산 횟수 ≤ 단지 수의 10%', AC.fzStat() - e0 <= SM.size * 2 * 0.1, AC.fzStat() - e0);
 
   /* 실제 자료가 있으면: 전국 단지 이름으로 ②(이름이 주제 말로 잘못 분류되지 않음)·③(시간·계산 횟수) */
-  const DD = path.join(require('./verdict.js').real(Array.from({ length: 16 }, (_, i) => `price/s${String(i).padStart(2, '0')}.json`), null, ''), '..');
+  const DD = path.join(require('./verdict.js').real(Array.from({ length: 16 }, (_, i) => `price/s${String(i).padStart(2, '0')}.json`)), '..');
   if (fs.existsSync(path.join(DD, 'data', 'price', 's00.json'))) {
     const RG = new Map(); let names = 0; const wrong = new Set();
     for (let i = 0; i < 16; i++) {

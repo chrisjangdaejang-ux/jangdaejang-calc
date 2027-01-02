@@ -62,7 +62,10 @@ const hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybri
 /* ② 전국 검사(자료 저장소가 있을 때만) */
 {
   let CODES = [];
-  const D = require('./verdict.js').real(['index.json'], (rd, codes) => { CODES = codes; return codes.flatMap(c => ['comm', 'villa', 'house', 'offi'].map(k => `${k}/${c}.json`)); });
+  const V = require('./verdict.js'), cnt = {};
+  /* 색인이 있다고 한 것만 달라고 하고, 하나라도 못 받으면 확인 못 함 */
+  const D = V.real(['index.json', 'comm/index.json', 'villa/index.json', 'offi/index.json', 'house/index.json'], (rd, codes) => { CODES = codes; const has = { comm: new Set(Object.keys((rd('comm/index.json') || {}).sgg || {})), offi: new Set(Object.keys((rd('offi/index.json') || {}).sgg || {})), villa: new Set(((rd('villa/index.json') || {}).sido || []).flatMap(s => (s.g || []).map(g => g.c))), house: new Set(Object.keys((rd('house/index.json') || {}).g || {})) };
+    return Object.keys(has).flatMap(k => codes.filter(c => has[k].has(c)).map(c => `${k}/${c}.json`)); });
   const ls = d => CODES.filter(c => fs.existsSync(path.join(D, d, c + '.json')));
   const get = (d, c) => JSON.parse(fs.readFileSync(path.join(D, d, c + '.json'), 'utf8'));
   const SIDO = { 11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기', 42: '강원', 51: '강원', 43: '충북', 44: '충남', 45: '전북', 52: '전북', 46: '전남', 47: '경북', 48: '경남', 50: '제주' };
@@ -81,7 +84,7 @@ const hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybri
         /* 같은 시·도 같은 종류 일반 거래 ㎡당 가운데 값과 견줌(구별 기준은 rank 안에서 — 여기서는 시·도 전체로 한 번 더) */
         const all = NR.dropOdd(r.rows.concat([]), kind);   // 위 1~5위 자체가 서로 비슷한지
         r.rows.forEach(x => {
-          checked++;
+          checked++; cnt[kind] = (cnt[kind] || 0) + 1;
           const share = x.share || false;
           if (share) { bad++; console.log('  지분 거래가 순위에:', sd, kind, metric, x.amt); }
         });
@@ -95,7 +98,8 @@ const hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybri
     }
   }
   console.log(`  실제 자료 검사: 순위 줄 ${checked}건 · 이번에 뺀 이상치 ${excl}건 · 문제 ${bad}건`);
-  if (CODES.length) check(`② 실제 자료 시군구 ${CODES.length}곳 × 6종류 × 3순위 1~5위 ${checked}건: 지분 거래·뚜렷한 이상치 1위 없음(이번에 뺀 이상치 ${excl}건)`, checked > 0 && bad === 0, { bad, checked });
+  V.need('시군구', CODES.length, 16); for (const k of Object.keys(FILES)) V.need('순위 줄 ' + k, cnt[k], 30);
+  check(`② 실제 자료 시군구 ${CODES.length}곳 × 6종류 × 3순위 1~5위 ${checked}건: 지분 거래·뚜렷한 이상치 1위 없음(이번에 뺀 이상치 ${excl}건)`, bad === 0, { bad, checked });
 }
 console.log(`비주거 순위 이상치·가린 지번: ${pass}개 통과, ${fail}개 실패`);
 process.exit(fail ? 1 : 0);

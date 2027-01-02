@@ -62,7 +62,7 @@ const FX = JSON.parse(read('tools/guide-budget-fixture.json'));
 const NOTES = (() => { const w = {}; vm.runInNewContext(read('assets/region-notes.js'), { window: w }); return w.JDJ_REGION_NOTES; })();
 const SGG0 = {}; Object.keys(FX.sgg).forEach(c => { SGG0[c] = Object.assign({ s: [] }, FX.sgg[c]); });   // 일부 자료엔 구 평당가(s)가 없어 빈 칸으로(두 화면 똑같이)
 const SETS = [{ nm: '공개 자료 일부(fixture)', IX: { months: FX.months, sgg: SGG0, updated: FX.updated, sido: [{ id: 's00', name: '서울특별시', short: '서울' }] }, units: FX.units, MH: FX.mh, MODEL: { fixture: 1 }, pol: FX.policy }];
-const DD = require('./verdict.js').real(['index.json', 's00.json', 's00_xy.json', 'model_h.json', 'model.json'], null, process.env.JDJ_DATA || '');
+const DD = require('./verdict.js').real(['index.json', 's00.json', 's00_xy.json', 'model_h.json', 'model.json']);
 if (DD && fs.existsSync(path.join(DD, 's00.json'))) {
   const J = f => JSON.parse(fs.readFileSync(path.join(DD, f), 'utf8'));
   const IXr = J('index.json'), U = J('s00.json').units; U.forEach(u => { if (u[9] && typeof u[9] === 'object') MC.cleanFx(u[9]); });

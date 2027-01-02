@@ -54,7 +54,7 @@ t('사례: 다음 단계 우선, 없으면 지난 단계', V.caseOf({plan: [{s: 
 t('사례: 지난 단계', V.caseOf({plan: [], stages: [{s: '발표'}], cases: {'발표|0~1km': {t: 'A'}}}, '0~1km').t, 'A');
 
 // 실제 공개본이 있으면: 설계값(반경·가중치·감시 낱말·좌표) 비공개, 잠실엘스 문장
-const pub = process.argv[2] || require('path').join(require('./verdict.js').real(['devproj.json']), 'devproj.json');
+const pub = require('path').join(require('./verdict.js').real(['devproj.json']), 'devproj.json');
 if (pub && fs.existsSync(pub)) {
   const J = JSON.parse(fs.readFileSync(pub, 'utf8')), s = JSON.stringify(J);
   t('공개본: 비공개 칸 없음', J.projects.some(p => p.watch || p.cluster || p.pubxy || p.grp || p.dongs), false);

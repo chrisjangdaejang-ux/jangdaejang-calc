@@ -49,7 +49,7 @@ check('정비구역(작은 구역): 자료의 zoom(15)부터', [F.show({ type: '
 check('선 위 글자 기준점: 가운데부터', F.linePoints([[0, 0], [2, 0], [4, 0]])[0], [2, 0]);
 
 /* 실제 공개 파일(주면) */
-const file = process.argv[2] || require('path').join(require('./verdict.js').real(['devmap.json']), 'devmap.json');
+const file = require('path').join(require('./verdict.js').real(['devmap.json']), 'devmap.json');
 if (file && fs.existsSync(file)) {
   const D = JSON.parse(fs.readFileSync(file, 'utf8'));
   const all = D.items.concat(D.omitted || []);

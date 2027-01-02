@@ -101,7 +101,7 @@ try {
 } catch (e) { ok('길잡이 계산 불러오기', false, String(e).slice(0, 200)); }
 
 /* 실제 자료(선택) */
-const dir = process.argv[2] || path.join(require('./verdict.js').real(['temp/index.json']), 'temp');
+const dir = path.join(require('./verdict.js').real(['temp/index.json']), 'temp');
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const R = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const gs = Object.keys(R.g || {});

@@ -93,7 +93,7 @@ check('빌라 탭·재개발·빌라·전월세·아파트 화면 모두 다른 
 
 /* 자료 폴더 */
 const dir = require('./verdict.js').real(['villa/index.json', 'villa/h/11680.json']);
-if (dir && fs.existsSync(path.join(dir, 'villa', 'index.json'))) {
+if (fs.existsSync(path.join(dir, 'villa', 'index.json'))) {   // 없으면 real 이 확인 못 함으로 셈
   const ix = JSON.parse(fs.readFileSync(path.join(dir, 'villa', 'index.json'), 'utf8'));
   check('villa/index.json: to·fill·sido', [!!ix.to, typeof (ix.fill || {}).trade, Array.isArray(ix.sido)], [true, 'boolean', true]);
   const hd = path.join(dir, 'villa', 'h');

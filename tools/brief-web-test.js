@@ -117,7 +117,7 @@ check('광고주 통계: 메일 광고 동의자 수(있을 때만)', [/메일 �
   check('대표 지역: 한도 넘으면 거기까지', B.repAreas(SGF, cur, 5).areas.length, 5);
   check('대표 지역: 자료에 없으면 못 찾은 곳으로', B.repAreas({}, [], 300).missing.length, 17);
   check('대표 지역: 옛 시·도 이름(광주광역시·전라남도·강원도)도 찾음', B.repAreas({ a: { sido: '광주광역시', name: '서구' }, b: { sido: '전라남도', name: '여수시' }, c: { sido: '강원도', name: '춘천시' } }, [], 300).added, 3);
-  const IXP = process.env.JDJ_INDEX || require('path').join(require('./verdict.js').real(['index.json']), 'index.json');   // 실제 자료로도 확인: JDJ_INDEX=/경로/data/index.json node tools/brief-web-test.js
+  const IXP = require('path').join(require('./verdict.js').real(['index.json']), 'index.json');   // 실제 자료로도 확인: JDJ_INDEX=/경로/data/index.json node tools/brief-web-test.js
   if (IXP && fs.existsSync(IXP)) { const r = B.repAreas(JSON.parse(fs.readFileSync(IXP, 'utf8')).sgg, [], 300); check('대표 지역: 실제 index.json 에서 17곳 모두 찾음', [r.added, r.missing], [17, []]); }
   const mg = rd('brief/manage/index.html'), su2 = rd('brief/subscribe/index.html');
   check('대표 지역 버튼: 운영자 모드(서버 adm)일 때만 그림', [/\$\{r\.adm \? `<div class="repBox"/.test(mg), /\$\{st\.adm \? `<div class="repBox"/.test(su2), /시·도마다 대표 지역 1곳씩 한 번에 넣기/.test(mg)], [true, true, true]);
