@@ -460,6 +460,16 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();</script>
 
   <section id="res" hidden aria-live="polite"></section>
+  <!-- 고른 단지·건물의 건축물대장·토지 정보(대표 1/2 09:42 '건축물대장, 토지 기본정보까지') — 지번이 공개된 곳만. 주소는 이 탭 안에만 넘김(parcel/) -->
+  <p id="docGo" hidden style="margin:12px 0"><a class="btn primary" href="../parcel/" data-track="mine_to_parcel" style="display:flex;min-height:48px;align-items:center;justify-content:center;text-decoration:none">건축물대장·토지 정보·공시지가 보기 ›</a></p>
+  <script>(function () {
+    var last = null, cur = '';
+    function addr() { var q = new URLSearchParams(location.search), t = q.get('t') || 'a', g, d, j, x;
+      if (t === 'v') { x = (q.get('vb') || '').split('|'); g = q.get('vg'); d = x[0]; j = x[1]; } else if (t === 'o') { x = (q.get('ob') || '').split('|'); g = q.get('og'); d = x[0]; j = x[1]; } else if (t === 'c') { x = (q.get('cb') || '').split('|'); g = q.get('cg'); d = x[0]; j = x[1]; } else { x = (q.get('d') || '').split('|'); g = x[0]; d = x[1]; j = x[2]; }
+      var nm = ''; try { nm = IX.sgg[g].name; } catch (e) {} return nm && d && /^(산\s*)?\d+(-\d+)?$/.test(j || '') ? nm + ' ' + d + ' ' + j : ''; }
+    setInterval(function () { if (location.search === last && cur) return; last = location.search; cur = addr(); document.getElementById('docGo').hidden = !cur; }, 700);
+    document.getElementById('docGo').addEventListener('click', function () { try { sessionStorage.setItem('jdj_parcel_q', cur.slice(0, 100)); } catch (e) {} });
+  })();</script>
   <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res:not([hidden]),#vlRes:not([hidden]),#ofRes:not([hidden]),#cmRes:not([hidden])" hidden></div>
 
   <section id="askBox" aria-label="단지 이름으로 물어보기"></section>

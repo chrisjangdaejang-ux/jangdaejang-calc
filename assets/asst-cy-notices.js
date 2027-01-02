@@ -135,6 +135,7 @@
         rows: cx.map(c => `${c.gu} ${c.name} (${ko(c.pb)} 모집공고) — 전용 ${c.areas.join('·')}㎡ · 당첨 가점 최저 ${c.lo}점${c.avg != null ? ` · 평균 ${c.avg}점` : ''} · 최고 ${c.hi}점${c.rate != null ? ` · 최고 경쟁률 ${c.rate}대 1` : ''}`),
         sort_basis: '최근 모집공고 순', notes: ['지난 결과라 이번 공고의 당첨선을 보장하지 않아요 — 분양가·입지·세대수·경쟁률에 따라 달라져요.', '특별공급·추첨제 당첨자는 가점과 관계없어 넣지 않았어요.'] },
       basis: [basis], asOf: [`청약홈 공개 당첨 결과(집예보 집계)`], src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
+      places: cx.map(c => ({ k: 'cy', past: 1, n: c.name, gu: c.gu, d: '' })),
       tbl: { cap: `${tgt ? tgt.n + ' ' : ''}주변 지난 청약 결과(일반공급 가점제 · 주택형별, 특별공급 제외) — 최근 모집공고 순 · ${basis.replace(/^비교 기준: /, '')}`, sort_basis: '최근 모집공고 순', head: ['단지', '모집공고일', '전용', '당첨 가점(최저·평균·최고)', '경쟁률'],
         rows: cx.map(c => [`${c.gu} ${c.name}`, dot(c.pb), `${c.areas.join('·')}㎡`, `${c.lo}·${c.avg != null ? c.avg : '-'}·${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']) } };
   }

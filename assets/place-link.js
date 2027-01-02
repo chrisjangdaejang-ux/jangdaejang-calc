@@ -2,7 +2,8 @@
    도구는 표·목록의 줄마다 '어느 부동산인지'(place)를 r.places 로 넘기고(줄 수·순서 = r.tbl.rows), 화면은 그 정보로만 이름을 이어요. 글자로 단지를 짐작하지 않음.
    place = { k 종류, g 시군구 코드, gu 시군구 이름, d 읍·면·동, j 지번(공개 자료 그대로 — 가린 지번은 별표째), n 이름, b 면적대, a 전용㎡, sd 시·도 id, deal 's'|'j'|'w', from·to 기간, id 구역·공고 번호 } 또는 null(부동산이 아닌 줄)
    도착 화면: 아파트·오피스텔·빌라 → 내 집 시세(mine/ — 그래프·거래 목록), 전월세만 있는 줄 → 전월세 시세(jeonse/), 상가 한 칸(지번 공개) → 개별 부동산(parcel/),
-     지번을 가린 단독·통건물·공장·토지와 분양권 → 그 동네 거래 화면(trades/), 청약 공고 → 분양 화면의 그 공고(bunyang/?no=), 정비구역 → 구역 화면(villa/z/)
+     청약 공고 → 분양 화면의 그 공고(bunyang/?no=), 정비구역 → 구역 화면(villa/z/)
+   그 물건을 특정할 수 없으면(지번을 가린 거래·동네 평균) 이름을 잇지 않음(대표 1/2 09:42 '목록 화면으로 가는 것은 정상이 아님') — { href:'', why 까닭, area 동네 거래 화면 }. 동네 거래 보기는 이름과 따로 둠
    r.places 는 AI 에게 보내지 않음(llm-gateway slimJSON 은 value·basis·asOf·assume 만 보냄) — 비용이 늘지 않음 */
 (function (root) {
   'use strict';
@@ -16,7 +17,7 @@
     const no = { href: '' }; if (!p || typeof p !== 'object') return no;
     const k = S(p.k), g = S(p.g), d = S(p.d), j = S(p.j), n = S(p.n), rent = p.deal === 'j' || p.deal === 'w';
     if (k === 'zone') return p.id ? { href: `villa/z/${enc(S(p.id))}/` } : no;
-    if (k === 'cy') return /^\d{6,14}$/.test(S(p.id)) ? { href: 'bunyang/?' + q({ no: S(p.id), from: 'asst' }) } : no;
+    if (k === 'cy') return p.past ? { href: '', why: '지난 청약 결과' } : /^\d{6,14}$/.test(S(p.id)) ? { href: 'bunyang/?' + q({ no: S(p.id), from: 'asst' }) } : no;
     if (!G5.test(g)) return no;
     if (k === 'apt' && n) {
       if (rent && p.rentOnly) return { href: 'jeonse/?' + q({ k: 'a', g, d: [d, n].join('|'), from: 'asst' }) };
@@ -24,17 +25,20 @@
     }
     if (k === 'offi' && d && (open(j) || n)) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + (open(j) ? j : '#' + n), from: 'asst' }) };
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
-    if ((k === 'comm' || k === 'shop') && open(j) && d && p.gu) return { href: 'parcel/', paddr: `${S(p.gu)} ${d} ${j}` };
+    if (/^(comm|shop|house|bldg|building|indu|factory|land)$/.test(k) && open(j) && d && p.gu) return { href: 'parcel/', paddr: `${S(p.gu)} ${d} ${j}` };
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
     if (!tk || !T || !T.href || !T.KINDS[tk]) return no;
     const gu = S(p.gu).split(' ').pop(), h = T.href(tk, { g, gu, dong: /^[가-힣0-9· ]{1,20}$/.test(d) ? d : '', name: k === 'presale' ? n : '', from: p.from, to: p.to });
-    return h && (d || k === 'area') ? { href: h } : no;
+    if (k === 'presale' && n && d && h) return { href: h };   // 분양권: 그 단지 이름으로 거른 거래·그래프 화면(지번 자료 없음)
+    const why = p.avg || k === 'land' && !j ? '동네 평균' : masked(j) || !j ? '지번 비공개' : !p.gu ? '시·군·구 확인 중' : '단지 화면 없음';
+    return { href: '', why, area: h && d ? h : '' };
   }
   /** 도구 결과에 주소 붙이기: r.places(표 줄 순서) → r.tbl.hrefs·paddrs. 도구가 이미 준 주소는 그대로 */
   function wire(r) {
     const P = r && Array.isArray(r.places) ? r.places : null, T = r && r.tbl; if (!P || !T || !Array.isArray(T.rows)) return r;
     if (P.length !== T.rows.length) { r.place_gap = `줄 ${T.rows.length} · 부동산 ${P.length}`; return r; }
     const L = P.map(linkOf), H = Array.isArray(T.hrefs) ? T.hrefs : [], A = Array.isArray(T.paddrs) ? T.paddrs : [];
+    T.whys = L.map((x, i) => (H[i] ? '' : x.why || '')); T.areas = L.map((x, i) => (H[i] ? '' : x.area || ''));
     T.hrefs = L.map((x, i) => H[i] || x.href); T.paddrs = L.map((x, i) => (H[i] ? A[i] || '' : x.paddr || ''));
     return r;
   }
@@ -76,7 +80,13 @@
     return String(html).split(/(<[^>]+>)/).map(s => { if (done || s[0] === '<') return s; const m = re.exec(s); if (!m) return s; done = true; const i = m.index + m[1].length;
       return s.slice(0, i) + `<a class="hy-tgo" href="${e(href ? href(p.u) : p.u)}"${p.pa ? ` data-paddr="${e(p.pa)}"` : ''} data-track="asst_md_go">${m[2]} ›</a>` + s.slice(i + m[2].length); }).join('');
   }
-  const API = { linkOf, wire, compact, match, wrap, masked };
+  /** 표 첫 칸(이름): 주소가 있으면 링크, 특정할 수 없으면 까닭 + [동네 거래 보기] — 규칙 답 표(trade-list foldHtml)용. 비서 답은 answer-render tblH 가 같은 규칙 */
+  function nameCell(T, k, inner, e, href) {
+    const at = (x, n) => S(Array.isArray(x) ? x[n] : ''), u = at(T.hrefs, k), pa = u === 'parcel/' ? at(T.paddrs, k) : '', w = at(T.whys, k), ar = at(T.areas, k), H = href || (x => x);
+    if (u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u)) return `<a class="hy-tgo" href="${e(H(u))}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${inner} ›</a>`;
+    return inner + (w ? `<small class="tl-sub">${e(w)}</small>` : '') + (/^trades\/\?[^"<>\s]*$/.test(ar) ? `<a class="hy-area" href="${e(H(ar))}" data-track="asst_tbl_area">동네 거래 보기</a>` : '');
+  }
+  const API = { nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

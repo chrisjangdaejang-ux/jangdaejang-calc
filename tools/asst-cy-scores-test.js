@@ -20,7 +20,7 @@ const E = { ix: { sgg: { 41281: { name: '고양시 덕양구', sido: '경기도'
   check('서울: 해당지역 결과만(기타지역 e 제외)', FX('s0').rows.some(r => r[5] === 'e'));
   check('서울: 특별공급·추첨은 범위에 없다는 안내', s.value.notes.some(t => /특별공급/.test(t) && /추첨/.test(t)));
   check('서울: 유도 단추(청약 가점 계산하기·청약 당첨 가능성 확인하기)', ['청약 가점 계산하기', '청약 당첨 가능성 확인하기'].every(b => s.quick.some(q => q[1] === b)), s.quick);
-  check('서울: 표(단지·공고·전용·당첨 가점·경쟁률)와 청약 화면 주소', s.tbl && s.tbl.head.join() === '단지,공고,전용,당첨 가점,경쟁률' && s.tbl.hrefs.every(h => /^chungyak\/\?sido=/.test(h)), s.tbl);
+  check('서울: 표(단지·공고·전용·당첨 가점·경쟁률)와 지난 결과는 목록으로 잇지 않음(대표 1/2)', s.tbl && s.tbl.head.join() === '단지,공고,전용,당첨 가점,경쟁률' && !s.tbl.hrefs && s.places.length === s.tbl.rows.length && s.places.every(p => p.k === 'cy' && p.past && p.n), s.tbl);
   const g = await C.run({ region: '경기도 고양시' }, E);
   check('고양시: 결과(최근 1년에 3곳 미만이면 기간을 넓힘)', g.ok && g.value.n >= 3 && g.value.months > 12 && g.value.rows.every(t => /고양시/.test(t)), g.value);
   const g2 = await C.run({ region: '고양시' }, E);
