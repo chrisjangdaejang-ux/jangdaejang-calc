@@ -388,9 +388,9 @@ export async function omAckCheck(env, now, deps) {
 /* ---------- 1/2 둘째 길 — 모든 사람 공통(서버 속성 PUSH_SECOND 가 켜졌을 때만, 기본 꺼짐) ----------
    누구에게·어느 길로 보낼지는 서버(pushSecond)가 잠금 안에서 정하고 사람×날짜 줄을 먼저 적음. 여기서는 받은 것만 한 번씩 보냄. 08:39~08:59.
    잡은 답이 유실되면 같은 번호로 다시 물음(보내기 전이라 안전, 끝내 못 받으면 pend 로 남겨 다음 실행이 이어 감). 보낸 뒤에는 결과가 무엇이든 다시 보내지 않음.
-   08:10·08:20: 어제 판단을 끝내고 어제의 표시·누름 기록을 지움(처리방침 '다음 아침 소식을 보낼 때까지' — 발송 08:30 과 겹치지 않는 시각). 둘 다 못 하면 구글 서버가 그날 첫 발송을 잡기 전에 스스로 지움.
+   08:10·08:20(못 하면 08:30 에도): 어제 판단을 끝내고 어제의 표시·누름 기록을 지움(처리방침 '다음 아침 소식을 보낼 때까지' — 발송 08:30 과 겹치지 않는 시각). 구글 서버는 발송을 잡을 때마다 다 지워졌는지 보고, 남은 사람만 그 회차에 내주지 않음 — 다음 10분 실행이 다시 물음.
    09:10~10:59: 확인 없는 날 판단을 서버에 맡김(둘째 길이 꺼져 있어도) */
-export const SECOND_TTL = 3600, SECOND_FROM = SEND_FROM + 9, SECOND_MAX = 5, CLOSE_FROM = 490, CLOSE_TO = 510;
+export const SECOND_TTL = 3600, SECOND_FROM = SEND_FROM + 9, SECOND_MAX = 5, CLOSE_FROM = 490, CLOSE_TO = SECOND_FROM;
 export async function secondMorning(env, now, deps) {
   deps = deps || {}; now = now || Date.now();
   if (!gasReady(env)) return { act: 'skip', why: 'no_secrets' };
@@ -403,7 +403,7 @@ export async function secondMorning(env, now, deps) {
   const om = 'om' in deps ? deps.om : await fetchJson(RAW, now), dy = 'dy' in deps ? deps.dy : await fetchJson(RAW_DAILY, now), text = {}, msg = {};
   if (!await checkMsg(om, day)) { msg.om = { mid: om.id, msha: om.sha256 }; text.om = JSON.stringify(payloadOf(om, 'r', now)); }
   if (!await checkDaily(dy, day)) { msg.dy = { mid: dy.id, msha: dy.sha256 }; text.dy = JSON.stringify(dailyPayloadOf(dy, now)); }
-  if (!msg.om && !msg.dy) return { act: 'skip', why: 'msg' };
+  if (!msg.om && !msg.dy) { await call({ action: 'pushSecond', step: 'close' }, 40000); return { act: 'skip', why: 'msg' }; }   // 보낼 원고가 없는 날에도 못 지운 기록은 다시 지움
   let used = 2, req = deps.pend || dailyRid(), why = '', more = false, recorded = true, pend = '';
   while (open() && used + 17 <= max) {   // 17 = 최악 셈: 묻기 세 번 6 + 5대 5 + 결과 세 번 6
     let c = null; for (let i = 0; i < 3 && !(c && c.ok); i++) { c = await call(Object.assign({ action: 'pushSecond', step: 'claim', req, day }, msg), 40000); used += 2; if (c && !c.ok && c.err !== 'server') break; }
