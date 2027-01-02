@@ -2156,10 +2156,16 @@ function cardLot(){
   return { code: d.code, dong: d.dong, jibun: String(d.jibun), name, addr: [sd.name || sd.short, gu, d.dong, d.jibun].filter(Boolean).join(' '), ask: [gu, d.dong, name, SEL ? SEL.band + ' 시세' : '시세', '알려 줘'].filter(Boolean).join(' ') };
 }
 /** 시·도·시·군·구 가운데 자리 자료 — 모양이 다르면 못 받은 것(null) */
-const geoOk = g => g && typeof g === 'object' && g.sido && g.sgg ? g : null;
+const okC = c => Array.isArray(c) && c[0] > 124 && c[0] < 132 && c[1] > 32 && c[1] < 39.5;
+function geoOk(g){
+  if (!g || typeof g !== 'object' || !g.sido || !g.sgg) return null;
+  for (const id in g.sido) if (!g.sido[id] || !okC(g.sido[id].c)) delete g.sido[id];      // 자리가 이상한 곳은 없는 것으로 — 지도 전체가 멈추지 않게
+  for (const k in g.sgg) if (!okC(g.sgg[k])) delete g.sgg[k];
+  return g;
+}
 const geoLoad = () => J(JB.SITE + 'assets/map-geo.json').then(g => { GEO = geoOk(g) || GEO; render(); });
 /** 시·도 가운데 자리 [경도, 위도] | null */
-const sdC = id => { const c = GEO && GEO.sido && GEO.sido[id] && GEO.sido[id].c; return Array.isArray(c) && c[0] > 124 && c[0] < 132 && c[1] > 32 && c[1] < 39.5 ? c : null; };
+const sdC = id => { const c = GEO && GEO.sido && GEO.sido[id] && GEO.sido[id].c; return okC(c) ? c : null; };
 function openRegion(){
   if (!IX || !MAP) { status('지도를 준비하고 있어요…'); return; } if (!$('sheet').hidden) closeSheet();
   MAP.setView(36.3, 127.8, innerWidth < 760 ? 6 : 7); SEL = null; KSEL = null;
