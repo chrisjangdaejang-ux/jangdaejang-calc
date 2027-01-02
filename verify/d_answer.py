@@ -2,13 +2,27 @@
 규칙: 끝 날 = 그 시군구·종류의 마지막 계약일(전국 끝에서 3개월 넘게 오래됐으면 전국 끝) · 3개월 5건부터 3개월, 아니면 1년 · 금액 가운데값 · 전월세는 신규 계약만
 실행: python3 d_answer.py 폴더 [시군구 …] → 폴더/g.json(시군구마다) · 폴더/meta.json"""
 import calendar, datetime, gzip, hashlib, json, os, re, statistics as st, sys, time, urllib.error, urllib.request
-from collections import defaultdict
+from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/'; TXB = 'https://jipyebo-ai.chrisjangdaejang.workers.dev/'
 MD, NOTE = {}, []
 
 
+# 운영 서버(workers.dev)는 비서톡도 쓰는 곳이라 시험으로 부르지 않음(1/2 하루 한도를 시험이 다 씀).
+# 연도 거래 파일은 D_TX 폴더의 사본(tx/<종류>/<구>/<연도>.json.gz)에서만 읽고, 사본에 없거나 판이 다르면 그 종류는 확인 못 함. D_LIVE=1 일 때만 부르고 부른 횟수를 적음
+COPY, LIVE, CALLS = os.environ.get('D_TX', ''), os.environ.get('D_LIVE') == '1', Counter()
+
+
+class NoCopy(Exception): pass
+
+
 def get(f, base=PUB, none=True):
+    if base == TXB and not LIVE:
+        p = os.path.join(COPY, f.split('?')[0]) if COPY else ''
+        if not p or not os.path.isfile(p): raise NoCopy('사본 없음: ' + f.split('?')[0])
+        b = open(p, 'rb').read(); MD[f.split('?')[0]] = hashlib.md5(b).hexdigest()
+        return json.loads(gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b)
+    CALLS[base] += 1
     for i in range(4):
         try:
             b = urllib.request.urlopen(urllib.request.Request(base + f, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
@@ -48,7 +62,9 @@ def tx(k, g, E):
     """공개가 막 바뀌는 중이면 색인과 연도 파일이 잠깐 어긋남 → 색인부터 두 번 더 받아 봄"""
     for i in range(3):
         try: return tx1(k, g, E)
+        except NoCopy as e: NOTE.append([k, g, 1, str(e)]); return None
         except Mismatch as e:
+            if not LIVE: NOTE.append([k, g, 1, str(e)]); return None      # 사본은 다시 읽어도 같음
             if i == 2: NOTE.append([k, g, 1, str(e)]); return None      # 이 종류만 확인 못 함 — 다른 종류는 계속 봄
             time.sleep(20)
 
@@ -156,5 +172,6 @@ if __name__ == '__main__':
         except SystemExit as e: skip.append([c, str(e)]); print('확인 못 함', c, e, file=sys.stderr); continue      # 한 곳 때문에 전국이 멈추지 않게 — 끝 코드와 결과에 확인 못 한 곳으로 남음
         o['absent'] = sorted({z[0] for z in NOTE if z[3] == '거래 파일 없음'}); o['stale'] = {z[0]: z[3] for z in NOTE if z[2] == 1}; json.dump(o, open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     codes = [c for c in codes if c not in {z[0] for z in skip}]
+    print(f"받은 횟수: 공개 자료(github.io) {CALLS[PUB]}번 · 운영 서버 {CALLS[TXB]}번", file=sys.stderr)
     if not codes: raise SystemExit('확인한 시군구가 없음')
     json.dump({'asof': IX['updated'], 'codes': codes, 'skip': skip, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': hashlib.sha1('\n'.join(f'{a} {b}' for a, b in sorted(MD.items())).encode()).hexdigest()[:12], 'files': len(MD), 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
