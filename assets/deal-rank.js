@@ -185,7 +185,7 @@
     if (R.st.lost.length) out.push(`${nm(R.st.lost)} 자료를 받지 못해 빠졌어요 — 이 지역까지 본 순위가 아니에요`);
     if (R.st.none.length) out.push(`${nm(R.st.none)}은(는) 공개 자료 파일이 없어 빠졌어요 — 거래가 없다는 뜻이 아니에요`);
     if (R.st.part.length) out.push(`${nm(R.st.part)} 자료는 일부만 받았어요 — 빠진 거래가 있을 수 있어요`);
-    if (R.st.old && R.st.old.length) out.push(`${nm(R.st.old)} 자료는 갱신 중이라 최근 취소된 계약이 몇 건 남아 있을 수 있어요`);
+    if (R.st.old && R.st.old.length) out.push(`${nm(R.st.old)} 자료는 갱신 중이라 최근 새로 신고된 계약이 몇 건 빠졌거나 취소된 계약이 몇 건 남아 있을 수 있어요`);
     if (R.stale) out.unshift(R.sure ? `자료의 끝(${dot(R.end)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${dot(R.last0)}이에요` : `받은 자료 안에서 확인한 마지막 거래는 ${dot(R.last0)}이에요 — 못 받은 자료가 있어 최근 3개월에 거래가 없다고 말할 수는 없어요`);
     if (R.metric !== 'vol' && R.year && R.year.top) out.push(`최근 1년(${dot(R.year.from)}~${dot(R.to)})으로 넓히면 ${low ? '더 싼' : '더 비싼'} 계약이 있어요: ${line(R.year.top, 0, R.kind, gu)}`);
     if (R.metric !== 'vol' && R.rows[0] && R.rows[0].share) out.push(`1위는 건물·땅 전체가 아니라 일부 지분만 사고판 거래예요.${R.whole ? ` 지분 거래가 아닌 것 중 1위: ${line(R.whole, 0, R.kind, gu)}` : ''}`);
@@ -222,7 +222,7 @@
       value: { head: title(R, where, per), rows: lines, total: R.deals, total_is: '이 기간·범위의 계약 건수(단지 수 아님)', deals: R.deals, danji: R.groups, danji_is: `거래된 ${K.gw} 수(계약 건수 아님)`, direct: R.direct || undefined,
         rep: T2 ? { head: T2.cap, rows: T2.rows.map(r => r.join(' · ')), use: "'대표 시세 순위'라는 이름으로 따로 말하세요. 실제 최고·최저 계약과 섞지 마세요" } : undefined, notes: N.length ? N : undefined, sort_basis: T.sort_basis,
         use: `${vol ? `1위는 계약 건수가 가장 많은 곳` : `첫 문장에 기간(${per ? per + ', ' : ''}${period})과 rows 첫 줄의 실제 계약(금액·계약일·면적)을 함께 말하세요 — 이 기간 안 모든 계약을 한 건씩 본 ${L} 계약`}이에요. ${lack ? `자료가 없거나 다 받지 못했거나 갱신 중인 지역이 있으니 '받은 자료 안에서'라고 밝히고 전체 1위라고 단정하지 마세요. ` : ''}notes 는 빠뜨리지 말고 짧게 밝히세요. 계약 건수(deals)와 ${K.gw} 수(danji)를 바꿔 말하지 마세요` },
-      basis: [`${K.t} ${vol ? '계약 건수를' : '실제 계약을'} ${period}에서 ${lack ? '받은 자료 안에서만' : '모두'} 셌어요. ${countT(R)}${R.direct && !K.lease ? `(직거래 ${R.direct.toLocaleString('ko-KR')}건 포함)` : ''}. ${R.st.old.length ? '자료를 갱신하는 중이라 취소된 계약이 섞여 있을 수 있어요' : '취소된 계약은 빠져 있어요'}${K.lease ? ' · 갱신 계약도 들어 있어요' : ''}.`].concat(N), asOf: `${per ? per + ' ' : ''}${period}`, src: [src] };
+      basis: [`${K.t} ${vol ? '계약 건수를' : '실제 계약을'} ${period}에서 ${lack ? '받은 자료 안에서만' : '모두'} 셌어요. ${countT(R)}${R.direct && !K.lease ? `(직거래 ${R.direct.toLocaleString('ko-KR')}건 포함)` : ''}. ${R.st.old.length ? '자료를 갱신하는 중이라 새로 신고된 계약이 빠졌거나 취소된 계약이 섞여 있을 수 있어요' : '취소된 계약은 빠져 있어요'}${K.lease ? ' · 갱신 계약도 들어 있어요' : ''}.`].concat(N), asOf: `${per ? per + ' ' : ''}${period}`, src: [src] };
   }
   /** 규칙 화면(길잡이)의 순위 카드 모양 */
   function card(R, where, per, gu) {
