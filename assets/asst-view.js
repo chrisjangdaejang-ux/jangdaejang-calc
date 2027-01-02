@@ -261,7 +261,7 @@
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101';   // 받을 첫 날 — 아래 표가 '이날부터 자료가 있음'으로 쓰는 날과 같은 값 하나
     const T = await tradesFor(a.k, Object.assign({}, a.AB || {}, { code: a.code, region: a.region, dong: a.dong, sub: a.sub, raw: 1, since: y0 }), E).catch(() => null);
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
-    N.ri = T.ri; const DP = T.dong ? L.dongPlan(T.all.map(r => r.dong || ''), T.dong) : null, inD = r => !DP || DP.hit.has(r.dong || ''); let rows = T.rows, nm = '';
+    N.ri = T.ri; const DP = T.dong ? L.dongPlan(T.all.map(L.rowDong), T.dong) : null, inD = r => !DP || DP.hit.has(L.rowDong(r)); let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
     if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
       const hitR = pool.filter(r => okN(r) && (!jb || String(r.jibun || '') === jb)), hit = [...new Set(hitR.map(r => `${r.dong}|${r.jibun || ''}`))];

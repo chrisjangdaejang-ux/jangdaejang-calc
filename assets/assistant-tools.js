@@ -738,6 +738,7 @@
         if (!code && a.kind !== 'land' && !VOLX.test(a.kind) && !/전국|우리나라|대한민국/.test(a.region)) return { ok: false, why: 'need', need: ['region'], value: { said: a.region } };   // 토지·새 종류는 아래 query 가 시군구 목록 이름으로 한 번 더 찾고 못 찾으면 되물음
       }
       const r = await V.query({ kind: a.kind, code: code || 'kr', dong: a.dong, months: a.months, jimok: a.kind === 'land' ? a.jimok : '', region: a.kind === 'land' ? a.region : (VOLX.test(a.kind) && !code ? a.region : '') });
+      if (a.dong && r && r.ok && r.value && !r.value.dong && !r.value.dongMiss) { const t = `${a.dong}만의 거래량은 이 자료에 없어 ${r.value.area || a.region || ''} 전체 숫자예요`; r.value.scope_note = t; r.basis = [t].concat(r.basis || []); }   // 말없이 시·군·구 전체로 답하지 않게
       /* 토지 지목별 ㎡당 가운데 거래가는 시·군·구 전체 값 — 읍·면을 물었을 때 '애월읍 대지 평당 217만 원'처럼 읍 값으로 말하던 것(12/22 운영 재시험): 근거 줄에 지역을 붙임 */
       if (r && r.ok && r.value && r.value.kind === 'land' && (r.value.prices || []).length && Array.isArray(r.basis)) {
         const ar = `${r.value.area || ''} 전체${r.value.dong ? `(${r.value.dong}만의 값 아님)` : ''}`;
@@ -815,7 +816,7 @@
       const ref = !R.deals && R.stale && !PL.yearRef ? await DR.oldRef(R, x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x)), gu) : null;
       if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} 아파트: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };
       await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu);
-      Z.value.head = (nearNote ? nearNote + ' · ' : '') + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
+      Z.value.head = (nearNote ? nearNote + ' · ' : '') + riSay(R) + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
       if (opt.keys) Z.value.scope_use = `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로`; else if (opt.dongs) Z.value.scope_use = `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요`;
       if (metric === 'hi' && !a.area) Z.value.basis_note = '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)';
       return Object.assign({ ok: true }, Z);
@@ -938,6 +939,7 @@
     } };
   /** 아파트 밖 모든 종류의 실제 계약 순위(deal-rank) — 시·도 전체도 일부 구만 보지 않고 모든 시·군·구를 읽음 */
   /** 넓혀 센 뒤의 동 이름('애월읍 하귀1리' → '애월읍') — trade-list dongName 한 곳 */
+  const riSay = R => { const TL = root.JDJ_TLIST || req('./trade-list.js'), t = R && TL && TL.dongSay ? TL.dongSay({ wide: R.dongWide, part: R.dongPart }, R.dong) : ''; return t ? t + '. ' : ''; };
   const TLdn = (R, dong) => { const TL = root.JDJ_TLIST || req('./trade-list.js'); return TL && TL.dongName ? TL.dongName({ wide: (R && R.dongWide) || [] }, dong) : String(dong); };
   async function nrActual(a, E, c) {
     const DR = root.JDJ_DEALRANK || req('./deal-rank.js'), { ix, rg, pre } = c, K = DR && DR.KIND[a.kind]; let dong = c.dong; if (!K) return { ok: false, why: DR ? 'bad' : 'nodata' };
@@ -953,7 +955,7 @@
     if (lost(R)) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, head: `${where} ${K.t} 거래 자료가 없거나 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
     const ref = !R.deals && R.stale && !PL.yearRef ? await DR.oldRef(R, x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x), dong), gu) : null;
     if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} ${hT}${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), note: dong ? `${dong}을(를) 빼고 ${rg.name} 전체로 넓혀 볼 수 있어요` : '기간이나 금액을 넓혀 볼 수 있어요' } };
-    await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
+    await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + riSay(R) + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
     if (dRef) Z.value.old = dRef;
     if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값
       if (B && B.ok && B.tbl) { Z.tbl2 = Object.assign({}, B.tbl, { cap: `${rg.name} 땅 대표 시세 순위 — ${B.tbl.cap}` }); Z.places_more = (Z.places_more || []).concat(B.places || []); Z.value.rep = { head: Z.tbl2.cap, rows: B.value.rows, use: "'대표 시세 순위'라는 이름으로 따로 말하세요" }; } }
@@ -1668,6 +1670,8 @@
       if (!pf) { try { pf = await hmapFix(ck.call.tool, ck.call.args, E); } catch (e) { pf = null; } }
       if (pf && pf.ask) return Object.assign({ tool: ck.call.tool }, pf.ask);
       const r = await TOOLS[ck.call.tool].run(pf ? pf.args : ck.call.args, E);
+      /* 마지막 확인: 리까지 물었는데 답 어디에도 그 리 이름이나 '읍·면 전체'라는 말이 없으면 그 리의 값이 아니라고 붙임(어느 도구든 말없이 넓히지 않게) */
+      { const q = /^([가-힣0-9]+(?:읍|면)) ([^,]+)$/.exec(String((pf ? pf.args : ck.call.args).dong || '')), J = q && r && r.ok && r.value && typeof r.value === 'object' ? JSON.stringify(r.value) : ''; if (J && J.indexOf(q[2]) < 0) { const t = `${q[2]}만의 값이 아니에요 — 이 자료는 ${q[1]} 또는 그보다 넓은 지역까지만 나뉘어 있어요`; r.value = Object.assign({ scope_note: t }, r.value); r.basis = [t].concat(r.basis || []); } }
       if (pf && !pf.note && r && typeof r === 'object') r.place = { note: '', args: { region: pf.args.region, dong: pf.args.dong || '' } };
       if (pf && pf.note && r && typeof r === 'object') { if (r.value && typeof r.value === 'object' && !Array.isArray(r.value)) r.value = Object.assign({ place_note: pf.note }, r.value); r.basis = [pf.note].concat(r.basis || []).slice(0, 9); r.place = { note: pf.note, args: { region: pf.args.region, dong: pf.args.dong || '' } }; }
       /* 되묻는 결과(need)에는 언제나 '이걸 여쭤보는 이유' 한 줄 — 언어모델이 그대로 전하게(서버 v87 규칙, 대표 12/5 12:09) */

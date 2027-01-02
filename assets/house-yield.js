@@ -21,13 +21,15 @@
   const ymAdd = (ym, k) => { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return y + String(m).padStart(2, '0'); };
   const ymRange = (a, b) => { const o = []; for (let m = a; m <= b && o.length < 1200; m = ymAdd(m, 1)) o.push(m); return o; };
   const won = v => v == null ? '-' : v >= 10000 ? `${Math.floor(v / 10000)}억${v % 10000 ? ' ' + (v % 10000).toLocaleString('ko-KR') + '만' : ''} 원` : `${Math.round(v).toLocaleString('ko-KR')}만 원`;
-  const inDong = (d, dong) => !dong || String(d || '').replace(/\s/g, '') === String(dong).replace(/\s/g, '');
+  const TLd = () => (root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null));
+  const inDong = (d, dong) => { const T = TLd(); return !dong || (T && T.dongIs ? T.dongIs(d, dong) : String(d || '').replace(/\s/g, '') === String(dong).replace(/\s/g, '')); };
+  const dkOf = r => { const T = TLd(); return T && T.rowDong ? T.rowDong(r) : r.dong || ''; };
 
   /* ---------- 매매 줄(공통 모양) {date YYYYMMDD, dong, type, floor 연면적, land 대지, built 준공, price 만 원, direct} ---------- */
-  const fromRt = r => ({ date: String(r[0]), dong: r[1] || '', type: r[2] || '', floor: +r[4] || 0, land: +r[5] || 0, built: r[6] || '', price: +r[7] || 0, direct: /직거래/.test(r[8] || '') || r[8] === 1 });
-  const fromTx = r => ({ date: String(r.date), dong: r.dong || '', type: r.sub || r.type || '', floor: +r.area || 0, land: +r.land || 0, built: r.by || r.built || '', price: +r.amt || 0, direct: r.direct === 1 });
+  const fromRt = r => ({ date: String(r[0]), dong: dkOf({ dong: r[1] || '', ri: r.length > 9 ? r[9] : undefined }), type: r[2] || '', floor: +r[4] || 0, land: +r[5] || 0, built: r[6] || '', price: +r[7] || 0, direct: /직거래/.test(r[8] || '') || r[8] === 1 });
+  const fromTx = r => ({ date: String(r.date), dong: dkOf(r), type: r.sub || r.type || '', floor: +r.area || 0, land: +r.land || 0, built: r.by || r.built || '', price: +r.amt || 0, direct: r.direct === 1 });
   /* 월세 줄 {date, dong, type, area 계약면적, dep, mon} — 월세 > 0·면적 > 0 인 월세 계약만(보증금만 있는 전세는 수익률 계산에 안 씀) */
-  const rentTx = r => ({ date: String(r.date), dong: r.dong || '', type: r.sub || '', area: +r.area || 0, dep: +r.dep || 0, mon: +r.mon || 0 });
+  const rentTx = r => ({ date: String(r.date), dong: dkOf(r), type: r.sub || '', area: +r.area || 0, dep: +r.dep || 0, mon: +r.mon || 0 });
 
   /** 수집 범위: {src, from 창 시작 달, to 창 끝 달, last 실제 마지막 계약일, miss:[못 받은 달], full: 창 안 거래가 전부인지} */
   function coverOf(H, X, kind) {
@@ -104,8 +106,13 @@
    * houseYield({ H: house/{시군구}.json, RD: rent/d/{시군구}.json, TX: { sale: tx/house 줄(.tx.idx), rent: tx/hrent 줄(.tx.idx), sIdx, rIdx }, dong, ratio, kind: '다가구'|'단독'|'' }) →
    *   { ok, where, rent, rows:[{date, dong, type, floor, land, built, price, rentY, dep, gross, net, yld, why}], old, wold, n_sale, n_yield, yld(총수익률 가운데값), yldNet, recentNone, cover, assume, notes, src }
    */
-  function houseYield(o) {
-    const H = o.H, dong = o.dong || '', ratio = +o.ratio > 0 && +o.ratio <= 1 ? +o.ratio : RATIO0, kind = o.kind === undefined ? '다가구' : o.kind;
+  function houseYield(o) { const r = houseYield0(o), q = scopeOf(o); if (r && q.say) { r.scope_note = q.say; if (Array.isArray(r.notes)) r.notes = [q.say].concat(r.notes); else r.notes = [q.say]; } return r; }
+  /** 물은 동을 자료가 아는 데까지: 리를 물었는데 매매·월세 줄이 읍·면까지만 적혔으면 읍·면 전체(밝힘) */
+  function scopeOf(o) { const T = TLd(), dong = o.dong || '', X = o.TX || {}; if (!T || !T.dongPlan || !/(읍|면) /.test(dong)) return { dong, say: '' };
+    const arr = x => (x ? (Array.isArray(x.rows) ? x.rows : Array.isArray(x) ? x : []) : []), L = [arr(X.sale), arr(X.rent)].map(a => a.map(dkOf)).concat([((o.H && o.H.ta) || (o.H && o.H.rt) || []).map(r => fromRt(r).dong)]).filter(a => a.length);
+    const P = L.map(a => T.dongPlan(a, dong)).find(p => p.wide.length); return P ? { dong: T.dongName(P, dong), say: T.dongSay(P, dong) } : { dong, say: '' }; }
+  function houseYield0(o) {
+    const H = o.H, DQ = scopeOf(o), dong = DQ.dong, ratio = +o.ratio > 0 && +o.ratio <= 1 ? +o.ratio : RATIO0, kind = o.kind === undefined ? '다가구' : o.kind;
     const T = o.TX || {}, XS = T.sale ? { sale: T.sale, idx: T.sIdx || (T.sale.tx && T.sale.tx.idx) } : null, XR = T.rent ? { rent: T.rent, idx: T.rIdx || (T.rent.tx && T.rent.tx.idx) } : null;
     const xs = XS && XS.idx ? XS : null, xr = XR && XR.idx ? XR : null;
     if (!H && !xs) return { ok: false, why: 'nodata' };

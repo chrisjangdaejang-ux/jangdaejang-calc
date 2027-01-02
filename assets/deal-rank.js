@@ -39,11 +39,11 @@
     const K = KIND[o.kind], PY = TLX().PY, lease = K.lease, pp = /^pp/.test(o.metric), low = /lo$/.test(o.metric), dl = S(o.dong).split(',').map(x => x.trim()).filter(Boolean).concat(o.dongs ? Array.from(o.dongs) : []);
     const area = r => +r[K.ub] || 0, val = lease === 'w' ? r => r.mon : lease ? r => r.dep : r => r.amt, unit = r => area(r) > 0 ? val(r) * PY / area(r) : 0;
     const gk = r => K.named && (r.name || r.jibun) && src !== 'hrent' ? [g, r.dong, r.jibun, r.name].join('|') : [g, r.dong].join('|');
-    const DP = dl.length ? TLX().dongPlan(rows.map(r => r.dong || ''), dl) : null;   // 리를 물었는데 자료가 읍·면까지면 그 읍·면 전체(밝힘)
+    const DP = dl.length ? TLX().dongPlan(rows.map(r => TLX().rowDong(r)), dl) : null;   // 리를 물었는데 자료가 읍·면까지면 그 읍·면 전체(밝힘)
     const base = [];   // 종류·지역·면적 조건에 맞는 계약(기간은 아래에서)
     for (const r of rows) {
       if (lease ? !(lease === 'j' ? r.mon === 0 && r.dep > 0 : r.mon > 0) : !(r.amt > 0)) continue;
-      if ((DP && !DP.hit.has(r.dong || '')) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
+      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
       if ((o.aMin && !(r.area >= o.aMin)) || (o.aMax && !(r.area <= o.aMax))) continue;
       base.push(r);
     }
@@ -65,7 +65,7 @@
       const top = (M, n) => Array.from(M.values()).sort((a, b) => score(b.r) - score(a.r) || (a.r.date < b.r.date ? 1 : a.r.date > b.r.date ? -1 : 0)).slice(0, n).map(x => {
         const r = x.r, same = base.filter(z => z !== r && z.name === r.name && z.dong === r.dong && z.jibun === r.jibun && r.name && z.date >= W.y.from && Math.abs(z.area - r.area) <= r.area * 0.03 && !z.share).map(val), sm = same.length >= 3 ? med(same) : 0, u = unit(r);
         const odd = r.share || lease ? '' : sm > 0 && (val(r) > sm * 1.6 || val(r) < sm * 0.6) ? `같은 집 크기 최근 거래 가운데값(${won(sm)})의 ${(Math.round(val(r) / sm * 10) / 10)}배` : !sm && un >= 10 && um > 0 && u > 0 && (u > um * 10 || u < um * 0.1) ? `${K.un} 3.3㎡당 값이 이 시·군·구 보통 값(${won(um)})의 ${u > um ? Math.round(u / um) + '배' : (u / um * 100 < 1 ? '1%도 안 됨' : Math.round(u / um * 100) + '%')}` : '';
-        return Object.assign({}, r, { g, src, v: val(r), u, s: score(r), same: x.same, floors: x.floors, odd, key: gk(r) });
+        return Object.assign({}, r, r.ri ? { dong: TLX().rowDong(r) } : {}, { g, src, v: val(r), u, s: score(r), same: x.same, floors: x.floors, odd, key: gk(r) });
       });
       out.top = top(A, KEEP); out.shareOut = Array.from(SH.values()).reduce((n, x) => n + x.same, 0); out.whole = top(new Map(Array.from(A).filter(x => !x[1].r.share)), 1);   /* 지분 거래도 순위에 넣고 표시(대표 12/19·12/21 — 빼지 않음). 다만 면적 칸이 '산 몫'이 아닌 종류의 3.3㎡당은 계산이 안 되므로 건수만 밝힘 */ out.vol = Array.from(V.values()).map(v => ({ key: v.k, g, src, n: v.n, last: v.last, dong: v.r.dong, jibun: K.named ? v.r.jibun || '' : '', name: K.named && src !== 'hrent' ? v.r.name || '' : '', area: v.r.area }));
       return out;

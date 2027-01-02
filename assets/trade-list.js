@@ -213,12 +213,12 @@
     } else if (kind === 'house') {
       const ta = Array.isArray(data.ta);   // 엔진 #505 ta = 최근 2년 매매 전부(rt 와 같은 칸) — 있으면 30건 미리 보기(rt) 대신(대표 12/24 23:37)
       if (ta) out.full2 = data.c2 && data.c2.from ? String(data.c2.from) : '1';
-      for (const t of ta ? data.ta : Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null, by: t[6] || '' });
+      for (const t of ta ? data.ta : Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], ri: t.length > 9 ? d1(t[9]) : undefined, sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null, by: t[6] || '' });
     } else if (kind === 'comm' || kind === 'bldg') {
       const L = data.tr && Array.isArray(data.tr[kind === 'comm' ? 'c' : 'g']) ? data.tr[kind === 'comm' ? 'c' : 'g'] : [];
       for (const t of L) if (Array.isArray(t)) push({ date: t[0], dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), land: pos(t[6]), floor: fl(t[7]), amt: pos(t[8]), direct: (+t[9] & 1) ? 1 : 0, share: (+t[9] & 2) ? 1 : 0, hi: (+t[9] & 4) ? 1 : 0, by: t[10] || '' });
     } else if (kind === 'presale') {
-      for (const t of Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], name: t[2], jibun: String(t[3] || ''), area: pos(t[4]), floor: fl(t[5]), amt: pos(t[6]), sub: t[7] === '입' ? '입주권' : '분양권', direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null });
+      for (const t of Array.isArray(data.rt) ? data.rt : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], ri: t.length > 9 ? d1(t[9]) : undefined, name: t[2], jibun: String(t[3] || ''), area: pos(t[4]), floor: fl(t[5]), amt: pos(t[6]), sub: t[7] === '입' ? '입주권' : '분양권', direct: t[8] === '직거래' ? 1 : t[8] === '중개거래' ? 0 : null });
     } else if (kind === 'rent' || kind === 'vrent' || kind === 'orent') {
       for (const u of Array.isArray(data.units) ? data.units : []) {
         if (!Array.isArray(u)) continue;
@@ -226,7 +226,7 @@
         for (const t of L || []) if (Array.isArray(t)) push({ date: t[0], dong: u[0], name: u[1], jibun: String(u[3] || ''), floor: fl(t[2]), area: pos(t[1]), dep: Number.isFinite(+t[3]) ? +t[3] : null, mon: Number.isFinite(+t[4]) ? +t[4] : null, renew: t[5] === 1 ? '갱신' : t[5] === 0 ? '신규' : '', direct: null, amt: null, sup: kind === 'rent' && g ? supOf(g, u[0], String(u[3] || ''), u[1], t[1]) : null });
       }
     } else if (kind === 'hrent') {
-      for (const t of Array.isArray(data.rr) ? data.rr : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === '갱신' ? '갱신' : t[6] === '신규' ? '신규' : '', direct: null, amt: null });
+      for (const t of Array.isArray(data.rr) ? data.rr : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], ri: t.length > 7 ? d1(t[7]) : undefined, sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === '갱신' ? '갱신' : t[6] === '신규' ? '신규' : '', direct: null, amt: null });
     }
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
     if (K.cap && !cut && out.length >= K.cap && !out.full2) out.capped = out[out.length - 1].date;   // 구 전체 최근 N건만 담긴 파일 — 이 날짜보다 앞선 기간 건수는 다 세지 못함
@@ -241,16 +241,20 @@
     d = d1(d); w = d1(w); if (!w || d === w) return 1; const p = d.split(' '), q = w.split(' ');
     if (q.length > 1 && EMD.test(q[0])) return p[0] !== q[0] ? 0 : p.length === 1 ? 2 : p[1] === q[1] ? 1 : 0;
     if (p.indexOf(w) >= 0) return 1;
-    return !EMD.test(p[0]) && !EMD.test(w) && !RI.test(w) && !/\d가$/.test(w) && dBase(d) === dBase(w) ? 1 : 0;   // '중동'이 '중앙동'에 걸리지 않게 앞부분 비교는 하지 않음
+    return !EMD.test(p[0]) && !EMD.test(w) && !/\d가$/.test(w) && dBase(d) === dBase(w) ? 1 : 0;   // '중동'이 '중앙동'에 걸리지 않게 앞부분 비교는 하지 않음
   }
+  /** 줄 → 견줄 동 이름. ri 칸이 있으면 붙이고, 칸은 있는데 비었으면 '리 미기재'(그 리라고도 아니라고도 하지 않음) */
+  const RI0 = '(리 미기재)', rowDong = r => { const d = d1(r && r.dong); return !r || r.ri == null || !EMD.test(d) ? d : `${d} ${r.ri || RI0}`; };
   /** 자료에 있는 동 이름들(dongs)에서 물은 동(쉼표 여러 개)을 고름 → { hit: Set, wide: ['애월읍'] 리를 가를 수 없어 읍·면 전체로 넓힘, part: ['애월읍'] 리가 적힌 줄만 골랐고 리가 안 적힌 줄이 따로 있음 } */
   function dongPlan(dongs, want) {
     const D = Array.from(new Set(dongs)), W = (Array.isArray(want) ? want : String(want || '').split(',')).map(d1).filter(Boolean), out = { hit: new Set(), wide: [], part: [] }; if (!W.length) { D.forEach(d => out.hit.add(d)); return out; }
     const G = {}; W.forEach(w => { const e = w.indexOf(' ') > 0 && EMD.test(w.split(' ')[0]) ? w.split(' ')[0] : ''; (G[e] = G[e] || []).push(w); });
-    Object.keys(G).forEach(e => { const y = D.filter(d => G[e].some(w => dongHit(d, w) === 1)), u = e ? D.filter(d => d1(d) === e) : [];
-      if (!y.length && u.length) { out.wide.push(e); D.forEach(d => { if (d1(d).split(' ')[0] === e) out.hit.add(d); }); } else { y.forEach(d => out.hit.add(d)); if (u.length && y.indexOf(u[0]) < 0) out.part.push(e); } });
+    Object.keys(G).forEach(e => { const y = D.filter(d => G[e].some(w => dongHit(d, w) === 1)), u = e ? D.filter(d => d1(d) === e) : [], u0 = e && D.indexOf(`${e} ${RI0}`) >= 0;
+      if (!y.length && u.length) { out.wide.push(e); D.forEach(d => { if (d1(d).split(' ')[0] === e) out.hit.add(d); }); } else { y.forEach(d => out.hit.add(d)); if (u0 || (u.length && y.indexOf(u[0]) < 0)) out.part.push(e); } });
     return out;
   }
+  /** 리까지 적힌 자료(시세·전월세·빌라·상가·분양권)의 줄 하나가 물은 동(쉼표 여러 개)에 드는지 */
+  const dongIs = (d, want) => { const W = String(want || '').split(',').map(d1).filter(Boolean); return !W.length || W.some(w => dongHit(d, w) === 1); };
   const askRi = (want, e) => String(want || '').split(',').map(d1).filter(w => w.split(' ')[0] === e && w.indexOf(' ') > 0).map(w => w.split(' ')[1]).join('·');
   /** 넓혀 답했거나 일부만 답했을 때 밝히는 글 — 화면·비서 공용 */
   const dongSay = (P, want) => [].concat(((P && P.wide) || []).map(e => `이 자료는 ${e}까지만 적혀 있어 ${askRi(want, e)}만 따로 셀 수 없어요. ${e} 전체 결과예요`), ((P && P.part) || []).map(e => `리가 적히지 않은 ${e} 거래는 ${askRi(want, e)}인지 알 수 없어 넣지 않았어요`)).join(' ');
@@ -270,9 +274,9 @@
   const carry = (o, rows) => { if (rows && rows.miss && rows.miss.length) o.miss = rows.miss; if (rows && rows.none) o.none = true; if (rows && rows.upto) o.upto = rows.upto; return o; };
   function filter(rows, f) {
     f = f || {};
-    const P = f.dong ? dongPlan(rows.map(r => r.dong || ''), f.dong) : null, jw = P && f.j && P.wide.length ? new Set() : P && P.hit, nm = String(f.name || '').replace(/\s/g, '');
+    const P = f.dong ? dongPlan(rows.map(rowDong), f.dong) : null, jw = P && f.j && P.wide.length ? new Set() : P && P.hit, nm = String(f.name || '').replace(/\s/g, '');
     const nj = x => String(x || '').replace(/\s+/g, ''), jb = nj(f.j);   // '산 10-2'와 '산10-2'는 같은 지번, '10-2'는 다른 지번
-    const o = rows.filter(r => (!jb || nj(r.jibun) === jb) && (!P || jw.has(r.dong || '')) && (!nm || (f.exact ? String(r.name || '').replace(/\s/g, '') === nm : String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0))
+    const o = rows.filter(r => (!jb || nj(r.jibun) === jb) && (!P || jw.has(rowDong(r))) && (!nm || (f.exact ? String(r.name || '').replace(/\s/g, '') === nm : String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0))
       && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to)
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
@@ -308,7 +312,9 @@
      tx/<종류>/<구>.json 색인(연도별 건수 y · 공개 시작 연도 pub · 전 연도 건수 all · 실제 첫/마지막 계약일 from/to)
      tx/<종류>/<구>/<연도>.json.gz — 고른 기간의 연도 파일만 받아(기본 최근) 같은 거래 줄로 바꿈. 검색·비서·리포트가 이 함수 하나를 씀. */
   const TXC = {};                     // '종류|구|연도' → 거래 줄 배열(한 번 받은 연도는 다시 안 받음)
-  function txRow(kind, t) {
+  /** 연도별 원자료 한 줄. f = 그 파일의 칸 이름(파일마다 판이 다를 수 있음). 새 파일은 맨 뒤 'ri' 칸에 리 이름('' = 동 지역이거나 원자료에도 리가 없음), 예전 파일은 칸이 없어 r.ri 도 없음(= 모름) */
+  function txRow(kind, t, f) { const r = txRow0(kind, t), k = r && Array.isArray(f) ? f.indexOf('ri') : -1; if (k >= 0) r.ri = d1(t[k]); return r; }
+  function txRow0(kind, t) {
     if (!Array.isArray(t)) return null;
     if (kind === 'house') return { date: String(t[0]), dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === 1 ? 1 : t[8] === 0 ? 0 : null, by: t[6] || '' };
     if (kind === 'hrent') return { date: String(t[0]), dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === 1 ? '갱신' : t[6] === 0 ? '신규' : '', direct: null, amt: null, by: t[7] || '' };
@@ -360,7 +366,7 @@
     const buf = getBin ? await getBin(p, at) : await fetch(txUrl(p, at)).then(r => r.ok ? r.arrayBuffer() : null);
     if (!buf) return null;
     const j = await gunzipJson(buf), L = []; if (!j || !Array.isArray(j.r)) return null;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
-    for (const t of j.r) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
+    for (const t of j.r) { const r = txRow(kind, t, j.f); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
     L.raw = j.r.length;   // 파일에 든 줄 수 — 색인의 건수와 다르면 서로 다른 날 만든 판
     return keep === false ? L : (TXC[key] = L);
   }
@@ -495,11 +501,11 @@
   const gubun = r => [r.direct === 1 ? '직거래' : r.direct === 0 ? '중개거래' : '', r.share ? '지분' : '', r.sub && /입주권|분양권/.test(r.sub) ? r.sub : ''].filter(Boolean).join(' · ') || '미확인';
   function cells(kind, r) {
     /* 지번: 국토교통부가 가리거나 일부만 공개하는 단독·다가구·상가·건물·공장·토지는 보여 주지 않음(12/25 점검 #654-8 — 지도 카드 '지번은 보여 드리지 않아요'와 같게). 빌라·오피스텔 등 공개 지번은 그대로 */
-    const K = KINDS[kind] || {}, place = [r.name, r.dong, r.jibun && !r.name && !HIDEJ[kind] && !/\*/.test(r.jibun) ? r.jibun : '', r.sub && !/입주권|분양권/.test(r.sub) ? r.sub : '', r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');
+    const K = KINDS[kind] || {}, place = [r.name, r.ri ? `${r.dong} ${r.ri}` : r.dong, r.jibun && !r.name && !HIDEJ[kind] && !/\*/.test(r.jibun) ? r.jibun : '', r.sub && !/입주권|분양권/.test(r.sub) ? r.sub : '', r.floor != null ? r.floor + '층' : ''].filter(Boolean).join(' · ');
     if (K.rent) return [dateKo(r.date), place || '-', K.supA ? aptArea(r) : areaTxt(r.area), r.dep != null ? won(r.dep) : '미확인', r.mon > 0 ? `${r.mon.toLocaleString('ko-KR')}만 원` : r.mon === 0 ? '없음(전세)' : '미확인', r.renew || '미기재'];
     const u = unit(r.amt, r.area), lu = unit(r.amt, r.land);
     if (kind === 'house' || kind === 'bldg' || kind === 'indu') return [dateKo(r.date), place, areaTxt(r.land), areaTxt(r.area), won(r.amt), lu ? won(lu) : '미확인', u ? won(u) : '미확인', gubun(r)];
-    if (kind === 'land') return [dateKo(r.date), [r.dong, r.jibun, r.sub].filter(Boolean).join(' · '), areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', r.zone || '미기재', gubun(r)];
+    if (kind === 'land') return [dateKo(r.date), [r.ri ? `${r.dong} ${r.ri}` : r.dong, r.jibun, r.sub].filter(Boolean).join(' · '), areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', r.zone || '미기재', gubun(r)];
     if (kind === 'villa') return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', lu ? won(lu) : '미확인', gubun(r)];
     if (K.sup) { const su = unit(r.amt, r.sup); return [dateKo(r.date), place, aptArea(r), won(r.amt), su ? won(su) : '-', u ? won(u) : '미확인', gubun(r)]; }
     return [dateKo(r.date), place, areaTxt(r.area), won(r.amt), u ? won(u) : '미확인', gubun(r)];
@@ -718,7 +724,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
