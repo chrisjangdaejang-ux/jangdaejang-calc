@@ -46,7 +46,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const r1 = await run(om);
   check('① 원고 알림: 먼저 알림을 띄우고 그다음 수신 확인 1번', r1.order.length === 2 && /^show:/.test(r1.order[0]) && r1.order[1] === 'ack', r1.order);
   const b1 = r1.posts[0] && r1.posts[0].b;
-  check('① 수신 확인 내용: pushAck · t=om · 기기 번호(알림 주소 SHA-256 앞 32자 = 서버 줄 번호) · 원고 id·해시만', b1 && b1.action === 'pushAck' && b1.t === 'om' && b1.id === r1.id && b1.mid === om.mid && b1.msha === om.msha && Object.keys(b1).sort().join() === 'action,id,mid,msha,t' && /^https:\/\/script\.google\.com\//.test(r1.posts[0].u), r1.posts);
+  check('① 수신 확인 내용: pushAck · t=om · 기기 번호(알림 주소 SHA-256 앞 32자 = 서버 줄 번호) · 원고 id·해시만', b1 && b1.action === 'pushAck' && b1.t === 'om' && b1.id === r1.id && b1.mid === om.mid && b1.msha === om.msha && Object.keys(b1).sort().join() === 'action,id,late,mid,msha,t' && b1.late < .1 && /^https:\/\/script\.google\.com\//.test(r1.posts[0].u), r1.posts);
   check('① 수신 확인에 본문·알림 주소 없음', !/좋은 아침|이번 주|fcm\.googleapis/.test(JSON.stringify(r1.posts)), r1.posts);
   const r2 = await run(om, { idbHang: true });
   check('① 기기 저장소가 멈춰도 1.5초쯤 뒤 알림은 뜸(수신 확인도)', /^show:/.test(r2.order[0]) && r2.order[1] === 'ack' && r2.ms >= 1400 && r2.ms < 4000, [r2.order, r2.ms]);
@@ -57,7 +57,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const r5 = await run({ t: 'rp', rid: 'r0123456789abcd', bd: 'x', re: 'y' });
   check('① 고객 회신(rp) 등 다른 알림은 수신 확인을 보내지 않음', r5.posts.length === 0, r5.posts);
   /* v206(대표 12/23 11:50 시험 알림 — 접수 1/1, 휴대폰 표시·수신 확인 없음): 띄우기 전 '도착(rx)' · 꾸민 알림 실패 → 기본 알림 */
-  check('① v206 원고 알림: 띄우기 전에 도착(rx) 1번 — 기기 번호·종류만(원고 id·본문 없음)', r1.rxs.length === 1 && JSON.stringify(Object.keys(r1.rxs[0]).sort()) === '["action","id","k","t"]' && r1.rxs[0].k === 'om' && r1.rxs[0].id === r1.id && r1.order0.indexOf('rx') < r1.order0.indexOf('ack'), r1);
+  check('① v206 원고 알림: 띄우기 전에 도착(rx) 1번 — 기기 번호·종류만(원고 id·본문 없음)', r1.rxs.length === 1 && JSON.stringify(Object.keys(r1.rxs[0]).sort()) === '["action","id","k","late","t"]' && r1.rxs[0].k === 'om' && r1.rxs[0].id === r1.id && r1.order0.indexOf('rx') < r1.order0.indexOf('ack'), r1);
   check('① v206 시험 알림(omt)도 도착(rx)', r4.rxs.length === 1 && r4.rxs[0].k === 'omt', r4.rxs);
   check('① v206 띄우기 실패여도 도착(rx)은 남음(아예 안 온 것과 구분) · 수신 확인은 없음', r3.rxs.length === 1 && r3.posts.length === 0, r3);
   check('① v206 고객 회신(rp)·공용 원고(dy)는 도착 신호 없음(서버 호출 늘리지 않음)', r5.rxs.length === 0 && (await run({ t: 'dy', mid: 'daily-20261220-v1', msha: 'b'.repeat(64), day: '2026-12-20', ti: 't', bd: 'b' })).rxs.length === 0);

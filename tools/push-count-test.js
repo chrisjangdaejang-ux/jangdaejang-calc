@@ -104,7 +104,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
   };
   const click = async (data) => { const w = mk(), ws = []; w.ev.notificationclick({ notification: { data, close() {} }, action: '', waitUntil: x => { ws.push(x); } }); await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null))); return w; };
   const k1 = await click({ u: 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/', id: 'dy:' + mid });
-  check('SW 공용 원고 누름 → t=clk k=dy 원고 id·기기 번호만 + 화면 열림', k1.posts.length === 1 && k1.posts[0].t === 'clk' && k1.posts[0].k === 'dy' && k1.posts[0].mid === mid && k1.posts[0].id === k1.id && JSON.stringify(Object.keys(k1.posts[0]).sort()) === '["action","id","k","mid","t"]' && k1.opened.length === 1, k1.posts);
+  check('SW 공용 원고 누름 → t=clk k=dy 원고 id·기기 번호만 + 화면 열림', k1.posts.length === 1 && k1.posts[0].t === 'clk' && k1.posts[0].k === 'dy' && k1.posts[0].mid === mid && k1.posts[0].id === k1.id && JSON.stringify(Object.keys(k1.posts[0]).sort()) === '["action","id","k","late","mid","t"]' && k1.opened.length === 1, k1.posts);
   const k3 = await click({ u: 'x', id: 'omt' });
   check('SW 시험 알림 누름 → k=omt(원고 id 없음)', k3.posts.length === 1 && k3.posts[0].k === 'omt' && !('mid' in k3.posts[0]), k3.posts);
   const k4 = await click({ u: 'x', id: 'rp:r0123456789abcd' });

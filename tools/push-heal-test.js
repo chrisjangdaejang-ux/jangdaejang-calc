@@ -44,7 +44,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   /* ---------- 같은 기기 증명과 이동 — 실제 pushSub·pushOmPick·ownerCurBind 를 가짜 시트로 ---------- */
   const F = (a, b) => { const i = gs.indexOf(a), j = gs.indexOf(b, i + a.length); if (i < 0 || j < 0) throw Error(a); return gs.slice(i, j); }, full = t => crypto.createHash('sha256').update(t).digest('hex');
-  const src = [F('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'), F('function pushUnsub(b)', '/** 앱을 열었다는 표시'), F('function pushDone(b)', '\n}\n') + '\n}\n', F('function ownerAdminAccts', 'function pushOmTargets()'), F('function pushKeyCell', '/** 대표 표시:')].join('\n');
+  const src = [F('function pushKept(', '\n'), F('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'), F('function pushUnsub(b)', '/** 앱을 열었다는 표시'), F('function pushDone(b)', '\n}\n') + '\n}\n', F('function ownerAdminAccts', 'function pushOmTargets()'), F('function pushKeyCell', '/** 대표 표시:')].join('\n');
   const EP = x => 'https://fcm.googleapis.com/fcm/send/' + x, KEY = () => { const c = crypto.createECDH('prime256v1'); c.generateKeys(); return { p: c.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; }, SO = 'o'.repeat(64), SX = 'x'.repeat(64);
   const AO = 'h' + crypto.createHash('sha256').update('push|OWNER').digest('hex').slice(0, 24);   // 운영자 계정 표식
   const mk = (rows, o) => {
