@@ -30,7 +30,7 @@ check('금액 없음 → null', C.parsePrice('남향 올수리 84㎡ 12층'), nu
 const AREA = [
   ['전용 84.97㎡', { excl: 84.97 }], ['전용면적: 59.99m2', { excl: 59.99 }], ['84.97m²', { excl: 84.97 }], ['공급 112.4㎡ 전용 84.97㎡', { excl: 84.97, supply: 112.4 }],
   ['112.4/84.97㎡', { excl: 84.97, supply: 112.4 }], ['공급/전용 112.4/84.97㎡', { excl: 84.97, supply: 112.4 }], ['전용/공급 84.97/112.4㎡', { excl: 84.97, supply: 112.4 }],
-  ['34평', { supply: 112.4, py: 34 }], ['34평형', { supply: 112.4, py: 34 }], ['전용 25.7평', { excl: 84.96 }], ['34/25평', { excl: 82.65, supply: 112.4 }]
+  ['34평', { supply: 112.4, py: 34 }], ['34평형', { supply: 112.4, py: 34 }], ['전용 25.7평', { excl: 84.96 }], ['34/25평', { excl: 82.64, supply: 112.4 }]
 ];
 for (const [t, w] of AREA) { const a = C.parseArea(t) || {}; check(`면적: '${t}'`, Object.keys(w).reduce((o, k) => (o[k] = a[k], o), {}), w); }
 check('평은 공급 기준으로 봄(basis)', C.parseArea('34평').basis, 'py-supply');

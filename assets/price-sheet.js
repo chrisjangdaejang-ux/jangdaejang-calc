@@ -73,7 +73,7 @@
     const from = TL.periodFrom(to, months), R = (withRecent(u)[11] || []).filter(t => Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0);
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
     const amts = R.map(t => +t[3]);
-    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.305785))) : 0,
+    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 400 / 121))) : 0,
       lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };   // lo·hi = 그 기간 실제 거래 최저·최고가(직거래 포함)
   }
   /* 대표값 기간 공통 규칙(SSOT — assets/rep-core.js pick · 지도 map-core periodPick 과 같은 규칙, 12/28 10회차 d16-1):
@@ -182,7 +182,7 @@
     }
     /* 좁은 화면: 계약일 앞 '20' 을 숨겨(26.10.22) 네 칸이 가로 스크롤 없이 들어가게. 신고가·직거래 표시는 금액 아래 줄 */
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);
-    const PYc = 3.305785, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
+    const PYc = 400 / 121, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
     const unitOf = (amt, a) => amt > 0 && a > 0 ? Math.round(amt * PYc / a) : 0;
     const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0, dc = t.type === '직거래' ? ' jps-dirrow' : ''; return `<tr data-ar="${+t.area}"${i >= show ? ` class="jps-more${dc}" hidden` : dc ? ` class="${dc.trim()}"` : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡</small>` : (frozenPage() ? `전용 ${t.area}㎡<br><small>평형 확인 중</small>` : `전용 ${t.area}㎡`)}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 3.3㎡당 ${manK(su)}</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${manK(t.ppy)}</small>` : ''}</td></tr>`; };
     /* 직거래 포함/빼고 보기(대표 12/21: 모든 거래 그대로 + 직거래 표기 → 기본은 '포함', 끄면 목록에서만 숨김. 시세 계산·신고가 비교에는 직거래도 들어감 — engine #451) */

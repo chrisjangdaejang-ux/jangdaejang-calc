@@ -10,7 +10,7 @@
    브라우저 window.JDJ_CBLD · node require(시험: node tools/comm-bldg-test.js) */
 (function (root) {
   'use strict';
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const r3 = v => Math.round(v * 1000) / 1000;
   const med = a => { const q = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = q.length; return !n ? null : n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const keyOf = (d, j) => String(d || '').trim() + '|' + String(j || '').trim();

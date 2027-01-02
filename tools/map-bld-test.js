@@ -109,7 +109,7 @@ check('화면 글: 경쟁 서비스 이름·실시간 없음', !/(호갱노노|�
   check('상가·건물 목록: 지분거래 빼기', MB.bldList(doc, '청담동', 3, { share: false }).every(r => !r.share) && L3.some(r => r.share));
   check('상가·건물 목록: 종류(통건물만)', MB.bldList(doc, '청담동', 3, { ty: 'g' }).every(r => r.k === 'g'));
   const g1 = L3.find(r => r.k === 'g');
-  check('통건물 ㎡당 = 금액 ÷ 대지, 3.3㎡당 = ㎡당 × 3.305785', g1 && Math.abs(g1.um - g1.amt / g1.land) < 1e-9 && Math.abs(g1.up - g1.um * 3.305785) < 1e-9, g1);
+  check('통건물 ㎡당 = 금액 ÷ 대지, 3.3㎡당 = ㎡당 × 3.305785', g1 && Math.abs(g1.um - g1.amt / g1.land) < 1e-9 && Math.abs(g1.up - g1.um * 400 / 121) < 1e-9, g1);
   const h1 = MB.rowHtml('bld', g1);
   check('상가·건물 줄: 계약일·종류·용도·용도지역·면적·금액·㎡당·3.3㎡당', /2026\.05\.01/.test(h1) && /통건물/.test(h1) && /일반상업/.test(h1) && /대지 200㎡/.test(h1) && /200억 원/.test(h1) && /㎡당/.test(h1) && /3\.3㎡당/.test(h1), h1);
   const tx = [{ date: '20261010', dong: '청담동', jibun: 'X**', sub: '대', zone: '제2종일반주거지역', area: 100, amt: 100000, direct: 0, share: 0 },

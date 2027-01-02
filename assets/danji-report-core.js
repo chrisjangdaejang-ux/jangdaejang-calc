@@ -20,7 +20,7 @@
   const TLS = () => root.JDJ_TLIST || req('trade-list.js');      // 이번 달(신고 중) 매매 계약 더하기 규칙(recentOf) — 거래 목록·건수만, 시세 흐름 그래프·점수와 무관
   const STN = () => root.JDJ_STN || req('station-near.js');
   const LIFE = () => root.JDJ_LIFE || req('life-view.js');
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const PRODUCT = { id: 'danji', name: '단지 리포트(검증 자료)', amount: 9900 };
   /* 결과(R) 맨 위 칸 이름 — 이 목록 밖의 칸은 만들지 않아요(시험이 확인) */
   const FIELDS = ['v', 'product', 'issued', 'danji', 'period', 'recent', 'periods', 'sum12', 'pop', 'allTime', 'jr', 'rent', 'trend', 'comps', 'life', 'redev', 'supply', 'regulated', 'checklist', 'sources', 'limits', 'appendix', 'notes'];
@@ -81,7 +81,7 @@
   /* ---------- 평형(공급면적) — 대표 12/20 13:12·평형 정수 결정(calc #433·#436, assets/trade-list.js 와 같은 규칙) ----------
      공급면적 = 엔진이 건축물대장(전용 + 주거공용)에서 계산해 공개한 supply/{구}.json 값 그대로, 거래 전용면적이 대장 타입과 0.005㎡ 안으로 하나만 맞을 때만.
      평형 = 공급㎡ ÷ 3.305785 정수 반올림('34평형'), 3.3㎡당 가격(평형 기준) = 금액 × 3.305785 ÷ 공급㎡. 없으면 '평형 확인 중'(비율로 짐작하지 않음) */
-  const PYC = 3.305785;
+  const PYC = 400 / 121;
   const PYEONG_SAY = '3.3㎡당 가격은 보통 평형(공급면적)으로 말해요. 같은 집이라도 전용면적으로 나누면 더 높게 나와요.';
   const SUP_SRC = '평형은 건축물대장 공급면적(전용 + 계단·복도·승강기·벽체 같은 주거공용) 기준이라 분양 때 부르던 평형과 1평 안팎 다를 수 있어요.';
   function supOf(SUP, dong, jibun, name, area) {
