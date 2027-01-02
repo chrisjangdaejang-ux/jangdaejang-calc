@@ -138,8 +138,10 @@
       all = d1 ? L.rowsOf(hit.k, d1, d2, code) : [];
       if (!all.length) { const t = { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], ix1 = t ? await getJ('tx/' + t + '/' + code) : null; if (ix1) from0 = loadFrom(L, K, ix1, mo, a.since, E.today); all = ix1 ? await L.loadTx(hit.k, code, { tx: t, idx: ix1, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null; if (!all || all.miss || !all.length) return null; }
     }
-    const dong = /^[가-힣0-9]{1,10}[동리가로읍면](,[가-힣0-9]{1,10}[동리가로읍면]){0,7}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';   // 여러 법정동(행정동을 푼 'a동,b동')도
-    let rows = L.filter(all, { dong });
+    let dong = /^(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면](,(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면]){0,11}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
+    if (!dong && String(a.dong || '').trim()) return null;   // 읽지 못한 동 이름이면 말없이 시·군·구 전체로 답하지 않음(1/2 '애월읍 하귀1리'가 제주시 전체로 나가던 것)
+      // 여러 법정동(행정동을 푼 'a동,b동')도
+    let rows = L.filter(all, { dong }); const dWant = dong, DW = { wide: rows.wide || [], part: rows.part || [] }, riSay = L.dongSay(DW, dWant); if (DW.wide.length) dong = L.dongName(DW, dWant);   // 리를 가를 수 없는 자료: 읍·면 전체로 답하고 그렇게 밝힘
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
     if (a.sub) { const sb = String(a.sub), okS = r => String(r.sub || '') === sb || String(r.sub || '').replace(/지$/, '') === sb, kp = rows.capped, kd = rows.pend; rows = rows.filter(okS); if (kp) rows.capped = kp; if (kd) rows.pend = kd; }   // 토지 지목(대·전·답… — 3회차 qa0607 '지목 대인 토지')
@@ -153,7 +155,7 @@
     /* 기간 끝 날(trade-list periodEnd 한 곳): 시·군·구 마지막 계약일, 그게 전국 자료의 끝보다 석 달 넘게 오래됐으면 전국 자료의 끝 */
     const txK = K.silv ? 'silv' : K.tx || { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], eAll = (await L.allEnd(txK, getJ).catch(() => '')) || L.lastOfMonth([ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop());
     const PE = L.periodEnd(L.dataEnd([all.tx && all.tx.last, all[0] && all[0].date]), eAll), to = PE.to;
-    if (a.raw) return { to, last: PE.last, stale: PE.stale, code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong };
+    if (a.raw) return { to, last: PE.last, stale: PE.stale, code, gu: ((ix.sgg || {})[code] || {}).name || '', sd: ((ix.sgg || {})[code] || {}).sido || '', all, rows, dong, want: dWant, ri: riSay };
     if (!rows.length) return null;
     /* 셀 수 있는 첫 날: 연도 파일은 받은 첫 해 1월 1일(자료 시작이 더 늦으면 그날), 공개 파일은 가장 오래된 계약 달의 1일 — 고른 기간이 더 길면 표에 'O부터 센 값'으로 밝힘 */
     const fst = all.tx ? String(all.tx.first || '') : '', od = all.length ? String(all[all.length - 1].date || '') : '';
@@ -162,6 +164,7 @@
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
 /* to 는 위 periodEnd */
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, last: PE.last, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
+    if (Array.isArray(G) && riSay) G.ri = riSay;
     if (Array.isArray(G) && rows[0]) G.lastRow = L.dateKo(rows[0].date);
     if (Array.isArray(G) && PE.stale) { const t2k = G.find(g => g && !Array.isArray(g.months)); if (t2k) t2k.cap = `참고 — 마지막 거래(${L.dateKo(PE.last)}) 무렵 계약 · 최근 시세가 아니에요`;
       G.stale = `자료의 끝(${L.dateKo(PE.to)})에서 본 최근 3개월에는 거래가 없어요. 마지막 거래는 ${L.dateKo(PE.last)}이에요(그 무렵 거래는 참고로만 — 최근 시세·건수로 말하지 마세요). `; G.last = PE.last; }
@@ -250,14 +253,15 @@
     if (note) note.miss = miss;
     return rows.map(r => { const o = vYear(r.by); return Object.assign({}, r, { by: o !== BAD && o ? [o] : byOf(kr(r)), hh: hhOf(kr(r)), hw: wantHh && SC ? [...(SC.hh.get(key(kr(r))) || [])][0] || null : null }); });   // hw = 확정하지 못한 세대수 후보(이름으로만 이어진 값) — 조건을 거르는 데는 쓰지 않고, 빠진 단지를 알려 주는 데만
   }
-  async function rangeRun(a, E) {
+  async function rangeRun(a, E) { const N = {}, r = await rangeRun0(a, E, N); if (N.ri && r) { const v = r.value = Object.assign({}, r.value, { scope_note: N.ri }); ['head', 'msg'].forEach(k => { if (typeof v[k] === 'string') v[k] = `${N.ri}. ${v[k]}`; }); r.basis = [N.ri].concat(r.basis || []); } return r; }
+  async function rangeRun0(a, E, N) {
     const L = TLS(), today = String(E.today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10)).replace(/\D/g, ''), rg = L && L.rangeOf ? L.rangeOf(a.from, a.to, today) : null;
     if (!rg) return { ok: false, why: 'args', value: { msg: '기간이 맞지 않아요 — from(시작)이 to(끝)보다 앞이고 오늘보다 뒤가 아니어야 해요. 다시 확인해 부르세요' } };
     const back = (+today.slice(0, 4) - +rg.from.slice(0, 4)) * 12 || 12; if (back > 120) return { ok: false, why: 'args', value: { msg: '최근 10년 안의 기간만 볼 수 있어요' } };
     const y0 = (+today.slice(0, 4) - Math.ceil(back / 12)) + '0101';   // 받을 첫 날 — 아래 표가 '이날부터 자료가 있음'으로 쓰는 날과 같은 값 하나
     const T = await tradesFor(a.k, Object.assign({}, a.AB || {}, { code: a.code, region: a.region, dong: a.dong, sub: a.sub, raw: 1, since: y0 }), E).catch(() => null);
     if (!T || !Array.isArray(T.rows)) return { ok: false, why: 'nodata', value: { msg: '이 지역 거래 목록을 지금 받지 못했어요. 0건이라고 말하지 말고 자료를 받지 못했다고 밝히세요' } };
-    const inD = r => !T.dong || T.dong.split(',').indexOf(r.dong) >= 0; let rows = T.rows, nm = '';
+    N.ri = T.ri; const DP = T.dong ? L.dongPlan(T.all.map(L.rowDong), T.dong) : null, inD = r => !DP || DP.hit.has(L.rowDong(r)); let rows = T.rows, nm = '';
     if (T.dong && !rows.length && !T.all.some(r => inD(r) || String(r.dong || '').indexOf(T.dong.replace(/동$/, '')) === 0)) return { ok: false, why: 'nomatch', value: { msg: `${T.gu} ${T.dong} 거래가 이 자료에 한 건도 없어요 — 동 이름을 확인하고, 구 전체 값으로 대신하지 마세요` } };
     if (a.name || a.jibun) { const pool = T.all.filter(inD), w = nmKey(a.name), jb = String(a.jibun || '').trim(), okN = r => (!w || (r.name && nmKey(r.name) === w)), who = r => [r.dong, r.jibun, w ? '' : r.name].filter(Boolean).join(' ');
       const hitR = pool.filter(r => okN(r) && (!jb || String(r.jibun || '') === jb)), hit = [...new Set(hitR.map(r => `${r.dong}|${r.jibun || ''}`))];

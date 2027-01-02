@@ -32,18 +32,18 @@
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0; };
   const monthEnd = ym => { ym = S(ym).slice(0, 6); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, '0') : ''; };
   /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '수성동4가'처럼 가까지 말하면 그 가만. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
-  const dBase = s => S(s).trim().split(/\s+/)[0].replace(/\d+가$/, '').replace(/동$/, '');
-  function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || (!/\d가$/.test(x) && dBase(d) === dBase(x))); }); }
+  const inDong = (d, L) => !L || !L.length || L.some(x => TLX().dongHit(d, x) === 1);   // 규칙은 trade-list dongHit 한 곳
 
   /** 한 시·군·구의 줄 → 순위에 필요한 것만(줄 전부를 들고 있지 않음 — 휴대폰 메모리) */
   function reduce(rows, src, g, o, W) {
     const K = KIND[o.kind], PY = TLX().PY, lease = K.lease, pp = /^pp/.test(o.metric), low = /lo$/.test(o.metric), dl = S(o.dong).split(',').map(x => x.trim()).filter(Boolean).concat(o.dongs ? Array.from(o.dongs) : []);
     const area = r => +r[K.ub] || 0, val = lease === 'w' ? r => r.mon : lease ? r => r.dep : r => r.amt, unit = r => area(r) > 0 ? val(r) * PY / area(r) : 0;
     const gk = r => K.named && (r.name || r.jibun) && src !== 'hrent' ? [g, r.dong, r.jibun, r.name].join('|') : [g, r.dong].join('|');
+    const DP = dl.length ? TLX().dongPlan(rows.map(r => TLX().rowDong(r)), dl) : null;   // 리를 물었는데 자료가 읍·면까지면 그 읍·면 전체(밝힘)
     const base = [];   // 종류·지역·면적 조건에 맞는 계약(기간은 아래에서)
     for (const r of rows) {
       if (lease ? !(lease === 'j' ? r.mon === 0 && r.dep > 0 : r.mon > 0) : !(r.amt > 0)) continue;
-      if (!inDong(r.dong, dl) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
+      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
       if ((o.aMin && !(r.area >= o.aMin)) || (o.aMax && !(r.area <= o.aMax))) continue;
       base.push(r);
     }
@@ -65,12 +65,12 @@
       const top = (M, n) => Array.from(M.values()).sort((a, b) => score(b.r) - score(a.r) || (a.r.date < b.r.date ? 1 : a.r.date > b.r.date ? -1 : 0)).slice(0, n).map(x => {
         const r = x.r, same = base.filter(z => z !== r && z.name === r.name && z.dong === r.dong && z.jibun === r.jibun && r.name && z.date >= W.y.from && Math.abs(z.area - r.area) <= r.area * 0.03 && !z.share).map(val), sm = same.length >= 3 ? med(same) : 0, u = unit(r);
         const odd = r.share || lease ? '' : sm > 0 && (val(r) > sm * 1.6 || val(r) < sm * 0.6) ? `같은 집 크기 최근 거래 가운데값(${won(sm)})의 ${(Math.round(val(r) / sm * 10) / 10)}배` : !sm && un >= 10 && um > 0 && u > 0 && (u > um * 10 || u < um * 0.1) ? `${K.un} 3.3㎡당 값이 이 시·군·구 보통 값(${won(um)})의 ${u > um ? Math.round(u / um) + '배' : (u / um * 100 < 1 ? '1%도 안 됨' : Math.round(u / um * 100) + '%')}` : '';
-        return Object.assign({}, r, { g, src, v: val(r), u, s: score(r), same: x.same, floors: x.floors, odd, key: gk(r) });
+        return Object.assign({}, r, r.ri ? { dong: TLX().rowDong(r) } : {}, { g, src, v: val(r), u, s: score(r), same: x.same, floors: x.floors, odd, key: gk(r) });
       });
       out.top = top(A, KEEP); out.shareOut = Array.from(SH.values()).reduce((n, x) => n + x.same, 0); out.whole = top(new Map(Array.from(A).filter(x => !x[1].r.share)), 1);   /* 지분 거래도 순위에 넣고 표시(대표 12/19·12/21 — 빼지 않음). 다만 면적 칸이 '산 몫'이 아닌 종류의 3.3㎡당은 계산이 안 되므로 건수만 밝힘 */ out.vol = Array.from(V.values()).map(v => ({ key: v.k, g, src, n: v.n, last: v.last, dong: v.r.dong, jibun: K.named ? v.r.jibun || '' : '', name: K.named && src !== 'hrent' ? v.r.name || '' : '', area: v.r.area }));
       return out;
     };
-    const res = { g, m: cut(W.m), y: W.y.from < W.m.from ? cut(W.y) : null, rep: [] };
+    const res = { g, dp: DP && { wide: DP.wide, part: DP.part }, m: cut(W.m), y: W.y.from < W.m.from ? cut(W.y) : null, rep: [] };
     if (o.rep) {
       const M = new Map();
       for (const r of base) { if (r.share || r.date < W.r.from || r.date > W.r.to) continue;
@@ -129,10 +129,11 @@
     const pull = key => { const P = R.map(r => r[key]).filter(Boolean), c = (a, b) => b.s - a.s || (a.date < b.date ? 1 : a.date > b.date ? -1 : 0) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0), sum = f => P.reduce((n, p) => n + p[f], 0);
       const vol = [].concat(...P.map(p => p.vol)); vol.sort((a, b) => b.n - a.n || (a.last < b.last ? 1 : a.last > b.last ? -1 : 0) || (a.key < b.key ? -1 : 1));
       return { top: [].concat(...P.map(p => p.top)).sort(c), whole: [].concat(...P.map(p => p.whole)).sort(c)[0] || null, shareOut: sum('shareOut'), vol, deals: sum('deals'), direct: sum('direct'), share: sum('share'), noArea: sum('noArea'), groups: vol.length, last: P.map(p => p.last).sort().pop() || '' }; };
+    const uniq = k => Array.from(new Set([].concat(...R.map(r => (r.dp && r.dp[k]) || []))));
     const M = pull('m'), Y = R.some(r => r.y) ? pull('y') : null, n = o.n || 5, off = o.off || 0, yt = Y && Y.top[0], mt = M.top[0];
     return { stale: PE.stale && !o.from, last0: PE.last, end: e9, kind: o.kind, of: o.of || '', metric: o.metric, near: !!(o.near && o.pMin && o.pMax), from, to, off, rows: M.top.slice(off, off + n), more: M.top.slice(off + n, off + n + 15), vol: M.vol.slice(off, off + n), volMore: M.vol.slice(off + n, off + n + 15),
-      deals: M.deals, groups: M.groups, direct: M.direct, share: M.share, noArea: M.noArea, last: M.last, whole: M.whole, shareOut: M.shareOut,
-      year: Y ? { from: W.y.from, deals: Y.deals, groups: Y.groups, top: yt && (!mt || yt.s > mt.s) ? yt : null } : null, rep: (() => { const seen = new Set(); return [].concat(...R.map(r => r.rep)).sort((a, b) => b.s - a.s || (a.key < b.key ? -1 : 1)).filter(x => !seen.has(x.key) && seen.add(x.key)).slice(0, n); })(), st, sure: !st.lost.length && !st.part.length && !st.none.length && !st.old.length };
+      deals: M.deals, groups: M.groups, dongWide: uniq('wide'), dongPart: uniq('part'), direct: M.direct, share: M.share, noArea: M.noArea, last: M.last, whole: M.whole, shareOut: M.shareOut,
+      dong: S(o.dong), year: Y ? { from: W.y.from, deals: Y.deals, groups: Y.groups, top: yt && (!mt || yt.s > mt.s) ? yt : null } : null, rep: (() => { const seen = new Set(); return [].concat(...R.map(r => r.rep)).sort((a, b) => b.s - a.s || (a.key < b.key ? -1 : 1)).filter(x => !seen.has(x.key) && seen.add(x.key)).slice(0, n); })(), st, sure: !st.lost.length && !st.part.length && !st.none.length && !st.old.length };
   }
 
   /** 보여 줄 줄의 단지 열쇠를 상세 화면과 맞춤 — 연도별 원자료에는 '애월읍'까지만 있고 시세 파일은 '애월읍 하귀1리', 여러 지번 단지는 대표 지번.
@@ -181,7 +182,7 @@
   }
   /** 꼭 밝힐 것: 못 받은 지역, 1년으로 넓히면 더 비싼(싼) 계약, 지분 거래 */
   function notes(R, gu) {
-    const out = [], nm = L => L.slice(0, 6).map(g => gu(g) || g).join('·') + (L.length > 6 ? ` 외 ${L.length - 6}곳` : ''), K = KIND[R.kind], low = /lo$/.test(R.metric);
+    const dw = TLX().dongSay({ wide: R.dongWide, part: R.dongPart }, R.dong), out = dw ? [dw] : [], nm = L => L.slice(0, 6).map(g => gu(g) || g).join('·') + (L.length > 6 ? ` 외 ${L.length - 6}곳` : ''), K = KIND[R.kind], low = /lo$/.test(R.metric);
     if (R.st.lost.length) out.push(`${nm(R.st.lost)} 자료를 받지 못해 빠졌어요 — 이 지역까지 본 순위가 아니에요`);
     if (R.st.none.length) out.push(`${nm(R.st.none)}은(는) 공개 자료 파일이 없어 빠졌어요 — 거래가 없다는 뜻이 아니에요`);
     if (R.st.part.length) out.push(`${nm(R.st.part)} 자료는 일부만 받았어요 — 빠진 거래가 있을 수 있어요`);
