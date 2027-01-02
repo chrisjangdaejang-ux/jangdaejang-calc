@@ -16372,8 +16372,8 @@ function ownerDeviceCheck(b) {
     if (last.slice(0, 10) !== day || logs().indexOf('check:mail_failed:' + last.split('|')[2]) >= 0) {
       const no = Utilities.getUuid().slice(0, 8);
       try {
-        const mark = day + '|' + slot + '|' + no; P.setProperty(K, mark); if (P.getProperty(K) !== mark) throw new Error('mark');   // 오류 없이 안 적힌 것도 못 적은 것 — 다시 읽어 같을 때만 보냄
         try {
+          const mark = day + '|' + slot + '|' + no; P.setProperty(K, mark); if (P.getProperty(K) !== mark) throw new Error('mark');   // 다시 읽어 같을 때만 보냄. 못 적었거나 확인하지 못했으면 아직 보내지 않은 것이 확실하므로 메일 실패와 똑같이 표시를 걷고 다음 점검 때 다시
           MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
           '대표님, ' + (slot === 'night' ? '내일 아침 8시 30분' : '오늘 아침 8시 30분') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
           '집예보에 로그인한 휴대폰에서 아래 순서대로 한 번만 눌러 주세요.',
