@@ -123,12 +123,12 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       check('합성 원고: id·해시 정상(OM.check 통과)·글 검사 전부 통과', OM.check(syn, today, { send: true }).length === 0 && G.textChecks(syn, today, null).every(x => x.ok), OM.check(syn, today, { send: true }));
       check('메모 합성 원고는 내부 메모 항목만 실패', G.textChecks(synM, today, null).filter(x => !x.ok).map(x => x.id).join() === '⑤ 내부 메모 문장 없음'); }
     /* ⑦ P0 #132 12/14 재현(대표 08:15 브라우저 탭 — 서버 접수 08:03 뒤에도 원고 없이 자동 소식 카드만): 오늘 실제 원고(tools/fixtures/owner-msg-20261214-real.json) +
-       실제 서버 함수(agent-backend.gs ownerTodayPlan·ownerTestPeekPlan·ownerShownPlan·ownerShownPvPlan 을 그대로 불러 씀)로 만든 응답. 화면 시계는 12/14 08:15 KST 고정.
+       실제 서버 함수(agent-backend.gs ownerTodayPlan·ownerTestPeekPlan 을 그대로 불러 씀)로 만든 응답. 화면 시계는 12/14 08:15 KST 고정.
        예전 코드: 알림 구독이 있는 화면은 pushTestPeek 만 물어 기기 번호가 대표 기기와 다르면 빈 답 → 원고 안 보임(①), 다른 화면에서 먼저 표시되면 설치 앱도 빈 답(②),
        접수 전에 연 화면은 다시 묻지 않음(④), 처음 받은 원고 파일이 예전 것이면 다시 받지 않음(⑤) */
     { const GS = fs.readFileSync(path.join(__dirname, 'agent-backend.gs'), 'utf8');
       const fnSrc = n => { const i = GS.indexOf('\nfunction ' + n + '('); let j = GS.indexOf('{', i), k = 0; for (let q = j; q < GS.length; q++) { if (GS[q] === '{') k++; else if (GS[q] === '}' && --k === 0) return GS.slice(i, q + 1); } return ''; };
-      const SV = new Function(/const OWNER_MID = [^\n]*;/.exec(GS)[0] + ['ownerTodayPlan', 'ownerTestPeekPlan', 'ownerShownPlan', 'ownerShownPvPlan'].map(fnSrc).join('\n') + '\nreturn { ownerTodayPlan, ownerTestPeekPlan, ownerShownPlan, ownerShownPvPlan };')();
+      const SV = new Function(/const OWNER_MID = [^\n]*;/.exec(GS)[0] + ['ownerTodayPlan', 'ownerTestPeekPlan'].map(fnSrc).join('\n') + '\nreturn { ownerTodayPlan, ownerTestPeekPlan };')();
       const REAL = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owner-msg-20261214-real.json'), 'utf8'));
       check('⑦ 실제 원고: 글 해시 = 원고 sha256 · 자동 검사 통과', (await OM.sha(REAL.text)) === REAL.sha256 && OM.check(REAL, '2026-12-14', { send: true }).length === 0);
       const T0 = Date.parse('2026-12-14T08:15:00+09:00'), ACC = Date.parse('2026-12-14T08:03:10+09:00'), DEV = '0f1e2d3c4b5a69788796a5b4c3d2e1f0', OTHER = 'aa11bb22cc33dd44ee55ff6600778899';
@@ -156,7 +156,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
           let out = { ok: true };
           if (a === 'ownerToday') out = SV.ownerTodayPlan(ledger, now());
           else if (a === 'pushTestPeek') { const x = SV.ownerTestPeekPlan(b.id, cfg, ledger, now()); out = !x || b.receiptOnly === true && !x.mid ? { ok: true, fresh: false } : { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day }; }
-          else if (a === 'pushTestShown') { const y = b.pv === 1 ? SV.ownerShownPvPlan(b, ledger, now()) : SV.ownerShownPlan(b, cfg, ledger, now()); if (y) { y.shown = now(); y.shownSha = String(b.msha); if (b.pv === 1) y.shownBy = 'pv'; } out = { ok: true, saved: !!y }; }
+          else if (a === 'pushTestShown') { const y = b.pv === 1 || b.id === cfg.id ? ledger.find(e => e.mid === b.mid && e.msha === b.msha && !e.shown) : null; if (y) { y.shown = now(); y.shownSha = String(b.msha); if (b.pv === 1) y.shownBy = 'pv'; } out = { ok: true, saved: !!y }; }
           else if (a === 'llmStatus') out = { ok: true, live: false };
           if (r.request().method() !== 'POST') return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' });
           return r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(out) });
@@ -174,7 +174,7 @@ let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; con
       const first = REAL.text.split('\n')[0].slice(0, 20), okShow = r => r.shown && r.v.n === 1 && r.v.t.replace(/\s+/g, ' ').indexOf(first) >= 0 && /코오롱1차/.test(r.v.all) && !r.v.diag && !r.errs.length;
       let r3 = await run3('탭·다른 알림 번호', { sub: OTHER });
       check('⑦-① 브라우저 탭 + 이 화면에서 따로 켠 알림(서버 대표 기기 번호와 다름): 오늘 원고가 펼쳐 보임(예전: pushTestPeek 빈 답 → 안 보임)', okShow(r3), [r3.shown, r3.v, r3.calls, r3.errs]);
-      check('⑦-① 표시 기록: 기기 번호 기록은 저장 안 되므로 pv:1 로 같은 원고 해시 기록', r3.ledger[0].shown > 0 && r3.ledger[0].shownSha === REAL.sha256 && r3.ledger[0].shownBy === 'pv' && r3.calls.includes('pushTestShown:id') && r3.calls.includes('pushTestShown:pv'), [r3.ledger[0], r3.calls]);
+      check('⑦-① 표시 기록: 다른 기기 번호는 저장되지 않고, 로그인하지 않은 화면은 로그인 화면 보고(pv)를 보내지 않음', !r3.ledger[0].shown && r3.calls.includes('pushTestShown:id') && !r3.calls.includes('pushTestShown:pv'), [r3.ledger[0], r3.calls]);
       r3 = await run3('앱·대표 기기·정상', { sub: DEV, app: true });
       check('⑦-② 설치 앱(대표 기기 번호): 원고 보임 + 표시 기록은 기기 번호로(pv 아님)', okShow(r3) && r3.ledger[0].shown > 0 && r3.ledger[0].shownBy === undefined && !r3.calls.includes('pushTestShown:pv'), [r3.shown, r3.v.n, r3.ledger[0], r3.calls]);
       r3 = await run3('앱·대표 기기·다른 화면에서 먼저 표시', { sub: DEV, app: true, ledger: [{ request: '49176028345-1', sha: '3d945018be65f0c3b0a1d2e3f4a5b6c7d8e9f0a1', at: ACC, day: '2026-12-14', status: 'accepted', mid: REAL.id, msha: REAL.sha256, done: ACC + 900, shown: ACC + 60000, shownSha: REAL.sha256, shownBy: 'pv' }] });

@@ -129,6 +129,8 @@ const chat = (S, code, d) => S.post({ action: 'llm', kind: 'chat', dev: d || dev
   O.sheets['알림신청'] = (() => { O.post({ action: 'pushSub', e: 'https://fcm.googleapis.com/fcm/send/xyz', m: 1, pv: 1 }); return O.sheets['알림신청']; })();
   const sid = O.sheets['알림신청'] && O.sheets['알림신청'].rows[1] ? String(O.sheets['알림신청'].rows[1][0]).slice(1) : '';
   O.props.PUSH_TEST_DEVICE_ID = sid;
+  r = O.post({ action: 'opsAlertClaim', tok: 'p'.repeat(30) }); check('운영 알림: 지금 운영자 계정으로 확인되지 않은 기기에는 주지 않음(#1074)', r.ok === false && r.err === 'owner_auth' && !r.item, r);
+  O.props.BRIEF_ADMIN_IDS = '["kADM"]'; O.sheets['알림신청'].rows[1][9] = O.ctx.hashOf('push|kADM').slice(0, 25);   // 운영자 계정으로 로그인해 둔 기기
   r = O.post({ action: 'opsAlertClaim', tok: 'p'.repeat(30) }); check('운영 알림: 대표 기기 주소 + 개수(글 없음)', r.ok && r.n === 1 && /^https:\/\/fcm/.test(r.item.e) && !JSON.stringify(r).includes('비상 상한'), r);
   r = O.post({ action: 'opsAlertClaim', tok: 'nope' }); check('운영 알림: PUSH_TOKEN 없으면 거절', r.ok === false && r.err === 'auth');
   r = O.post({ action: 'pushTestPeek', id: 'b'.repeat(32) }); check('pushTestPeek: 다른 기기에는 운영 알림 글 안 줌', !r.ops);
