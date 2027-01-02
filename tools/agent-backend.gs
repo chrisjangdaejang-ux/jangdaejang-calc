@@ -16372,7 +16372,7 @@ function ownerDeviceCheck(b) {
     if (last.slice(0, 10) !== day || logs().indexOf('check:mail_failed:' + last.split('|')[2]) >= 0) {
       const no = Utilities.getUuid().slice(0, 8);
       try {
-        P.setProperty(K, day + '|' + slot + '|' + no);
+        const mark = day + '|' + slot + '|' + no; P.setProperty(K, mark); if (P.getProperty(K) !== mark) throw new Error('mark');   // 오류 없이 안 적힌 것도 못 적은 것 — 다시 읽어 같을 때만 보냄
         try {
           MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
           '대표님, ' + (slot === 'night' ? '내일 아침 8시 30분' : '오늘 아침 8시 30분') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
