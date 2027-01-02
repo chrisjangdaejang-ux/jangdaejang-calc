@@ -1464,7 +1464,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
             per = rI.metric === 'vol' ? { months: 12, label: '최근 1년' } : { months: 3, label: '최근 3개월' }; R = await ask(per);
             if (!R.deals && per.months < 12 && R.st.lost.length < codes.length) { per = { months: 12, label: '최근 1년' }; R = await ask(per); } } catch (e) { R = null; } LOG.pop();
           if (R && R.st.lost.length < R.st.lost.length + R.st.ok.length + R.st.zero.length + R.st.part.length + R.st.none.length) {
-            R.total = R.groups; if (rI.metric === 'vol') R.rows = R.vol; R.rows = R.rows.map(d => Object.assign({ code: d.g, apt: d.name }, d));
+            await DRK.canon(R, p1 => getJ('ax' + p1, DATA + p1 + '.json').catch(() => null)); R.total = R.groups; if (rI.metric === 'vol') R.rows = R.vol; R.rows = R.rows.map(d => Object.assign({ code: d.g, apt: d.name }, d));
             stat('guide_rank', { k: rI.metric, r: rg.kind });
             const fl = [rI.opt && rI.opt.dong, rI.opt && rI.opt.aMin ? `전용 ${rI.opt.aMin}~${rI.opt.aMax}㎡` : '', rI.opt && rI.opt.pMin ? `${DRK.won(rI.opt.pMin)} 이상` : '', rI.opt && rI.opt.pMax ? `${DRK.won(rI.opt.pMax)} 이하` : ''].filter(Boolean).join(' ');
             bot('', { card: R.deals ? DRK.card(R, rg.name + (fl ? ' ' + fl : ''), per.label, gu) : { head: `${rg.name} ${fl} 아파트 — ${per.label} 조건에 맞는 계약 0건`, asOf: `${DRK.dot(R.from)}~${DRK.dot(R.to)} 계약 국토교통부 실거래`, ex: DRK.notes(R, gu).join(' ') }, links: [{ t: '지역 시세 순위 보기', href: BASE + 'rank/' }, { t: '지도에서 보기', href: BASE + 'map/' }], sid: 'rank', rk: { reg: rg, metric: rI.metric, opt: Object.assign({}, rI.opt || {}) } });

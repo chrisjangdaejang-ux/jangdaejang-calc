@@ -754,14 +754,14 @@
     args: { region: { type: 'str', req: 1 }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'pplo', 'vol'] }, period: { type: 'str', max: 40 }, area: { type: 'int', min: 20, max: 300 }, price_max: { type: 'money' }, price_min: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, dong: { type: 'str' }, dongs: { type: 'str', max: 80 }, near: { type: 'str', max: 30 }, radius: { type: 'int', min: 300, max: 3000 }, small: { type: 'enum', opts: ['y'] } },
     async run(a, E) {
       const AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
-      if (!AR || !ix || !E.loadSido) return { ok: false, why: 'nodata' };
+      if (!AR || !ix || !(E.loadAux || E.loadNR)) return { ok: false, why: 'nodata' };
       const rg = AR.regionOf(String(a.region || ''), ix);
       if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 볼까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지가 달라서 순위가 달라져요' } };
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
-      /* 시세 목록 전체 단지(price/{구}.json — 단지 시세 화면과 같은 파일)로, 못 받으면 점수 단지 파일(asst-rank.js unitsFor — 규칙 순위 카드와 같은 함수) */
-      const U = AR.unitsFor ? await AR.unitsFor(rg, ix, { gu: E.loadAux ? c => Promise.resolve(E.loadAux('price/' + c)).then(j => j && j.units) : null, sido: s => E.loadSido(s) }, { small: a.small === 'y' }) : { units: await E.loadSido(rg.id).catch(() => null), src: 'score' };
-      const units = U.units;
-      if (!units || !units.length) return { ok: false, why: 'nodata' };
+      /* 단지 목록(시세 파일)은 세대수·근처 동 확인에만 씀 — 순위 계산은 거래 원자료에서 바로(시·도 전체도 가볍게) */
+      const needU = a.small === 'y' || !!a.dongs, U = !needU ? { units: [], src: '' } : AR.unitsFor ? await AR.unitsFor(rg, ix, { gu: E.loadAux ? c => Promise.resolve(E.loadAux('price/' + c)).then(j => j && j.units) : null, sido: s => E.loadSido(s) }, { small: a.small === 'y' }) : { units: await E.loadSido(rg.id).catch(() => null), src: 'score' };
+      const units = U.units || [];
+      if (needU && !units.length) return { ok: false, why: 'nodata' };
       const metric = a.metric || 'hi', opt = { metric, n: 5, codes: rg.kind === 'sgg' ? rg.codes : null, off: +a.offset || 0, dong: a.dong ? String(a.dong).trim().slice(0, 12) : '', small: a.small === 'y',
         guPpy: c => { const v = (((ix.sgg || {})[c] || {}).s || []).filter(x => x > 0); return v.length ? v[v.length - 1] : 0; } };
       if (a.area) { opt.aMin = Math.round(a.area * 0.9); opt.aMax = Math.round(a.area * 1.1); }
@@ -806,17 +806,16 @@
       const today = drToday(E), NR0 = root.JDJ_NONRES || req('./asst-nonres.js'), P0 = DR.periodOf(a.period, today) || (a.period && NR0 && NR0.periodKey ? DR.periodOf(NR0.periodKey(String(a.period)), today) : null), gu = c => ((ix.sgg || {})[c] || {}).name || '', codes = rg.kind === 'sgg' ? rg.codes : Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === rg.name);
       if (a.period && !P0) return { ok: false, why: 'nomatch', value: { head: `말씀하신 기간(${String(a.period).slice(0, 20)})의 계약 자료가 아직 없거나 기간을 읽지 못했어요`, next: '기간을 다시 확인하세요 — 다른 기간 값으로 대신 답하지 마세요' } };
       const hh = a.small === 'y' ? new Map(units.map(u => [[u[0], u[1], u[8] || '', u[2]].join('|'), u[9] && +u[9].hh || 0])) : null;
-      const ask = p => DR.collect(Object.assign({ kind: 'apt', metric, codes, n: 5, off: +a.offset || 0, rep: metric !== 'vol', dong: opt.dong, dongs: opt.dongs, keys: opt.keys, aMin: opt.aMin, aMax: opt.aMax, pMin: opt.pMin, pMax: opt.pMax, small: hh, today, dataTo: ix.dataTo || (ix.months || []).slice(-1)[0], aptFrom: ix.months && ix.months[0] ? ix.months[0] + '01' : '', getJ: drGetJ(E), getBin: E.getBin }, p));
+      const nearG = opt.keys ? codes.filter(c => Array.from(opt.keys).some(k => String(k).slice(0, 5) === String(c))) : codes, ask = p => DR.collect(Object.assign({ kind: 'apt', metric, codes: nearG.length ? nearG : codes, n: 5, off: +a.offset || 0, rep: metric !== 'vol', dong: opt.dong, dongs: opt.dongs, keys: opt.keys, aMin: opt.aMin, aMax: opt.aMax, pMin: opt.pMin, pMax: opt.pMax, small: hh, today, dataTo: ix.dataTo || (ix.months || []).slice(-1)[0], aptFrom: ix.months && ix.months[0] ? ix.months[0] + '01' : '', getJ: drGetJ(E), getBin: E.getBin }, p));
       let per = P0 || (metric === 'vol' || hh ? { months: 12, label: '최근 1년' } : { months: 3, label: '최근 3개월' }), R = await ask(per), wide = '';
-      if (!P0) for (const p of [{ months: 12, label: '최근 1년' }, { months: 36, label: '최근 3년' }]) { if (R.deals || p.months <= per.months || R.st.lost.length === codes.length) break; wide = `${per.label} 안에는 계약이 없어 ${p.label}으로 넓혔어요 · `; per = p; R = await ask(p); }
+      if (!P0) for (const p of [{ months: 12, label: '최근 1년' }, { months: 36, label: '최근 3년' }]) { if (R.deals || p.months <= per.months || !R.sure) break; wide = `${per.label} 안에는 계약이 없어 ${p.label}으로 넓혔어요 · `; per = p; R = await ask(p); }
       const where = `${rg.name}${opt.where ? ' ' + opt.where : opt.dong ? ' ' + opt.dong : ''}${opt.small ? ' 소규모(30세대 이하 추정)' : ''}${opt.aMin ? ` 전용 ${opt.aMin}~${opt.aMax}㎡` : ''}${opt.pMin ? ` ${won(opt.pMin)} 이상` : ''}${opt.pMax ? ` ${won(opt.pMax)} 이하` : ''}`;
-      if (R.st.lost.length === codes.length || (!R.deals && !R.sure)) return { ok: false, why: 'nodata', value: { head: `${where} 거래 자료를 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
+      if (!R.deals && !R.sure) return { ok: false, why: 'nodata', value: { head: `${where} 거래 자료를 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
       if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { head: `${where} 아파트: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : '조건에 맞는 계약이 0건이에요'}`, notes: DR.notes(R, gu), next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };
-      const Z = DR.answer(R, where, per.label, gu);
+      await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu);
       Z.value.head = (nearNote ? nearNote + ' · ' : '') + wide + Z.value.head;
       if (opt.keys) Z.value.scope_use = `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로`; else if (opt.dongs) Z.value.scope_use = `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요`;
       if (metric === 'hi' && !a.area) Z.value.basis_note = '총액 기준(모든 면적) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)';
-      if (AR.scopeLine) { const sl = AR.scopeLine(U); if (sl && U.src === 'score') Z.basis.push(sl); }
       return Object.assign({ ok: true }, Z);
     } };
   /** 실제 계약 순위의 자료 읽기: 비서 창구(loadAux)로, 없으면 구 파일 창구(loadNR). 아무 값도 안 오면 '못 받음'으로 셈 */
@@ -945,7 +944,7 @@
     const where = `${rg.name}${dong ? ' ' + String(dong).split(',').join('·') : ''}${a.kind === 'land' && a.jimok ? ` 지목 '${a.jimok}'` : ''}${+a.price_min ? ` ${won(a.price_min)} 이상` : ''}${+a.price_max ? ` ${won(a.price_max)} 이하` : ''}${+a.gfa_max ? ` 면적 ${a.gfa_max}㎡ 미만` : ''}`;
     if (lost(R)) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, head: `${where} ${K.t} 거래 자료를 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
     if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { head: `${where} ${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : '조건에 맞는 계약이 0건이에요'}`, notes: DR.notes(R, gu) } };
-    const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + wide + Z.value.head;
+    await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + wide + Z.value.head;
     if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값
       if (B && B.ok && B.tbl) { Z.tbl2 = Object.assign({}, B.tbl, { cap: `${rg.name} 땅 대표 시세 순위 — ${B.tbl.cap}` }); Z.places_more = (Z.places_more || []).concat(B.places || []); Z.value.rep = { head: Z.tbl2.cap, rows: B.value.rows, use: "'대표 시세 순위'라는 이름으로 따로 말하세요" }; } }
     /* 비슷한 다른 종류·좁히기 단추 */

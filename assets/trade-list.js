@@ -326,6 +326,7 @@
     if (!buf) return null;
     const j = await gunzipJson(buf), L = []; if (!j || !Array.isArray(j.r)) return null;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
     for (const t of j.r) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
+    L.raw = j.r.length;   // 파일에 든 줄 수 — 색인의 건수와 다르면 서로 다른 날 만든 판
     return keep === false ? L : (TXC[key] = L);
   }
   /** 고른 기간(from·to YYYYMMDD, 비우면 처음·끝)의 거래 줄 — 색인이 없거나 이 종류에 연도 파일이 없으면 null(부르는 쪽이 옛 파일로)
@@ -377,10 +378,10 @@
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
     const parts = await Promise.all(ys.map(y => txYear(TX, g, y, o.getBin, idx.at, o.keep).catch(() => null)));
     const out = [], fail = [];
-    parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
+    const off = []; parts.forEach((L, i) => { if (L) { if (L.raw != null && L.raw !== +idx.y[ys[i]]) off.push(ys[i]); for (const r of L) out.push(r); } else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
     if (fail.length) out.miss = fail.slice().sort();
-    out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
+    out.tx = { idx, off, years: ys.filter(y => fail.indexOf(y) < 0), fail, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
     return { st: 'ok', rows: out };
   }

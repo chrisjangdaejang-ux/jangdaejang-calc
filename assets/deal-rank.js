@@ -12,7 +12,7 @@
   const TLX = () => root.JDJ_TLIST || req('./trade-list.js');
   /* src: trade-list 종류(전세·월세는 여러 종류를 함께) · tx: 연도별 원자료 이름 · ub: 3.3㎡당에 쓰는 면적 칸 · gw: 순위·건수를 묶는 단위 이름 */
   const KIND = {
-    apt: { t: '아파트', src: [['apt', '']], ub: 'area', un: '전용', gw: '단지', named: 1, pk: 'apt' },
+    apt: { t: '아파트', src: [['apt', 'apt']], ub: 'area', un: '전용', gw: '단지', named: 1, pk: 'apt' },
     offi: { t: '오피스텔', src: [['offi', 'offi']], ub: 'area', un: '전용', gw: '건물', named: 1, pk: 'offi' },
     villa: { t: '빌라(연립·다세대)', src: [['villa', 'villa']], ub: 'area', un: '전용', gw: '건물', named: 1, pk: 'villa' },
     presale: { t: '분양권·입주권', src: [['presale', '']], ub: 'area', un: '전용', gw: '단지', named: 1, pk: 'presale' },
@@ -91,7 +91,7 @@
     const TL = TLX(), K = KIND[o.kind]; if (!K || !TL) return null;
     const src = K.lease && OF[o.of] ? K.src.filter(x => x[0] === OF[o.of]) : K.src, codes = Array.from(new Set((o.codes || []).map(S))), jobs = [];
     codes.forEach(g => src.forEach(s => jobs.push({ g, k: s[0], tx: s[1] })));
-    if (o.kind === 'apt' && o.from && o.aptFrom && S(o.from) < S(o.aptFrom)) jobs.forEach(x => { x.tx = 'apt'; });   // 시세 파일은 3년 치 — 그보다 앞선 기간은 연도별 원자료로
+    if (o.kind === 'apt' && (o.keys || o.small || /리$/.test(S(o.dong)))) jobs.forEach(x => { x.tx = ''; });   // 좌표·세대수·리 이름은 시세 파일의 단지 열쇠로만 맞춰짐(그 밖은 가벼운 연도별 원자료)
     const pool = async f => { let i = 0; await Promise.all(Array.from({ length: Math.min(10, jobs.length) }, async () => { while (i < jobs.length) await f(jobs[i++]); })); };
     const io = { getJ: o.getJ, getBin: o.getBin };
     /* 끝 날을 먼저 정함: 색인의 마지막 계약일(아파트는 이번 달 신고분 파일) */
@@ -100,13 +100,17 @@
       else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); } } catch (e) { x.ist = 'lost'; } });
     const to0 = o.to ? S(o.to) : '', end = endOf(o.dataTo, jobs.map(x => x.last), o.today), to = to0 && to0 < end ? to0 : end || S(o.today).replace(/\D/g, '').slice(0, 8), mon = +o.months || 12;
     const from = o.from ? S(o.from) : TL.periodFrom(to, mon), yf = TL.periodFrom(to, 12), W = { m: { from, to }, y: { from: from < yf ? from : yf, to } };
-    const st = { ok: [], zero: [], none: [], part: [], lost: [] }, R = [], byG = {};
+    const st = { ok: [], zero: [], none: [], part: [], lost: [], old: [] }, R = [], byG = {};
     await pool(async x => {
       let L = null, s = 'ok', up = '';
-      try { L = o.rowsFor ? await o.rowsFor(x.k, x.g, { from: W.y.from }) : await TL.loadRows(x.k, x.g, Object.assign({ tx: x.tx || undefined, idx: x.idx || undefined, from: W.y.from, to, min: W.y.from, keep: !K.lease }, io)); } catch (e) { L = null; }
+      const big = () => TL.preRecent(x.g, o.getJ).catch(() => null).then(() => TL.loadRows('apt', x.g, Object.assign({ from: W.y.from, to, min: W.y.from }, io)));   // 아파트 시세 파일의 거래(같은 거래 목록)
+      try { if (!o.rowsFor && x.k === 'apt' && !x.tx) { L = await big(); if (L && !L.miss && !L.none && !L.upto && o.aptFrom && S(o.aptFrom) > W.m.from) L.miss = [TL.ALL_LOST]; }   // 시세 파일은 3년 치
+        else L = o.rowsFor ? await o.rowsFor(x.k, x.g, { from: W.y.from }) : await TL.loadRows(x.k, x.g, Object.assign({ tx: x.tx || undefined, idx: x.idx || undefined, from: W.y.from, to, min: W.y.from, keep: !K.lease && codes.length < 8 }, io));
+        if (!o.rowsFor && x.k === 'apt' && x.tx && !(o.aptFrom && S(o.aptFrom) > W.y.from) && (!L || L.miss || (L.tx && L.tx.off && L.tx.off.length))) { const B = await big().catch(() => null); if (B && !B.miss && !B.none && B.length) L = B; } } catch (e) { L = null; }   // 연도별 파일을 못 받았거나 색인과 판이 다르면(그 사이 취소된 계약이 남아 있을 수 있음) 시세 파일의 거래로
       if (!Array.isArray(L)) s = 'lost';
-      else { const ms = TL.missYears(L, W.y.from, to); if (ms.length) s = L.some(r => r.date >= W.y.from && r.date <= to) ? 'part' : 'lost'; else if (L.none) s = 'none'; else if (L.upto && L.upto < to) { s = 'part'; up = L.upto; } else if (L.tx && L.tx.pub && L.tx.older && W.m.from.slice(0, 4) < S(L.tx.pub)) s = 'part'; }   // 공개 시작 연도보다 앞선 기간
+      else { const ms = TL.missYears(L, W.y.from, to); if (ms.length) s = L.some(r => r.date >= W.y.from && r.date <= to) ? 'part' : 'lost'; else if (L.none) s = 'none'; else if (L.upto && L.upto < to) { s = 'part'; up = L.upto; } else if (L.tx && L.tx.pub && L.tx.older && W.m.from.slice(0, 4) < S(L.tx.pub)) s = 'part'; else if (L.tx && L.tx.off && L.tx.off.length) s = 'old'; }   // 공개 시작 연도보다 앞선 기간
       if (s !== 'lost' && s !== 'none') R.push(reduce(L, x.k, x.g, o, W));
+      if (s === 'old') { st.old.push(x.g); s = 'ok'; }
       const p = byG[x.g] || (byG[x.g] = []); p.push({ k: x.k, s, up });
     });
     codes.forEach(g => { const p = byG[g] || [], has = f => p.some(x => x.s === f); st[has('lost') ? (p.every(x => x.s === 'lost') ? 'lost' : 'part') : has('part') ? 'part' : p.length && p.every(x => x.s === 'none') ? 'none' : R.some(r => r.g === g && r.m.deals) ? 'ok' : 'zero'].push(g); });
@@ -119,6 +123,20 @@
       year: Y ? { from: W.y.from, deals: Y.deals, groups: Y.groups, top: yt && (!mt || yt.s > mt.s) ? yt : null } : null, rep: (() => { const seen = new Set(); return [].concat(...R.map(r => r.rep)).sort((a, b) => b.s - a.s || (a.key < b.key ? -1 : 1)).filter(x => !seen.has(x.key) && seen.add(x.key)).slice(0, n); })(), st, sure: !st.lost.length && !st.part.length };
   }
 
+  /** 보여 줄 줄의 단지 열쇠를 상세 화면과 맞춤 — 연도별 원자료에는 '애월읍'까지만 있고 시세 파일은 '애월읍 하귀1리', 여러 지번 단지는 대표 지번.
+      같은 계약(날짜·층·금액·면적)이나 같은 지번·이름이 시세 파일에 정확히 하나일 때만 바꾸고, 아니면 원자료 그대로 둠 */
+  async function canon(R, getJ) {
+    if (!R || !getJ) return R; const FILE = { apt: 'price/', rent: 'price/', villa: 'villa/', vrent: 'villa/', offi: 'offi/', orent: 'offi/' }, C = {};
+    const L = [].concat(R.rows, R.vol, R.rep, R.year && R.year.top ? [R.year.top] : []).filter(d => FILE[d.src] && d.name && (/^(apt|rent)$/.test(d.src) || /(읍|면)$/.test(d.dong)));
+    await Promise.all(Array.from(new Set(L.map(d => FILE[d.src] + d.g))).map(async p => { C[p] = await Promise.resolve(getJ(p)).catch(() => null); }));
+    L.forEach(d => { const j = C[FILE[d.src] + d.g]; if (!j) return; const U = new Map(), put = (dg, jb, n, u) => { const k = [dg, S(jb), n].join('|'); if (!U.has(k)) U.set(k, { dg, jb: S(jb), n, t: [] }); if (u) U.get(k).t.push(u); };
+      if (Array.isArray(j.b)) j.b.forEach(b => put(b.d, b.j, b.n || '')); else (j.units || []).forEach(u => (Array.isArray(u) ? put(u[1], u[8], u[2], u[11]) : put(u.d, u.j, u.n)));
+      const A = Array.from(U.values()).filter(x => x.dg === d.dong || S(x.dg).indexOf(d.dong + ' ') === 0), one = f => { const H = A.filter(f); return H.length === 1 ? H[0] : null; };
+      const deal = x => x.t.some(T => (T || []).some(t => S(t[0]) === d.date && +t[3] === d.amt && Math.abs(+t[1] - d.area) < 0.02 && (t[2] == null || d.floor == null || +t[2] === d.floor)));
+      const h = one(x => x.n === d.name && x.jb === S(d.jibun)) || (d.src === 'apt' && d.date && one(x => x.n === d.name && deal(x))) || one(x => x.n === d.name);
+      if (h) { d.dong = h.dg; d.jibun = h.jb; } });
+    return R;
+  }
   const nameOf = (d, gu) => [gu(d.g), d.dong, d.name || (KIND_J(d) ? d.jibun : ''), !d.name && d.sub ? d.sub : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
   const KIND_J = d => /^(villa|vrent|orent|offi|comm)$/.test(d.src) && !/\*/.test(S(d.jibun));   // 가린 지번은 줄 이름에 쓰지 않음
   const floorT = d => d.floors && d.floors.length ? ` ${d.floors.length > 1 ? `${Math.min(...d.floors)}~${Math.max(...d.floors)}층` : d.floors[0] + '층'}` : '';
@@ -153,6 +171,7 @@
     const out = [], nm = L => L.slice(0, 6).map(g => gu(g) || g).join('·') + (L.length > 6 ? ` 외 ${L.length - 6}곳` : ''), K = KIND[R.kind], low = /lo$/.test(R.metric);
     if (R.st.lost.length) out.push(`${nm(R.st.lost)} 자료를 받지 못해 빠졌어요 — 이 지역까지 본 순위가 아니에요`);
     if (R.st.part.length) out.push(`${nm(R.st.part)} 자료는 일부만 받았어요 — 빠진 거래가 있을 수 있어요`);
+    if (R.st.old && R.st.old.length) out.push(`${nm(R.st.old)} 자료는 갱신 중이라 최근 취소된 계약이 몇 건 남아 있을 수 있어요`);
     if (R.metric !== 'vol' && R.year && R.year.top) out.push(`최근 1년(${dot(R.year.from)}~${dot(R.to)})으로 넓히면 ${low ? '더 싼' : '더 비싼'} 계약이 있어요: ${line(R.year.top, 0, R.kind, gu)}`);
     if (R.metric !== 'vol' && R.shareTop.length) out.push(`일부 지분만 사고판 거래는 순위와 따로 적어요: ${R.shareTop.map(d => line(d, 0, R.kind, gu)).join(' / ')}`);
     if (R.noArea) out.push(`면적이 적혀 있지 않아 3.3㎡당을 계산하지 못한 계약 ${R.noArea.toLocaleString('ko-KR')}건은 이 순위에 없어요`);
@@ -186,6 +205,6 @@
     else if (y) { a = `${y[1]}0101`; b = `${y[1]}1231`; lab = `${y[1]}년`; } else if (q) { a = q[1] + q[2] + '01'; b = monthEnd(q[1] + q[2]); lab = `${q[1]}년 ${+q[2]}월`; } else return null;
     return a > t.slice(0, 8) ? null : { from: a, to: b, label: lab };
   }
-  const API = { periodOf, answer, card, KIND, LAB, collect, line, table, repTable, notes, title, countT, placeOf, nameOf, endOf, inDong, won, dot, band };
+  const API = { canon, periodOf, answer, card, KIND, LAB, collect, line, table, repTable, notes, title, countT, placeOf, nameOf, endOf, inDong, won, dot, band };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.JDJ_DEALRANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
