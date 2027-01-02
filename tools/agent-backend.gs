@@ -15153,6 +15153,7 @@ const PUSH_PV_MAX = 20, PUSH_MAX = 5000;   // PUSH_MAX: 전체 공개 뒤 명단
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표', '계정'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
 const PUSH_ACTIONS = { omTestReq: 1, omTestStatus: 1, omTestTake: 1, omTestDone: 1, pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1, pushAck: 1, pushOmNoAck: 1, pushOmResent: 1, pushDiag: 1 };   // v185 기기 수신 확인·미수신 경보·알림 신청 줄 진단
+PUSH_ACTIONS.pushStep = 1; PUSH_ACTIONS.pushStepStat = 1;   // 1/2 알림 켜기 단계별 숫자
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
@@ -15177,6 +15178,8 @@ function pushDispatch(b) {
       if (b.action === 'pushSub') return pushSub(b);
       if (b.action === 'pushUnsub') return pushUnsub(b);
       if (b.action === 'pushOpen') return pushOpen(b);
+      if (b.action === 'pushStep') return pushStep(b);   // 인증 없음: 숫자 하나만 더함
+      if (b.action === 'pushStepStat') return pushTok(b) ? { ok: true, days: pushStepGet() } : { ok: false, err: 'auth' };
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
@@ -15760,6 +15763,14 @@ function pushTraceDrop(id) {
   const P = PropertiesService.getScriptProperties(), k = String(id).slice(0, 6); let ok = true;
   ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = parseJ(P.getProperty(n), null); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) { ok = false; } });
   return ok;
+}
+/* 1/2 알림 켜기가 어느 단계에서 멈췄는지 — 날짜·길(아이폰/그 밖)·단계별 '숫자만'. 기기 번호·주소·계정·시각은 받지도 적지도 않음. 최근 14일 */
+const PUSH_STEPS = ['add', 'old', 'no', 'perm', 'deny', 'reg', 'on'];
+function pushStepGet() { const j = parseJ(PropertiesService.getScriptProperties().getProperty('PUSH_STEP'), {}); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; }
+function pushStep(b) {
+  const w = b.w === 'ios' ? 'ios' : 'etc', s = String(b.s || ''); if (PUSH_STEPS.indexOf(s) < 0) return { ok: false, err: 'bad' };
+  const d = ymd(new Date()), j = pushStepGet(), k = w + ':' + s, t = j[d] = j[d] || {}; t[k] = Math.min(99999, (+t[k] || 0) + 1);
+  const o = {}; Object.keys(j).sort().slice(-14).forEach(x => { o[x] = j[x]; }); PropertiesService.getScriptProperties().setProperty('PUSH_STEP', JSON.stringify(o)); return { ok: true };
 }
 /** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
 function pushOpen(b) {
