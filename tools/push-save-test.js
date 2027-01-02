@@ -1,7 +1,7 @@
 /* 알림 기록 '저장했다'는 답이 참말인지 — 실행: node tools/push-save-test.js (#1074 8298996480)
    실제 서버 전체(gs-harness)에서 알림 요청마다 쓰기(속성·시트 줄·시트 칸·저장 끝내기)를 모두 세고, 그 쓰기를 '하나씩' 실패시킴(쓰기 전에 실패 / 쓰고 나서 실패).
    ① 어느 쓰기가 실패해도 ok:true 라고 답하지 않음 ② 휴대폰이 다시 보내면 처음부터 잘된 것과 똑같이 남음(빠짐·겹침 0) ③ 이미 있음·대상 아님은 ok:true(다시 보내지 않음)
-   새 저장 자리를 pushKeep 없이 만들면 ①에서 걸림. 실제 발송·네트워크 0 */
+   ④ 휴대폰 보고는 보고 줄 한 곳에만 씀(다른 칸을 만들면 걸림) ⑤ 자정을 넘겨 다시 와도 원래 날에 같은 줄 ⑥ 기록 장애는 날짜마다 따로, 표식을 못 적어도 그날 둘째 0 ⑦ 화면·알림 일꾼의 대기 줄. 실제 발송·네트워크 0 */
 'use strict';
 const crypto = require('crypto'), MK = require('./gs-harness'), sha = s => crypto.createHash('sha256').update(String(s)).digest('hex');
 let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, JSON.stringify(got === undefined ? '' : got).slice(0, 900)); } };
@@ -9,7 +9,7 @@ const DAY = '2027-01-03', at = s => Date.parse(DAY + 'T' + s + '+09:00'), TOK = 
 const OM = { mid: 'owner-20270103-v1', msha: sha('대표 원고') }, DY = { mid: 'daily-20270103-v1', msha: sha('공용 원고') }, SES = 'S'.repeat(64), REQ = 'ab'.repeat(8), T5 = at('08:31:00');
 const KEY = () => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); return { p: e.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; }, KS = { [OW]: KEY(), [O2]: KEY(), [GU]: KEY() };
 /* '저장했다'고 답하는 대상이 아닌 것: 운영 기록(로그)·장애 표시·운영 메일 표시·지난 줄을 오늘 지웠다는 표시(실패하면 다음에 또 지움). 이 넷 말고는 예외 없음 */
-const LOG = ['OWNER_SEND_LOG', 'PUSH_CNT_BAD', 'BRIEF_OPS', 'PUSH_DYC_TRIM'];
+const LOG = ['OWNER_SEND_LOG', 'PUSH_LOST', 'BRIEF_OPS', 'PUSH_DYC_TRIM'];
 function env(pre) {
   const E = MK({ now: DAY + 'T07:00:00+09:00' }); Object.assign(E.props, { PUSH_TOKEN: TOK, PUSH_OPEN: '1', BRIEF_ADMIN_IDS: '["ADMIN"]', PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: id(OW), PUSH_SECOND: 'all', ORDER_SALT: 'x' });
   const su = E.ctx.sessionUser; E.ctx.sessionUser = s => { if (s === SES) return { k: 'ADMIN' }; return su(s); };
@@ -61,12 +61,33 @@ for (const [nm, run, pre, again] of JOBS) {
 }
 /* 대상 아님은 다시 보내지 않게 ok:true · 기록 0 */
 { const E = env(), b = state(E); for (const [nm, f] of [['모르는 기기', A({ t: 'rx', k: 'om', mid: OM.mid, id: 'f'.repeat(32) })], ['받지 않은 기기의 열람', E1 => E1.post({ action: 'pushTestShown', ...gu, ...OM })], ['로그인 없는 화면', E1 => E1.post({ action: 'pushTestShown', pv: 1, ...OM })]]) { const r = f(E); check('대상 아님(' + nm + ') → ok:true · 저장 0', r.ok === true && !r.saved && state(E) === b, r); } }
-/* 통계: 기록 장애와 미수신을 나눔 */
-const brk = (E, k, f) => { const P0 = E.ctx.PropertiesService; E.ctx.PropertiesService = { getScriptProperties: () => { const p = P0.getScriptProperties(); return Object.assign({}, p, { setProperty: (x, v) => { if (x === k) throw Error('일시 오류'); return p.setProperty(x, v); } }); } }; const r = f(); E.ctx.PropertiesService = P0; return r; }, K = E => JSON.parse(E.props.BRIEF_OPS || '{}').k || [], L = E => JSON.parse(E.props.PUSH_TEST_LEDGER);
-{ const E = env(), r = brk(E, 'PUSH_TEST_LEDGER', () => A({ t: 'om', ...OM, ...own })(E)); E.now = at('08:45:00'); const n = E.q({ action: 'pushOmNoAck', ...OM }), st = E.q({ action: 'pushTestStatus' }); check("대표 수신 확인 저장 실패 → '수신 없음' 경보를 하지 않고 기록 장애로 알림 · 상태에 보임", r.ok === false && n.skip === 'lost' && !L(E)[0].noack && K(E).some(k => /^push-arrbad/.test(k)) && !K(E).some(k => /^owner-noack/.test(k)) && st.lost.includes('recv'), [r, n, K(E), st.lost]);
-  const c = env(); c.now = at('08:45:00'); const n2 = c.q({ action: 'pushOmNoAck', ...OM }); check('(대조) 아무 보고도 없으면 예전처럼 경보', n2.alerted === true && L(c)[0].noack > 0, n2); }
-{ const E = env(), r = brk(E, 'PUSH_TEST_LEDGER', () => E.post({ action: 'pushTestShown', ...own, ...OM })); E.now = at('08:45:00'); const s = E.q({ action: 'pushSecond', step: 'claim', req: REQ, day: DAY, om: OM, dy: DY }); E.now = at('09:20:00'); const z = E.q({ action: 'pushSecond', step: 'sum' });
-  check('대표 열람 저장 실패 → 대표 둘째 0(공용은 그대로) · 확인 없는 날로 확정하지 않음 · 기록 장애로 알림', r.ok === false && s.items.length === 1 && s.items[0].kind === 'dy' && z.ok && !z.noany && !L(E)[0].noany && K(E).some(k => /^push-arrbad/.test(k)) && !K(E).some(k => /^owner-noany/.test(k)), [r, s, z, K(E)]); }
+/* ④ 휴대폰 보고의 쓰기는 보고 줄(과 그 시트의 제목)뿐 */
+for (const nm of Object.keys(seen).filter(x => /^(대표|공용|시험 알림) (도착|표시|누름|열람|수신)|^시험 알림|^대표 열람/.test(x))) check(nm + ': 보고 줄 한 곳에만 씀', seen[nm].every(w => /^아침도착기록|^저장 끝내기$/.test(w)) && seen[nm].filter(w => w === '아침도착기록 줄').length === 1, seen[nm]);
+/* 시트·속성 하나를 막음 */
+const sheetBrk = (E, name, on) => { const sh = E.sheets[name] || E.ctx.uSheet(name, ['날짜', '기기번호', '종류', '시각', '방법', '원고']); if (on) { sh.ok0 = sh.appendRow; sh.appendRow = () => { throw Error('일시 오류'); }; } else sh.appendRow = sh.ok0; };
+const brk = (E, k, f) => { const P0 = E.ctx.PropertiesService; E.ctx.PropertiesService = { getScriptProperties: () => { const p = P0.getScriptProperties(); return Object.assign({}, p, { setProperty: (x, v) => { if (x === k) throw Error('일시 오류'); return p.setProperty(x, v); } }); } }; const r = f(); E.ctx.PropertiesService = P0; return r; }, K = E => JSON.parse(E.props.BRIEF_OPS || '{}').k || [], lines = E => (E.sheets['아침도착기록'] || { rows: [[]] }).rows.slice(1);
+const claim = E => E.q({ action: 'pushSecond', step: 'claim', req: REQ, day: DAY, om: OM, dy: DY }), sum = E => E.q({ action: 'pushSecond', step: 'sum' }), LED = E => E.q({ action: 'pushTestStatus' }).ledger[0];
+/* ⑤ 어느 보고든 저장이 실패하고 자정을 넘겨 다시 와도, 제때 저장된 것과 똑같음 */
+for (const [nm, run, pre, again] of JOBS.slice(0, 11)) { if (again !== 1) continue; const go = late => { const E = env(); if (typeof pre === 'function') pre(E); const q = E.post; if (late) { sheetBrk(E, '아침도착기록', 1); const r = run(E); sheetBrk(E, '아침도착기록', 0); E.now = Date.parse('2027-01-04T00:05:00+09:00'); E.post = b => q(Object.assign({ late: 933, fe: 'srv' }, b)); const r2 = run(E); E.post = q; return [E, r, r2]; } return [E, run(E)]; };
+  const [a] = go(0), [b, r1, r2] = go(1); check('⑤ ' + nm + ': 저장 실패 → 자정 넘겨 다시 와도 원래 날·원래 시각의 같은 줄', r1.ok === false && r2.ok === true && JSON.stringify(lines(a)) === JSON.stringify(lines(b)) && lines(a).length === 1, [r1, r2, lines(a), lines(b)]); }
+/* 통계: 기록 장애와 미수신을 나눔 · ⑥ 날짜마다 따로 */
+const Y = '2027-01-02', yOM = { mid: 'owner-20270102-v1', msha: sha('어제 원고') };
+for (const [nm, mark] of [['표식은 적힘', f => f()], ['표식 속성도 못 적음', (f, E) => brk(E, 'PUSH_LOST', f)]]) for (const mix of ['오늘만', '어제 보고도 실패']) {
+  const E = env(), L = JSON.parse(E.props.PUSH_TEST_LEDGER); E.props.PUSH_TEST_LEDGER = JSON.stringify([{ request: 'cf-y', sha: 'cf', at: at('08:30:00') - 864e5, day: Y, ...yOM, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [id(OW)] }].concat(L));
+  sheetBrk(E, '아침도착기록', 1); const ans = mark(() => [A({ t: 'rx', k: 'om', mid: OM.mid, ...own })(E)].concat(mix === '오늘만' ? [] : [A({ t: 'rx', k: 'om', mid: yOM.mid, ...own, late: 1440 })(E)]), E); sheetBrk(E, '아침도착기록', 0);
+  E.now = at('08:45:00'); const c = claim(E), n = E.q({ action: 'pushOmNoAck', ...OM }); E.now = at('10:20:00'); const z = sum(E), rate = (E.sheets['아침도착률'] || { rows: [] }).rows.length;
+  check('⑥ ' + nm + ' · ' + mix + ' → 둘째 0 · 수신 없음 경보 0 · 확인 없는 날 0 · 도착률 0 · 기록 장애로 한 번 알림', ans.every(r => r.ok === false) && !(c.items || []).length && n.skip === 'lost' && z.skip === 'lost' && !z.noany && !rate && K(E).filter(k => /^push-lost/.test(k)).length === 1 && !K(E).some(k => /^owner-no|^push-rate/.test(k)), [ans, c, n, z, rate, K(E), E.props.PUSH_LOST]); }
+{ const E = env(); E.props.PUSH_LOST = '{깨짐'; E.now = at('08:45:00'); check('⑥ 장애 표식을 읽지 못하면 둘째 0', claim(E).skip === 'arr_fail'); E.props.PUSH_LOST = JSON.stringify({ [Y]: { lost: 3 } }); check('⑥ 어제의 장애는 오늘을 막지 않음', claim(E).items.length === 2); }
+{ const c = env(); c.now = at('08:45:00'); const n = c.q({ action: 'pushOmNoAck', ...OM }), n2 = c.q({ action: 'pushOmNoAck', ...OM }); check('(대조) 아무 보고도 없으면 수신 없음 경보 한 번', n.alerted === true && n2.skip === 'done' && LED(c).noack === 1, [n, n2]); }
+/* 늦게 온 보고: 이미 적은 도착률도 저절로 맞음 · 이틀 뒤 확정 */
+{ const E = env(), rate = () => E.sheets['아침도착률'].rows.slice(1).filter(r => r[0] === DAY && r[1] === 'om').map(r => Array.from(r)); E.now = at('10:10:00'); const z = sum(E), r1 = rate(); E.now = at('10:20:00'); A({ t: 'rx', k: 'om', mid: OM.mid, ...own, late: 109 })(E); E.now = at('10:30:00'); sum(E); const r2 = rate(); E.now = at('10:30:00') + 864e5; A({ t: 'rx', k: 'dy', mid: DY.mid, ...gu, late: 1438 })(E); sum(E); const r3 = rate(), dy = E.sheets['아침도착률'].rows.find(r => r[0] === DAY && r[1] === 'dy'); E.now += 864e5; sum(E); const r4 = rate();
+  check('도착률: 늦은 보고가 오면 그날 줄을 고쳐 씀(못받음 1 → 0) · 줄 수 그대로 · 잠정 → 이틀 뒤 확정', z.noany === 1 && r1.length === 1 && r1[0][7] === 1 && r1[0][11] === '잠정' && r2.length === 1 && r2[0][7] === 0 && r2[0][4] === 1 && dy[7] === 0 && r3[0][11] === '잠정' && r4[0][11] === '확정' && / \d\d:\d\d$/.test(r4[0][12]), [r1, r2, dy, r4]); }
+/* 수신·열람은 장부에 적지 않고 계산 · 알림 끄기·탈퇴 */
+{ const E = env(); A({ t: 'om', ...OM, ...own })(E); E.now = at('08:33:00'); E.post({ action: 'pushTestShown', pv: 1, s: SES, ...OM }); const l = LED(E), raw = JSON.parse(E.props.PUSH_TEST_LEDGER)[0]; check('수신·열람은 보고 줄에서 계산해 보여 줌(장부에는 없음)', l.recv === at('08:32:00') && l.recvBy[0] === id(OW).slice(0, 6) && l.shown === at('08:33:00') && !('recv' in raw) && !('shown' in raw), [l, raw]);
+  const u = E.post({ action: 'pushUnsub', id: id(OW), e: OW }); check('알림을 끄면 그 기기의 보고 줄도 지움(로그인 화면 줄은 기기 번호 없음)', u.ok && !lines(E).some(r => r[1] === 'k' + id(OW)), [u, lines(E)]);
+  const ac = raw.ac; E.ctx.pushUserGone('ADMIN'); check('탈퇴하면 대표 발송 장부의 계정 표식도 지움(Codex 5120747764)', /^h/.test(ac) && !JSON.stringify(E.props).includes(ac) && !JSON.stringify(E.sheets).includes(ac), ac); }
+{ const E = env(), ac = JSON.parse(E.props.PUSH_TEST_LEDGER)[0].ac; let t = 0; brk(E, 'PUSH_TEST_LEDGER', () => { try { E.ctx.pushUserGone('ADMIN'); } catch (e) { t = 1; } }); E.ctx.pushUserGone('ADMIN'); check('장부를 못 지우면 탈퇴 처리가 실패로 남아 다시 지움', t === 1 && !E.props.PUSH_TEST_LEDGER.includes(ac)); }
+{ const E = env(), f = E.ctx.sessionUser; E.ctx.sessionUser = () => { throw Error('시트 오류'); }; const r = E.post({ action: 'pushTestShown', pv: 1, s: SES, ...OM }); E.ctx.sessionUser = f; check('로그인 확인 자체가 실패하면 ok:false(다시 보냄)', r.ok === false && !lines(E).length, r); }
 /* Codex 5120668445: 예비 길로 첫째를 보낸 날에도 둘째가 계정을 확인하고 나감 */
 { const E = env('none'), c = E.q({ action: 'pushTestClaim', request: '9-1', sha: 'a'.repeat(40), at: E.now, ...OM, mday: DAY }); E.q({ action: 'pushTestDone', request: '9-1', sha: 'a'.repeat(40), status: 'accepted' }); E.now = at('08:45:00'); const q = () => E.q({ action: 'pushSecond', step: 'claim', req: REQ, day: DAY, om: OM }), row = E.sheets['알림신청'].rows[1], keep = row[9]; row[9] = 'h' + 'f'.repeat(24); const no = q(); row[9] = keep; const s = q();
   check('예비 길로 보낸 뒤 확인이 없으면 같은 계정의 다른 기기로 둘째 한 번 · 그사이 계정이 바뀌었으면 0', c.ok && !no.items.length && s.items.length === 1 && s.items[0].id === id(O2), [c, no, s]); }

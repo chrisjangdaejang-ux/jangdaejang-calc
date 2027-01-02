@@ -36,12 +36,15 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
     };
     const src = [cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function ownerAdminAccts', '/** Cloudflare 08:00 발송 결과'),
       cut('function pushOmLedgerPlan', '/* v170 모든 사용자'), cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet'), cut('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'),
-      cut('function pushAckPlan', '/** v185 Cloudflare: 발송(접수)'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
+      cut('function pushLate(', 'function pushRxGet'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
     const env = {
-      PropertiesService: { getScriptProperties: () => P }, parseJ: (v, d) => { try { return v ? JSON.parse(v) : d; } catch (e) { return d; } }, pushCntBad: () => {}, pushCntSave: () => ({ ok: true, kept: 'new' }), SpreadsheetApp: { flush() {} }, omSendWindow: () => true, uSheet: () => ({ appendRow() {}, getLastRow: () => 1 }), book: () => ({ getSheetByName: n => n === '알림신청' ? sh : null }), pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()),
+      PropertiesService: { getScriptProperties: () => P }, parseJ: (v, d) => { try { return v ? JSON.parse(v) : d; } catch (e) { return d; } }, /* 보고 줄 흉내: 이 시험에서는 장부 모양(recvBy)에 바로 붙임 — 실제 보고 줄은 push-save-test·push-second-test */
+      ownerLedgerText: L => JSON.stringify(L), ownerLedgerSeen: () => JSON.parse(props.PUSH_TEST_LEDGER), pushLatGet: () => ({}), pushLost: () => ({}), pushLostAdd: () => {}, kDay: t => new Date(t + 324e5).toISOString().slice(0, 10), hmK: () => '08:30', push2On: () => '', pushReports: () => [], push2Rows: () => [], pushReportAns: v => ({ ok: v !== 'fail', saved: v === 'new' }),
+      pushReport: (_, x) => { const L = JSON.parse(props.PUSH_TEST_LEDGER), e = L.find(y => y.day === '2026-12-23' && y.mid === x.mid && y.msha === x.msha && y.to.includes(x.k.slice(1))); if (!e) return 'no'; e.recv = x.at; e.recvBy = (e.recvBy || []).concat([x.k.slice(1)]); props.PUSH_TEST_LEDGER = JSON.stringify(L); return 'new'; },
+      SpreadsheetApp: { flush() {} }, omSendWindow: () => true, uSheet: () => ({ appendRow() {}, getLastRow: () => 1 }), book: () => ({ getSheetByName: n => n === '알림신청' ? sh : null }), pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()),
       SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20, PUSH_MAX: 5000, pushDailyLedgerGet: () => [], hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] },
       DYC_TRY: 5, PUSH_ACCT: /^h[0-9a-f]{24}$/, hashOf: t => 'h' + crypto.createHash('sha256').update(t).digest('hex'), bAdminIds: () => ['OWNER'], pushAcctOf: b => b && b.s === SES_OWNER ? AO : '',
-      PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, OWNER_MID, ownerSendNote: (_, o) => notes.push(o.result), bOps: () => true, ownerGoneAlert: () => false,
+      PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, OWNER_MID, ownerSendNote: (_, o) => notes.push(o.result), bOps: k => !notes.includes('메일 ' + k) && !!notes.push('메일 ' + k), ownerGoneAlert: () => false,
       sessionUser: s => { if (s === SES_OWNER) return { k: 'OWNER' }; if (s === SES_OTHER) return { k: 'FRIEND' }; throw Error('auth'); }, bIsAdmin: k => k === 'OWNER'
     };
     const names = Object.keys(env);
@@ -190,7 +193,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
     const ev = {}, shows = [], posts = [];
     const ctx = {
       self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout, location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'),
-      importScripts() {}, caches: { open: async () => ({}), keys: async () => [] },
+      importScripts(u) { if (/ack-queue/.test(u)) vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), ctx); }, caches: { open: async () => ({}), keys: async () => [] },
       indexedDB: { open() { const rq = {}; setTimeout(() => { const store = { put() {}, get(k) { const g = {}; setTimeout(() => { g.result = kvHas && kvHas[k] || null; g.onsuccess && g.onsuccess(); }); return g; } }; rq.result = { transaction: () => { const tx = { objectStore: () => store }; setTimeout(() => tx.oncomplete && tx.oncomplete()); return tx; }, close() {} }; rq.onsuccess && rq.onsuccess(); }); return rq; } },
       fetch: async (u, o) => { if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" }; posts.push(JSON.parse(o.body)); return { ok: true, json: async () => ({ ok: true }) }; }
     };

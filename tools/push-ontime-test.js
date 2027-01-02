@@ -11,10 +11,11 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
   const SB = '3934f8' + '1'.repeat(26), CR = '1b00f6' + '2'.repeat(26), NEW = 'abcdef' + '3'.repeat(26), now = Date.now(), D = 864e5;
   const sha = t => crypto.createHash('sha256').update(t).digest('hex'), AO = 'h' + sha('push|OWNER').slice(0, 24);   // 운영자 계정 표식
   const mk = (cur, lat, log, rows) => {
-    const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: cur }; if (lat !== undefined) props.PUSH_LAT = typeof lat === 'string' ? lat : JSON.stringify(lat); if (log) props.OWNER_SEND_LOG = JSON.stringify(log);
+    const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: cur }; if (typeof lat === 'string') { try { lat = JSON.parse(lat); } catch (e) { lat = {}; } } if (log) props.OWNER_SEND_LOG = JSON.stringify(log);
     const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = v; } }, notes = [];
-    const src = gs.match(/^const PUSH_HOSTS = .*$/m)[0] + '\nconst ownerTestLedger = P => JSON.parse(P.getProperty("PUSH_TEST_LEDGER") || "[]");\n' + cut('function pushKeyCell', '/** 대표 표시:') + cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function pushRxPlan', '/** v206 진단(pushDiag)') + cut('function ownerAdminAccts', 'function pushOmTargets()') + 'const PUSH_ACCT = /^h[0-9a-f]{24}$/, hashOf = t => "h" + sha(t), bAdminIds = () => ["OWNER"];\n';
-    const api = new Function('PropertiesService', 'ownerSendNote', 'OWNER_MID', 'sha', 'pushSentTo', 'kDay', 'pushCntBad', src + '\nreturn { ownerCurBind, pushRxSave, pushLatPlan, pushLatGet, ownerBindKeep, pushOmPick };')({ getScriptProperties: () => P }, (_, o) => notes.push(o.result), /^owner-(\d{8})-v\d{1,3}$/, sha, () => [{ ref: 'owner-20261229-v1:' + 'a'.repeat(64), at: now - 60000 }], t => new Date(t + 324e5).toISOString().slice(0, 10), () => {});
+    const LED = P => JSON.parse(P.getProperty("PUSH_TEST_LEDGER") || "[]");
+    const src = gs.match(/^const PUSH_HOSTS = .*$/m)[0] + '\n' + cut('function pushKeyCell', '/** 대표 표시:') + cut('const LAT_KEEP_DAYS', 'function ownerStalePlan') + cut('function ownerAdminAccts', 'function pushOmTargets()') + 'const PUSH_ACCT = /^h[0-9a-f]{24}$/, hashOf = t => "h" + sha(t), bAdminIds = () => ["OWNER"];\n';
+    const api = new Function('PropertiesService', 'ownerSendNote', 'OWNER_MID', 'sha', 'ownerLedgerSeen', 'pushLatGet', src + '\nreturn { ownerCurBind, ownerBindKeep, pushOmPick };')({ getScriptProperties: () => P }, (_, o) => notes.push(o.result), /^owner-(\d{8})-v\d{1,3}$/, sha, LED, () => lat || {});   // 지연·수신은 보고 줄에서 계산한 값(아래 ⑤ 가 그 계산을 실제 서버로 확인)
     return Object.assign(api, { props, notes, P, rows: rows || [row(SB, 1), row(CR, 1)] });
   };
   const row = (id, own, m, key, ep) => ['k' + id, ep || 'https://fcm.googleapis.com/x', m === undefined ? 1 : m, '', '', '', '', key === undefined ? JSON.stringify(REAL()) : key, own, AO];
@@ -42,13 +43,12 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
     S = mk(pickR([SB, NEW, 'zz', '']), lat, null, [row(SB, pickR([0, 1]), pickR([0, 1]), pickR(keys)), row(CR, 1), row(NEW, pickR([0, 1]), pickR([0, 1]), pickR(keys))]); S.props.PUSH_TEST_LEDGER = JSON.stringify(pickR([[], led([], 60), led([SB], 60)])); S.ownerCurBind(CR, S.rows); if (S.pushOmPick(S.rows, S.props.PUSH_TEST_DEVICE_ID).items.length !== 1) zero++; }
   check('무작위 4,000가지에서 0대 발송 0번', zero === 0, zero);
   for (const bad of ['{', '[]', 'null', `{"${SB}":"x","${CR}":[[]]}`, `{"${SB}":[[1,"a"]],"${CR}":[null]}`]) { S = mk(SB, bad); S.ownerCurBind(CR, S.rows); check('기록이 깨져도 멈추지 않고 예전처럼 ' + bad, S.props.PUSH_TEST_DEVICE_ID === CR); }
-  S = mk(SB, { [SB]: [[now, 1]], '1b00f6': [[now, 21]] }, [{ at: now, mid: 'x', result: 'rx:1b00f6:a:+21m' }]); S.ownerCurBind(CR, S.rows); check('1/2 앞 6자로만 적힌 옛 지연 기록·발송 로그는 쓰지 않음(다른 기기와 겹칠 수 있음)', S.props.PUSH_TEST_DEVICE_ID === CR);
   S = mk(SB, { [SB]: [[now, 1]], ['1b00f6' + '9'.repeat(26)]: [[now, 21]] }); S.ownerCurBind(CR, S.rows); check('1/2 앞 6자만 같은 다른 기기의 지연은 이 기기 것이 아님', S.props.PUSH_TEST_DEVICE_ID === CR);
   { const R0 = [row(SB, 1), row(CR, 1)]; R0[0][9] = 'h' + '0'.repeat(24); S = mk(SB, L(1, 21), null, R0); S.ownerCurBind(CR, R0); check('1/2 지금 기기가 더는 운영자 계정이 아니면 붙잡지 않음', S.props.PUSH_TEST_DEVICE_ID === CR); }
-  S = mk(SB); for (let i = 0; i < 7; i++) S.pushRxSave(S.P, SB, 'om', now, { t: 'rx', k: 'om', q: 'a', dl: i, mid: 'owner-20261229-v1' });
-  check('도착 지연은 기기마다 최근 5개', JSON.parse(S.props.PUSH_LAT)[SB].map(x => x[1]).join() === '2,3,4,5,6', S.props.PUSH_LAT);
-  S = mk(SB); S.pushRxSave(S.P, SB, 'omt', now, { t: 'rx', k: 'omt', q: 'a', dl: 30, mid: 'owner-20261229-v1' }); check('시험 알림은 지연 기록에 섞지 않음', !S.props.PUSH_LAT);
-  let m = {}; for (let i = 0; i < 14; i++) m = S.pushLatPlan(m, (0xa00000 + i).toString(16) + '0'.repeat(26), 1, now + i); check('기기 최대 10대', Object.keys(m).length === 10);
+  { /* ⑤ 지연은 보고 줄에서: 보낸 시각 ~ 처음 온 확인. 시험 알림·누름·앱에서 본 것은 섞지 않음, 늦은 보고도 원래 시각으로 */
+    const E = require('./gs-harness')({ now: '2026-12-29T08:30:00+09:00' }), t0 = E.now, mid = 'owner-20261229-v1', H = 'a'.repeat(64), P = E.ctx.PropertiesService.getScriptProperties(), A = b => E.post(Object.assign({ action: 'pushAck', id: SB, mid }, b)); E.ctx.pushSheet().appendRow(['k' + SB, 'https://fcm.googleapis.com/x', 1]);
+    E.props.PUSH_TEST_LEDGER = JSON.stringify([{ request: 'c', sha: 'cf', at: t0, day: '2026-12-29', mid, msha: H, status: 'accepted', to: [SB] }]); E.now = t0 + 5 * 60000; A({ t: 'rx', k: 'omt' }); A({ t: 'clk', k: 'om' }); check('시험 알림·누름은 지연 기록에 섞지 않음', !E.ctx.pushLatGet(P)[SB]);
+    E.now = t0 + 40 * 60000; A({ t: 'om', msha: H, late: 10 }); const a = E.ctx.pushLatGet(P)[SB][0][1]; A({ t: 'rx', k: 'om', late: 19 }); const b = E.ctx.pushLatGet(P)[SB]; check('지연 = 보낸 뒤 처음 온 확인까지(늦게 온 보고는 원래 시각)', a === 30 && b.length === 1 && b[0][1] === 21, [a, b]); }
   check('대표 표시는 대표 카카오 확인 때만(부르는 조건 그대로)', (gs.match(/ownerCurBind\(/g) || []).length === 3 && /if \(own === 1\) \{ try[^\n]*ownerCurBind/.test(gs) && /if \(own === 1\) ownerCurBind/.test(gs));
 
   const M = await import(pathToFileURL(path.join(ROOT, 'worker/src/morning.js')).href), T0 = Date.parse('2026-12-29T08:31:00+09:00'), text = '가'.repeat(60) + '\n' + '나'.repeat(30);

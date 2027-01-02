@@ -22,7 +22,7 @@ const pk2 = s.post({ action: 'pushTestPeek', id: s.devId });
 check('대표 기기 pushTestPeek(서비스 워커): 원고 + peek 시각 기록', pk2.fresh === true && s.ledger()[0].peek === t, s.ledger()[0]);
 check('다른 기기 번호의 표시 기록은 저장 안 됨', s.post({ action: 'pushTestShown', id: 'aa11bb22cc33dd44ee55ff6600778899', mid, msha }).saved === false);
 check('1/2 공개된 원고 번호·지문(ownerToday)만으로는 표시 기록이 안 적힘(로그인 없음·다른 세션)', s.post({ action: 'pushTestShown', pv: 1, mid: td.mid, msha: td.msha }).saved === false && s.post({ action: 'pushTestShown', pv: 1, s: 'f'.repeat(64), mid, msha }).saved === false && !s.ledger()[0].shown);
-check('미리 보기 표시 기록(pv:1) 저장 — 운영자 로그인일 때', s.post({ action: 'pushTestShown', pv: 1, s: s.session, mid, msha }).saved === true && s.ledger()[0].shownBy === 'pv' && s.ledger()[0].shownSha === msha);
+check('미리 보기 표시 기록(pv:1) 저장 — 운영자 로그인일 때', s.post({ action: 'pushTestShown', pv: 1, s: s.session, mid, msha }).saved === true && (x => x.shownBy === 'pv' && x.shownSha === msha)(s.fn('ownerLedgerSeen')(s.fn('PropertiesService').getScriptProperties())[0]) && !s.ledger()[0].shown);
 check('12/14 구멍 재현: 먼저 표시된 뒤 대표 기기 pushTestPeek → 빈 답(그래서 화면은 ownerToday 도 물어야 함)', s.post({ action: 'pushTestPeek', id: s.devId, receiptOnly: true }).fresh === false);
 check('먼저 표시된 뒤에도 ownerToday 는 원고를 알려 줌', s.post({ action: 'ownerToday' }).mid === mid);
 check('같은 원고 다시 접수 → message_already_sent', s.post({ action: 'pushTestClaim', tok: s.token, request: '3-1', sha, at: t, mid, msha, mday: '2026-12-15' }).err === 'message_already_sent');

@@ -113,7 +113,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('⑥ 서버 한 줄: 어제 원고는 무시 · 오늘 사유', d3.st === 'not_sent' && /owner-20261222-v1 보내지 않음 — 사유: server:device_not_unique_or_inactive \(08:00\)$/.test(d3.line), d3);
   const d4 = ODP([], [{ at: at('07:00'), mid: 'device', result: 'check:morning:many:2' }], today);
   check('⑥ 서버 한 줄: 원고 기록 없으면 기기 점검 사유', /원고 기록 없음 보내지 않음 — 사유: check:morning:many:2 \(07:00\)$/.test(d4.line), d4);
-  check('⑥ opsStat 에 owner 줄 연결', /owner: \(function \(\) \{ try \{ return ownerDayPlan\(ownerTestLedger\(P\)/.test(gs));
+  check('⑥ opsStat 에 owner 줄 연결', /owner: \(function \(\) \{ try \{ return ownerDayPlan\(ownerLedgerSeen\(P\)/.test(gs));
 
 
   /* ⑦ 예비 GitHub 길 — 대표=1 기기 1대일 때만(대표 12/22 11:02 승인 '원고 다시 보내', 안 A) */
