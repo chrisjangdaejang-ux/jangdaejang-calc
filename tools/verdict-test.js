@@ -39,11 +39,23 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     ['압축 파일이 깨짐', `${R2}'xx', { status: 200 });`, `await fetch('https://data.example/a.json.gz').then(r => r.arrayBuffer()).catch(() => null);`, 3],
     ['받다가 끊김', `const q = ${R2.slice(7)}'x', { status: 200 }); q.arrayBuffer = async () => { throw Error('끊김'); }; return q;`, `await fetch('${P}').then(r => r.arrayBuffer()).catch(() => null);`, 3],
     ['깨진 뒤 다시 받았지만 내용을 안 읽음', `globalThis.n = (globalThis.n || 0) + 1; ${R2}globalThis.n < 2 ? '{' : '{"a":1}', { status: 200 });`, eat(P) + `await fetch('${P}');`, 3],
-    ['같은 주소를 다시 받아 성공', `globalThis.n = (globalThis.n || 0) + 1; ${R2}'{}', { status: globalThis.n < 2 ? 500 : 200 });`, eat(P + '?v=1') + eat(P + '?v=2'), 0]]) { const r = await runF(rule, body); check(n, r.c === want, [r.c, r.out]); }
+    ['같은 주소를 다시 받아 성공', `globalThis.n = (globalThis.n || 0) + 1; ${R2}'{"a":1}', { status: globalThis.n < 2 ? 500 : 200 });`, eat(P + '?v=1') + eat(P + '?v=2'), 0],
+    ['200 을 받고 내용을 한 번도 안 읽음', `${R2}'{"a":1}', { status: 200 });`, `await fetch('${P}');`, 3],
+    ['JSON 이 깨진 뒤 글자로 받은 엉뚱한 본문', `globalThis.n = (globalThis.n || 0) + 1; ${R2}globalThis.n < 2 ? '{' : '잘못된 글', { status: 200 });`, eat('https://data.example/q') + `await fetch('https://data.example/q').then(r => r.text()).then(JSON.parse).catch(() => null);`, 3],
+    ['JSON 이 깨진 뒤 빈칸만', `globalThis.n = (globalThis.n || 0) + 1; ${R2}globalThis.n < 2 ? '{' : '  \\n', { status: 200 });`, eat(P) + `await fetch('${P}').then(r => r.text()).then(JSON.parse).catch(() => null);`, 3],
+    ['압축은 풀리는데 안의 JSON 이 깨짐', `${R2}require('zlib').gzipSync('{"a":'), { status: 200 });`, `await fetch('https://data.example/a.json.gz').then(r => r.arrayBuffer()).catch(() => null);`, 3],
+    ['압축 JSON 이 멀쩡하면 통과', `${R2}require('zlib').gzipSync('{"a":1}'), { status: 200 });`, `await fetch('https://data.example/a.json.gz').then(r => r.arrayBuffer());`, 0],
+    ['글자로 받은 JSON 이 멀쩡하면 통과', `${R2}'{"a":1}', { status: 200 });`, `if (JSON.parse(await fetch('${P}').then(r => r.text())).a !== 1) process.exit(1);`, 0],
+    ['화면 글(HTML)은 글자만 있으면 통과', `${R2}'<html></html>', { status: 200 });`, `await fetch('https://data.example/x/').then(r => r.text());`, 0]]) { const r = await runF(rule, body); check(n, r.c === want, [r.c, r.out]); }
   { const D = path.join(T, 'd'), w = (f, v) => { const p = path.join(D, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); };
     const go = (body, arg, e) => new Promise(k => { const f = path.join(T, 'z.js'); fs.writeFileSync(f, `const V = require('${V}'), fs = require('fs'); ${body}`); cp.execFile(process.execPath, [f].concat(arg || []), { env: Object.assign({}, env, e) }, (er, o) => k({ c: er ? er.code : 0, out: String(o) })); });
     w('index.json', { sgg: { 11110: { sido: '서울' }, 11140: { sido: '서울' }, 50110: { sido: '제주' } } }); w('k/11110.json', { a: 1 }); w('k/50110.json', { a: 1 }); w('e.json', { status: 'ok', sgg: {} }); w('bad.json', '{'); w('nul.json', 'null');
     const more = "(rd, codes) => codes.map(c => 'k/' + c + '.json')", real = f => `const d = V.real(['${f}'], ${more});`;
+    /* 분모 대조(match): 빠짐·겹침·더 있음은 실패, 덜 견줌·분모 0 은 확인 못 함 */
+    for (const [nm, arg, want] of [['같으면 통과', "['a','b'],['b','a'],['a','b']", 0], ['빠짐', "['a','b'],['a'],['a']", 1], ['하나 빠지고 하나 겹쳐 수가 같음', "['a','b'],['a','a'],['a']", 1], ['원자료에 없는 것', "['a'],['a','c'],['a']", 1], ['덜 견줌', "['a','b'],['a','b'],['a']", 3], ['분모 0', '[],[],[]', 3], ['원자료 열쇠가 겹침', "['a','a'],['a'],['a']", 3]]) check('분모 대조: ' + nm, (await go(`V.match('ㄱ', ${arg})`)).c === want);
+    /* https 로 받을 때도 내용까지: 500 뒤 200 인데 비었거나 깨짐 → 3, 멀쩡하면 0 (이 컴퓨터 안 서버를 바깥 주소처럼 부름) */
+    for (const [nm, body, want] of [['빈 본문', "''", 3], ['깨진 JSON', `'{"a":'`, 3], ['멀쩡한 JSON', `'{"a":1}'`, 0]]) {
+      const c = (await go(`const http = require('http'); let n = 0; const s = http.createServer((q, r) => { n++; r.statusCode = n < 2 ? 500 : 200; r.end(n < 2 ? 'x' : ${body}); }).listen(0, '127.0.0.1', async () => { const port = s.address().port, one = () => new Promise(k => http.get({ hostname: 'data.example', path: '/a.json', port, lookup: (h, o, cb) => (o && o.all ? cb(null, [{ address: '127.0.0.1', family: 4 }]) : cb(null, '127.0.0.1', 4)) }, x => { const L = []; x.on('data', d => L.push(d)); x.on('end', () => k(Buffer.concat(L).toString())); })); await one(); const b = await one(); if (b !== ${body}) process.exitCode = 1; s.close(); })`, [], { HTTP_PROXY: '', http_proxy: '', NODE_USE_ENV_PROXY: '' })); check('https·http: 500 뒤 200 ' + nm, c.c === want, c); }
     check('준 경로가 있으면 시·도마다 한 곳', (await go(real('index.json') + "if (fs.readdirSync(d + '/k').length !== 2) process.exit(1)", D)).c === 0);
     check('없는 경로 → 3', (await go(real('index.json'), T + '/nothing')).c === 3);
     check('전국인데 한 곳이 빠짐 → 3', (await go(real('index.json'), D, { JDJ_NATION: '1' })).c === 3);
@@ -51,6 +63,8 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     for (const f of ['e.json', 'bad.json', 'nul.json']) check(`빈·깨진 자료(${f}) → 3`, (await go(`V.real(['${f}'])`, D)).c === 3);
     check('빈 요구 목록 → 3', (await go('V.real([])', D)).c === 3);
     check('색인에 확인할 것이 없음 → 3', (await go("V.real(['index.json'], () => [])", D)).c === 3);
+    w('u.json', { units: [], tr: { g: [1] } }); check('비어도 된다고 적은 칸만 비면 통과', (await go("V.real(['index.json'], () => [{ f: 'u.json', may: ['units'] }])", D)).c === 0); check('적지 않으면 → 3', (await go("V.real(['index.json'], () => ['u.json'])", D)).c === 3);
+    check('없을 수 있다고 적어도 연결 실패·경로 없음은 확인 못 함', (await go("V.real(['index.json'], () => [{ f: 'no.json', na: 'ㄱ' }])", D)).c === 3);
     check('견준 것이 0개 → 3', (await go("V.need('거래', 0)")).c === 3); check('견준 것이 모자람 → 3', (await go("V.need('거래', 5, 10)")).c === 3); check('충분하면 통과', (await go("V.need('거래', 10, 10)")).c === 0); }
   /* 실제 자료를 쓰는 시험은 없는 경로를 주면 모두 통과가 아니어야 함(시험 파일마다 실제로 실행) */
   { const L = fs.readdirSync(__dirname).filter(f => /-test\.js$/.test(f) && f !== 'verdict-test.js' && /(verdict\.js'\)|\bV)\.real\(\[/.test(fs.readFileSync(path.join(__dirname, f), 'utf8'))), green = [];

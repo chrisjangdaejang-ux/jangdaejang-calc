@@ -109,18 +109,24 @@ check('오피스텔 탭과 숨김 기록 같이 씀', read('assets/offi-view.js'
 // 공개 자료(선택)
 require('./verdict.js');
 { const V = require('./verdict.js'), rd = f => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { return null; } }; let G = [], ALL = 0;
-  const dir = V.real(['index.json', 'comm/index.json'], (r, codes) => { const S = (r('comm/index.json') || {}).sgg || {}; ALL = codes.length; G = codes.filter(c => S[c]); return G.map(c => `comm/${c}.json`); });
+  const dir = V.real(['index.json', 'comm/index.json'], (r, codes) => { const S = (r('comm/index.json') || {}).sgg || {}; ALL = codes.length; G = codes.filter(c => S[c]); return G.map(c => ({ f: `comm/${c}.json`, may: ['units'] })); });   // units(지번이 공개된 집합 건물)는 작은 군에서는 비어 있을 수 있음
   const j = rd('comm/index.json');
   if (j) {
     check('자료: status·bt·src', ['status', 'bt', 'src', 'sgg'].every(k => k in j), true);
     check('자료: 가중치·기준값 없음', /"w"|"stats"|"lo"|"sd"|MIN_/.test(JSON.stringify(j)), false);
   }
-  let nG = 0, nX = 0; const none = []; const open = [], loc = [];
-  for (const g of G) { const d = rd(`comm/${g}.json`), L = d && d.tr && Array.isArray(d.tr.g) ? d.tr.g : []; nG += L.length; if (!L.length) none.push(g);
+  let nG = 0, nX = 0; const none = [], bad11 = [], short = []; const open = [], loc = [];
+  for (const g of G) { const d = rd(`comm/${g}.json`), L = d && d.tr && Array.isArray(d.tr.g) ? d.tr.g : []; /* 거래로 세는 줄 = 계약일·동·지번·용도·면적·금액이 모두 제대로 있는 줄만. 분모 = 같은 파일이 밝힌 최근 3년 건수(sum.g.n3, 목록은 300건까지) */
+    const okRow = r => Array.isArray(r) && r.length >= 11 && /^(19|20)\d{2}(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])$/.test(String(r[0])) && !!String(r[1] || '').trim() && typeof r[2] === 'string' && !!String(r[3] || '').trim() && (+r[5] > 0 || +r[6] > 0) && +r[8] > 0;
+    const good = L.filter(okRow).length, n3 = d && d.sum && d.sum.g && d.sum.g.n3, want = Number.isInteger(n3) && n3 >= 0 ? Math.min(n3, 300) : null;
+    nG += good; if (good !== L.length) bad11.push(`${g} ${L.length - good}줄`); if (want == null) V.unknown('data', `통건물 ${g}: 기대 건수(sum.g.n3)를 모름`); else if (L.length !== want || good !== want) short.push(`${g} ${good}/${want}`);
+    if (!good) { none.push(g); continue; }
     if (!L.every(r => /\*/.test(r[2]) || !r[2])) open.push(g);
     const X = L.filter(r => r.length > 11); nX += X.length;
     if (!X.every(r => r.length === 12 && Array.isArray(r[11]) && r[11].length === 7 && ['p', 'm'].includes(r[11][6]) && [r[11][0], r[11][1]].every(v => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6))) loc.push(g); }
   V.need('상가·건물 시군구(대상 전부)', G.length, Math.max(16, ALL)); if (none.length) V.unknown('data', '통건물 거래가 한 건도 없는 시군구(정말 없는지 확인 필요): ' + none.join(', ')); V.need('통건물 거래', nG, 100); V.need('추정 위치가 있는 통건물', nX, 1);
+  check('자료: 통건물 줄마다 계약일·동·용도·면적·금액이 있음(빈 줄은 거래가 아님)', bad11, []);
+  check('자료: 시군구마다 통건물 줄 수 = 파일이 밝힌 건수(300건까지)', short, []);
   check(`자료: 통건물 지번은 가려진 그대로(${G.length}곳 ${nG}건)`, open, []);
   check(`자료: 추정 위치 칸은 [경도, 위도(셋째 자리), 등급, 용도, 연면적, 준공, 근거]만(${nX}건)`, loc, []);
 }
