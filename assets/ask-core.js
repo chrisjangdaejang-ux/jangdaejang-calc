@@ -361,9 +361,9 @@
   /** 차이 비율 → {p 반올림 %, up} — 0.5% 미만은 null('비슷해요'로 표시, '-0.01%' 같은 값 안 씀) */
   function pctDiff(d) { if (d == null || !isFinite(d)) return null; const p = Math.round(Math.abs(d) * 100); return p < 1 ? { p: 0, up: false, same: true } : { p, up: d > 0, same: false }; }
   /** 거래 회전율: 최근 12개월 매매 건수(모든 평형) ÷ 세대수 */
-  function turnover(bands, hh) {
+  function turnover(bands, hh, months) {
     if (!(hh > 0) || !bands || !bands.length) return null;
-    const cs = bands.map(u => M().cntSum(M().counts(u), 12)); if (cs.some(v => v == null)) return null;      // 건수를 확인하지 못한 평형이 있으면 비율을 내지 않음
+    const cs = bands.map(u => M().cntSum(M().counts(u, months), 12)); if (cs.some(v => v == null)) return null;      // 건수를 확인하지 못한 평형이 있으면 비율을 내지 않음
     const n = cs.reduce((a, b) => a + b, 0);
     return { r: n / hh, n, hh };
   }

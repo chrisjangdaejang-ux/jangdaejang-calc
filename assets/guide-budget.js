@@ -162,7 +162,7 @@
   const yearOf = IX => +(String((IX && IX.updated) || '').slice(0, 4)) || todayY();   // 같은 자료면 같은 답(준공 연수도 자료 날짜 기준)
   /** 시세 칸의 기간·건수: bandSummary 시세(최근 3개월 실거래 중간값)가 쓴 3개월과 그 안 거래 수 */
   function span3(u, sm, months, MC) {
-    const c = MC.counts(u), i = months.indexOf(sm.at); if (i < 0) return null;
+    const c = MC.counts(u, months), i = months.indexOf(sm.at); if (i < 0) return null;
     const f = Math.max(0, i - 2); let n = 0; for (let k = f; k <= i; k++) n += c[k] || 0;
     return { n, from: months[f], to: months[i] };
   }
@@ -228,7 +228,7 @@
         by: f.by || null, age, hh: f.hh || null, fvr: fvOk && f.fvr != null ? f.fvr : null, sub: f.sub != null ? f.sub : null, subs: f.subs || '', fv: fvOk && f.fv != null ? f.fv : null,
         jr: f.jr != null && f.jr > 0 ? f.jr : null, rz: f.rz && f.rz.lv ? f.rz : null,
         loan: Math.floor(x.nd.loan.L), lby: x.nd.loan.by, pay: L.monthly(x.nd.loan.L, x.c.rate, x.c.term), need: x.nd.need, capB, thin: (sm.cnt12 || 0) < MC.FEW, th, sus: null,
-        grp: x.grp, n12u: RC.cnt12(u), rb: st.rb ? RC.rebuildOf(u, Y) : null };
+        grp: x.grp, n12u: RC.cnt12(u, months), rb: st.rb ? RC.rebuildOf(u, Y) : null };
     });
     const near = rows.length ? [] : RC.nearMiss(q).slice(0, 3).map(x => ({ apt: x.apt, gu: (sgg[x.code] || {}).name || '', band: x.band, P: x.P, short: x.nd.need - q.cash }));
     return { rows, n: rows.length, total: S0.total, nA: S0.nA, nB: S0.nB, sort: S0.sort, near, fvOk, track: TR, th, ctx: K, hz: E.hz || hzNow() };

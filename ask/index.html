@@ -245,7 +245,7 @@ async function load(k, want){
     by: f.by || null, hh: f.hh || null, sc: f.sc || null, sub: f.sub != null ? f.sub : null, subs: f.subs || '',
     fv: f.fv != null ? f.fv : null, fvBase: PL ? PL.rankBase(IX, k.code, 'fv').name : `${sd.short || ''} 아파트`,
     fvg: f.fvg != null ? f.fvg : null, gs: f.gs != null ? f.gs : null,
-    fh: f.fh || null, hzOk: hz, fx: f, turn: A.turnover(bands, f.hh),
+    fh: f.fh || null, hzOk: hz, fx: f, turn: A.turnover(bands, f.hh, IX.months),
     gu: gp ? { diff: gp.diff, name: `${sggName(k.code)} 아파트 중간값`, at: gp.at, me: gp.me, ref: gp.sggPpy } : null,
     jeon: A.jeonseOf(ht, f.jr), ht, rent, rentBase: rj && rj.m0,
     fac: FC && window.JDJ_FAC ? JDJ_FAC.unit(FC, `${k.code}|${k.dong}|${k.jibun}`, k.apt) : null

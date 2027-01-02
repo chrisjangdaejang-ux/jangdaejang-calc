@@ -21,16 +21,20 @@
   const MAX_HOMES = 5;
 
   /* ---------- 기본 ---------- */
+  /** 달력에 있는 날짜(YYYYMMDD)인지 · 달 목록이 한 달씩 빠짐·겹침 없이 이어지는지 */
+  const okDay = d => { if (!Number.isInteger(d) || d < 19000101 || d > 99991231) return false; const y = Math.floor(d / 10000), m = Math.floor(d / 100) % 100, k = d % 100; return m >= 1 && m <= 12 && k >= 1 && k <= new Date(Date.UTC(y, m, 0)).getUTCDate(); };
+  const okMonths = ms => ms.every((v, i) => { const s = String(v), n = Math.floor(+s / 100) * 12 + +s % 100, p = i ? String(ms[i - 1]) : ''; return /^\d{4}(0[1-9]|1[0-2])$/.test(s) && (!i || n === Math.floor(+p / 100) * 12 + +p % 100 + 1); });
   /** 월별 거래 건수 — 시세 행을 통째로 넣어요: counts(u, months). 건수 글자를 읽는 규칙은 이 함수 하나예요(다른 파일도 이 함수를 부름).
       개별 거래 목록(u[11])이 있으면 목록을 달마다 세어 글자와 견줘요. months(자료의 달 목록)를 주면 실제 달로, 안 주면 거래가 있는 마지막 칸 = 목록의 가장 늦은 달로 맞춰요.
       2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있어, 잘린 달만 목록으로(목록이 아예 없는 점수 행은 잘린 달이 하나일 때만 모자란 수로) 되살려요.
       거래 수(u[5])·월별 글자·목록이 서로 안 맞으면 되살리지 않고 결과에 unsure = true 를 달아요 — 부르는 쪽은 수를 보여 주지 말고 '확인 안 됨'으로(cntTxt). 글자만 넣으면 적힌 그대로 돌려줘요. */
   function counts(x, months) {
-    const row = Array.isArray(x), out = []; for (const ch of String((row ? x[7] : x) || '')) out.push(Math.max(0, ch.charCodeAt(0) - 48));
+    const row = Array.isArray(x), txt = String((row ? x[7] : x) || ''), out = []; let odd = false; for (const ch of txt) { const n = ch.charCodeAt(0) - 48; if (n < 0) odd = true; out.push(Math.max(0, n)); }
     if (!row) return out;
     if (x.part) { out.unsure = true; return out; }      // 지도용으로 줄인 행(map-kinds aptU): 마지막 거래 달 건수만 있음 → 기간 합은 모름
-    const total = +x[5] || 0, sum = a => a.reduce((p, q) => p + q, 0), bad = () => { out.unsure = true; return out; };
-    if (!out.length) return total ? bad() : out;
+    const total = x[5], sum = a => a.reduce((p, q) => p + q, 0), bad = () => { out.unsure = true; return out; };
+    if (odd || !Number.isInteger(total) || total < 0) return bad();      // 거래 수를 모르면(빈칸·글자) 0건이 아니라 모름
+    if (!out.length) return total || Array.isArray(x[11]) && x[11].length ? bad() : out;
     const miss = total - sum(out), nz = out.filter(n => n === 74).length;
     if (!Array.isArray(x[11])) {
       if (miss === 0) return out;
@@ -39,8 +43,8 @@
     }
     if (x[11].length !== total || miss < 0 || miss > 0 && !nz) return bad();
     const mi = v => Math.floor(v / 100) * 12 + v % 100, by = new Map(); let last = 0, hi = -1; out.forEach((n, i) => { if (n > 0) hi = i; });
-    for (const t of x[11]) { const m = mi(Math.floor(t[0] / 100)); by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
-    const at = Array.isArray(months) && months.length ? months.length === out.length ? i => mi(+months[i]) : null : i => last - (hi - i);
+    for (const t of x[11]) { if (!Array.isArray(t) || !okDay(t[0])) return bad(); const m = mi(Math.floor(t[0] / 100)); by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
+    const at = Array.isArray(months) && months.length ? months.length === out.length && okMonths(months) ? i => mi(+months[i]) : null : i => last - (hi - i);
     if (!at) return bad();
     const r = out.map((n, i) => by.get(at(i)) || 0);
     return sum(r) === total && out.every((n, i) => n === r[i] || n === 74 && r[i] > 74) ? r : bad();

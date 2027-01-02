@@ -490,7 +490,7 @@ async function dealUnits(x, d) {
   const box = d.querySelector('.dul'), b = +d.dataset.b, sc = d.dataset.sc, byDong = x.dg && sc === x.dg;
   try {
     const sd = await sdIdOf(x.sd), g = await JDJ_PRICE.loadSgg(x.g, sd);
-    const tr = u => JDJ_MINE.cntSum(JDJ_MINE.counts(u), 6);      // 확인 안 된 건수(null)면 목록에서 뺌
+    const tr = u => JDJ_MINE.cntSum(JDJ_MINE.counts(u, g.months), 6);      // 확인 안 된 건수(null)면 목록에서 뺌
     const last = a => { for (const v of (a || []).slice(-3).reverse()) if (v > 0) return v; return 0; };
     const us = g.units.filter(u => u[0] === x.g && (!byDong || u[1] === x.dg) && u[9] && bandOf(+u[4]) === b && last(u[6]) && tr(u))
       .sort((p, q) => tr(q) - tr(p) || p[2].localeCompare(q[2], 'ko'));

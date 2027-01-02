@@ -134,7 +134,7 @@
   }
   /** 구 시세 자료 units: price/{구}.json, 없으면 점수용 sNN 에서 그 구만 */
   function loadSgg(sgg, sd) {
-    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
+    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null, months: Array.isArray(j.months) ? j.months : null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
       .catch(() => {
         if (!sd) throw new Error('no data');
         return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
@@ -178,7 +178,7 @@
       const md = m.monthDeals(u, months).slice(0, 12);
       if (!md.length) return '<p class="jps-note">최근 3년 거래가 없어요.</p>';
       return `<div class="jps-tbl"><table><thead><tr><th>월</th><th class="n">거래</th><th class="n">3.3㎡당 가격</th><th class="n">환산</th></tr></thead><tbody>${md.map(x =>
-        `<tr><td>${m.ymLabel(x.at)}</td><td class="n">${x.n}건</td><td class="n">${x.ppy ? manK(x.ppy) : '-'}</td><td class="n">${x.price ? m.won(x.price) : '-'}</td></tr>`).join('')}</tbody></table></div>`;
+        `<tr><td>${m.ymLabel(x.at)}</td><td class="n">${m.cntTxt(x.n)}</td><td class="n">${x.ppy ? manK(x.ppy) : '-'}</td><td class="n">${x.price ? m.won(x.price) : '-'}</td></tr>`).join('')}</tbody></table></div>`;
     }
     /* 좁은 화면: 계약일 앞 '20' 을 숨겨(26.10.22) 네 칸이 가로 스크롤 없이 들어가게. 신고가·직거래 표시는 금액 아래 줄 */
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);

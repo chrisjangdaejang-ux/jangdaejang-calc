@@ -2655,7 +2655,7 @@ function openCard(d, band, keep){
   let head = '';
   if (f && f.fv != null && NAR) { try { head = NAR.build(f, { apt: d.apt, dong: d.dong, code: d.code, band: b.band, area: b.area, IX, MH, PL, year: new Date().getFullYear(), s: b.u[6], regionUsed: MREG }).head || ''; } catch (e) { head = ''; } }
   const meta = [`${sggName(d.code)} ${d.dong}`, d.by ? `${d.by}년 준공` : '', d.hh ? `${Number(d.hh).toLocaleString('ko-KR')}세대` : ''].filter(Boolean).join(' · ');
-  const cfo = f && f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, { MH, sido: sggOf(d.code).sido, cnt: (c => c.unsure ? null : c)(M.counts(b.u)) }) : null;
+  const cfo = f && f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, { MH, sido: sggOf(d.code).sido, cnt: (c => c.unsure ? null : c)(M.counts(b.u, IX.months)) }) : null;
   const inCmp = loadCmp().some(x => C.cmpId(x) === C.cmpId(d));
   /* 순서(핵심 먼저, 대표 12/6 화면 배열 원칙 engine #49): 이름 → 평형 → 최근 시세·전세가율(·미래가치 점수가 있을 때만) → 최근 실거래 → 시세 흐름 → 학군·생활·단지 시설(뒤늦게 불러와도 실거래를 밀어내지 않음) → 매물 평가 */
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2>${window.JDJ_WATCH ? JDJ_WATCH.star({ sd: d.sd, code: d.code, dong: d.dong, jibun: d.jibun || '', apt: d.apt, band: b.band }, { small: true }) : ''}<button type="button" class="x" aria-label="닫기">×</button></div>

@@ -38,6 +38,17 @@ if (VC.serX) {
   eq('공장: 정말 0건이면 0', fx({ im: { c: Z36, g: Z36 } }).arr, Z36); eq('공장: 맞는 예전 파일은 그대로', fx({ ind: { n: { c: [1, 1] }, tr: { c: dy('202611', 1) } } }).arr[34], 1);
   VC.setToday('202701'); const long = Array.from({ length: 130 }, () => [20261105, 50, 1, 1, 0]); const v = VC.serX('villa', { to: '202701', recentFrom: '202402', ta: { a: long, b: [[20240305, 50, 1, 1, 0]] } }, {}); eq('빌라: 최근 3년은 잘리지 않은 것으로', [v.arr[0], v.arr[2], v.arr[34]], [null, 1, 130]);
 } else eq('volume-core serX 를 시험할 수 있음', false, true);
+/* 1/2 두 번째 반례(#1071): 거래 수·날짜·달 목록 자체가 잘못된 경우, 달 목록을 넘기지 않아 생기던 회전율, 잘린 공장 목록 */
+{ const m3 = ['202610', '202611', '202612'], w = (n, f, ms) => { const u = mini([0, 1, 2], 3, [0, 1, 2]); f(u); const c = M.counts(u, ms || m3); eq('모름: ' + n, [!!c.unsure, M.cntSum(c, 12)], [true, null]); };
+  eq('모두 맞으면 확인됨', [...M.counts(mini([0, 1, 2], 3, [0, 1, 2]), m3)], [0, 1, 2]);
+  w('거래 수 0·글자 빔·목록 1건', u => { u[5] = 0; u[7] = ''; u[11] = [[20261101, 85, 1, 1, 0]]; }); for (const t of [null, undefined, '3', 1.5, -1]) w('거래 수 ' + t, u => { u[5] = t; });
+  w('거래 수 빈칸·글자 0', u => { u[5] = null; u[7] = '000'; u[11] = []; }); w('글자가 숫자 범위 밖', u => { u[7] = '!12'; }); w('겹친 달', () => 0, ['202610', '202612', '202612']); w('빠진 달', () => 0, ['202609', '202611', '202612']); w('없는 달', () => 0, ['202611', '202612', '202613']);
+  w('없는 날짜', u => { u[11][0] = [20261301, 85, 1, 1, 0]; }); w('2월 30일', u => { u[11][0] = [20260230, 85, 1, 1, 0]; }); w('빈 거래 줄', u => { u[11][0] = null; });
+  const c = Z(); c[34] = 74; const u = unit(c, enc(c)); u[5] = 234; u[11] = Array(234).fill([20261205, 85, 1, 1, 0]); eq('회전율도 실제 달로', [K.turnover([u], 100, MS), K.turnover([unit(a, old(a))], 720, MS).n], [null, 360]); eq('거래 표의 모르는 건수는 null', M.monthDeals(mini([10, 2, 1], 100), m3)[0].n, null);
+  const tr = [...Array(1).fill([20261105, '동']), ...Array(149).fill([20250105, '동'])], fy = ind => VC.serX('factory', { to: '202612', ind }, {});
+  eq('공장: 잘린 목록이 1년 앞까지 닿는데 최근 1년 수와 다름', fy({ n: { c: [2, 151] }, tr: { c: tr } }), null); eq('공장: 같은 모양에서 맞으면 그대로', fy({ n: { c: [1, 151] }, tr: { c: tr } }).arr[34], 1); eq('공장: 목록이 목록이 아님', fy({ n: { c: [0, 0] }, tr: { c: {} } }), null); }
+eq('달 목록이 있는 화면은 모두 넘김', ['ask/index.html', 'agent/listing/index.html', 'map/index.html', 'bunyang/index.html', 'assets/danji-report-core.js', 'assets/asst-budget-search.js', 'assets/asst-trend.js', 'assets/guide-budget.js'].filter(p => /(?:\.|[^.\w])counts\([\w.]+\)|turnover\([\w]+, [\w.]+\)/.test(fs.readFileSync(path.join(A, p), 'utf8'))), []);
+eq('시세 파일의 달 목록이 화면까지 감', /price: true, hist: j\.hist \|\| null, months: /.test(fs.readFileSync(path.join(A, 'assets/price-sheet.js'), 'utf8')), true);
 /* 건수 글자를 직접 읽는 곳이 다시 생기지 않게: '− 48' 은 mine-core 하나와, 거래가 있는지 없는지만 보는 곳(값을 보여 주지 않음)만 */
 const may = { 'assets/mine-core.js': 1, 'assets/rec-core.js': 1, 'buy/report/index.html': 1 }, hit = {}, str = {};
 (function walk(d) { for (const f of fs.readdirSync(path.join(A, d), { withFileTypes: true })) { const p = d ? d + '/' + f.name : f.name;
