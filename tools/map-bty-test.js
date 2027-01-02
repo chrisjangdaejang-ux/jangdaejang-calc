@@ -19,7 +19,6 @@ if (fn) {
 }
 check('동 요약(bBuild)이 고른 종류 거래로 계산', /MB\.bldItems\(bdoc, g, deals, rows, gc\)/.test(src) && /deals = BTY && BC \? BC\.decode\(f\.doc\)\.filter\(btyOk\)/.test(src));
 check('기간 끝은 시·군·구 전체 마지막 계약일', /toDay: String\(BC\.lastDay\(f\.doc\)/.test(src));
-check('추정 위치 점도 같은 종류만', /estItems\(f\.doc, g\)\.filter\(it => btyOk\(it\.d\)\)/.test(src));
 check('구분상가 건물 점은 전체·구분상가일 때만', /\(!BTY \|\| BTY === 'c'\) && MAP && MAP\.zoom\(\) >= 16\) for \(const g in CF\)/.test(src));
 check('칩을 바꾸면 받은 구 파일 다시 계산', /if \(BTY !== bty0\) for \(const g in BF\) if \(BF\[g\] && BF\[g\]\.items\) bBuild\(g\)/.test(src));
 check('주소 ?bty= 로 유지', /p\.set\('bty', BTY\)/.test(src) && /Q\.get\('bty'\)/.test(src));

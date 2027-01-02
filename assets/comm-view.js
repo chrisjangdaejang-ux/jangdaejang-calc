@@ -89,8 +89,7 @@
 .cm-stats .st{padding:10px 12px}
 @media(min-width:720px){.cm-stats{grid-template-columns:repeat(4,1fr)}}
 .cm-same{color:#8A5A00;font-weight:700}td small.cm-same{display:block}
-.cm-mask{display:inline-block;font-size:12px;font-weight:700;color:#6B7684;background:#F2F4F6;border-radius:6px;padding:0 5px;margin-left:3px}
-.cm-est{border-style:dashed;white-space:nowrap}`;
+.cm-mask{display:inline-block;font-size:12px;font-weight:700;color:#6B7684;background:#F2F4F6;border-radius:6px;padding:0 5px;margin-left:3px}`;
     document.head.appendChild(st);
   }
 
@@ -385,10 +384,10 @@
       </div>` : ''}
 
     ${trs.length ? `<div class="panel cm-list"><h2>최근 ${esc(tn)} 매매 실거래<small>공개된 개별 거래 목록(최근 3년 중 최신순 일부, 전체 이력은 아직 연결되지 않았어요)</small></h2>
-      <div class="cm-trs">${moreBox(trs.map(t => { const p = K.tradePpm(t, k); return `<div class="cm-tr"><div class="a"><span>${esc(t.date)} · ${esc(t.dong)} ${esc(t.jibun)}${t.masked ? '<span class="cm-mask">일부 가림</span>' : ''}${t.est && window.JDJ_MAPJ ? ` <a class="cm-mapl cm-est" href="${esc(JDJ_MAPJ.url({ kind: 'g', g, dong: t.dong, name: `${t.dong} 통건물 (추정)`, price: t.amt, ll: [t.est.lat, t.est.lng], est: t.est.src, facts: K.estFacts(t.est) }))}" data-track="comm_est_to_map" aria-label="${esc(t.dong)} 통건물 추정 위치 지도에서 보기">추정 위치</a>` : ''}</span><b>${won(t.amt)}</b></div>
+      <div class="cm-trs">${moreBox(trs.map(t => { const p = K.tradePpm(t, k); return `<div class="cm-tr"><div class="a"><span>${esc(t.date)} · ${esc(t.dong)} ${esc(t.jibun)}${t.masked ? '<span class="cm-mask">일부 가림</span>' : ''}</span><b>${won(t.amt)}</b></div>
         <div class="b">${t.hi ? '<span class="jps-new">신고가</span> ' : ''}${esc(t.use)} · ${k === 'g' ? `대지 ${t.la ? t.la.toLocaleString() + '㎡' : '-'} · 연면적 ${t.ba.toLocaleString()}㎡` : `전용 ${t.ba}㎡${t.floor != null ? ' · ' + t.floor + '층' : ''}`}${p ? ` · 3.3㎡당 ${K.perPy(p)}` : ''}${t.direct ? ' · <b>직거래</b>' : ''}${t.share ? ' · <b>지분</b>' : ''}${t.same > 1 ? ` · <b class="cm-same">${K.sameTxt(t.same)}</b>` : ''}</div></div>`; }), 5)}</div>
       ${moreBtn(5, trs.length, '거래')}
-      ${k === 'g' ? det('지번이 일부 가려진 이유', '국토교통부가 통건물 지번을 첫 자리만 남기고 공개해요', '<p class="basis">국토교통부는 통건물(일반 건물) 거래의 지번을 첫 자리만 남기고 가려서 공개해요(예: 5**). 그래서 집예보도 건물별로 묶지 않고 동·시·군·구 단위로만 모아 보여 드려요. 같은 이유로 통건물은 건물별 신고가를 확인할 수 없어요.</p><p class="basis"><b>추정 위치</b> 표시가 붙은 거래는 신고된 대지면적·연면적·준공 연도·용도가 같은 동의 공개 건축물대장에서 딱 한 건물과 맞은 경우예요. 그 건물 자리를 약 100m 단위로 지도에 보여 드리고, 지번은 공개하지 않아요. 맞춰 본 결과라 실제 거래 건물과 다를 수 있어요. 비슷한 건물이 여럿이거나 맞는 건물이 없으면 동 가운데로 보여 드려요. 위치는 행정안전부 주소정보 좌표가 있으면 그것을, 아직 없으면 지도 서비스 좌표를 기준으로 추정해요.</p>') : ''}
+      ${k === 'g' ? det('지번이 일부 가려진 이유', '국토교통부가 통건물 지번을 첫 자리만 남기고 공개해요', '<p class="basis">국토교통부는 통건물(일반 건물) 거래의 지번을 첫 자리만 남기고 가려서 공개해요(예: 5**). 그래서 집예보도 건물별로 묶지 않고 동·시·군·구 단위로만 모아 보여 드려요. 같은 이유로 통건물은 건물별 신고가를 확인할 수 없어요.</p><p class="basis">지번이 가려진 거래는 어느 건물인지 알 수 없어서 지도에 점을 찍지 않고, 동별 거래 목록에 넣어 보여 드려요.</p>') : ''}
     </div>` : ''}
 
     ${itr.length ? `<div class="panel cm-list" id="cmInd"><h2>최근 공장·창고 매매 실거래<small>국토교통부 '공장 및 창고 등 매매' 공개 목록(최근 3년 중 최신순 일부). 위 시세·점수 계산에는 넣지 않아요.</small></h2>

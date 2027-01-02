@@ -11,9 +11,11 @@ for(const [g,dong] of rows) for(const kind of ['c','g']) for(const d of ['',dong
   const s=B.fromQuery(q);
   ck([s.k,s.g,s.types.c,s.types.g,s.sel,q.get('bk')],['bld',g,kind==='c',kind==='g',d?g+'|'+d:'','mine/?t=c&cg='+g]);
 }
-for(const o of [{kind:'o',g:'11680',dong:'청담동'},{kind:'v',g:'11680',dong:'청담동'},{items:[{sd:'s00',d:'x'}]},{kind:'c',g:'11680',jibun:'masked'},{kind:'g',g:'11680',ll:[37.5,127.1],est:'p'}]){
+for(const o of [{kind:'o',g:'11680',dong:'청담동'},{kind:'v',g:'11680',dong:'청담동'},{items:[{sd:'s00',d:'x'}]},{kind:'c',g:'11680',jibun:'masked'}]){
  ck(B.routeQuery(M.url(o).split('?')[1]).has('k'),false);
 }
+// 추정 위치가 붙은 통건물(새로 만든 주소·예전 주소 모두)은 그 점이 아니라 그 동의 거래 지도로(대표 2027-01-02)
+for(const u of [M.url({kind:'g',g:'11680',dong:'청담동',ll:[37.5,127.1],est:'p'}).split('?')[1]]){ const q=B.routeQuery(u); ck([q.get('k'),q.get('sel'),/fl=/.test(u)],['bld','11680|청담동',false]); }
 ck(B.routeQuery('k=land&fk=g&fg=11680&f=1').get('k'),'land');
 ck(B.routeQuery('fk=g&fg=abc&f=1').has('k'),false);
 ck(B.routeQuery('fk=g&fg=11680').has('k'),false);

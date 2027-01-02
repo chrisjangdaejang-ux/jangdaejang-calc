@@ -45,9 +45,8 @@ check('비교: 아파트 종류', p4.kind, 'a');
 
 /* 2-1) 통건물 추정 위치: fe=1 + 사실 한 줄, 좌표는 셋째 자리 — 좌표 없으면 추정 표시도 없음 */
 const pe = MJ.parse(qOf(MJ.url({ kind: 'g', g: '11680', dong: '논현동', name: '논현동 통건물 (추정)', ll: [37.51123, 127.02912], est: 'm', facts: '업무시설 · 연면적 1,400㎡ · 2001년 준공' }, lo)));
-check('추정 위치 왕복', [pe.kind, pe.ll, pe.est, pe.facts, pe.jibun], ['g', [37.511, 127.029], 'm', '업무시설 · 연면적 1,400㎡ · 2001년 준공', '']);
-check('공공 좌표 출처 왕복', MJ.parse(qOf(MJ.url({ kind: 'g', g: '11680', ll: [37.5, 127.0], est: 'p' }, lo))).est, 'p');
-check('좌표 없으면 추정 표시 없음', MJ.parse(qOf(MJ.url({ kind: 'g', g: '11680', dong: '논현동', est: 'm', facts: 'x' }, lo))).est, '');
+check('추정 위치는 주소에 싣지 않고 동으로(대표 2027-01-02)', [pe.kind, pe.ll, 'est' in pe, pe.dong, MJ.what({ kind: 'g', g: '11680', dong: '논현동', ll: [37.5, 127], est: 'm' }).label], ['g', null, false, '논현동', '거래 지도에서 보기']);
+check('예전에 만든 추정 위치 주소도 좌표를 버림 · 확인된 좌표는 그대로', [MJ.parse('fk=g&fg=11680&fd=%EB%85%BC%ED%98%84%EB%8F%99&fl=37.511,127.029&fe=m&f=1').ll, MJ.parse('fk=o&fg=11680&fl=37.511,127.029&f=1').ll], [null, [37.511, 127.029]]);
 
 /* 3) 돌아갈 주소는 사이트 안 상대 주소만 */
 check('다른 사이트 주소 거부', ['https://evil.example/', '//evil.example', '/abs/path', 'javascript:alert(1)', '../up/', 'a/../../b', 'a b', 'a"b'].map(MJ.back), ['', '', '', '', '', '', '', '']);

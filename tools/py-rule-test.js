@@ -15,5 +15,5 @@ const REV = [['assets/mine-core.js', /const PY = 3\.3058;/], ['assets/rec-core.j
   ['map/index.html', /u\[6\] \|\| \[\]\)\.map\(v => v > 0 \? Math\.round\(v \* \(\+u\[4\] \|\| 0\) \/ 3\.3058\)/], ['assets/price-sheet.js', /÷ 3\.3058\(같은 면적이면/]];
 for (const [f, rx] of REV) t(rx.test(A(f)), `② 엔진 평당가를 되돌리는 곳은 3.3058: ${f} ${rx}`);
 const map = A('map/index.html');
-t(/const PYK = 3\.305785/.test(map) && /d\.amt \/ d\.land \* 3\.305785/.test(map) && !/× 3\.3058(?![0-9])/.test(map), '① 지도 카드 거래 계산·설명 글자 = 3.305785');
+t(/const PYK = 3\.305785/.test(map) && !/× 3\.3058(?![0-9])/.test(map), '① 지도 카드 거래 계산·설명 글자 = 3.305785');
 console.log(`py-rule: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);

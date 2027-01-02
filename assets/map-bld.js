@@ -37,16 +37,6 @@
         n: o.n, nk: o.nk, med: tr ? (tr.lead ? tr.lead.v : null) : o.med, med3: o.med, medP: tr && tr.lead ? tr.lead : null, end, um: unitMed(o.list, end), um3: unitMed(o.list),
         first: o.list.length ? o.list[o.list.length - 1].date : 0, last: o.last, list: o.list, to }; }).filter(Boolean);
   }
-  /** 통건물 추정 위치(대표 12/26 05:20 'A안 보완') — 엔진 estbld 가 공개 건축물대장과 대지·연면적·준공 연도가 한 건물만 맞을 때만 붙인 약 100m 자리(est).
-      지번·건물 이름은 없음(되살리지 않음). 후보가 여럿인 거래는 엔진이 공개하지 않아 여기 없어요. 공장·창고는 아직 추정 자료가 없어요.
-      → [{kind:'bld', est:true, key, code, dong, lat, lng, d(거래), grade}] 최근 3년 */
-  function estItems(doc, g) {
-    const C = B(), to = doc && doc.to || '', t0 = C.since(String(to).slice(0, 6), YR), out = [];
-    for (const d of C.decode(doc)) if (d.est && d.est.lat && d.date >= t0 && (d.k === 'g' || C.isInd(d)))
-      out.push({ kind: 'bld', est: true, zone: false, key: 'est|' + g + '|' + d.id, code: g, dong: d.dong, name: `${d.dong} ${C.isInd(d) ? '공장·창고' : '통건물'} 거래`, lat: d.est.lat, lng: d.est.lng, grade: d.est.grade || 0, n: 1, d });
-    return out;
-  }
-
   /** 비교용 3.3㎡당 가운데값 — 상가는 크기 차이가 커서 총액보다 면적당 값이 비교에 나아요(대표 12/25 19:50).
       구분상가·사무실은 전용면적, 통건물은 대지면적 기준이 시장에서 쓰는 말이라 둘을 섞지 않고 거래가 더 많은 쪽 하나로 → {k, v(만원/3.3㎡), n, t('전용'|'대지')} | null */
   /* end(시·군·구 마지막 계약일)를 주면 기간 하나 규칙(bldmap-core recent): 3개월 가운데값 거래가 5건부터 3개월, 아니면 최근 1년 — 이름(label)·기간(from~to)을 같이.
@@ -130,7 +120,6 @@
     const none = { main: '', old: '', at: '', v: 0 };
     if (deal && deal !== 's') return none;
     const C = B();
-    if (it.est) return { main: `${C.shortWon(it.d.amt)} · 위치 추정`, old: '', at: '', v: it.d.amt };   // 금액 = 국토교통부 신고 실거래(확정), 위치만 공개 자료로 추정(대표 12/26 06:17 — '추정 · 금액'은 금액을 추정한 것처럼 보임)
     if (it.cb) { const st = it.st || {}, rp = st.rp; if (rp && rp.um != null) return { main: `${rp.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(rp.um)}`, old: '', at: '', v: rp.um, per: rp.label };   // 구분상가 건물 — 기간 하나 규칙(comm-bldg stat rp)
       if (rp) return st.lastAmt ? { main: `${it.n.toLocaleString('ko-KR')}건 · 최근 ${C.shortWon(st.lastAmt)}`, old: '', at: '', v: st.lastAmt, per: '최근 3년' } : none;
       return st.um != null ? { main: `${it.n.toLocaleString('ko-KR')}건 · 전용 3.3㎡당 ${C.shortWon(st.um)}`, old: '', at: '', v: st.um }   // 구분상가 건물(집합) — 최근 3년, 지분 뺀 3건부터
@@ -181,7 +170,7 @@
     return (opt.deals || C.decode(doc)).filter(d => same(d) && d.date >= t0 && (opt.share !== false || C.plain(d)) && tyOk(C, d, opt.ty))
       .map(d => { const a = d.k === 'g' ? d.land : d.area, um = a > 0 && d.amt > 0 ? d.amt / a : null, bm = d.k === 'g' && d.area > 0 && d.amt > 0 ? d.amt / d.area : null;
         return { k: d.k, date: d.date, type: C.TYPES[d.k].short, use: d.use || '', zone: d.zone || '', area: d.area, land: d.land, floor: d.floor, amt: d.amt,
-          um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), ri: d.ri || (d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '') }; })
+          um, up: um == null ? null : um * PY, bup: bm == null ? null : bm * PY, share: !!(d.flag & 2), direct: !!(d.flag & 1), ind: C.isInd(d), hid: C.hidden(d), src: d, ri: d.ri || (d.dong !== f ? d.dong.split(' ').slice(1).join(' ') : '') }; })
       .sort((a, b) => b.date - a.date || b.amt - a.amt);
   }
   /** 토지 동 목록(공용 원자료 줄 rows — trade-list txRow 'land') → [{date, jimok, zone, area, amt, um, up, share, direct}] 최근 순. dong = 읍·면·동(읍·면이면 그 안 ○○리 포함) */
@@ -205,7 +194,7 @@
   const manTxt = v => v == null ? '-' : B().won(Math.round(v)).replace(/ 원$/, '');
   /** 목록 한 줄 HTML(카드용 — 휴대폰에서도 가로 스크롤 없이 두 줄) */
   function rowHtml(kind, r) {
-    const C = B(), tags = [r.share ? '<i class="bl-t sh">지분</i>' : '', r.direct ? '<i class="bl-t">직거래</i>' : ''].join('');
+    const C = B(), tags = [r.share ? '<i class="bl-t sh">지분</i>' : '', r.direct ? '<i class="bl-t">직거래</i>' : '', r.hid ? `<i class="bl-t" title="${escH(r.hid)}">위치 비공개</i>` : ''].join('');
     if (kind === 'land') {
       const top = [C.fmtDate(r.date), r.jimok ? '지목 ' + r.jimok : '', r.ri].filter(Boolean).join(' · ');
       const sub = [r.zone, m2(r.area) ? '토지 ' + m2(r.area) : '', r.up != null ? '3.3㎡당 ' + manTxt(r.up) : '', r.um != null ? '㎡당 ' + manTxt(r.um) : ''].filter(Boolean).join(' · ');
@@ -342,7 +331,7 @@
     for (const it of items || []) { const r = best.get(it.dong) || null, j = it.top ? it.top.j : ''; it.rtop = r ? Object.assign({ end }, r) : { end, jimok: j, v: null, n: 0, label: '', why: '' }; it.rend = end; }
     return items;
   }
-  const API = { landAttach, KIND, YR, centerOf, bldItems, landItems, estItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
+  const API = { landAttach, KIND, YR, centerOf, bldItems, landItems, unitMed, spread, cellPts, bldList, landList, listSum, rowHtml, sinceOf, topJimok, valueOf, sggCount, detailQuery, parse, wants, sggHits, dongHits, places, countFor, find, similar, lev, condText, USE_T, TY_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPB = API;
 })(typeof window !== 'undefined' ? window : globalThis);
