@@ -1,0 +1,129 @@
+/* 합격 디자인 v5 2단계 — 홈 화면 시험. 실행: node tools/design-v5-home-test.js </dev/null   (실제 공개 자료로 보려면 REAL=1, 화면 사진은 SHOTS=폴더)
+   ① 연결 전 홈에서 갈 수 있던 모든 주소(tools/fixtures/home-links-before-v5.json)로 지금도 갈 수 있고, 눌렀을 때 그 화면 폴더가 저장소에 실제로 있음
+   ② 폭 360·390·430·768·1024·1280·1440 × 글자 100·130·160% × 관심 소식 상태(등록 전·소식 있음·못 받음)마다
+      가로 넘침 0 · 글자 잘림 0 · 단추끼리 겹침 0 · 누르는 곳 44px 이상 · 화면 오류(스크립트·콘솔) 0
+   ③ 움직임: 빈 칸 전송 → 그 자리 안내, 지우기, 상가·건물·토지 펼침, 못 받음 → 다시 불러오기, 질문 → 내 비서
+   기본은 바깥 자료 없이(CI) 저장소 파일 + 시험용 작은 자료. 브라우저가 없으면 ①의 일부만 보고 건너뜀 */
+'use strict';
+const http = require('http'), fs = require('fs'), path = require('path');
+const ROOT = path.join(__dirname, '..'), REAL = process.env.REAL === '1', SHOTS = process.env.SHOTS || '';
+let pass = 0, fail = 0;
+const check = (n, ok, i) => { if (ok) pass++; else { fail++; console.log('  실패: ' + n + (i !== undefined ? ' ' + JSON.stringify(i).slice(0, 600) : '')); } };
+const BEFORE = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/home-links-before-v5.json'), 'utf8')).links;
+check('연결 전 주소 목록이 있음(30개 이상)', BEFORE.length >= 30, BEFORE.length);
+let PW; for (const n of ['playwright', process.env.PLAYWRIGHT_PATH, '/opt/npm-tools/node_modules/playwright']) { if (!n || PW) continue; try { PW = require(n); } catch (e) {} }
+if (!PW || !fs.existsSync(PW.chromium.executablePath())) { console.log('design-v5-home-test: 브라우저 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
+
+const KST = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), YMD = KST.replace(/-/g, '');
+const WK = fs.readdirSync(path.join(ROOT, 'weekly')).filter(d => /^\d{4}-\d\d$/.test(d)).sort().pop();   // 저장소에 실제로 있는 마지막 주
+/* 시험용 자료(실제 아님, 화면에 공개되지 않음) — 모양만 공개 자료와 같음 */
+const AREA = { v: 1, g: '11710', name: '송파구', sido: '서울', sd: '서울', date: KST, n: 2, nhi: 1, ndrop: 0, win: { t: '지난 24시간에 새로 올라온' }, trades: [], rents: [] };
+const FAKE = {
+  'brief/market.json': { v: 1, date: KST, at: KST + 'T07:00:00+09:00', kr: { n: 21327, nhi: 1097, ndrop: 7776 } },
+  'brief/index.json': { v: 1, date: KST, areas: [{ g: '11710' }] }, 'brief/qa.json': { v: 1, date: KST, mode: 'ok' }, 'brief/11710.json': AREA,
+  'site-stats.json': { v: 1, trades: { text: '실거래 12,345,678건', updated: new Date().toISOString() }, complexes: { text: '단지 45,678곳', updated: new Date().toISOString() }, stat_kinds: { text: '통계 72가지' }, today_stat: { k: 'kr_total', title: '시험', text: '시험용으로 만든 조금 긴 한 줄 통계 문장이에요. 두 줄까지 늘어나도 잘리지 않아야 해요.', updated: new Date().toISOString(), basis: { source: '시험', period: '시험' } } },
+  'weekly/latest.json': { w: WK, from: '2026-12-21', to: '2026-12-27', kr_line: '전국 시험', rows: { '00': { chg: -0.27 } } }
+};
+const MT = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
+const MODE = { brief: 'ok' };
+function fakeServer() {
+  return http.createServer((q, s) => {
+    let p = decodeURIComponent(q.url.split('?')[0]); const d = /^\/jangdaejang-data\/data\/(.*)$/.exec(p);
+    if (d) { const b = FAKE[d[1]]; if (!b) { s.writeHead(404); return s.end(); } s.writeHead(200, { 'Content-Type': 'application/json;charset=utf-8' }); return s.end(JSON.stringify(b)); }
+    p = p.replace(/^\/jangdaejang-calc/, ''); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p);
+    if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { s.writeHead(404); return s.end(); }
+    s.writeHead(200, { 'Content-Type': (MT[f.split('.').pop()] || 'application/octet-stream') + ';charset=utf-8' }); fs.createReadStream(f).pipe(s);
+  });
+}
+const AREAS = { jdj_asst: JSON.stringify({ areas: [{ g: '11710', n: '송파구', sd: '서울' }], topics: ['buy'], apts: [], allApts: true }), jdj_asst_plan: JSON.stringify([0, 1, 7].map((n, i) => ({ id: 'p' + i, d: new Date(Date.parse(KST) + n * 864e5).toISOString().slice(0, 10), k: ['contract', 'jeonse', 'contract'][i], g: '11710', n: '송파구', t: ['아파트 매매 계약하는 날', '지금 사는 집 전세 만기', '이사 갈 집 잔금 치르는 날'][i], done: [] }))),
+  jdj_asst_thread: JSON.stringify({ v: 1, log: [{ who: 'me', t: '전세 만기 전에 무엇부터 확인해야 하는지 차례대로 알려 줘', at: Date.now() - 864e5 }] }) };
+const STATES = [['등록 전', {}, false, /아직 등록한 관심 부동산이 없어요/], ['소식 있음', AREAS, false, /비서톡 모두 보기|내 일정/], ['못 받음', AREAS, true, /맞춤 소식을 불러오지 못했어요/]];
+const WIDTHS = (process.env.WIDTHS || '360,390,430,768,1024,1280,1440').split(',').map(Number), SCALES = [1, 1.3, 1.6];
+
+/* 화면 안에서 재기 */
+const MEASURE = () => {
+  const W = document.documentElement.clientWidth, out = [], z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1;
+  const vis = e => { if (e.checkVisibility && !e.checkVisibility({ contentVisibilityAuto: true })) return false; const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && r.height > 0 && c.visibility !== 'hidden' && r.right > 0; };
+  const nm = e => (e.id ? '#' + e.id : e.tagName.toLowerCase() + '.' + String(e.className && e.className.baseVal === undefined ? e.className : '').split(' ')[0]) + ' ' + (e.innerText || '').trim().replace(/\s+/g, ' ').slice(0, 24);
+  const roots = [...document.querySelectorAll('#home2, header.top, .jtab')];
+  if (document.documentElement.scrollWidth > Math.ceil(innerWidth / 1) + 1) out.push('가로 넘침 ' + document.documentElement.scrollWidth + '/' + innerWidth);
+  for (const root of roots) {
+    const tw = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+      const e = n.parentElement; if (!n.textContent.trim() || !e || !vis(e) || e.closest('[aria-hidden="true"],.jsh-btn span')) continue;
+      const g = document.createRange(); g.selectNodeContents(n); const rs = [...g.getClientRects()].filter(r => r.width > 0); if (!rs.length) continue;
+      const R = Math.max(...rs.map(r => r.right)), L = Math.min(...rs.map(r => r.left)), B = Math.max(...rs.map(r => r.bottom)), T = Math.min(...rs.map(r => r.top));
+      if (R > innerWidth + 1 || L < -1) out.push('글자가 화면 밖 ' + nm(e));
+      if (e.closest('label,.jt-b')) continue;   // 읽기 전용 글 · 그림 모서리에 걸친 안 읽은 수
+      const box = e.closest('.h2-item,.h2-state,.h2-card,.h2-cont,.h2-ask,.h2-int,.h2-go nav>a,.h2-strat nav>*,.h2-kind nav>a,.h2-nr>a,.h2-dg>div,.h2-ts,.h2-ex button,.h2-b1,.h2-b2,.h2-dmore,.h2-talk,.h2-send,.jtab a');
+      if (box) { const b = box.getBoundingClientRect(); if (R > b.right + 1 || L < b.left - 1 || B > b.bottom + 2 || T < b.top - 2) out.push('글자가 칸 밖 ' + nm(e) + ' ⊄ ' + nm(box)); }
+      for (let x = e; x && x !== document.body; x = x.parentElement) { const o = getComputedStyle(x); if (/hidden|clip/.test(o.overflowX) && x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 2) { out.push('글자 잘림 ' + nm(x)); break; } }
+      if (/^[\d,.]{4,}$/.test(n.textContent.trim()) && new Set(rs.map(r => Math.round(r.top))).size > 1) out.push('숫자가 두 줄로 쪼개짐 ' + nm(e));
+    }
+  }
+  const taps = [...document.querySelectorAll('#home2 a[href], #home2 button, #home2 summary, #home2 input, .jtab a, header.top a, header.top button')].filter(vis);
+  const rects = taps.map(e => ({ e, r: e.getBoundingClientRect() }));
+  for (const { e, r } of rects) {
+    const inText = e.matches('.h2-ainote a'), card = e.matches('a.h2-head');   // 문장 속 링크는 빼고, 소식 카드는 카드 전체가 눌림(::before)
+    const b = card ? e.closest('.h2-item').getBoundingClientRect() : r;
+    if (!inText && !e.closest('.bizinfo') && (b.height < 43.5 || (b.width < 43.5 && !e.closest('.h2-ln,.h2-fb')))) out.push('누르는 곳이 작음 ' + nm(e) + ' ' + Math.round(b.width) + '×' + Math.round(b.height));
+  }
+  const main = rects.filter(x => x.e.closest('#home2') && !x.e.matches('a.h2-head'));
+  for (let i = 0; i < main.length; i++) for (let j = i + 1; j < main.length; j++) { const a = main[i].r, b = main[j].r; if (main[i].e.contains(main[j].e) || main[j].e.contains(main[i].e)) continue;
+    if (Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2) out.push('겹침 ' + nm(main[i].e) + ' ↔ ' + nm(main[j].e)); }
+  return { out: [...new Set(out)], taps: taps.length };
+};
+const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if (e.__f === undefined) e.__f = parseFloat(getComputedStyle(e).fontSize) || 0; }); document.querySelectorAll('body, body *').forEach(e => { if (e.__f) e.style.setProperty('font-size', e.__f * S + 'px'); }); };
+
+(async () => {
+  let base, stop = () => {};
+  if (REAL) { const E = require('./e2e/server.js'), s = await E.start(8817); base = 'http://127.0.0.1:8817/jangdaejang-calc/'; stop = () => s.close(); console.log('실제 공개 자료 판 ' + E.snapshot().sha); }
+  else { const s = fakeServer(); await new Promise(r => s.listen(0, '127.0.0.1', r)); base = 'http://127.0.0.1:' + s.address().port + '/jangdaejang-calc/'; stop = () => s.close(); }
+  const b = await PW.chromium.launch(); let cases = 0, taps = 0;
+  const open = async (w, seed, cut) => {
+    const c = await b.newContext({ viewport: { width: w, height: w < 760 ? 800 : 900 }, locale: 'ko-KR', isMobile: w < 760, hasTouch: w < 760, serviceWorkers: 'block' });
+    await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
+    if (cut) await c.route(/data\/brief\/index\.json/, r => (c.__cut === false ? r.continue() : r.fulfill({ status: 503, body: '' })));
+    await c.addInitScript(s => { try { if (!sessionStorage.getItem('__s')) { sessionStorage.setItem('__s', '1'); for (const k in s) localStorage.setItem(k, s[k]); } } catch (e) {} }, seed);
+    const p = await c.newPage(); p.errs = [];
+    p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR/.test(m.text())) p.errs.push(m.text()); });
+    p.on('response', r => { if (r.status() === 404 && r.url().includes('/jangdaejang-calc/')) p.errs.push('없는 파일 ' + r.url()); });
+    await p.goto(base, { waitUntil: 'load' });
+    await p.waitForFunction(() => { const t = document.getElementById('h2Today'); return t && !t.querySelector('.h2-sk') && !document.querySelector('#h2NB .h2-sk'); }, null, { timeout: REAL ? 30000 : 8000 }).catch(() => p.errs.push('소식 칸이 채워지지 않음'));
+    await p.waitForTimeout(250); return p;
+  };
+  for (const w of WIDTHS) for (const [name, seed, cut, want] of STATES) {
+    const p = await open(w, seed, cut);
+    const txt = await p.innerText('.h2-int'); check(`${w}px ${name}: 상태 안내`, want.test(txt), txt.slice(0, 200));
+    if (REAL) check(`${w}px ${name}: 실제 자료 숫자가 보임`, await p.evaluate(() => !document.getElementById('h2Dash').hidden && /\d/.test(document.getElementById('h2NB').innerText) && !/NaN|undefined/.test(document.getElementById('home2').innerText)));
+    await p.evaluate(() => { document.getElementById('h2Nr').click(); document.getElementById('h2Q').value = '송파구 아파트 시세 알려 줘'; document.getElementById('h2Clr').hidden = false; });
+    for (const S of SCALES) {
+      await p.evaluate(SCALE, S); await p.waitForTimeout(60);
+      const r = await p.evaluate(MEASURE); cases++; taps += r.taps; check(`${w}px 글자 ${Math.round(S * 100)}% ${name}`, !r.out.length, r.out);
+      if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `home-${w}-${Math.round(S * 100)}-${STATES.findIndex(x => x[0] === name)}.png`), fullPage: true });
+    }
+    check(`${w}px ${name}: 화면 오류 0`, !p.errs.length, p.errs); await p.context().close();
+  }
+  /* ① 주소 */
+  const p = await open(390, {}, false);
+  const now = await p.evaluate(() => [...document.querySelectorAll('#home2 a[href], .jtab a[href], header.top a[href]')].map(a => a.getAttribute('href').replace(/^\/jangdaejang-calc\//, '/')));
+  const norm = h => h.replace(/^\.\//, '/').replace(/^(\/weekly\/)\d{4}-\d\d\/$/, '$1'),   // 주간: 자료를 받으면 그 주 화면으로(연결 전과 같은 규칙)
+    lost = BEFORE.filter(x => !now.map(norm).includes(norm(x[1]))); check(`연결 전 주소 ${BEFORE.length}개가 모두 같은 곳으로`, !lost.length, lost);
+  const gone = [...new Set(now)].filter(h => /^\//.test(h)).filter(h => { const d = path.join(ROOT, h.replace(/[?#].*$/, '')); return !fs.existsSync(path.join(d, 'index.html')); }).filter(h => !(/^\/villa\//.test(h) && !fs.existsSync(path.join(ROOT, 'villa'))));
+  check('홈의 모든 주소가 저장소에 실제로 있는 화면', !gone.length, gone);
+  const anchor = now.filter(h => /^\/.*#\w/.test(h)).filter(h => { const [a, k] = h.split('#'); return !fs.readFileSync(path.join(ROOT, a.replace(/\?.*/, ''), 'index.html'), 'utf8').includes(`id="${k}"`); }); check('#자리 주소는 그 화면에 그 자리가 있음', !anchor.length, anchor);
+  /* ③ 움직임 */
+  await p.click('.h2-send'); check('빈 칸 전송: 그 자리에서 안내, 화면 이동 없음', /적어 주세요/.test(await p.innerText('#h2Err')) && await p.evaluate(() => document.activeElement.id === 'h2Q' && document.getElementById('h2Q').getAttribute('aria-invalid') === 'true') && p.url() === base);
+  const y0 = await p.evaluate(() => Math.round(document.querySelector('.h2-send').getBoundingClientRect().left));
+  await p.fill('#h2Q', '잠실'); check('글을 적으면 안내가 사라지고 지우기 단추가 나옴 · 전송 단추 자리는 그대로', await p.evaluate(y => document.getElementById('h2Err').hidden && !document.getElementById('h2Clr').hidden && Math.round(document.querySelector('.h2-send').getBoundingClientRect().left) === y, y0));
+  await p.click('#h2Clr'); check('지우기', await p.evaluate(() => document.getElementById('h2Q').value === '' && document.getElementById('h2Clr').hidden && document.activeElement.id === 'h2Q'));
+  await p.click('#h2Nr'); check('상가·건물·토지: 눌러서 셋 중 고르기', await p.evaluate(() => document.getElementById('h2Nr').getAttribute('aria-expanded') === 'true' && [...document.querySelectorAll('#h2NrP a')].map(a => a.textContent).join() === '상가,건물,토지'));
+  await p.fill('#h2Q', '전세 만기 준비'); await Promise.all([p.waitForURL(/\/assistant\//, { timeout: 15000 }).catch(() => {}), p.press('#h2Q', 'Enter')]); check('질문 → 내 비서로(질문 글은 주소에 남기지 않음)', /\/assistant\//.test(p.url()) && !/[?&]q=/.test(p.url()), p.url());
+  await p.context().close();
+  const e = await open(390, AREAS, true); e.context().__cut = false; await e.click('#h2Re');
+  await e.waitForFunction(() => !/불러오지 못했어요/.test(document.querySelector('.h2-int').innerText) && !document.querySelector('#h2Re'), null, { timeout: 15000 }).catch(() => {});
+  check('못 받음 → 다시 불러오기 → 소식', /송파구/.test(await e.innerText('#h2Today')), (await e.innerText('#h2Today')).slice(0, 200)); await e.context().close();
+  await b.close(); stop();
+  console.log(`design-v5-home: ${pass} 통과 · ${fail} 실패 — 폭 ${WIDTHS.length} × 글자 ${SCALES.length} × 상태 ${STATES.length} = ${cases}가지, 누르는 곳 ${taps}번 잼, 연결 전 주소 ${BEFORE.length}개${REAL ? ' · 실제 공개 자료' : ''}`);
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

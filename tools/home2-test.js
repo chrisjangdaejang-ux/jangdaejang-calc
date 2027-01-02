@@ -78,10 +78,10 @@ const SKIP = /^(jdj_|home2_)|^(좋은 아침이에요|좋은 오후예요|오늘
 const html = lits.filter(x => (/[가-힣<>]/.test(x)) && !SKIP.test(x)).map(x => /[<>]/.test(x) ? x : '\n' + x + '\n').join('').replace(/<[^>]*>/g, '\n') + '\n일요일 저녁, 오늘도 수고 많으셨어요';
 const visible = html.split('\n').map(x => x.trim()).filter(x => /[가-힣]/.test(x));
 const fixedChars = (visible.join('').match(/[가-힣]/g) || []).length;
-check('새 홈 고정 문구 한글 ≤ 690자(12/25 질문 칸 아래 외부 AI 전달 안내 한 줄 +21자 — 대표 21:38 \'AI 비서 입력창 아래 외부 AI 전달 안내와 개인정보처리방침 링크\', #654 전수 점검 · 12/24 자료 계기판 아래 \'통계 모두 보기\' +6자 — 대표 22:18 모든 통계를 눈에 잘 띄게 · 12/23 주간 카드 쉬운 말 — 자료 한 줄(글자 수에 안 들어감) 대신 고정 문장 +28자 · 12/20 닉네임·요일 인사 추가로 +10자, 모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 690, fixedChars);
+check('새 홈 고정 문구 한글 ≤ 1,010자(2027-01-02 합격 디자인 v5: 전략·핵심 기능마다 한 줄 설명, 관심 등록 전·소식 없음·못 받음 안내가 들어가 690→1,010(모든 경우를 합친 값) · 12/25 질문 칸 아래 외부 AI 전달 안내 한 줄 +21자 — 대표 21:38 \'AI 비서 입력창 아래 외부 AI 전달 안내와 개인정보처리방침 링크\', #654 전수 점검 · 12/24 자료 계기판 아래 \'통계 모두 보기\' +6자 — 대표 22:18 모든 통계를 눈에 잘 띄게 · 12/23 주간 카드 쉬운 말 — 자료 한 줄(글자 수에 안 들어감) 대신 고정 문장 +28자 · 12/20 닉네임·요일 인사 추가로 +10자, 모든 경우의 문구를 합친 값 — 12/15 최근 상담 이어서 보기·주간 브리핑 추가로 400→500, 12/19 어떤 부동산인가요 10종·자료 계기판(engine #381)으로 500→620, 지금 홈 약 3,100자)', fixedChars <= 1010, fixedChars);
 check('설명 문단 없음: 한 문구 40자 이하(바닥 안내 한 줄 제외)', visible.every(x => x.replace(/\s/g, '').length <= 40 || /투자 권유가 아니에요/.test(x)), visible.filter(x => x.replace(/\s/g, '').length > 40));
-check('한 줄로 자르기: 설명은 1줄(-webkit-line-clamp: 1) · 제목은 2줄까지', /\.h2-one \{[^}]*-webkit-line-clamp: 1/.test(css) && /\.h2-head \{[^}]*-webkit-line-clamp: 2/.test(css));
-check('숫자는 크게(31px 이상)', /\.h2-big b \{ font-size: 3[1-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
+check('글자를 … 로 자르지 않음(합격 디자인 v5: 큰 글씨에서도 모두 보이게 — 본문은 첫 문장만 골라 짧게)', !/text-overflow: ellipsis|-webkit-line-clamp/.test(css) && /body: firstSentence\(m\.body\)/.test(js));
+check('숫자는 본문보다 크게(20px 이상)', /\.h2-big b \{ font-size: 2[0-9]px/.test(css) && /\.h2-st b \{ display: block; font-size: 2[0-9]px/.test(css));
 check('버튼·링크 누르는 칸 44px 이상', /\.h2-ex button \{[^}]*min-height: 44px/.test(css) && /\.h2-act a \{[^}]*min-height: 44px/.test(css) && /\.h2-ln a, \.h2-ln button \{[^}]*min-height: 44px/.test(css) && /\.h2-ft summary \{[^}]*min-height: 44px/.test(css) && /\.h2-more \{[^}]*min-height: 46px/.test(css));
 
 /* ---------- ⑤ 문구 ---------- */
@@ -104,7 +104,9 @@ check('숫자는 공개 자료 파일에서만(brief·today·temp)', /DATA \+ 'b
 check('자료가 없으면 숫자를 지어내지 않음', /오늘 소식을 아직 받지 못했어요/.test(js));
 check('같은 말 반복 없음: 큰 숫자로 보이는 값은 제목에서 뺌', /head = head\.replace\(nums\[0\]\.v, ''\)/.test(js));
 check('다른 스크립트(오늘 카드·시장 온도)는 화면을 다 읽은 뒤 채움', /document\.addEventListener\('DOMContentLoaded', start\)/.test(js));
-check('PC 두 칸(1024px 이상) · 휴대폰 한 줄 순서(대표 12/15: 질문→오늘→최근 상담→바로가기→주간 브리핑→소식→바닥 · 12/23 대표: 기능(무엇을 도와드릴까요)을 위로, 부동산 종류별(어떤 부동산인가요)은 맨 아래 · PC도 같은 순서)', /@media \(min-width: 1024px\)[\s\S]*grid-template-columns: minmax\(0, 1fr\) 360px/.test(css) && /\.h2-ask \{ order: 1; \} \.h2-today \{ order: 2; \} \.h2-cont \{ order: 3; \} \.h2-go \{ order: 1; \} \.h2-dash \{ order: 5; \} \.h2-wk \{ order: 6; \} \.h2-news \{ order: 7; \} \.h2-kind \{ order: 8; \} \.h2-ft \{ order: 9; \}/.test(css) && /grid-template-areas: \"ask side\" \"go side\" \"strat side\" \"dash side\" \"wk side\" \"news side\" \"kind side\" \"ft ft\"/.test(css));
+/* 차례: 합격 디자인 v5 2단계(대표 2027-01-02 '합격한 디자인 연결') — 질문 → 관심·맞춤 소식(최근 상담 포함) → 전략 → 핵심 기능 → 종류 → 모은 자료 → 주간 브리핑 → 오늘의 집값 소식(운영에만 있던 칸) → 바닥. 휴대폰·PC 같은 한 줄 순서(예전 PC 두 칸 대신) */
+{ const at = ['class="h2-ask"', 'class="h2-int"', 'id="h2Today"', 'id="h2Cont"', 'h2-sec h2-strat"', 'h2-sec h2-go"', 'h2-sec h2-kind"', 'h2-sec h2-dash"', 'h2-sec h2-wk"', 'h2-sec h2-news"', 'class="h2-ft"'].map(k => js.indexOf(k));
+  check('홈 차례(합격 디자인 v5 2단계) · 화면 순서를 CSS 로 바꾸지 않음(읽는 순서 = 보이는 순서)', at.every((v, k) => v > 0 && (!k || v > at[k - 1])) && !/[;{ ]order:/.test(css), at); }
 try { new Function(js); check('home2.js 문법', true); } catch (e) { check('home2.js 문법', false, e.message); }
 
 try { require('./home-greeting-test.js'); check('요일·시간·계정 인사 회귀', true); } catch (e) { check('요일·시간·계정 인사 회귀', false, e.message); }
@@ -113,7 +115,7 @@ process.exit(fail ? 1 : 0);
 /* 대표 12/15 13:16: 질문창은 하나 — '집예보 비서에게 무엇이든 물어보세요' + 보조 문구, 옛 '부동산, 무엇이든 물어보세요'·내 비서 띠·길잡이 질문창 중복 없음 */
 {
   const js = require('fs').readFileSync(require('path').join(__dirname, '../assets/home2.js'), 'utf8');
-  const ok = /<h1 id="h2T">집예보 비서에게 무엇이든 물어보세요<\/h1>/.test(js) && /아파트·상가·건물·토지·전월세·세금·청약까지/.test(js) && !/부동산, 무엇이든 물어보세요/.test(js)
+  const ok = /<h1 id="h2T">부동산 무엇이든 물어보세요<\/h1>/.test(js) && /건물 이름·지번·도로명 주소나 궁금한 질문을/.test(js)   /* 2027-01-02 합격 디자인 v5 제목 */
     && (js.match(/<input /g) || []).length === 1 && /html\.home2 main\.wrap/.test(css) && /function drawCont\(\)/.test(js) && /weekly\/latest\.json/.test(js);
   console.log((ok ? '  통과: ' : '  실패: ') + '질문창 하나·문구 통일·보조 문구·옛 홈(띠·길잡이 칸) 숨김·최근 상담·주간 브리핑');
   if (!ok) process.exitCode = 1;

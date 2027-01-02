@@ -47,7 +47,7 @@ check('금액 표시', O.won(18630) === '1억 8,630만 원' && O.won(500) === '5
 /* 연결 */
 const h2 = rd('assets/home2.js'), kinds = (h2.match(/var KINDS = \[([\s\S]*?)\n  \];/) || [])[1] || '';
 check('홈 종류 11칸 · 원룸·투룸 → oneroom/', (kinds.match(/\['/g) || []).length === 11 && /\['oneroom\/', 'oneroom', '원룸·투룸'\]/.test(kinds), kinds.slice(-120));
-check('홈 줄 맞춤 규칙(휴대폰 마지막 칸 가로 전체 · 640~ 4·4·3)', /last-child:nth-child\(odd\) \{ grid-column: 1 \/ -1; \}/.test(rd('assets/home2.css')) && /nth-child\(n\+9\) \{ grid-column: span 4; \}/.test(rd('assets/home2.css')), null);
+check('홈 종류 단추(합격 디자인 v5: 글자 길이만큼 이어 놓고 줄바꿈) — 원룸·투룸이 보이는 차례에 있음', /\.h2-kind nav \{ display: flex; flex-wrap: wrap;/.test(rd('assets/home2.css')) && /var KORD = \[[^\]]*'oneroom'/.test(h2), null);
 const sw = rd('sw.js');
 check('sw 캐시에 화면·계산 파일', sw.includes("'./oneroom/'") && sw.includes("'./assets/oneroom-core.js?v=5'"), null);
 check('사이트맵·전체 기능·돌아가기 이름', /jangdaejang-calc\/oneroom\/</.test(rd('sitemaps/pages.xml')) && rd('all/index.html').includes('href="../oneroom/"') && rd('assets/back.js').includes("'oneroom/': ['원룸·투룸']"), null);
