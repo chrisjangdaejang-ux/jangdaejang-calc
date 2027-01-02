@@ -3,6 +3,7 @@
    - 운영자 미리 보기: 네 종류 모두 칸이 생기고 휴대폰(390px)·PC(1280px)에서 가로로 넘치지 않음, 별점 단추가 한 줄
    - 서버(Apps Script)는 가짜 응답으로 바꿔 끼움(실제 서버에 접속하지 않음). 화면 사진: CM_SHOTS 폴더(기본 /tmp/community_shots)
    playwright 나 자료 폴더가 없으면 건너뜀(0으로 끝남). */
+require('./e2e/no-prod.js');   // 운영 서버로 나가는 요청을 막고 실패시킴
 const fs = require('fs'), path = require('path'), http = require('http');
 let pw; try { pw = require('playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 const ROOT = path.join(__dirname, '..'), DATA = process.env.CM_DATA_DIR || '', SHOTS = process.env.CM_SHOTS || '/tmp/community_shots';
