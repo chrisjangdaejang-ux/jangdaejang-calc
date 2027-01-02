@@ -126,7 +126,7 @@
     /* 매매-전세 차이·월세 수익률(대표 2027-01-02): 지도 카드·내 집과 같은 함수(gapCalc) — 지번까지 같은 행의 계약만. 전월세 자료에 이 평형이 없으면 '신규 전세 없음'이 까닭. 기간이나 면적이 다른 값으로 대신 나누지 않음 */
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
-    const ux = same.filter(x => String(x[3]) === String((pu && pu[8]) || d.jibun || '')), gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], ux.length === 1 && Array.isArray(ux[0][10]) ? ux[0][10] : []); } catch (e) { return null; } })() : null;
+    const ux = same.filter(x => String(x[3]) === String((pu && pu[8]) || d.jibun || '')), gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], ux.length === 1 ? PS.rentList(ux[0]) : []); } catch (e) { return null; } })() : null;
     const gapv = gv ? (q => ({ ok: gv.ok, gap: gv.gap, gapTxt: q.gap.v, gapHow: q.gap.s, yld: gv.yld != null ? Math.round(gv.yld * 1000) / 10 : null, yldHow: q.y.s, few: !!gv.few }))(PS.gapSay(gv)) : null;
     if (!u) return gapv ? { jeonse: null, at: '', rentTo: String(R.to || ''), ratio: null, gap: gapv } : null;
     const S = u[7], x11 = u[11] || {}, ymAt = i => { const y = Math.floor(R.m0 / 100), m = R.m0 % 100 - 1 + i; return String((y + Math.floor(m / 12)) * 100 + (m % 12) + 1); };

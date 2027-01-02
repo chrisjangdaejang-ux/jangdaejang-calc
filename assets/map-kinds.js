@@ -37,7 +37,7 @@
   /** 한 평형 전월세: rent-core summary 와 같은 값(최근 3개월 안) + 없으면 마지막 값(참고) → {band, area, nj, nw, j, wd, wr, jOld, wOld} */
   /** 엔진 pmap/r 평형 9번째 칸(engine #567) = 신규 계약 기간 통계 {j: {n, a}, w: {n, a}} → 기간 SSOT(3개월 5건부터 3개월, 아니면 최근 1년)로 고른
       {m, n, v(전세) | dep·mon(월세), from, to, few, ref(같은 기간 갱신 포함 값 — 참고)} | null — 전세·월세 대표값은 신규 계약 기준(메인 12/27, rep-core rentRep 과 같은 규칙) */
-  const RENT_MIN = 5;
+  const RENT_MIN = 5, REP = () => root.JDJ_REP || (typeof require === 'function' ? require('./rep-core.js') : null);
   function newPick(x, pr, deal) {
     const o = x && x[deal]; if (!o || !Array.isArray(o.n) || !prOk(pr)) return null;
     const at = (a, m) => deal === 'j' ? (m === 3 ? { n: +a[0] || 0, v: +a[1] || 0 } : { n: +a[2] || 0, v: +a[3] || 0 })
@@ -83,8 +83,12 @@
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
     const u = { d: r[0], j: r[1], n: r[2], by: r[3], a: r[4], s: r[7] };
-    const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }), sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
+    const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }); let sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
     const rmeta = { m0: doc.m0, to: doc.rto || doc.to, pr: prOk(doc.rpr) ? doc.rpr : null };   // rpr = 전월세 구 마지막 계약일 기준 기간(engine #569, 평형 9번째 칸 신규 계약용)
+    /* 매매 대표값 = 그 건물의 실제 거래 금액 가운데값(3개월 5건부터 3개월, 아니면 1년 — rep-core 한 계산). 예전 파일(spr 없음)만 월별 ㎡당 값 × 대표 면적 */
+    const spr = prOk(doc.spr), sr = spr ? REP().fromCell(r[11], spr) : null;
+    if (!spr) { any = sale || any; sale = null; }   // 면적당 값 × 대표 면적은 추정이라 대표값으로 쓰지 않음(참고로만, 1/2)
+    if (spr) { sale = sr ? { v: sr.med, at: sr.to.slice(0, 6), rep: sr } : null; any = null; }
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
       lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
   }
@@ -98,9 +102,14 @@
     const pr = prOk(doc.pr), q1 = pr && Array.isArray(r[8]) ? r[8][0] : undefined, q3 = pr && Array.isArray(r[8]) ? r[8][1] : null;
     const use3 = !!(q3 && q3[0] >= 5 && q3[2] > 0), q = use3 ? q3 : q1;
     if (q !== undefined) sum = q ? Object.assign({}, sum || {}, { n: q[0], ppm: q[1], price: q[2], nb: q[3], nx: q[4], m: use3 ? 3 : 12 }) : null;
-    return { kind: 'v', zone: true, code, key: 'v|' + code + '|' + r[0], name: r[0] + ' 빌라', dong: r[0], lng: r[1], lat: r[2], nb: r[4] || (sum && sum.nb) || 0,
-      n: (sum && sum.n) || 0, sum, to: doc.to, pr: q !== undefined ? pr : null, j: r[5] ? { n: r[5][0], v: r[5][1], at: r[5][2] } : null, w: r[6] ? { n: r[6][0], dep: r[6][1], rent: r[6][2], at: r[6][3] } : null, last: lastOf(r[7]) };
+    /* 전세·월세 대표값 = 그 동 신규 계약의 가운데값(아파트·오피스텔과 같은 newPick). 예전 파일(rpr 없음)의 '건물별 월별 값의 가운데값'은 실거래 가운데값이 아니라 쓰지 않음 → 마지막 계약만 참고 */
+    const rpr = prOk(doc.rpr), jn = rpr ? newPick(r[9], rpr, 'j') : null, wn = rpr ? newPick(r[9], rpr, 'w') : null, at = rpr ? String(rpr.to).slice(0, 6) : '';
+    const jv = rpr ? (jn ? { n: jn.n, v: jn.v, at, nw: 1 } : null) : null, wv = rpr ? (wn ? { n: wn.n, dep: wn.dep, rent: wn.mon, at, nw: 1 } : null) : null;
+    return { kind: 'v', zone: true, code, jn, wn, rpr, town: isTown(r[0], doc), key: 'v|' + code + '|' + r[0], name: r[0] + ' 빌라', dong: r[0], lng: r[1], lat: r[2], nb: r[4] || (sum && sum.nb) || 0,
+      n: (sum && sum.n) || 0, sum, to: doc.to, pr: q !== undefined ? pr : null, j: jv, w: wv, last: lastOf(r[7]) };
   }
+  /** 읍·면 이름만의 줄인데 같은 읍·면의 리 줄이 따로 있으면 true → 화면이 '○○읍 전체'라고 밝힘(리 줄 값과 헷갈리지 않게) */
+  function isTown(dong, doc) { if (!/[읍면]$/.test(String(dong || ''))) return false; if (!doc.__ri) { try { Object.defineProperty(doc, '__ri', { value: new Set((doc.dn || []).map(x => String(x[0])).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), enumerable: false }); } catch (e) { return false; } } return doc.__ri.has(dong); }
   /** 엔진 마지막 거래 칸 {s:[연월일, 금액, …], j:[연월일, 보증금, …], w:[연월일, 보증금, 월세, …]} → {s:{v, at, d}, j:{v, at, d}, w:{dep, rent, at, d}} (at = 'YYYYMM') */
   function lastOf(o) {
     if (!o || typeof o !== 'object') return null;
@@ -120,17 +129,20 @@
   /** 단독·다가구 동 한 줄 → {kind:'d', zone:true, key, name, dong, lat, lng, e(house e: t12·p36·pp36), rent:[{band, area, nj, nw, j, wd, wr, jOld, wOld}]}
       전월세 면적대 행: J 는 기준 rm, WD·WR 는 기준 m0(rent/d 설명) — rent-core latest 와 같은 규칙(끝 3칸) + 마지막 값 참고 */
   function houseDong(r, doc, code) {
-    const mJ = monthsFrom(doc.rm, doc.rto || doc.to), mW = monthsFrom(doc.m0, doc.rto || doc.to);
+    const rpr = prOk(doc.rpr), mJ = monthsFrom(doc.rm, doc.rto || doc.to), mW = monthsFrom(doc.m0, doc.rto || doc.to);
     const rent = (r[4] || []).map(x => {
       const J = R().arr(x[3], mJ.length), WD = R().arr(x[4], mW.length), WR = R().arr(x[5], mW.length);
-      const j = R().latest(J, mJ), wd = R().latest(WD, mW), wr = R().latest(WR, mW);
+      let j = R().latest(J, mJ), wd = R().latest(WD, mW), wr = R().latest(WR, mW);
+      const bj = rpr ? newPick(x[7], rpr, 'j') : null, bw = rpr ? newPick(x[7], rpr, 'w') : null, bat = rpr ? String(rpr.to).slice(0, 6) : '';
+      if (rpr) { j = bj ? { v: bj.v, at: bat, nw: 1 } : null; wd = bw ? { v: bw.dep, at: bat, nw: 1 } : null; wr = bw ? { v: bw.mon, at: bat, nw: 1 } : null; }   // 면적대 줄도 같은 규칙(신규 계약, 3개월 5건부터 아니면 1년)
       const ja = j ? null : lastAny(J, mJ), wda = wd && wr ? null : lastAny(WD, mW), wra = wd && wr ? null : lastAny(WR, mW);
-      return { band: x[0], area: x[6], nj: x[1] || 0, nw: x[2] || 0, j, wd: wd && wr ? wd : null, wr: wd && wr ? wr : null, jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null };
+      return { band: x[0], area: x[6], nj: x[1] || 0, nw: x[2] || 0, j, wd: wd && wr ? wd : null, wr: wd && wr ? wr : null, jOld: ja, wOld: wda && wra ? { dep: wda.v, rent: wra.v, at: wra.at > wda.at ? wra.at : wda.at } : null, jn: bj, wn: bw };
     });
+    const jn = rpr ? newPick(r[7], rpr, 'j') : null, wn = rpr ? newPick(r[7], rpr, 'w') : null;   // 동 전체 신규 계약 대표값
     const e = r[3] || null, pr = prOk(doc.pr), q = pr && Array.isArray(r[6]) ? r[6] : null;   // q = [1년, 3개월] 각각 [건수, 금액 가운데값, 직거래 수] — 마지막 계약일부터 거꾸로(엔진 period_stats)
     const t12 = q ? (q[0] ? q[0][0] : 0) : (e && (e.t12 || 0));
     return { kind: 'd', zone: true, code, key: 'd|' + code + '|' + r[0], name: r[0] + ' 단독·다가구', dong: r[0], lng: r[1], lat: r[2], e, to: doc.to, ok: doc.ok, tl: doc.tl || '',
-      n: (t12 || 0) + rent.reduce((a, x) => a + x.nj + x.nw, 0), rent, last: lastOf(r[5]), q, pr: q ? pr : null };
+      n: (t12 || 0) + rent.reduce((a, x) => a + x.nj + x.nw, 0), rent, last: lastOf(r[5]), q, pr: q ? pr : null, jn, wn, rpr, town: isTown(r[0], doc) };
   }
 
   /** 엔진 문서 pr = {to, f3, f12}(YYYYMMDD) 모양이 맞으면 그대로 */
@@ -154,7 +166,11 @@
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
      (예전: 자료 끝에서 3년보다 오래된 값은 말풍선에서 뺐음 → 거래가 드문 오피스텔·빌라·단독 동이 지도에서 사라졌음) */
-  function valueOf(it, deal) { return valueOf0(it, deal); }
+  /* src = 금액의 구분: 'deal' 실거래 금액 가운데값 · 'last' 마지막 실거래가 · 'est' 추정 · '' 값 없음(rep-core SRC_TXT) */
+  function valueOf(it, deal) {
+    const v = valueOf0(it, deal); if (v.src === undefined) v.src = v.main ? (v.last ? 'last' : 'deal') : !v.old ? '' : v.deal ? 'last' : 'est';
+    return v;
+  }
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return null;
@@ -186,19 +202,21 @@
       return it.w && it.w.rent > 0 ? { main: wolse(it.w.dep, it.w.rent), old: '', at: '', v: it.w.rent } : lastVal(it, 'w') || none;
     }
     if (it.kind === 'd') {
-      if (deal === 's') { const hs = houseSale(it); return hs ? { main: eok(hs.v), old: '', at: '', v: hs.v, m: hs.m } : lastVal(it, 's') || none; }   // 말풍선도 카드와 같은 기간 규칙(12/26)
-      const r = houseRentPick(it, deal); if (!r) return lastVal(it, deal) || none;
+      if (deal === 's') { const hs = houseSale(it); return hs && !hs.ref ? { main: eok(hs.v), old: '', at: '', v: hs.v, m: hs.m } : lastVal(it, 's') || none; }   // 말풍선도 카드와 같은 기간 규칙(12/26)
+      if (it.rpr) { const n = deal === 'j' ? it.jn : it.wn; return !n ? lastVal(it, deal) || none : deal === 'j' ? { main: '전세 ' + eok(n.v), old: '', at: '', v: n.v, m: n.m } : { main: wolse(n.dep, n.mon), old: '', at: '', v: n.mon, m: n.m }; }   // 동 전체 신규 계약 대표값(예전: 계약 많은 면적대 하나의 월별 값)
+      { const L = lastVal(it, deal); if (L) return L; }   // 예전 파일: 면적대 하나의 월별 값 대신 마지막 실제 계약을 참고로
+      const r = houseRentPick(it, deal); if (!r) return none;
       if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: oldD(r.jOld.at, r.lastJ) || ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
       return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: oldD(r.wOld.at, r.lastW) || ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
     }
     return none;
   }
-  /** 단독·다가구 매매 대표값 — 기간 공통 규칙(SSOT): 시·군·구 마지막 계약일부터 최근 3개월(5건부터), 적으면 최근 1년(3건부터), 그래도 없으면 3년 값은 흐름 참고로만.
+  /** 단독·다가구 매매 대표값 — 기간 공통 규칙(SSOT): 시·군·구 마지막 계약일부터 최근 3개월(5건부터), 적으면 최근 1년, 1년에도 없으면 3년 값은 흐름 참고로만(ref — 말풍선 대표값으로 쓰지 않음).
       q = [1년, 3개월] 각각 [건수, 금액 가운데값, 직거래 수](엔진 period_stats) → { v, m(3|12|36), n, label } | null */
   function houseSale(it) {
     const q = it && it.q, e = it && it.e;
     if (q && q[1] && q[1][0] >= 5 && q[1][1] > 0) return { v: q[1][1], m: 3, n: q[1][0], label: '최근 3개월' };
-    if (q && q[0] && q[0][0] >= 3 && q[0][1] > 0) return { v: q[0][1], m: 12, n: q[0][0], label: '최근 1년' };
+    if (q && q[0] && q[0][0] >= 1 && q[0][1] > 0) return { v: q[0][1], m: 12, n: q[0][0], few: q[0][0] < RENT_MIN, label: '최근 1년' };
     if (e && e.p36 > 0) return { v: e.p36, m: 36, n: e.n36 || 0, label: '최근 3년', ref: true };
     return null;
   }

@@ -1,0 +1,101 @@
+"""D 몫 정답 — 공개 거래(tx, 국토교통부 신고·해제 제외)와 공개 시세·전월세 개별 계약에서 따로 셈. 화면·엔진의 계산 함수를 빌려 쓰지 않음.
+규칙: 끝 날 = 그 시군구·종류의 마지막 계약일(전국 끝에서 3개월 넘게 오래됐으면 전국 끝) · 3개월 5건부터 3개월, 아니면 1년 · 금액 가운데값 · 전월세는 신규 계약만
+실행: python3 d_answer.py 폴더 [시군구 …] → 폴더/g.json(시군구마다) · 폴더/meta.json"""
+import calendar, datetime, gzip, hashlib, json, os, re, statistics as st, sys, time, urllib.error, urllib.request
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
+PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/'; TXB = 'https://jipyebo-ai.chrisjangdaejang.workers.dev/'
+SHA = hashlib.sha1()
+
+
+def get(f, base=PUB, none=True):
+    for i in range(4):
+        try:
+            b = urllib.request.urlopen(urllib.request.Request(base + f, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
+            if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
+            return json.loads(b)
+        except urllib.error.HTTPError as e:
+            if e.code == 404 and none: return None
+        except (OSError, ValueError): pass
+        time.sleep(1 + i)
+    raise SystemExit('못 받음: ' + f)
+
+
+def back(d, m):
+    y, mo, da = int(d[:4]), int(d[4:6]), int(d[6:]); Y, M = divmod(y * 12 + mo - 1 - m, 12); L = calendar.monthrange(Y, M + 1)[1]
+    if da == calendar.monthrange(y, mo)[1]: da = L
+    return (datetime.date(Y, M + 1, min(da, L)) + datetime.timedelta(1)).strftime('%Y%m%d')
+
+
+jb = lambda x: re.sub(r'^0+(?=\d)', '', re.sub(r'-0*$', '', str(x or '').strip()))
+eom = lambda ym: ym + str(calendar.monthrange(int(ym[:4]), int(ym[4:]))[1])
+up = lambda v: int(v + .5) if v >= 0 else -int(-v + .5)
+KS = ('offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land')
+
+
+def tx(k, g, E):
+    ix = get(f'tx/{k}/{g}.json')
+    if not ix or not ix.get('to'): return None
+    SHA.update(json.dumps(ix, sort_keys=True).encode()); L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
+    for y in range(int(a12[:4]), int(end[:4]) + 1):
+        if (ix.get('y') or {}).get(str(y)): R += get(f'tx/{k}/{g}/{y}.json.gz', TXB if ix.get('at') == 'r2' else PUB, False)['r']
+    return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
+
+
+def rep(X, key, val, ok=lambda r: True):
+    G = defaultdict(list)
+    for r in (X or {}).get('rows', []):
+        if ok(r): G[key(r)].append((str(r[0]), val(r)))
+    o = {}
+    for k, L in G.items():
+        q = [v for d, v in L if d >= X['a3']]; m = 3 if len(q) >= 5 else 12; q = q if m == 3 else [v for _, v in L]
+        o[k] = [up(st.median(v[i] for v in q)) for i in range(len(q[0]))] + [m, len(q)]
+    return o
+
+
+def pairs(S, Q, to):
+    """[갭, 수익률] — S (날짜, 금액, 전용), Q (날짜, 보증금, 월세, 전용) 신규 계약. 못 내면 '까닭' 글자"""
+    a3, a12, out = back(to, 3), back(to, 12), []
+    for X in ([z for z in Q if z[2] == 0 and z[1] > 0], [z for z in Q if z[2] > 0]):
+        s, x = ([z for z in Y if a3 <= z[0] <= to] for Y in (S, X)); m = 3
+        if len(s) < 5 or len(x) < 5: s, x = ([z for z in Y if a12 <= z[0] <= to] for Y in (S, X)); m = 12
+        if not s or not x: out.append('1년 안 매매나 신규 계약 없음'); continue
+        sa, xa = st.median(z[2] for z in s), st.median(z[3] for z in x)
+        if abs(round(sa, 2) - round(xa, 2)) > max(3, round(sa, 2) * .06): out.append('매매와 전월세의 크기가 다름'); continue
+        a, b = up(st.median(z[1] for z in s)), up(st.median(z[1] for z in x))
+        if len(out) == 0: out.append([m, a - b, b / a])
+        else: out.append([m, None, st.median(z[2] for z in x) * 12 / (a - b)] if a > b else '보증금이 매매가 이상')
+    return out
+
+
+def one(g, E):
+    with ThreadPoolExecutor(8) as T:
+        F = {k: T.submit(tx, k, g, E[k]) for k in KS}; D = {k: T.submit(get, f) for k, f in {'p': f'price/{g}.json', 'rc': f'price_recent/{g}.json', 'r': f'rent/{g}.json'}.items()}
+        X = {k: v.result() for k, v in F.items()}; p, rc, rt = (D[k].result() for k in ('p', 'rc', 'r'))
+    A = {}; bk = lambda r: '|'.join([str(r[1]), jb(r[2]) or '#' + str(r[3]).strip()]); dong = lambda r: r[1]; new = lambda r: r[-1] != 1
+    A['offi sale'] = rep(X['offi'], bk, lambda r: [r[6]])
+    A['villa sale'] = rep(X['villa'], dong, lambda r: [r[7]]); A['house sale'] = rep(X['house'], dong, lambda r: [r[7]])
+    for t, k, i in (('villa', 'vrent', 6), ('house', 'hrent', 4)):
+        A[t + ' jeonse'] = rep(X[k], dong, lambda r: [r[i]], lambda r: new(r) and r[i + 1] == 0 and r[i] > 0)
+        A[t + ' wolse'] = rep(X[k], dong, lambda r: [r[i + 1], r[i]], lambda r: new(r) and r[i + 1] > 0)
+    n = {k: len({r[1] for r in (X[k] or {}).get('rows', [])}) for k in ('comm', 'bldg', 'indu', 'land')}
+    apt = []; to = ''
+    if p:
+        rc = rc or {}; U = rc.get('u') or {}; cut = max(eom(str(p['months'][-1])), eom(str(rc['to'])) if rc.get('to') else ''); L = str(rc.get('last') or '')
+        for u in p['units']:
+            for t in u[11] or []: L = max(L, str(t[0]))
+        e = str(rc.get('E') or cut); to = L if L >= back(max(L, e), 3) else max(L, e); R = defaultdict(list)
+        for u in (rt or {}).get('units') or []: R[(u[0], u[1], u[2], str(u[3]))] += u[10] or []
+        for u in p['units']:
+            S = [(str(t[0]), t[3], t[1]) for t in u[11] or []] + [(str(t[0]), t[3], t[1]) for t in U.get(f'{u[1]}|{u[8]}|{u[2]}', []) if t[6] != 1 and t[5] == u[3] and str(t[0]) > cut]
+            Q = [(str(t[0]), t[3], t[4], t[1]) for t in R[(u[1], u[2], u[3], str(u[8]))] if t[5] != 1]
+            s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to] for m in (3, 12)); v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
+            apt.append([[u[1], str(u[8]), u[2], u[3]], v] + pairs(S, Q, to))
+    return {'g': g, 'A': A, 'apt': apt, 'to': to, 'n': n, 'X': X}
+
+
+if __name__ == '__main__':
+    T, want = sys.argv[1], sys.argv[2:]; IX = get('index.json'); K = get('tx/index.json')['kinds']; codes = want or sorted(set(IX['sgg']) | set((get('offi/index.json') or {}).get('sgg') or {}))      # 지역 색인에 빠진 시군구도 대상에 넣음
+    bad = [c for c in codes if c not in IX['sgg']]; near = {c[:2]: v for c, v in IX['sgg'].items()}   # 색인에 이름이 없는 시군구: 같은 앞 두 자리의 시·도로
+    for c in codes: json.dump(one(c, {k: K[k]['last'] for k in KS}), open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump({'asof': IX['updated'], 'codes': codes, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': SHA.hexdigest()[:12], 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)

@@ -1,0 +1,13 @@
+#!/bin/bash
+# 전국 자동 검증 D 몫: 시세(실거래·추정 구분)·전월세·갭·전세가율·수익률이 정답과 같고 화면마다 같은지
+# 실행: bash verify/D.sh 결과.json [시군구코드 …]        코드를 안 주면 전국
+#   CALC_DIR   고친 화면 코드 폴더(기본: 이 파일이 있는 저장소)     NOW_DIR  지금 공개 중인 화면 코드(main) 폴더 — 주면 stage now 도 냄
+#   ENGINE_DIR 고친 엔진 폴더 — 주면 오피스텔·빌라·단독을 고친 칸으로 견줌(stage fixed), 없으면 그 줄은 확인 못 함
+# 받는 것: 공개 자료와 공개 거래 파일(GET)만. 쓰기·유료 호출 없음. 끝 코드: 0 모두 통과 · 1 오류 있음 · 3 오류는 없지만 확인 못 한 것 있음 · 2 도구가 멈춤
+set -euo pipefail
+OUT=${1:?결과 파일}; shift || true
+HERE=$(cd "$(dirname "$0")" && pwd); export CALC_DIR=${CALC_DIR:-$(dirname "$HERE")} NOW_DIR=${NOW_DIR:-} ENGINE_DIR=${ENGINE_DIR:-}
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+python3 "$HERE/d_answer.py" "$T" "$@" || { echo '정답 만들기가 멈춤' >&2; exit 2; }
+if [ -n "$ENGINE_DIR" ]; then python3 "$HERE/d_cells.py" "$T" || { echo '고친 칸 만들기가 멈춤' >&2; exit 2; }; fi
+node "$HERE/d_check.js" "$T" "$OUT"

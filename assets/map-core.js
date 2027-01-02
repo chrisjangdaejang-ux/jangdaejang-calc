@@ -85,10 +85,10 @@
   function prOk(p) { return !!(p && /^\d{8}$/.test(p.to) && /^\d{8}$/.test(p.f3)); }
   function bandInfo(u, months) {
     /* 말풍선·카드 큰 숫자 = 최근 3개월 거래 금액 가운데값(엔진 q3 — 내 집 맨 위·AI·price-sheet bandRecent 와 같은 숫자, 대표 원칙 12/26). 없으면 월별 시세 */
-    if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null }); }
+    if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null, src: 'deal' }); }
     const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
     const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
-    return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
+    return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), src: ppy > 0 ? 'est' : ld && ld.price > 0 ? 'last' : '', at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? lastReal(u.lx || u, ld) : null };
   }
   /** 마지막 거래 = 그 달 실제 계약 가운데 가장 늦은 한 건 {at(연월), price, d(연월일), area, to(자료 마지막 계약일)} — 말풍선·목록·카드가 같은 값·실제 날짜
