@@ -16153,15 +16153,16 @@ function pushDropRows(sh, old) {
     e = a; }
   if (bad) throw bad;
 }
+const pushArrKey = r => [kCell(r[0]), r[1], r[2], Number(r[3]) || 0, r[4], r[5]].join('|'), pushArrBlank = r => !r.some(v => v !== '' && v != null);
 /** 도착 기록에서 남길 것 — 지우기와 '다 지웠나' 확인이 함께 쓰는 하나뿐인 기준. 처리방침: 표시·누름 기록은 다음 아침 소식을 보낼 때까지.
     기한이 지난 날은 표시·누름·열람 구분을 모두 없애고, 기기마다 '언제 도착했는지' 최근 두 번(종류마다)만 7일 — 잘 받는 기기 고르기·끊긴 대표 기기 찾기에 씀(방침의 수집 항목 '알림 도착(늦은 시간 포함)').
-    → V 남길 줄 모두 · arr 그중 지난날 도착 줄 · over[i] 남아 있으면 안 되는 줄인가 */
+    → V 남길 줄 모두 · arr0 그중 앞쪽 지난날 도착 줄 수 · over[i] 남아 있으면 안 되는 줄인가 */
 function pushArrPlan(A, now) {
-  const cut = pushKeepFrom(now), far = kDay(now - LAT_KEEP_DAYS * 864e5), G = {}, c = {}, one = {}, stay = [], row = r => [kCell(r[0]), r[1], r[2], Number(r[3]) || 0, r[4], r[5]].join('|');
+  const cut = pushKeepFrom(now), far = kDay(now - LAT_KEEP_DAYS * 864e5), G = {}, c = {}, one = {}, stay = [], row = pushArrKey;
   A.forEach(r => { const d = kCell(r[0]), q = [d, r[1], r[2], r[5]].join('|'), at = Number(r[3]) || 0; if (!r[1]) return; if (d >= cut) { const w = q + '|' + r[4]; if (!one[w]) stay.push(r); one[w] = 1; } else if (d >= far && at && (r[4] === 'rx' || r[4] === 'shown') && !(G[q] && G[q][3] <= at)) G[q] = [d, r[1], r[2], at, 'rx', r[5]]; });
   const arr = Object.keys(G).map(q => G[q]).sort((x, y) => y[3] - x[3]).filter(r => (c[r[1] + r[2]] = (c[r[1] + r[2]] || 0) + 1) <= 2).reverse(), ok = {}; arr.forEach(r => { ok[row(r)] = 1; });
   const over = A.map(r => { if (!r.some(v => v !== '' && v != null) || kCell(r[0]) >= cut) return false; const k = row(r), y = ok[k] === 1; if (y) ok[k] = 2; return !y; });
-  return { V: arr.concat(stay), arr: arr.filter(r => ok[row(r)] === 1), over: over };   // arr: 아직 옮겨 적지 않은 도착 줄
+  return { V: arr.concat(stay), arr0: arr.length, over: over };   // arr0: V 앞쪽의 지난날 도착 줄 수
 }
 function pushArrRows() { const sh = book().getSheetByName(SH_ARR), n = sh ? sh.getLastRow() : 0; return n > 1 ? sh.getRange(2, 1, n - 1, ARRH.length).getValues() : []; }
 /** 기한이 지난 기록 지우기 — 네 곳(대표 장부·둘째 기록·공용 발송 기록 7일, 도착 기록)을 따로. 한 곳이 실패해도 나머지는 함. 다 지웠는지는 여기서 말하지 않고 pushOverdue 가 다시 읽어 확인 */
@@ -16173,14 +16174,18 @@ function push2Trim(P, now) {
     () => { if (!pushDailyTrim(book().getSheetByName(SH_DYC), now)) throw new Error('dyc'); },
     () => {
       const sh = book().getSheetByName(SH_ARR), A = pushArrRows(), p = pushArrPlan(A, now), V = p.V; if (V.length === A.length && !p.over.some(x => x)) return;
-      try { sh.getRange(2, 1, A.length, ARRH.length).setValues(V.concat(A.slice(V.length).map(() => ARRH.map(() => '')))); SpreadsheetApp.flush(); }   // 남길 줄과 빈칸을 한 번에 덮어씀(쓰기 하나라 지우다 만 상태가 없음)
-      catch (e) {   // 덮어쓰기가 안 되면: 08:10 에는 그냥 08:20 에 다시. 08:20 부터는 도착 줄을 하나씩 옮겨 적은 뒤(기기 고르기가 달라지지 않게, 이미 옮긴 것은 건너뜀) 지금 줄을 다시 읽어 남으면 안 되는 줄을 지움.
-        // 다 못 옮기면 08:20 에는 지우지 않고 다시, 기한인 08:30 부터는(15초까지 옮기고) 지우기가 먼저 — 잃은 수를 운영 기록에 남김
-        if (m < 500) throw e; const todo = pushArrPlan(pushArrRows(), now).arr, t0 = Date.now(); let n = 0;
-        try { for (; n < todo.length && !(m >= 510 && Date.now() - t0 > 15000); n++) sh.appendRow(todo[n]); } catch (x) {}
-        if (n < todo.length) { if (m < 510) throw e; ownerSendNote(P, { mid: 'device', result: 'keep:rx_lost ' + (todo.length - n) }); }
-        pushDropRows(sh, pushArrPlan(pushArrRows(), now).over); SpreadsheetApp.flush(); return; }
-      try { pushDropRows(sh, A.map((r, k) => k >= V.length)); } catch (e) {} }   // 빈 줄 빼기는 실패해도 됨
+      let er = null;
+      try { sh.getRange(2, 1, A.length, ARRH.length).setValues(V.concat(A.slice(V.length).map(() => ARRH.map(() => '')))); SpreadsheetApp.flush(); } catch (e) { er = e; }   // 남길 줄과 빈칸을 한 번에 덮어씀(쓰기 하나라 지우다 만 상태가 없음)
+      /* 오류가 없었다고 됐다고 보지 않음 — 다시 읽어 그대로 들어갔을 때만 끝. 빈 줄 빼기도 '자리'가 아니라 다시 읽어 정말 빈 줄만(오늘 도착을 지우면 받은 사람에게 둘째가 감 #1089) */
+      const B = pushArrRows();
+      if (!er && B.filter(r => !pushArrBlank(r)).length === V.length && V.every((r, k) => B[k] && pushArrKey(B[k]) === pushArrKey(r))) { try { pushDropRows(sh, B.map(pushArrBlank)); } catch (e) {} return; }   // 빈 줄 빼기는 실패해도 됨
+      // 안 들어갔으면: 쓰기 오류면 08:10 에는 그냥 08:20 에 다시. 그 밖에는 남길 줄 중 지금 시트에 없는 것만 하나씩 옮겨 적은 뒤(오늘 도착 먼저 · 기기 고르기가 달라지지 않게) 지금 줄을 다시 읽어 남으면 안 되는 줄·빈 줄·똑같이 겹친 줄만 지움.
+      // 다 못 옮기면 08:20 에는 지우지 않고 다시, 기한인 08:30 부터는(15초까지 옮기고) 지우기가 먼저 — 잃은 수를 운영 기록에 남김. 표시·누름을 잃은 날은 '기록 장애'로 적어 둘째를 보내지 않음
+      if (m < 500 && er) throw er;
+      const miss = () => { const H = {}; pushArrRows().forEach(r => { H[pushArrKey(r)] = 1; }); return V.slice(p.arr0).concat(V.slice(0, p.arr0)).filter(r => !H[pushArrKey(r)]); }, todo = miss(), t0 = Date.now();
+      try { for (let n = 0; n < todo.length && !(m >= 510 && Date.now() - t0 > 15000); n++) sh.appendRow(todo[n]); SpreadsheetApp.flush(); } catch (x) {}
+      const gone = todo.length ? miss() : []; if (gone.length) { const cut = pushKeepFrom(now), D = {}; gone.forEach(r => { const d = kCell(r[0]); if (d >= cut) D[d] = 1; }); Object.keys(D).forEach(d => pushLostAdd(P, d)); if (m < 510) throw er || new Error('arr_write'); ownerSendNote(P, { mid: 'device', result: 'keep:rx_lost ' + gone.length }); }
+      const F = pushArrRows(), ov = pushArrPlan(F, now).over, dup = {}; pushDropRows(sh, F.map((r, i) => { const k = pushArrKey(r), x = ov[i] || pushArrBlank(r) || !!dup[k]; dup[k] = 1; return x; })); SpreadsheetApp.flush(); }
   ].forEach(f => { try { f(); } catch (e) { bad = bad || e; } });
   if (bad) throw bad;
 }
