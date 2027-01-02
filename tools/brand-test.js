@@ -29,6 +29,22 @@ check("manifest id·start_url·scope 예전 그대로('./' · './?src=pwa' · '.
 const icons = (man.icons || []).concat(...(man.shortcuts || []).map(s => s.icons || []));
 check('manifest 아이콘 모두 갱신 버전 주소(zy- PNG) + 원본 파일 있음', icons.length >= 3 && icons.every(i => /^(?:\.\/)?assets\/icons\/zy-[\w-]+\.png\?brand=\d{8}$/.test(i.src) && fs.existsSync(path.join(ROOT, i.src.split('?')[0]))));
 check('manifest maskable 아이콘 있음', (man.icons || []).some(i => i.purpose === 'maskable'));
+{ // PC 창과 설치 앱에서 쓰는 작은 아이콘을 같은 파일로 유지한다 (#271).
+  const home = read('index.html'), ico = fs.readFileSync(path.join(ROOT, 'favicon.ico'));
+  const rev = man.icons.find(i => i.sizes === '192x192').src.split('?')[1];
+  check('홈과 설치 아이콘 갱신 주소 일치', icons.every(i => i.src.endsWith('?' + rev)) &&
+    home.includes('href="./favicon.ico?' + rev + '"') && rev !== 'brand=20261211');
+  check('Windows 아이콘 디렉터리', ico.readUInt32LE(0) === 65536 && ico.readUInt16LE(4) === 3);
+  [16, 32, 48].forEach((n,i) => {
+    const f = './assets/icons/zy-favicon-' + n + '.png', src = f + '?' + rev, sz = n + 'x' + n;
+    const png = fs.readFileSync(path.join(ROOT, f)), pos = 6 + i*16, start = ico.readUInt32LE(pos+12);
+    check('홈·앱·ICO의 ' + sz + ' 집예보 아이콘 일치',
+      home.includes('sizes="' + sz + '" href="' + src + '"') &&
+      man.icons.some(x => x.src === src && x.sizes === sz && x.purpose === 'any') &&
+      png.readUInt32BE(16) === n && png.readUInt32BE(20) === n &&
+      ico[pos] === n && ico[pos+1] === n && ico.subarray(start,start + ico.readUInt32LE(pos+8)).equals(png));
+  });
+}
 check('manifest 바로가기 이름에 예전 이름 없음', (man.shortcuts || []).every(s => !oldIn(s.name + ' ' + (s.short_name || '') + ' ' + (s.description || '')).length));
 
 /* ---------- ② 알림 ---------- */
