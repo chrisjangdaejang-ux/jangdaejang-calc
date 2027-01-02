@@ -523,7 +523,7 @@
       var k = [u[0], u[1], u[2], u[8]].join('|'); if (seen[k]) return;
       var ts = within(pick(u), from, to); if (ts.length < 2) return;
       seen[k] = 1;
-      o.push({ apt: u[2], code: u[0], dong: u[1], km: km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: self });
+      o.push({ apt: u[2], code: u[0], dong: u[1], jibun: u[8] == null ? '' : String(u[8]), band: u[3], km: km, n: ts.length, ppm: median(ts.map(function (t) { return t.amt / t.area; })), me: self });
     }); return o; };
     if (!mxy) { out = pass(0); out.R = 0; out.next = 0; return out.sort(function (a, b) { return a.ppm - b.ppm; }); }
     var use = R || RADII[0];

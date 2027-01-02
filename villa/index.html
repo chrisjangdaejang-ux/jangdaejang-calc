@@ -136,6 +136,7 @@ td.dt{white-space:nowrap}td small{color:var(--muted);font-size:12.5px}
 .dong .vdc{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 .zmap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:2px 10px;min-height:56px;padding:10px 16px;margin:0 0 12px;border:1px solid var(--line);border-radius:14px;background:#F2F6FF;color:var(--ink);text-decoration:none}
 .zmap b{font-size:16px;font-weight:900}.zmap small{grid-column:1;font-size:13.5px;color:var(--muted)}.zmap span{grid-row:1/3;grid-column:2;font-size:22px;color:var(--blue,var(--blue))}
+.plk{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:#9DB8BD;text-underline-offset:3px}
 </style>
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -289,7 +290,7 @@ function card(b, i){
   const href = `${FORM}?${q.toString().replace(/\+/g,'%20')}`;
   const tr = (b.tr||[]).map(t=>{ const d=ymd(t[0]); return `<tr><td class="dt">${/^20\d\d\./.test(d)?'<span class="yy">20</span>'+d.slice(2):d}</td><td class="num"><b>${won(t[1])}</b></td><td class="num">${t[2]}㎡<br><small>${t[3]?'대지 '+t[3]+'㎡':'대지 -'}</small></td><td class="num">${t[4]===''?'-':esc(t[4])+'층'}</td></tr>`; }).join('');
   return `<div class="card">
-    <div class="head"><div><div class="name">${esc(b.n||'(이름 없음)')}</div><div class="loc">${esc(sgg.n)} ${esc(b.d)} ${esc(b.j)} · ${esc(b.t)} · ${b.y?b.y+'년 건축':'건축연도 미상'}</div></div>
+    <div class="head"><div><div class="name"><a class="plk" href="../mine/?t=v&amp;vg=${encodeURIComponent(sgg.c)}&amp;vb=${encodeURIComponent([b.d, b.j, b.n||''].join('|'))}" data-track="villa_name">${esc(b.n||`${b.d} ${b.j}`)} ›</a></div><div class="loc">${esc(sgg.n)} ${esc(b.d)} ${esc(b.j)} · ${esc(b.t)} · ${b.y?b.y+'년 건축':'건축연도 미상'}</div></div>
       <div class="price"><b>${won(b.p)}</b><small>최근 거래 ${ymd(b.dt)}</small></div></div>
     ${narV(b, i)}
     <div class="row">
@@ -392,6 +393,7 @@ function render(){
   const sorted = rows.slice().sort((a,b)=> b.dt.localeCompare(a.dt));
   $('list').innerHTML = autoNote + `<div class="caution once"><b>모든 건물 공통</b> · 입주권은 권리산정기준일(이날 이전에 지은 건물이어야 새 아파트 입주권을 받을 수 있는 기준 날짜)과 건축 연도로 가늠한 결과예요. 권리산정기준일·조합원 자격·구역 경계(이 건물이 구역 안인지)는 구청·조합에 꼭 확인하세요. 카드의 ⓘ 표시가 그 확인이 필요한 항목이에요.</div>${vWhy()}<div class="cards">${sorted.slice(0,SHOWN).map(card).join('')}</div>${sorted.length>SHOWN?`<button class="morebtn" id="moreBtn">더 보기 (${fmt(sorted.length-SHOWN)}개 남음)</button>`:''}`;
   if (NARON) document.querySelectorAll('#list .nar').forEach(el=>JDJ_NAR.bind(el));
+  if (NARON && window.JDJ_PLINK && JDJ_PLINK.mark) sorted.slice(0,SHOWN).forEach((b,i)=>{ const e=document.querySelector(`#list [id^="narV${i}-"]`), s=e&&e.closest('.nar'); if(s&&b.n) JDJ_PLINK.mark(s, [{k:'villa', g:CUR.meta.c, d:b.d, j:b.j, n:b.n}], '', '../'); });   // 설명 글 속 건물 이름도 그 건물 시세·거래로
   const mb = $('moreBtn'); if (mb) mb.onclick = ()=>{ SHOWN += PAGE; render(); };
   document.querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{ const r=b.previousElementSibling; r.hidden=!r.hidden; b.textContent = r.hidden?b.textContent.replace('접기 ▴','더 보기 ▾'):b.textContent.replace('더 보기 ▾','접기 ▴'); });
   saveUrl();
@@ -485,6 +487,7 @@ async function init(){
 init();
 </script>
 <script src="../assets/plain-words.js?v=24"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script>document.addEventListener("DOMContentLoaded",()=>{ if(window.JDJ_PLAIN) JDJ_PLAIN.autoGloss(document.querySelector(".wrap")); });</script>
 <script src="../assets/ad-slot.js?v=10" defer></script>
 <script src="../assets/guide-next.js?v=12" defer></script>
