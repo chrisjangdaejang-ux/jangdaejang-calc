@@ -15160,6 +15160,8 @@ const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mo
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
 function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
 function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
+/** 그때(at)부터 지금까지 이어진 신청인가(#1074 8301370559). 알림을 끄면 그 기기의 보고를 지우므로, 끄거나 그 뒤 다시 신청했으면 그 전에 보낸 원고는 '확인 없음'이라고도 할 수 없고 늦은 보고도 받지 않음. 만든날 칸 = 신청한 시각(예전 줄은 날짜뿐 → 그날 0시) */
+function pushKept(r, at) { const v = r && r[4]; return !!r && !((v instanceof Date ? v.getTime() : Date.parse(String(v || '').slice(0, 10) + 'T00:00:00+09:00')) > at); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
 function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 3); }
 function pushDispatch(b) {
@@ -15184,7 +15186,7 @@ function pushDispatch(b) {
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
       if (b.action === 'pushAck') return pushAck(b);   // v185 인증 없음: 알림 신청 줄에 있는 기기 번호 + 오늘 보낸 원고 id·해시가 같을 때만 '기기 수신' 한 번
-      if (b.action === 'pushSecond') return pushTok(b) ? pushSecond(b) : { ok: false, err: 'auth' };   // 1/2 둘째 길(기본 꺼짐)·확인 없는 날·도착률
+      if (b.action === 'pushSecond') return pushTok(b) ? pushSecond(b) : { ok: false, err: 'auth' };   // 1/2 둘째 길(기본 꺼짐)·확인 없는 날
       if (b.action === 'pushOmNoAck') return pushTok(b) ? pushOmNoAck(b) : { ok: false, err: 'auth' };
       if (b.action === 'pushOmResent') return pushTok(b) ? pushOmResent(b) : { ok: false, err: 'auth' };   // v204 08:20 미수신 → 한 번 다시 보낸 결과   // v185 Cloudflare: 발송 뒤 10분 넘게 기기 수신 없음 → 원고마다 한 번 운영 메일
       if (b.action === 'ownerDeviceCheck') return pushTok(b) ? ownerDeviceCheck(b) : { ok: false, err: 'auth' };   // v196 Cloudflare 22:00·07:00 대표 기기 사전 점검
@@ -15639,7 +15641,7 @@ function pushSub(b) {
   }
   if (!same && !pushIsOpen() && own !== 1 && (Number(b.pv) !== 1 || rows.length >= PUSH_PV_MAX)) return { ok: false, err: '알림은 아직 준비 중이에요.', code: 'closed' };
   if (!same && own !== 1 && rows.length >= PUSH_MAX) { try { bOps('push-full', today, '휴대폰 알림 신청이 ' + PUSH_MAX + '대에 닿음', ['새 신청을 잠시 받지 않아요. 명단을 나눠 담는 작업이 필요해요.']); } catch (x) {} return { ok: false, err: '알림 신청이 잠시 몰렸어요. 조금 뒤 다시 해 주세요.', code: 'full' }; }
-  const line = [uKey(id), cellSafe(e), m, g, today, '', today, ky, own === 1 ? 1 : '', chg ? String(rows[pi][9] || '') : ac];
+  const line = [uKey(id), cellSafe(e), m, g, new Date(), '', today, ky, own === 1 ? 1 : '', chg ? String(rows[pi][9] || '') : ac];
   if (same && !pushTraceDrop(prev)) return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' };   // 예전 번호 기록을 먼저 지움 — 못 지우면 옮기지 않아 다음에 다시 할 수 있음
   if (same) { try { sh.getRange(pi + 2, 1, 1, line.length).setValues([line]); } catch (x) { return { ok: false, code: 'move', err: '알림 주소를 바꾸지 못했어요. 잠시 뒤 다시 해 주세요.' }; } }
   else sh.appendRow(line);
@@ -15722,7 +15724,7 @@ function ownerStalePlan(rows, ledger, now, keepId) {
   const sent = (Array.isArray(ledger) ? ledger : []).filter(x => x && x.status === 'accepted' && OWNER_MID.test(String(x.mid || '')) && Array.isArray(x.to) && now - (+x.done || +x.at || 0) >= 10 * 60000).sort((a, b) => (+a.at || 0) - (+b.at || 0));
   const out = own.filter(id => {
     if (id === keepId) return false;
-    const mine = sent.filter(x => x.to.indexOf(id) >= 0).slice(-2);
+    const row = rows.find(r => String(r[0]) === 'k' + id), mine = sent.filter(x => x.to.indexOf(id) >= 0 && pushKept(row, +x.at || 0)).slice(-2);
     return mine.length === 2 && mine.every(x => { const by = Array.isArray(x.recvBy) ? x.recvBy : []; return by.indexOf(id) < 0 && by.some(o => o !== id && own.indexOf(o) >= 0); });
   });
   return out.length >= own.length ? [] : out;
@@ -16033,7 +16035,7 @@ function pushAck(b) {
   if (late > 1440) return { ok: true, saved: false, old: 1 };   // 하루가 지난 보고는 받지 않음(만료 — 저장했다고 하지 않음)
   const v = pushReport(P, { k: 'k' + id, kind: kind, step: step, at: at, mid: b.mid, msha: b.msha, req: b.req });
   if (v !== 'fail') { if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) }); }
-  if (v === 'new') { if ((late > 0 || fe) && /^(rx|om|omt)$/.test(String(b.t))) ownerSendNote(P, { mid: 'device', result: 'late:' + id.slice(0, 6) + ':' + String(b.t) + (b.t === 'rx' ? '/' + String(b.k || '').replace(/[^a-z]/g, '').slice(0, 4) : '') + ':+' + Math.floor(late) + 'm' + (fe ? ':' + fe : '') }); if (kind === 'om' && step === 'shown') ownerStaleSweep(P, id); }   // v204 다른 대표 기기가 받았는데 2번 연속 못 받은 대표 줄은 대표 표시를 뗌
+  if (v === 'new') { if ((late >= 1 || fe) && /^(rx|om|omt)$/.test(String(b.t))) ownerSendNote(P, { mid: 'device', result: 'late:' + id.slice(0, 6) + ':' + String(b.t) + (b.t === 'rx' ? '/' + String(b.k || '').replace(/[^a-z]/g, '').slice(0, 4) : '') + ':+' + Math.floor(late) + 'm' + (fe ? ':' + fe : '') }); if (kind === 'om' && step === 'shown') ownerStaleSweep(P, id); }   // v204 다른 대표 기기가 받았는데 2번 연속 못 받은 대표 줄은 대표 표시를 뗌
   return pushReportAns(v);
 }
 /** 기기마다 마지막 도착 {번호: [시각, 종류]} */
@@ -16047,20 +16049,14 @@ function pushRxGet() { const o = {}; pushReports().forEach(x => { if (x.step ===
    ④ 켜기 = 스크립트 속성 PUSH_SECOND: 'om'(대표 원고만 — 첫 시험) → 'all'(모두). 비어 있으면 꺼짐(기본). 켜는 것은 대표 허락 뒤
       ('접수·불명은 다시 보내지 않음'(12/25 대표 승인 안전 조건)을 '확인이 없을 때 한 번만'으로 바꾸는 일이기 때문)
       대표 허락: 2027-01-02 12:40, Claude 대화 — 대표 원고(om)부터 켜고 며칠 확인한 뒤 모두(all). 속성을 바꾸는 일은 이 코드가 하지 않음
-   ⑤ 다른 길의 늦은 첫 알림은 지울 수 없어, 둘째 길을 쓴 날 첫 알림이 뒤늦게 오면 두 번 울릴 수 있음 — 도착률 표의 '둘째보냄'으로 셈 */
+   ⑤ 다른 길의 늦은 첫 알림은 지울 수 없어, 둘째 길을 쓴 날 첫 알림이 뒤늦게 오면 두 번 울릴 수 있음 */
 const SH_ARR = '아침도착기록', ARRH = ['날짜', '기기번호', '종류', '시각', '방법', '원고'], REP_STEP = ['rx', 'shown', 'clk', 'view'];
 const SH_2ND = '아침둘째기록', S2H = ['날짜', '사람', '기기번호', '종류', '선점번호', '상태', '시각', '길', '첫기기', '원고'];
-const SH_RATE = '아침도착률', RATEH = ['날짜', '원고', '길', '보낸사람', '10분안', '1시간안', '1시간뒤', '확인없음', '둘째보냄', '둘째뒤도착', '표시확인', '지움', '상태', '집계시각'];
 const SECOND_WAIT = 9 * 60000, SECOND_LIM = 5;   // 08:30 접수 → 08:40 실행에서 판단(실행이 몇 초 일러도 되게)
 function kDay(now) { return new Date(now + 9 * 3600000).toISOString().slice(0, 10); }
 function kCell(v) { return v instanceof Date ? ymd(v) : String(v || ''); }   // 시트가 날짜로 바꿔도 같은 글자로
 /** 대표 원고 장부를 속성 한 칸(9KB) 안에 맞춤 — 오래된 줄부터 덜어 냄(마지막 5줄은 남김). 수신·열람은 장부에 적지 않음(보고 줄에서 계산 — ownerLedgerSeen) */
 function ownerLedgerText(L) { let a = L.slice(-60).map(e => { const o = Object.assign({}, e); ['recv', 'recvBy', 'shown', 'shownSha', 'shownBy', 'noack', 'noany'].forEach(k => { delete o[k]; }); return o; }), t = JSON.stringify(a); while (t.length > 8500 && a.length > 5) { a = a.slice(1); t = JSON.stringify(a); } return t; }
-/** 길 종류: app 앱 · ios 애플 웹 푸시(아이폰 홈 화면 앱, 맥 사파리 포함) · sb · cr · ff · etc 모름(다음에 앱을 열 때 채워짐) */
-function pushWayOf(r) {
-  const e = String(r && r[1] || '').replace(/^'/, ''), y = parseJ(r && r[7], null), w = y && y.w;
-  return /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e) ? 'app' : /^https:\/\/[a-z0-9.-]*push\.apple\.com\//.test(e) ? 'ios' : w === 'sb' || w === 'cr' || w === 'ff' ? w : 'etc';
-}
 function push2On(P) { const v = String(P.getProperty('PUSH_SECOND') || ''); return v === 'om' || v === 'all' ? v : ''; }
 /** 오늘 줄만(뒤에서부터 — 날짜순으로 쌓임) → [{i, r}] */
 function pushDayRows(name, w, day) {
@@ -16093,16 +16089,16 @@ function pushArrShape(day, fix) {
 }
 /* ===== 휴대폰 보고는 이 한 줄만 저장(대표 1/2 '같은 원인 두 번이면 구조부터') =====
    날짜(그 원고의 날, 시험 알림은 일어난 날)·기기 번호 32자(구독 없는 로그인 화면은 pv)·종류(om 대표·dy 공용·omt 시험)·시각(일어난 시각)·방법(rx 도착·shown 알림 띄움·clk 누름·view 화면에서 봄)·원고 번호:지문.
-   수신·열람·표시 수·지연·미수신·도착률·둘째 길 대상은 어디에도 따로 적지 않고 이 줄에서 그때마다 계산 → 늦게 온 보고도 저절로 맞고, 칸끼리 어긋날 일이 없음.
+   수신·열람·표시 수·지연·미수신·둘째 길 대상은 어디에도 따로 적지 않고 이 줄에서 그때마다 계산 → 늦게 온 보고도 저절로 맞고, 칸끼리 어긋날 일이 없음.
    결과: 'new' 저장됨 · 'dup' 이미 있음 · 'no' 대상 아님(그 원고를 그 기기에 보낸 적이 없거나 보내기 전 시각) · 'fail' 일시 실패. 대상·날짜는 원고 번호의 날로 봄(자정을 넘겨 다시 와도 같은 줄). rx·clk 에는 지문이 없어 번호로 맞춤 */
 function pushReport(P, r) {
   const mid = String(r.mid || ''), h = String(r.msha || ''), q = Math.floor(Number(r.req)), omt = r.kind === 'omt', md = /-(\d{4})(\d\d)(\d\d)-v/.exec(mid), day = !omt && md ? md.slice(1).join('-') : kDay(r.at);
   try {
-    let S;
-    if (r.k !== 'pv') { const sh = book().getSheetByName(SH_PUSH); if (!sh || !pushRows(sh).some(x => String(x[0]) === r.k)) return 'no'; }   // 알림을 끈 기기의 늦은 보고가 지운 기록을 되살리지 않게
+    let S; const psh = r.k === 'pv' ? null : book().getSheetByName(SH_PUSH), row = psh && pushRows(psh).find(x => String(x[0]) === r.k);
     if (omt) S = [{ ref: 'omt:' + (q > 0 && q === Number(omTestGet(P).req) ? q : 0), at: 0 }];   // 지금 요청 번호가 아니면 0(묶이지 않은 것)으로
     else if (!(r.kind === 'om' ? OWNER_MID : r.kind === 'dy' ? DAILY_MID : /^$/).test(mid) && !(r.kind === 'dy' && !mid) || (h ? !/^[a-f0-9]{64}$/.test(h) : mid && r.step !== 'rx' && r.step !== 'clk')) return 'no';
     else S = pushSends(P, r.kind, day).filter(x => (r.k === 'pv' || x.k === r.k) && (!mid || (h ? x.ref === mid + ':' + h : x.ref.indexOf(mid + ':') === 0)));
+    if (r.k !== 'pv') S = S.filter(x => pushKept(row, x.at || r.at));   // 알림을 껐거나 그 뒤 다시 신청한 기기의 예전 보고가 지운 기록을 되살리지 않게
     if (!S.length || r.at < Math.min.apply(null, S.map(x => x.at)) - 60000) return 'no';
     if (!mid && S.some(x => x.ref !== S[0].ref)) { pushLostAdd(P, day); return 'no'; }   // 예전 판 휴대폰(원고 번호 없음): 그날 그 기기로 보낸 원고가 하나면 그 원고, 둘 이상이면 어느 것인지 몰라 그날을 '불완전'으로
     if (pushArrShape(day, true)) throw new Error('shape');
@@ -16137,10 +16133,10 @@ function pushLatGet(P) {
   } catch (e) {}
   return out;
 }
-/** 지난 줄 지우기: 보고 2일 · 둘째 7일 · 도착률 400일(숫자만). 늦게 온 보고는 뒤에 붙으므로 줄 차례를 믿지 않고 날짜가 지난 줄을 모두 지움(이어진 줄끼리 묶어 아래부터) */
+/** 지난 줄 지우기: 보고 2일 · 둘째 7일. 늦게 온 보고는 뒤에 붙으므로 줄 차례를 믿지 않고 날짜가 지난 줄을 모두 지움(이어진 줄끼리 묶어 아래부터) */
 function push2Trim(P, now) {
   pushOldDrop(P);
-  [[SH_ARR, 2], [SH_2ND, 7], [SH_RATE, 400]].forEach(([nm, d]) => { try { const sh = book().getSheetByName(nm), n = sh ? sh.getLastRow() : 0, cut = kDay(now - d * 864e5); if (n < 2) return;
+  [[SH_ARR, 2], [SH_2ND, 7]].forEach(([nm, d]) => { try { const sh = book().getSheetByName(nm), n = sh ? sh.getLastRow() : 0, cut = kDay(now - d * 864e5); if (n < 2) return;
     const old = sh.getRange(2, 1, n - 1, 1).getValues().map(v => kCell(v[0]) < cut); if (old.every(x => x) && sh.getMaxRows() <= n) sh.insertRowsAfter(n, 10);
     for (let e = old.length - 1; e >= 0; e--) if (old[e]) { let a = e; while (a > 0 && old[a - 1]) a--; sh.deleteRows(a + 2, e - a + 1); e = a; } } catch (e) {} });
 }
@@ -16172,7 +16168,7 @@ function push2Plan(o) {
     if (!f || used[f.who] || used[f.k] || om && used.om || (om ? o.on !== 'om' && o.on !== 'all' : o.on !== 'all')) return;
     if (F.some(x => x.seen || seenK[x.kind + x.k + '|' + x.ref])) return;   // 이 사람에게 보낸 길에서 확인이 있음
     if (F.some(x => now - x.at < SECOND_WAIT)) return;   // 아직 이름(보내는 중 포함)
-    const r0 = of[f.k]; if (!r0 || Number(r0[2]) !== 1) return;   // 그사이 알림을 껐거나 지움 — 그 뜻을 따름
+    const r0 = of[f.k]; if (!r0 || Number(r0[2]) !== 1 || maybe.some(x => !pushKept(of[x.k], x.at))) return;   // 그사이 알림을 껐거나 지움(다시 신청했어도 그 전 확인은 지워져 알 수 없음) — 그 뜻을 따름
     if (f.ac === undefined || String(f.ac || '') !== acc(r0)) return;   // 보낼 때와 지금의 계정이 다르거나 알 수 없음
     if (om ? (o.admin || []).indexOf(acc(r0)) < 0 : isO(r0) || ownAc[acc(r0)] || lk(r0) && o.rows.some(r => isO(r) && lk(r) === lk(r0))) return;   // 대표 원고는 지금도 운영자 계정인 기기일 때만(예전 대표 표시는 보지 않음), 대표 쪽 기기에는 공용 원고를 보내지 않음
     if (o.msg && (!o.msg[f.kind] || o.msg[f.kind] !== f.ref)) return;   // 첫째 길로 보낸 바로 그 원고만
@@ -16214,48 +16210,32 @@ function pushSecond(b) {
   SpreadsheetApp.flush();   // 저장을 끝낸 뒤에만 주소를 내줌
   return { ok: true, items: take.map(item), left: plan.length - take.length };
 }
-/** 도착률(순수 계산): 사람마다 첫째 길의 종류로 나눠 셈. 시각 = 그 사람의 어느 길이든 처음 온 확인 − 첫째 길로 보낸 시각. 앱을 연 것만으로는 도착으로 세지 않음 */
-function pushRatePlan(rows, first, two, arr) {
-  const of = {}, G = {}, A = {}, V = {}; rows.forEach(r => { of[String(r[0])] = r; });
-  arr.forEach(x => { if (x.step === 'view') return; const q = x.kind + x.k + '|' + x.ref; (A[q] = A[q] || []).push(x.at); if (x.step !== 'rx') V[q] = 1; });
-  const by = {}; first.forEach(f => { if (['accepted', 'unknown', 'claimed'].indexOf(f.st) < 0) return; const q = f.kind + '|' + f.who; if (!by[q] || f.at < by[q].at) by[q] = f; });
-  Object.keys(by).forEach(q => { const f = by[q], g = f.kind + '|' + pushWayOf(of[f.k]), z = G[g] = G[g] || [0, 0, 0, 0, 0, 0, 0, 0, 0], s = two.find(x => x.who === f.who && x.kind === f.kind && (x.st === 'accepted' || x.st === 'unknown' || x.st === 'claimed'));
-    const t = Math.min.apply(null, [Infinity].concat([f.k].concat(s ? [s.k] : []).reduce((a, k) => a.concat(A[f.kind + k + '|' + f.ref] || []), []).filter(x => x >= f.at - 60000)))   /* 보내기 전 시각은 도착이 아님 */, m = (t - f.at) / 60000;
-    if (!of[f.k]) { z[8]++; return; }   // 그사이 알림을 끈 기기: 보고 줄을 지웠으므로 온 것도 안 온 것도 아님 — 따로 셈
-    z[0]++; if ([f.k].concat(s ? [s.k] : []).some(k => V[f.kind + k + '|' + f.ref])) z[7]++;   // 도착(rx)과 따로: 화면에 떴다고(또는 눌렀다고) 확인된 사람
-    if (m < 10) z[1]++; if (m < 60) z[2]++; else if (t < Infinity) z[3]++; else z[4]++; if (s) { z[5]++; if (t < Infinity && t >= s.at - 60000) z[6]++; } });
-  return Object.keys(G).sort().map(g => g.split('|').concat(G[g]));
+/** 그 원고의 확인을 '없다'고 할 수 있나 — 원고의 날로, 보낸 장부와 보고 줄에서 그때마다 처음부터. '' 없음 · lost 그날 기록 장애 · off 보낸 기기가 알림을 끄거나 다시 신청해 보고가 지워짐 */
+function pushSilent(P, day, ref) {
+  if (pushArrShape(day, false) || pushLost(P, day)) return 'lost';
+  const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; return pushSends(P, 'om', day).some(s => s.ref === ref && /^k[a-f0-9]{32}$/.test(s.k) && !pushKept(rows.find(r => String(r[0]) === s.k), s.at)) ? 'off' : '';
 }
-function pushLostMail(now, day) { return bOps('push-lost-' + day, ymd(new Date(now)), '아침 비서톡 기록 장애 — ' + day, ['휴대폰이 보낸 확인을 서버가 적지 못한 적이 있어요(또는 도착 기록 시트의 모양이 달라요).', '안 온 것(미수신)인지 못 적은 것인지 알 수 없어 미수신·도착률로 확정하지 않았고, 둘째 길도 보내지 않았어요. 휴대폰에 남은 확인은 원래 시각으로 다시 옵니다.']); }
-/** 09:10 뒤 대표 원고 확인 없는 날 알림, 10:10 뒤 도착률 표(보고 줄에서 다시 계산해 고쳐 씀 — 다시 보내지 않음) */
+/** 하루치 알림은 한 번만(메일 표시는 날마다 비워지므로 운영 기록으로도 확인) */
+function pushTell(P, now, key, mid, note, sub, lines) {
+  if ((parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).some(e => e && e.mid === mid && String(e.result).split(':')[0] === note.split(':')[0]) || !bOps(key, ymd(new Date(now)), sub, lines)) return false;
+  ownerSendNote(P, { mid: mid, result: note }); return true;
+}
+function pushLostMail(P, now, day) { return pushTell(P, now, 'push-lost-' + day, 'day-' + day, 'lost', '아침 비서톡 기록 장애 — ' + day, ['휴대폰이 보낸 확인을 서버가 적지 못한 적이 있어요(또는 도착 기록 시트의 모양이 달라요).', '안 온 것(미수신)인지 못 적은 것인지 알 수 없어 미수신으로 확정하지 않았고, 둘째 길도 보내지 않았어요. 휴대폰에 남은 확인은 원래 시각으로 다시 옵니다.']); }
+/** 09:10 뒤 대표 원고 확인 없는 날 알림(오늘, 그리고 어제 — 어제 못 돌았거나 그 뒤 달라진 것까지 처음부터 다시 판단). 다시 보내지 않음. 길별 도착률 표는 다음 PR — 보고 줄·장부에서 계산하며, 여기와 둘째 판단은 그 표에 기대지 않음 */
 function pushMorningSum(P, now) {
-  const day = kDay(now), d = new Date(now + 9 * 3600000), m = d.getUTCHours() * 60 + d.getUTCMinutes(), out = { ok: true }; if (m < 550) return { ok: true, skip: 'early' };
+  const d = new Date(now + 9 * 3600000), out = { ok: true }; if (d.getUTCHours() * 60 + d.getUTCMinutes() < 550) return { ok: true, skip: 'early' };
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], last = {}; pushReports().forEach(x => { if (x.step !== 'view' && x.day > (last[x.k] || '')) last[x.k] = x.day; });
   rows.forEach((r, i) => { const v = last[String(r[0])]; if (v && kCell(r[5]) < v) sh.getRange(i + 2, 6).setValue(v); });   // 알림 신청 줄의 '마지막 도착'(180일 정리·끊긴 기기 찾기용)도 보고 줄에서
   const L = ownerTestLedger(P); if (!Array.isArray(L)) return { ok: false, err: 'ledger_invalid' };
-  const x = L.filter(e => e && e.day === day && e.mid && e.status !== 'failed').pop(), z = push2Rows(kDay(now)).find(y => y.kind === 'om');
-  if (pushArrShape(day, false) || pushLost(P, day)) { pushLostMail(now, day); out.skip = 'lost'; }
-  else if (x && !pushReports(day).some(y => y.ref === x.mid + ':' + x.msha)) {   // 마지막으로 보낸 그 원고의 확인만
+  [kDay(now - 864e5), kDay(now)].forEach(day => {
+    const x = L.filter(e => e && e.day === day && e.mid && e.status !== 'failed').pop(), z = push2Rows(day).find(y => y.kind === 'om'), ref = x && x.mid + ':' + x.msha, why = pushSilent(P, day, ref);   // 마지막으로 보낸 그 원고의 확인만
+    delete out.skip; delete out.noany; if (why) out.skip = why; if (why === 'lost') pushLostMail(P, now, day); if (why || !x || pushReports(day).some(y => y.ref === ref)) return;
     const sec = z ? '둘째 길(' + (z.way === 'same' ? '같은 길 다시' : '다른 길') + '): ' + ({ accepted: '푸시 서비스 접수, 확인 없음', unknown: '결과 불명', failed: '보내기 실패', late: '마감이 지나 보내지 않음', claimed: '보내다 멈춤(결과 없음)' }[z.st] || z.st) : push2On(P) ? '둘째 길: 보낼 수 있는 길이 없었음' : '둘째 길: 꺼져 있음';
-    out.noany = 1; if (bOps('owner-noany-' + day, ymd(new Date(now)), '대표 비서톡 도착 확인 없는 날 — ' + day, [x.mid + ': 푸시 서비스는 받았지만 휴대폰 확인(도착·표시·누름·앱에서 봄)이 ' + hmK(now) + ' 까지 하나도 없어요.', sec + '.', '이 시각 뒤로는 다시 보내지 않아요.'])) ownerSendNote(P, { mid: x.mid, result: 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off') });
-  }
-  if (m >= 610) { [2, 1].forEach(n => { try { pushRateSave(P, rows, now - n * 864e5, now); } catch (e) {} });   /* 지난 날을 못 고쳐도 오늘 것은 적음 — 다음 집계 때 다시 */ out.rate = pushRateSave(P, rows, now, now); push2Trim(P, now); }
-  return out;
+    out.noany = 1; pushTell(P, now, 'owner-noany-' + day, x.mid, 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off'), '대표 비서톡 도착 확인 없는 날 — ' + day, [x.mid + ': 푸시 서비스는 받았지만 휴대폰 확인(도착·표시·누름·앱에서 봄)이 ' + kDay(now) + ' ' + hmK(now) + ' 까지 하나도 없어요.', sec + '.', '이 시각 뒤로는 다시 보내지 않아요.']);
+  });
+  push2Trim(P, now); return out;
 }
 function hmK(ms) { return new Date((+ms || 0) + 9 * 3600000).toISOString().slice(11, 16); }
-/** 하루치 도착률을 보고 줄에서 다시 계산해 그날 줄을 고쳐 씀 → 줄 수. 늦은 보고는 24시간까지 오므로 이틀 뒤에야 '확정', 그 전은 '잠정'. 지난 날은 이미 적었거나 그날 보고 줄이 남아 있을 때만. '확인없음'은 확인이 관측되지 않은 것이지 안 온 것이 확실하다는 뜻이 아님 */
-function pushRateSave(P, rows, at, now) {
-  const day = kDay(at), w = RATEH.length, ex = pushDayRows(SH_RATE, w, day), end = now >= Date.parse(day + 'T00:00:00+09:00') + 2 * 864e5, st = end ? '확정' : '잠정', old = ex.map(x => x.r.slice(1, w - 1).join('|')).join('/');
-  if (day !== kDay(now) && (ex.length ? ex.every(x => x.r[w - 2] === '확정') : !pushReports(day).length) || pushArrShape(day, false) || pushLost(P, day)) return 0;
-  const R = pushRatePlan(rows, pushFirsts(P, rows, day), push2Rows(day), pushReports(day)).map(r => r.concat([st])); if (!R.length || R.map(r => r.join('|')).join('/') === old) return R.length;
-  const sh = pushBook(SH_RATE, RATEH), V = R.map(r => [day].concat(r, [kDay(now) + ' ' + hmK(now)]));
-  if (ex.length === V.length) V.forEach((v, i) => sh.getRange(ex[i].i, 1, 1, w).setValues([v])); else { ex.slice().reverse().forEach(x => sh.deleteRow(x.i)); V.forEach(v => sh.appendRow(v)); }
-  SpreadsheetApp.flush();
-  if (!ex.length) ownerSendNote(P, { mid: 'rate', result: R.map(r => 'rate:' + r[0] + '/' + r[1] + ' ' + r[2] + '명 10분' + r[3] + ' 1시간' + r[4] + ' 뒤' + r[5] + ' 확인없음' + r[6]).join(' · ') + ' · 잠정' });
-  const sum = c => R.reduce((a, r) => a + r[c], 0), n = sum(2), ok = sum(4);
-  if (day === kDay(now) && ok * 10 < n * 6) bOps('push-rate-' + day, ymd(new Date(now)), '아침 비서톡이 1시간 안에 도착한 사람이 60% 미만 — ' + day, ['보낸 사람 ' + n + ' · 1시간 안 도착 ' + ok + ' · 확인 없음 ' + sum(6) + ' — ' + hmK(now) + ' 잠정 집계' + (n < 30 ? '(표본이 ' + n + '명뿐이라 비율로 판단하기는 일러요)' : '')].concat(R.map(r => r.slice(0, 2).join(' ') + ': ' + r.slice(2).join('/'))));
-  return R.length;
-}
 /** v185 Cloudflare: 발송(접수) 뒤 10분 넘게 기기 수신 확인이 없을 때 — 원고마다 한 번 기록 + 운영 메일(대체물은 보내지 않음) */
 function pushOmNoAckPlan(ledger, b, now) {
   if (!Array.isArray(ledger) || !b || !OWNER_MID.test(String(b.mid || '')) || !/^[a-f0-9]{64}$/.test(String(b.msha || ''))) return { err: 'bad' };
@@ -16269,7 +16249,8 @@ function pushOmNoAck(b) {
   const P = PropertiesService.getScriptProperties(), now = Date.now(), ledger = ownerLedgerSeen(P) || [], p = pushOmNoAckPlan(ledger, b, now);
   if (p.err) return { ok: false, err: p.err };
   if (p.skip) return { ok: true, skip: p.skip };
-  if (pushLost(P, kDay(now))) { pushLostMail(now, kDay(now)); return { ok: true, skip: 'lost' }; }   // 기록 장애가 있던 날은 '수신 없음'으로 경보하지 않음
+  const day = String(p.x.day), why = day < kDay(now - 864e5) ? 'old' : pushSilent(P, day, p.x.mid + ':' + p.x.msha);   // 이틀이 지나면 보고 줄이 지워져 알 수 없음
+  if (why) { if (why === 'lost') pushLostMail(P, now, day); return { ok: true, skip: why }; }
   const sent = bOps('owner-noack-' + p.x.mid, ymd(new Date()), '대표 휴대폰 비서톡 알림 수신 확인 없음 — ' + p.x.mid, [
     hmK(p.x.done || p.x.at) + ' 에 원고 ' + p.x.mid + ' 를 대표 기기 ' + (+p.x.n || 0) + '대에 보냈고 푸시 서비스는 ' + (+p.x.okN || 0) + '대를 받았다고 했지만, 10분이 넘도록 휴대폰(서비스 워커)의 수신 확인이 없어요.',
     '휴대폰에 알림이 뜨지 않았을 수 있어요. 대체 글은 보내지 않았어요(대표 12/14).',
@@ -16336,8 +16317,7 @@ function pushDayStats(P, now, rows) { const day = kDay(now); return pushDayStats
 function pushDiag() {
   const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [], d = v => v instanceof Date ? ymd(v) : String(v || '').slice(0, 10), P = PropertiesService.getScriptProperties();
   let cnt = null; try { cnt = pushDayStats(P, Date.now(), rows); } catch (e) { cnt = { err: 1 }; }   // 읽기 실패는 '없음'이 아니라 오류 표시   // 12/27 오늘 보냄·받음·누름
-  let rate = []; try { const rs = book().getSheetByName(SH_RATE), n = rs ? rs.getLastRow() : 0, f = Math.max(2, n - 29); if (n > 1) rate = rs.getRange(f, 1, n - f + 1, RATEH.length).getValues().map(r => r.map(v => v instanceof Date ? ymd(v) : v)); } catch (e) { rate = [['err']]; }
-  return { ok: true, rate: rate, second: push2On(P), rx: by6(pushRxGet()), dg: by6(pushDgGet(P)), cnt: cnt, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), probe: PUSH_PROBE_IDS.some(x => String(r[0] || '').slice(1).indexOf(x) === 0) ? 1 : 0, host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, auth: ownerAuthRows([r]).length, key: String(r[7] || '') ? 1 : 0 })) };
+  return { ok: true, second: push2On(P), rx: by6(pushRxGet()), dg: by6(pushDgGet(P)), cnt: cnt, n: rows.length, rows: rows.slice(0, 40).map(r => ({ id6: String(r[0] || '').slice(1, 7), probe: PUSH_PROBE_IDS.some(x => String(r[0] || '').slice(1).indexOf(x) === 0) ? 1 : 0, host: (/^'?https:\/\/([^/]+)/.exec(String(r[1] || '')) || [])[1] || '', m: Number(r[2]) === 1 ? 1 : 0, made: d(r[4]), arrive: d(r[5]), open: d(r[6]), own: Number(r[8]) === 1 ? 1 : 0, auth: ownerAuthRows([r]).length, key: String(r[7] || '') ? 1 : 0 })) };
 }
 function pushTestNote(b) {
   /* v196 검증 관문 통과 기록(gate:ok — 메일 없음): Cloudflare 08:00 은 이 원고의 마지막 관문 기록이 보류일 때만 막음(06:35 실패 → 07:45 통과면 보냄) */

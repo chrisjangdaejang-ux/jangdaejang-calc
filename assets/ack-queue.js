@@ -29,26 +29,27 @@
       const b = Object.assign({}, x.b), me = () => Q.sess ? String(Q.sess() || '') : '', s = x.sg ? me() : '', same = !x.sg || !!s && (await hex(s)).slice(0, 16) === x.sg;
       if (!same) return s ? { drop: 1 } : { wait: 1 };
       const api = await Q.api(); if (!API_RE.test(api)) return { fe: 'api' };
-      const late = (Date.now() - x.at) / 60000; if (x.fe || late > .05) b.late = Math.round(late * 1e4) / 1e4; if (x.fe) b.fe = x.fe;   // 일어난 뒤 지난 분(소수까지 — 자정 직전 일이 다음 날로 밀리지 않게)
+      b.late = Math.max(0, Math.round((Date.now() - x.at) / 6) / 1e4); if (x.fe) b.fe = x.fe;   // 일어난 뒤 지난 분을 늘 실음(소수까지 — 자정 직전 일이 다음 날로 밀리지 않게)
       if (x.sg) { if (me() !== s) return me() ? { drop: 1 } : { wait: 1 }; b.s = s; }   // 기다리는 사이 로그인이 바뀌었는지 보내기 바로 전에 다시 봄
       try { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }); if (!r || !r.ok) return { fe: 'http' }; const j = await r.json().catch(() => null); return j && j.ok === true ? j : { fe: 'srv' }; }   // 구글 서버는 잠금·저장 실패도 HTTP 200 으로 답함 → 본문의 ok 만 믿음
       catch (e) { return { fe: e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'to' : 'net' }; }
     },
-    /** 줄의 x 를 보내고 결과대로 고침. 화면과 서비스 워커가 같은 줄을 함께 보내지 않게 저장소에서 먼저 잡음(c 시각까지 — 꺼지면 저절로 풀림). 그사이 지워진 줄은 되살리지 않음.
-        alt: 이 기기 번호로는 대상이 아니라고 하면 대신 보낼 로그인 화면 보고 */
-    run: async (x, mine) => {
-      const k = key(x); let got = !!mine;
-      if (!mine) { await edit(a => a.map(y => key(y) === k && !(y.c > Date.now()) ? (got = true, Object.assign({}, y, { c: Date.now() + HOLD })) : y)); if (!got) return { wait: 1 }; }
-      const j = await Q.post(x), next = j.ok && j.saved === false && x.alt ? { b: x.alt.b, sg: x.alt.sg, at: x.at, n: 0, c: Date.now() + HOLD } : null;
-      await edit(a => a.reduce((o, y) => {
-        if (key(y) !== k) return o.concat([y]);
-        if (j.ok || j.drop) return next ? o.concat([next]) : o;
-        const z = Object.assign({}, y); delete z.c; if (j.fe) { z.n = (+y.n || 0) + 1; z.fe = y.fe || j.fe; } return z.n >= TRY ? o : o.concat([z]);
+    /** 줄 하나 보내기. 저장소에서 먼저 잡고(c 시각까지 · o 잡은 번호) 보낸 뒤, 결과로 줄을 고치거나 지우거나 이어 보내는 것은 '지금도 그 번호로 내가 잡고 있을 때만'(꺼졌다 늦게 깨어난 쪽이 새로 잡은 쪽을 건드리지 않게). 다른 쪽이 잡았거나 이미 지워졌으면 {wait:1}.
+        add: 줄에 없으면 새로 적음. 저장소를 못 쓰는 휴대폰이면 그냥 한 번 보냄 · alt: 이 기기 번호로는 대상이 아니라고 하면 대신 보낼 로그인 화면 보고 */
+    run: async (x, add) => {
+      const k = key(x), o = Math.random().toString(36).slice(2); let got = false, mine = false;
+      const w = await edit(a => { const y = a.find(z => key(z) === k); if (y ? y.c > Date.now() : !add) return a; got = true; x = Object.assign({}, y || x, { c: Date.now() + HOLD, o }); return y ? a.map(z => z === y ? x : z) : a.concat([x]); }), solo = !!add && !Array.isArray(w);
+      if (!solo && !(got && Array.isArray(w))) return { wait: 1 };
+      const j = await Q.post(x), next = j.ok && j.saved === false && x.alt ? { b: x.alt.b, sg: x.alt.sg, at: x.at, n: 0 } : null;
+      if (!solo) await edit(a => a.reduce((r, y) => {
+        if (key(y) !== k || y.o !== o) return r.concat([y]);
+        mine = true; if (j.ok || j.drop) return next ? r.concat([next]) : r;
+        const z = Object.assign({}, y); delete z.c; delete z.o; if (j.fe) { z.n = (+y.n || 0) + 1; z.fe = y.fe || j.fe; } return z.n >= TRY ? r : r.concat([z]);
       }, []));
-      return next ? Q.run(next, true) : j;
+      return next && (solo || mine) ? Q.run(next, solo) : j;
     },
-    /** 먼저 줄에 적고 보냄. 저장소가 안 되면 그냥 한 번 보냄 */
-    send: async (b, o) => { const x = Object.assign({ b: b, at: Date.now(), n: 0 }, o || {}); await edit(a => a.concat([Object.assign({}, x, { c: Date.now() + HOLD })])); return Q.run(x, true); },
+    /** 먼저 줄에 적고 보냄 */
+    send: (b, o) => Q.run(Object.assign({ b: b, at: Date.now(), n: 0 }, o || {}), true),
     /** 로그인 화면 보고에 붙일 세션 표식 */
     tag: async s => (await hex(String(s))).slice(0, 16),
     flush: () => flushing || (Q.last = Date.now(), flushing = (async () => { try { await chain; const all = await kv('ackq'), L = live(all); if (Array.isArray(all) && all.length > L.length) await edit(a => a); for (const x of L) { const j = await Q.run(x); if (j.fe && j.fe !== 'srv') break; } } catch (e) {} finally { flushing = null; } })()),   // 지난 줄은 여기서 지움. srv(서버가 못 적음)는 그 줄만 남기고 다음 줄로, 통신이 안 되면 멈춤
