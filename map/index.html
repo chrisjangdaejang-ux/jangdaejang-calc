@@ -1317,7 +1317,7 @@ $('mlist').addEventListener('click', e => {
 
 /* 시·도·구·동 요약(엔진 pmap/sum): 고른 거래·종류·평형마다 따로 센 값. 파일이 없으면(404) 값을 비우고 까닭을 적음 */
 const SUMF = {};
-function sumFile(k){ if (!SUMF[k]) { SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = j && (j.g || j.d) ? { st: 'ok', j } : { st: 'err' }; render(); }).catch(() => { SUMF[k] = { st: 'err' }; render(); }); } return SUMF[k]; }
+function sumFile(k){ if (!SUMF[k] || (SUMF[k].st === 'err' && Date.now() - SUMF[k].t > 60000)) {   /* 실패는 1분 뒤 다시 받음 */ SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = j && (j.g || j.d) ? { st: 'ok', j } : { st: 'err', t: Date.now() }; render(); }).catch(() => { SUMF[k] = { st: 'err', t: Date.now() }; render(); }); } return SUMF[k]; }
 const sumO = () => ({ mode: S.mode, kd: S.kd, dl: S.dl, size: S.size, price: S.price, age: S.age, hh: S.hh, jg: S.jg, stn: S.stn, hq: HQQ });
 const SUM_T = { s: '매매 3.3㎡당', j: '전세 보증금 3.3㎡당', w: '월세(보증금/월)' };
 
@@ -2901,16 +2901,17 @@ const sidoPt = code => { const id = sdOfCode(code), g = id && GEO && GEO.sido[id
 async function focusInit(){
   if (!F.on || !MJ) return null;
   const sds = F.items.length ? [...new Set(F.items.map(x => x.sd))] : (F.g && sdOfCode(F.g) ? [sdOfCode(F.g)] : []);
-  const XY = {};
+  const XY = {}, XYN = {};   // XYN = 단지 이름까지 맞춘 위치(한 지번에 단지가 여럿이면 지번만으로는 다른 단지 자리가 됨)
   await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = (x && x.xy) || {}; }) : null; }));
   /* 점수 단지가 아니어서 sNN_xy 에 없는 단지: 그 구의 시세 목록 단지 좌표(pmap/{구}.json, 공개 주소 좌표)로 — 예전엔 '동 가운데'로만 열렸어요 */
   const guNeed = [...new Set(F.items.filter(it => !(XY[it.sd] || {})[xyKey(it.d)]).map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
-  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), xy = {}; for (const r of j.d) if (isFinite(r[3]) && isFinite(r[4]) && r[3] && r[4]) xy[[g, r[0], r[2]].join('|')] = [r[3], r[4]]; XY[id] = Object.assign(xy, XY[id] || {}); }).catch(() => null)));   // 위치는 단지 줄 d 의 4·5번째 칸(예전에는 없는 칸 xy 를 기다려 전국 2만 2천여 단지의 위치를 못 썼음, 1/2)
+  const L00 = {}; F.items.forEach(it => { L00[it.d] = (XY[it.sd] || {})[xyKey(it.d)] || null; });   // 점수 자료의 지번 위치(아래에서 구 파일의 지번 위치를 더하기 전 값)
+  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), xy = {}, two = new Set(); for (const r of j.d) { if (!(r[3] > 124 && r[3] < 132 && r[4] > 32 && r[4] < 39.5)) continue; XYN[[g, r[0], r[2], r[1]].join('|')] = [r[3], r[4]]; const k = [g, r[0], r[2]].join('|'), o = xy[k]; if (o && (o[0] !== r[3] || o[1] !== r[4])) two.add(k); xy[k] = [r[3], r[4]]; } for (const k of two) delete xy[k]; XY[id] = Object.assign(xy, XY[id] || {}); }).catch(() => null)));   // 위치는 단지 줄 d 의 4·5번째 칸(예전에는 없는 칸 xy 를 기다려 전국 2만 2천여 단지의 위치를 못 썼음, 1/2)
   FOC = { keys: new Set(), want: [], pt: null, miss: [] };
   const pts = [];
   if (F.items.length) {
     for (const it of F.items) {
-      const p = (XY[it.sd] || {})[xyKey(it.d)], k = String(it.d).split('|');
+      const k = String(it.d).split('|'), p = XYN[String(it.d)] || L00[it.d];   // 구 파일에서는 단지 이름까지 같은 줄의 자리만 씀(같은 지번의 다른 단지 자리를 쓰지 않음)
       FOC.keys.add(fkey(it.sd, it.d)); FOC.want.push(it);
       if (Array.isArray(p)) pts.push([p[1], p[0]]);
       else FOC.miss.push({ it, code: k[0], dong: k[1], apt: k[3] || F.name || '' });

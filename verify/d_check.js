@@ -11,9 +11,10 @@ if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않�
   for (const r of rows) if (r.target !== r.pass + r.error + r.missing + r.masked + r.unknown || Object.values(r.why).reduce((a, b) => a + b, 0) !== r.target - r.pass) { bad = true; console.error('합이 안 맞음', JSON.stringify(r)); }
   const sum = k => rows.reduce((s, r) => s + r[k], 0); if (!sum('target') || M.codes.some(c => !rows.some(r => r.sgg === c && r.target))) { bad = true; console.error('대상이 0이거나 빠진 시군구가 있음'); }
   fs.writeFileSync(OUT, JSON.stringify({ part: 'D', asof: M.asof, raw_sha: M.raw_sha, pub_sha: M.pub_sha, rows }));
+  for (const [g, w] of M.skip || []) console.log('확인 못 한 시군구', g, w);
   const by = {}; for (const r of rows) { const k = [r.stage, r.type, r.deal, r.check].join(' '), b = by[k] = by[k] || [0, 0, 0, 0, 0, 0]; ['target', 'pass', 'error', 'missing', 'masked', 'unknown'].forEach((x, i) => { b[i] += r[x]; }); }
   console.log('판 종류 거래 검사 | 대상 통과 오류 누락 비공개 확인못함'); for (const k in by) console.log(k + ' | ' + by[k].join(' '));
-  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : rows.some(r => r.stage === 'fixed' && (r.unknown || Object.keys(r.miss || {}).some(w => !NO_DEAL.test(w)))) ? 3 : 0);
+  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : (M.skip || []).length || rows.some(r => r.stage === 'fixed' && (r.unknown || Object.keys(r.miss || {}).some(w => !NO_DEAL.test(w)))) ? 3 : 0);
 }
 (async () => {
   const A = f => require(path.join(W, 'assets', f)), fixed = STAGE === 'fixed'; globalThis.window = undefined;
@@ -26,6 +27,8 @@ if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않�
     const D = rd(g + '.json'), sd = (M.sgg[g] || {}).sido || '', L = {};
     const put = (type, deal, check, res, why) => { const k = [type, deal, check].join('|'), r = L[k] = L[k] || { type, deal, sido: sd, sgg: g, check, stage: STAGE, target: 0, pass: 0, error: 0, missing: 0, masked: 0, unknown: 0, why: {} }; r.target++; r[res]++; if (res !== 'pass') r.why[why] = (r.why[why] || 0) + 1; if (res === 'missing') (r.miss = r.miss || {})[why] = (r.miss[why] || 0) + 1; };
     put('apt', 'all', '지역 이름표', ...(M.noname.includes(g) ? ['error', '공개 색인에 이 시군구가 없음'] : ['pass']));
+    /* 종류마다 공개 거래 파일이 있었는지 — 없으면 '거래 없음'이 아니라 확인 못 함 */
+    for (const k of ['apt', 'rent', 'offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land']) put(k, 'all', '거래 파일', ...((D.absent || [k]).includes(k) ? ['unknown', '공개 거래 파일이 없음'] : ['pass']));
     /* ---- 아파트 ---- */
     const p = await get(`price/${g}.json`), rc = await get(`price_recent/${g}.json`), pm0 = await get(`pmap/${g}.json`), rt = await get(`rent/${g}.json`);
     if (p) {

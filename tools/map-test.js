@@ -77,6 +77,8 @@ check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 
   check("'전체' 종류는 아파트 칸", C.sumValue(box, { kd: 'all', dl: 'j', size: 'm' }).num, want.ajm, '');
   check('3개월 5건 미만이면 1년 값', C.sumValue({ pr: { as: box.pr.as }, c: { as: { '': [2, 9, 100, 200] } } }, { kd: 'a', dl: 's', size: '' }).num, 200, '');
   check('칸이 없으면 값 없음(매매 값으로 메우지 않음)', [C.sumValue({ pr: box.pr, c: { as: box.c.as } }, { kd: 'a', dl: 'j', size: '' }), C.sumValue(null, { kd: 'a', dl: 's' })], [null, null], '');
+  const one = (q, p) => C.sumValue({ pr: { as: p || box.pr.as, aw: p || box.pr.as }, c: { as: { '': q }, aw: { '': q } } }, { kd: 'a', dl: q.length > 4 ? 'w' : 's', size: '' });
+  check('말이 안 되는 요약 칸은 값으로 안 씀', [one([6, 2, 100, 200]), one([6, 20, Infinity, 200]), one([1.5, 20, 100, 200]), one([6, 20, 0, 200]), one([6, 20, 100, 200], ['20261399', '20261001', '20251231']), one([6, 20, 100, 200], ['20261230', '20260101', '20251231']), one([6, 20, 100, 200, -1, 5])], Array(7).fill(null), '');
   check('요약이 못 따르는 조건은 까닭을 냄', [C.sumWhy({ mode: 'price', kd: 'a', price: 'p6' }), C.sumWhy({ mode: 'price', kd: 'a', size: 's' }), C.sumWhy({ mode: 'jr', kd: 'a', size: 's' }), C.sumWhy({ mode: 'price', kd: 'land' })], ['cond', '', 'size', 'kind'], ''); }
 check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], ['확인 중', '72점', '전세 45%'], '');
 check('자료 없는 값은 빈칸', C.mainText('jr', C.pick(d, months, { size: 'l' })), '', '전세가율 자료 없음');
