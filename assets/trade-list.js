@@ -233,17 +233,51 @@
     return out;
   }
 
+  /* ---------- 동 이름 견주기 — 한 곳(1/2: 연도별 원자료 12종은 읍·면 거래의 리를 버려 '애월읍'까지만 적힘. 시세·전월세·빌라·상가 파일은 '애월읍 하귀1리') ----------
+     같은 곳을 두 모양으로 적으므로 글자만 견주면 리를 물었을 때 '거래 없음'이 되거나, 말없이 읍·면·시 전체를 그 리의 값으로 답하게 됨 */
+  const d1 = s => String(s == null ? '' : s).trim().replace(/\s+/g, ' '), EMD = /(읍|면)$/, RI = /리$/, dBase = s => d1(s).split(' ')[0].replace(/\d+가$/, '').replace(/동$/, '');
+  /** 줄의 동 d 가 물은 동 w 안인지: 1 맞음 · 0 아님 · 2 모름(줄이 읍·면까지만 적혀 물은 리인지 알 수 없음). '애월읍'은 그 안의 리를 모두, '성수동'은 '성수동1가'를 안음 */
+  function dongHit(d, w) {
+    d = d1(d); w = d1(w); if (!w || d === w) return 1; const p = d.split(' '), q = w.split(' ');
+    if (q.length > 1 && EMD.test(q[0])) return p[0] !== q[0] ? 0 : p.length === 1 ? 2 : p[1] === q[1] ? 1 : 0;
+    if (p.indexOf(w) >= 0) return 1;
+    return !EMD.test(p[0]) && !EMD.test(w) && !RI.test(w) && !/\d가$/.test(w) && dBase(d) === dBase(w) ? 1 : 0;   // '중동'이 '중앙동'에 걸리지 않게 앞부분 비교는 하지 않음
+  }
+  /** 자료에 있는 동 이름들(dongs)에서 물은 동(쉼표 여러 개)을 고름 → { hit: Set, wide: ['애월읍'] 리를 가를 수 없어 읍·면 전체로 넓힘, part: ['애월읍'] 리가 적힌 줄만 골랐고 리가 안 적힌 줄이 따로 있음 } */
+  function dongPlan(dongs, want) {
+    const D = Array.from(new Set(dongs)), W = (Array.isArray(want) ? want : String(want || '').split(',')).map(d1).filter(Boolean), out = { hit: new Set(), wide: [], part: [] }; if (!W.length) { D.forEach(d => out.hit.add(d)); return out; }
+    const G = {}; W.forEach(w => { const e = w.indexOf(' ') > 0 && EMD.test(w.split(' ')[0]) ? w.split(' ')[0] : ''; (G[e] = G[e] || []).push(w); });
+    Object.keys(G).forEach(e => { const y = D.filter(d => G[e].some(w => dongHit(d, w) === 1)), u = e ? D.filter(d => d1(d) === e) : [];
+      if (!y.length && u.length) { out.wide.push(e); D.forEach(d => { if (d1(d).split(' ')[0] === e) out.hit.add(d); }); } else { y.forEach(d => out.hit.add(d)); if (u.length && y.indexOf(u[0]) < 0) out.part.push(e); } });
+    return out;
+  }
+  const askRi = (want, e) => String(want || '').split(',').map(d1).filter(w => w.split(' ')[0] === e && w.indexOf(' ') > 0).map(w => w.split(' ')[1]).join('·');
+  /** 넓혀 답했거나 일부만 답했을 때 밝히는 글 — 화면·비서 공용 */
+  const dongSay = (P, want) => [].concat(((P && P.wide) || []).map(e => `이 자료는 ${e}까지만 적혀 있어 ${askRi(want, e)}만 따로 셀 수 없어요. ${e} 전체 결과예요`), ((P && P.part) || []).map(e => `리가 적히지 않은 ${e} 거래는 ${askRi(want, e)}인지 알 수 없어 넣지 않았어요`)).join(' ');
+  /** 넓혀 답한 뒤의 지역 이름: '애월읍 하귀1리' → '애월읍' */
+  const dongName = (P, want) => { const w = String(want || '').split(',').map(d1).filter(Boolean), X = (P && P.wide) || []; return Array.from(new Set(w.map(x => (X.indexOf(x.split(' ')[0]) >= 0 ? x.split(' ')[0] : x)))).join(','); };
+  /** 리 이름 찾기(assets/ri.json — 행정안전부 법정동코드 15,209곳): '하귀리'·'애월읍하귀1리' → [{ code, emd, ri:['하귀1리','하귀2리'] }]. 이름표를 못 받으면 null(모름) */
+  let RIP = null;
+  function riMap() { if (root.JDJ_RI) return Promise.resolve(root.JDJ_RI); if (typeof window === 'undefined' && typeof require === 'function') { try { return Promise.resolve(root.JDJ_RI = require('./ri.json')); } catch (e) { return Promise.resolve(null); } }
+    const B = root.JDJ_BASE && root.JDJ_BASE.SITE; return RIP || (RIP = (B && typeof fetch === 'function' ? fetch(B + 'assets/ri.json?v=1').then(r => (r.ok ? r.json() : null)) : Promise.resolve(null)).catch(() => null).then(j => { if (j && j.g) root.JDJ_RI = j; else RIP = null; return j && j.g ? j : null; })); }
+  async function riFind(codes, text) {
+    const M = await riMap(); if (!M) return null; const t = String(text || '').replace(/\s+/g, ''), out = [], st = r => r.replace(/\d+$/, '');
+    for (const c of codes) for (const [e, L] of Object.entries(M.g[c] || {})) { const w = t.indexOf(e) === 0 ? t.slice(e.length) : t.indexOf(e.slice(0, -1)) === 0 && t.length > e.length + 1 && /[읍면]/.test(t[e.length - 1]) ? t.slice(e.length) : t; if (!RI.test(w)) continue; const k = w.slice(0, -1), A = L.split(' '), N = /\d$/.test(k) ? A.filter(r => r === k) : A.filter(r => r === k || st(r) === k); if (N.length) out.push({ code: c, emd: e, ri: N.map(r => r + '리'), full: t.indexOf(e) === 0 }); }
+    return out.some(x => x.full) ? out.filter(x => x.full) : out;
+  }
+
   /** 거르기: dong(쉼표 여러 개), name(이름 일부), from/to(YYYYMMDD), amin/amax(㎡), direct('x' 직거래 빼기), deal('j' 전세 'w' 월세) */
   const carry = (o, rows) => { if (rows && rows.miss && rows.miss.length) o.miss = rows.miss; if (rows && rows.none) o.none = true; if (rows && rows.upto) o.upto = rows.upto; return o; };
   function filter(rows, f) {
     f = f || {};
-    const ds = String(f.dong || '').split(',').map(s => s.trim()).filter(Boolean), nm = String(f.name || '').replace(/\s/g, '');
+    const P = f.dong ? dongPlan(rows.map(r => r.dong || ''), f.dong) : null, jw = P && f.j && P.wide.length ? new Set() : P && P.hit, nm = String(f.name || '').replace(/\s/g, '');
     const nj = x => String(x || '').replace(/\s+/g, ''), jb = nj(f.j);   // '산 10-2'와 '산10-2'는 같은 지번, '10-2'는 다른 지번
-    const o = rows.filter(r => (!jb || nj(r.jibun) === jb) && (!ds.length || ds.includes(r.dong)) && (!nm || (f.exact ? String(r.name || '').replace(/\s/g, '') === nm : String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0))
+    const o = rows.filter(r => (!jb || nj(r.jibun) === jb) && (!P || jw.has(r.dong || '')) && (!nm || (f.exact ? String(r.name || '').replace(/\s/g, '') === nm : String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0))
       && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to)
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
     if (rows.capped) o.capped = rows.capped;
+    if (P && !f.j && P.wide.length) o.wide = P.wide; if (P && P.part.length) o.part = P.part;   // 읍·면 전체로 넓힘·리를 모르는 줄이 따로 있음(지번까지 물었으면 다른 리의 같은 번지가 나오지 않게 넓히지 않음)
     carry(o, rows);   // 못 받은 연도·자료 없음 표시 — 거른 뒤에도 '거래 없음'과 가르게
     if (rows.pend && o.some(r => r.rc)) o.pend = rows.pend;
     return o;
@@ -684,7 +718,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
