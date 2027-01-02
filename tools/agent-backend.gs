@@ -15160,10 +15160,10 @@ const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mo
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
 function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
 function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : pushLeaving(sh.getRange(2, 1, n - 1, PUSHH.length).getValues()); }
-/** 탈퇴를 누른 순간부터(신청 줄을 아직 못 지웠어도) 그 계정의 기기에는 아무것도 보내지 않음: 신청 줄을 읽는 곳이 이 함수 하나라 여기서 아침·중요 알림·대표를 모두 끈 것으로 보이게 함(시트는 그대로 — 줄과 계정은 지우기를 다시 할 때 필요).
+/** 탈퇴를 누른 순간부터(신청 줄을 아직 못 지웠어도) 그 계정의 기기에는 아무것도 보내지 않음: 신청 줄을 읽는 곳이 이 함수 하나라 여기서 주소와 키를 비워 보냄 — 어느 길(아침·중요·대표·제보 답·앞으로 생길 것)도 주소 없이는 보낼 수 없음(시트는 그대로 — 줄과 계정은 지우기를 다시 할 때 필요).
     탈퇴처리 표를 못 읽으면 누가 탈퇴 중인지 모르므로 오류(아무에게도 보내지 않음) */
 function pushLeavers() { const o = {}; if (!book().getSheetByName(SH_WD)) return o; wdLive().forEach(x => { o[hashOf('push|' + String(x.r[WDC['카카오id']])).slice(0, 25)] = 1; }); return o; }
-function pushLeaving(rows) { if (!rows.some(r => String(r[9] || ''))) return rows; const L = pushLeavers(); if (Object.keys(L).length) rows.forEach(r => { if (L[String(r[9] || '')]) { r[2] = 0; r[3] = ''; r[8] = ''; r.leaving = 1; } }); return rows; }
+function pushLeaving(rows) { if (!rows.some(r => String(r[9] || ''))) return rows; const L = pushLeavers(); if (Object.keys(L).length) rows.forEach(r => { if (L[String(r[9] || '')]) { r[1] = ''; r[2] = 0; r[3] = ''; r[7] = ''; r[8] = ''; r.leaving = 1; } }); return rows; }
 /** 그때(at)부터 지금까지 이어진 신청인가(#1074 8301370559). 알림을 끄면 그 기기의 보고를 지우므로, 끄거나 그 뒤 다시 신청했으면 그 전에 보낸 원고는 '확인 없음'이라고도 할 수 없고 늦은 보고도 받지 않음. 만든날 칸 = 신청한 시각(예전 줄은 날짜뿐 → 그날 0시) */
 function pushKept(r, at) { const v = r && r[4]; return !!r && !((v instanceof Date ? v.getTime() : Date.parse(String(v || '').slice(0, 10) + 'T00:00:00+09:00')) > at); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
