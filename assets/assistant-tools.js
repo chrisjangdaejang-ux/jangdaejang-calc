@@ -177,7 +177,9 @@
     const PS = root.JDJ_PRICE, TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(u && u[0] || '');
     /* bandRecent 는 시세 시트의 신고 중 계약(RECX)으로 구 마지막 계약일을 정함 — 비서 화면은 trade-list REC 로 받아 두므로 넘겨 줌(안 넘기면 11.30 처럼 지난달 말로 셈) */
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
-    if (PS && typeof PS.bandRecent === 'function') { try { const b = PS.bandRecent(u, 3, units); if (b && b.to) return { from: String(b.from).replace(/\D/g, ''), to: String(b.to).replace(/\D/g, ''), n: +b.n || 0, med: b.med }; } catch (e) {} }
+    if (PS && typeof PS.bandRecent === 'function') { try { const b = PS.bandRecent(u, 3, units); if (b && b.to) { /* last = 그 평형의 가장 최근 계약(이번 달 신고 중 포함). 빠져 있어 최근 3개월 거래가 없는 평형을 물으면 도구가 멈췄음(1/3) */
+        const top = ((TL0 && TL0.tradesWithRecent ? TL0.tradesWithRecent(u) : u && u[11]) || []).filter(t => Array.isArray(t) && +t[3] > 0 && /^\d{8}$/.test(String(t[0]))).sort((x, y) => y[0] - x[0])[0];
+        return { from: String(b.from).replace(/\D/g, ''), to: String(b.to).replace(/\D/g, ''), n: +b.n || 0, med: b.med, last: top ? { date: String(top[0]), amt: +top[3], floor: top[2] } : null }; } } catch (e) {} }
     const TLq = root.JDJ_TLIST || req('./trade-list.js'); return TLq && TLq.recent3 ? TLq.recent3(u, null, ((E && E.months) || []).slice(-1)[0]) : null;
   }
   TOOLS.recent_trades = { t: '최근 실거래', d: '단지 하나의 매매 시세·최근 거래·최고가(신고가)와 같은 평형 전세 중간값(value.jeonse)·전세가율(value.jeonseRatio.pct %)을 함께 돌려줘요 — 단지 전세 시세·전세가율 질문도 이 도구로. 달을 말한 기간·월별 정리는 from·to·deal. danji 는 danji_find 결과 value 그대로, area 는 전용㎡(34평이면 84). value.lastOnly 면 최근 3개월 거래가 없어 마지막 실거래 달 값이라고 밝혀요.',
@@ -217,7 +219,7 @@
       { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E), dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
         if (R3 && R3.n > 0) head = `${dj.apt} ${u[3]} 최근 3개월(${dD(R3.from)}~${dD(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약) ${R3.n}건 가운데값 ${won(R3.med)}`;
         else if (R3 && lastOnly) head = head.replace(`${dj.apt} ${u[3]} `, `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) `);
-        else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`;
+        else if (R3 && R3.last) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`;
         /* 기간 공통 규칙(SSOT — 최근 3개월 5건 미만이면 최근 1년, 5회차 c0-5 '초안2 3개월 2건 4억 7,500만'인데 표 맨 위는 최근 1년 9건 4억 5,000만): 대표값을 1년으로, 3개월 값은 참고로 */
         if (R3 && R3.n > 0 && R3.n < 5 && root.JDJ_PRICE && typeof root.JDJ_PRICE.bandRecent === 'function') { let B12 = null; try { B12 = root.JDJ_PRICE.bandRecent(u, 12, units); } catch (e) { B12 = null; }
           if (B12 && +B12.n > 0 && B12.med > 0) { const f12 = String(B12.from).replace(/\D/g, ''), t12 = String(B12.to).replace(/\D/g, '');
