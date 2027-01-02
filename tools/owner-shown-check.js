@@ -32,7 +32,7 @@ function plan(om, st, today, now, kstMin, omAt) {
   const recvs = live.map(x => Number(x.recv || 0)).filter(x => x > 0), recv = recvs.length ? Math.min(...recvs) : 0;
   const by = [].concat(...live.map(x => Array.isArray(x.recvBy) ? x.recvBy : [])).filter(Boolean);
   const okN = live.reduce((a, x) => Math.max(a, Number(x.okN || 0)), 0), nN = live.reduce((a, x) => Math.max(a, Number(x.n || 0)), 0);
-  const detail = (recv ? '휴대폰 알림 수신 확인 ' + hm(recv) + ' KST' + (by.length ? '(' + by.join(',') + ')' : '') : (st.lost || []).includes('recv') ? '휴대폰 알림 수신 확인 모름(서버 기록 장애 — 미수신으로 단정하지 않음)' : now - first >= 30 * MIN ? '휴대폰 알림 수신 확인 없음' + (nN ? '(푸시 서비스 접수 ' + okN + '/' + nN + ')' : '') : '휴대폰 알림 수신 확인 대기(30분 안)') + (last ? ' · 지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '');
+  const detail = (recv ? '휴대폰 알림 수신 확인 ' + hm(recv) + ' KST' + (by.length ? '(' + by.join(',') + ')' : '') : st.lost ? '휴대폰 알림 수신 확인 모름(서버 기록 장애 — 미수신으로 단정하지 않음)' : now - first >= 30 * MIN ? '휴대폰 알림 수신 확인 없음' + (nN ? '(푸시 서비스 접수 ' + okN + '/' + nN + ')' : '') : '휴대폰 알림 수신 확인 대기(30분 안)') + (last ? ' · 지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '');
   if (shown && !recv && now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 ' + detail + ' — 화면 표시는 있음(앱을 열어 본 것, 알림 도착 증거 아님)', peekAt: last, recv };
   if (shown) return { ok: true, why: '오늘 원고 ' + om.id + ' 화면 표시 확인(' + (preview ? '미리 보기' : '기기 종류 미확인') + ') · ' + detail, peekAt: last };
   if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음 — ' + (last ? '대표 기기 알림이 원고 확인을 가져감(마지막 ' + hm(last) + ' KST) · 화면 표시 기록은 없음' : '대표 기기 알림이 원고 확인을 가져간 기록 없음(알림을 못 받았거나 아직 열지 않음)'), peekAt: last };
@@ -126,6 +126,7 @@ if (require.main === module) (async () => {
     const dg = await post(api, { action: 'pushDiag', tok });
     if (dg && dg.ok) dg.rows.forEach(x => console.log('  알림 줄 ' + x.id6 + ' 아침 ' + x.m + ' 대표 ' + x.own + ' 운영자 계정 확인 ' + (x.auth === undefined ? '?' : x.auth ? '됨' : Number(x.own) === 1 ? '안 됨(대표 원고가 안 감 — 대표 계정으로 로그인한 채 내 비서를 한 번 열어야 함)' : '아님') + ' 키 ' + x.key + ' 만든날 ' + x.made + ' 마지막 도착 ' + (x.arrive || '-') + ' 마지막 열림 ' + (x.open || '-')));
     /* v205: 서비스 워커 '도착(rx)'(알림을 띄우기 전 — 복호화·실행 성공) · 기기 진단 한 줄(브라우저·앱/탭·서비스 워커 판·알림 허용) */
+    if (dg && dg.ok) console.log('  둘째 길: ' + (dg.second === 'om' ? '켜짐(대표 원고만)' : dg.second === 'all' ? '켜짐(모두)' : dg.second === '' ? '꺼짐' : '모름'));
     if (dg && dg.ok) rxLines(dg, today).forEach(l => console.log(l));
     if (dg && dg.ok) cntLines(dg).forEach(l => console.log(l));   // 12/27 보냄·받음·누름
     ((st && st.ledger) || []).filter(x => x && x.day === today && (x.to && x.to.length || x.resent)).forEach(x => console.log('  기기별 접수 ' + x.mid + ' → ' + (x.to || []).join(',') + (x.resent ? ' · 다시 보냄 ' + hmK(x.resent) + '(' + (x.rok || 0) + ')' : '')));

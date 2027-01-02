@@ -14,6 +14,8 @@ t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', at: T - 5 * M }]), d
 t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', recv: T - 59 * M, at: T - 60 * M }]), d, T, 600, T - 70 * M), true); // 표시 확인 + 휴대폰 수신 확인(12/20 v185)
 t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', at: T - 60 * M }]), d, T, 600, T - 70 * M), false); // 12/20: 화면 표시만 있고 휴대폰 수신 확인 없음 → 실패
 t(plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'x', at: T - 60 * M }]), d, T, 600, T - 70 * M), false); // 다른 글이 표시됨
+{ const S = l => Object.assign(st([{ mid: om.id, msha: 'b', status: 'accepted', shown: T, shownSha: 'b', at: T - 60 * M }]), { lost: l });   // 서버(#1074)는 오늘 기록 장애를 true/false 로 줌 — 예전 모양(목록)으로 읽다가 장애가 난 날 확인 도구가 멈추던 것
+  const a = plan(om, S(true), d, T, 600, T - 70 * M), b = plan(om, S(false), d, T, 600, T - 70 * M); assert.ok(/서버 기록 장애/.test(a.why), a.why); assert.ok(/수신 확인 없음/.test(b.why) && !/장애/.test(b.why), b.why); n += 2; }
 { // 12/14 오표기 회귀: peek 는 시각(ms) — '가져간 횟수 1797204846569번'처럼 시각을 횟수로 쓰지 않음
   const P = 1797204846569, c = plan(om, st([{ mid: om.id, msha: 'b', status: 'accepted', peek: P, at: T - 40 * M }]), d, T, 600, T - 50 * M);
   t(c, false); assert.ok(!/횟수|1797204846569번/.test(c.why) && /08:34 KST/.test(c.why) && c.peekAt === P, c.why); n++;
