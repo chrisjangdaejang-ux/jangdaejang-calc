@@ -39,11 +39,13 @@ function make(o) {
       computeDigest: (alg, s) => Array.from(crypto.createHash(alg).update(String(s), 'utf8').digest()).map(b => b > 127 ? b - 256 : b),
       formatDate: (d, tz, f) => { const k = new RealDate(+d + 9 * 3600e3); if (f !== 'yyyy-MM-dd') throw Error('formatDate ' + f); return k.getUTCFullYear() + '-' + pad(k.getUTCMonth() + 1) + '-' + pad(k.getUTCDate()); }
     },
+    SpreadsheetApp: { flush() {} },
     bOps: (...a) => { notes.push(['bOps', a[0]]); },
-    book: () => ({ getSheetByName: n => n === '알림신청' ? sheet : n === '공용발송기록' && dyc.length ? dycSheet : null })
+    book: () => ({ getSheetByName: n => n === '알림신청' ? sheet : n === '공용발송기록' && dyc.length ? dycSheet : extra[n] || null, insertSheet: n => { const R = [[]], sh = { getLastRow: () => R.length, getMaxRows: () => 1000, setFrozenRows() {}, appendRow: x => R.push(x.slice()), getRange: (r, c, nr, nc) => ({ getValues: () => Array.from({ length: nr || 1 }, (_, i) => Array.from({ length: nc || 1 }, (_, j) => { const v = (R[r - 1 + i] || [])[c - 1 + j]; return v === undefined ? '' : v; })), setValue: v => { R[r - 1][c - 1] = v; }, setValues(vs) { vs.forEach((x, i) => { R[r - 1 + i] = R[r - 1 + i] || []; x.forEach((v, j) => { R[r - 1 + i][c - 1 + j] = v; }); }); return this; }, setFontWeight() { return this; }, setBackground() { return this; }, setFontColor() { return this; } }) }; return (extra[n] = sh); } })
   };
   const session = 'e'.repeat(64);   // 운영자 로그인 세션(흉내) — 이 값만 로그인으로 침
   stubs.sessionUser = t => { if (t === session) return { k: 'sim-owner' }; throw Error('auth'); };
+  const extra = {};   // 서버가 스스로 만드는 시트(도착 기록 등)
   const dyc = [], dycSheet = { getLastRow: () => dyc.length + 1, getRange: (r, c, nr, nc) => ({ getValues: () => dyc.slice(r - 2, r - 2 + nr).map(x => x.slice(c - 1, c - 1 + nc)) }) };   // 공용 원고를 기기마다 보낸 기록(읽기만)
   const cache = {};
   let S = null;

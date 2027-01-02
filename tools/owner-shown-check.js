@@ -32,7 +32,7 @@ function plan(om, st, today, now, kstMin, omAt) {
   const recvs = live.map(x => Number(x.recv || 0)).filter(x => x > 0), recv = recvs.length ? Math.min(...recvs) : 0;
   const by = [].concat(...live.map(x => Array.isArray(x.recvBy) ? x.recvBy : [])).filter(Boolean);
   const okN = live.reduce((a, x) => Math.max(a, Number(x.okN || 0)), 0), nN = live.reduce((a, x) => Math.max(a, Number(x.n || 0)), 0);
-  const detail = (recv ? '휴대폰 알림 수신 확인 ' + hm(recv) + ' KST' + (by.length ? '(' + by.join(',') + ')' : '') : now - first >= 30 * MIN ? '휴대폰 알림 수신 확인 없음' + (nN ? '(푸시 서비스 접수 ' + okN + '/' + nN + ')' : '') : '휴대폰 알림 수신 확인 대기(30분 안)') + (last ? ' · 지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '');
+  const detail = (recv ? '휴대폰 알림 수신 확인 ' + hm(recv) + ' KST' + (by.length ? '(' + by.join(',') + ')' : '') : (st.lost || []).includes('recv') ? '휴대폰 알림 수신 확인 모름(서버 기록 장애 — 미수신으로 단정하지 않음)' : now - first >= 30 * MIN ? '휴대폰 알림 수신 확인 없음' + (nN ? '(푸시 서비스 접수 ' + okN + '/' + nN + ')' : '') : '휴대폰 알림 수신 확인 대기(30분 안)') + (last ? ' · 지정 기기 알림 원고 조회 ' + hm(last) + ' KST' : '');
   if (shown && !recv && now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 ' + detail + ' — 화면 표시는 있음(앱을 열어 본 것, 알림 도착 증거 아님)', peekAt: last, recv };
   if (shown) return { ok: true, why: '오늘 원고 ' + om.id + ' 화면 표시 확인(' + (preview ? '미리 보기' : '기기 종류 미확인') + ') · ' + detail, peekAt: last };
   if (now - first >= 30 * MIN) return { ok: false, why: '오늘 원고 ' + om.id + ' 접수 뒤 30분 넘게 화면 표시 기록 없음 — ' + (last ? '대표 기기 알림이 원고 확인을 가져감(마지막 ' + hm(last) + ' KST) · 화면 표시 기록은 없음' : '대표 기기 알림이 원고 확인을 가져간 기록 없음(알림을 못 받았거나 아직 열지 않음)'), peekAt: last };
