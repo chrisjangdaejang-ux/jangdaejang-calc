@@ -41,7 +41,8 @@
 <script src="../assets/watch.js?v=10"></script>
 <script src="../assets/tabbar.js?v=11" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="if(performance.now()<2500)this.media='all'">
+<link id="jdjFont" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css" rel="stylesheet" media="print" onload="if(performance.now()<2500)this.media='all'">
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <style>
 .wrap{max-width:560px;margin:0 auto;padding:22px 16px 40px}
@@ -448,10 +449,10 @@ function drawAudit(rows){
 async function load(){
   WK = await fetch(DATA + 'quiz/week.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!WK) { $('pqOpen').innerHTML = `<div class="empty"><b>이번 주 문제를 준비하고 있어요.</b><br>새 문제는 매주 금요일 아침에 나와요. 잠시 뒤 다시 들러 주세요.</div>`; drawMe(); drawBadges(); return; }
-  const [pub, me] = await Promise.all([call('quizBoard').catch(() => null), loggedIn() ? call('quizMine').catch(() => null) : null]);
-  PUB = pub; ME = me;
-  if (K && ME && ME.answers) { LW = K.wMerge(LW, ME.answers, WK); lsW.set(LW); }
-  drawMe(); drawQs(); drawNews(); drawShare(); drawBoard(); drawBadges();
+  /* 참여 수·순위 서버가 늦거나 답이 없어도 문제는 먼저 보여 줌(2.5초까지만 기다림). 늦게라도 오면 그때 숫자를 채움 */
+  const use = a => { PUB = a[0]; ME = a[1]; if (K && ME && ME.answers) { LW = K.wMerge(LW, ME.answers, WK); lsW.set(LW); } drawMe(); drawQs(); drawNews(); drawShare(); drawBoard(); drawBadges(); };
+  const srv = Promise.all([call('quizBoard').catch(() => null), loggedIn() ? call('quizMine').catch(() => null) : null]), got = await Promise.race([srv, new Promise(z => setTimeout(() => z(null), 2500))]);
+  use(got || [null, null]); if (!got) srv.then(a => { if (a[0] || a[1]) use(a); });
   if (SHARED) { const el = document.getElementById('pq-' + SHARED); if (el && el.scrollIntoView) setTimeout(() => el.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200); }
   $('pqAudit').addEventListener('toggle', () => { if ($('pqAudit').open && !$('pqAuditBody').dataset.ok) { $('pqAuditBody').dataset.ok = 1; fetch(DATA + 'quiz/log.json', {cache: 'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null).then(j => drawAudit(j && j.rows)); } });
 }
