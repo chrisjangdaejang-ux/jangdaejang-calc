@@ -37,7 +37,8 @@
       return { href: 'mine/?' + q({ sd: /^s\d{2}$/.test(S(p.sd)) ? p.sd : '', d: [g, d, j, n].join('|'), b: S(p.b), a: +p.a > 0 ? Math.round(+p.a * 100) / 100 : '', from: 'asst' }) };
     }
     if (rent && (k === 'offi' || k === 'villa') && d && open(j)) return { href: 'jeonse/?' + q({ k: k === 'offi' ? 'o' : 'v', g, d: [d, j, n].join('|'), b: S(p.b), from: 'asst' }) };   // 매매 없이 전월세만 있는 건물을 내 집 시세로 보내면 빈 화면(1/2 제주 포레팰리스)
-    if (k === 'offi' && d && (open(j) || (!j && n))) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + (open(j) ? j : '#' + n), from: 'asst' }) };
+    if (rent && (k === 'offi' || k === 'villa' || k === 'apt')) return { href: '', why: '지번 비공개' };   // 전월세 줄은 전월세 상세로만. 지번을 모르면 이름이 같아도 매매 화면으로 보내지 않음(1/2 반례: 학익동 빈 지번 오피스텔 전월세 543건이 매매 상세로)
+    if (k === 'offi' && d && open(j)) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + j, from: 'asst' }) };
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
     if (/^(comm|shop)$/.test(k) && open(j) && d) return { href: 'mine/?' + q({ t: 'c', cg: g, cb: d + '|' + j, from: 'asst' }) };   // 상가 건물: 공개 자료로 그 건물 거래·그래프(대장·토지는 그 화면 단추로)
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
