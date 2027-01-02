@@ -31,7 +31,7 @@ const TL = { NAMES: AT.NAMES, TOOLS: Object.assign({}, AT.TOOLS, { budget_search
   check('⑥ 같은 턴 후보 찾기 뒤에도 후보 전부', r6.trace.res[1].ok && r6.trace.res[1].tool === 'closing_costs', r6.trace.res);
   /* ⑦ 전국 대화 N-9#2: 후보를 본 뒤 '2주택 되면 취득세는?' — own=one 이면 일시적 2주택 값 + 계속 보유(keep) 값 */
   let KEEP = null; { let k3 = 0; const gw3 = { chat: async (req, run) => { k3++; const out = []; out.push({ tool: 'budget_search', args: {}, r: await run('budget_search', { deal: 'sale', region: '부평구', max: 40000 }) }); const cr = await run('closing_costs', { price: 35000, all: 'y', own: 'one' }); KEEP = cr && cr.value && cr.value.rows; out.push({ tool: 'closing_costs', args: {}, r: cr }); return { ok: true, text: '네.', results: out }; } };
-    const r7 = await V2.create({ gw: gw3, E, TL }).handle('지금 집 한 채 있는데 후보 사면 2주택 돼. 취득세는?', null, {});
+    const r7 = await V2.create({ gw: gw3, E, TL }).handle('지금 집 한 채 있는데 부평구 4억 이하 후보 사면 2주택 돼. 취득세는?', null, {});
     const v7 = r7.msgs[0].hy; const res7 = (r7.trace.res || [])[1];
     check('⑦ own=one 이면 rows 에 일시적 2주택 + 계속 보유 취득세(keep)', res7 && res7.ok && KEEP && KEEP.length === 12 && KEEP[0].by_own.one && KEEP[0].by_own.one.keep_acq_total > 0 && /지금 1채/.test(v7.tbl.cap), KEEP && KEEP[0]); }
   /* ⑧ 전국 대화 N-4#3: 상가 대화에서 주택담보대출(loan_limit) 카드 안 냄 */

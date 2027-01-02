@@ -3,6 +3,7 @@
    B. 종류: 질문의 부정어로 조회를 막거나 결과를 빼지 않음 — 자료 종류(data_kind)와 안내문을 AI 에 주고 AI 가 고름
    가짜 자료(실제 지번·거래 아님). 실행: node tools/v2-req-match-test.js */
 'use strict';
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const AQ = require('../assets/asst-req.js');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js');
 const AV = require('../assets/asst-view.js'), NR = require('../assets/asst-nonres.js');
@@ -56,7 +57,7 @@ async function talk(q, calls, prev, runFn) {
     const X = await talk(AREA_Q[0], [AR(o)]); t(!X.seen.length && /area_mismatch/.test(X.outs[0]) && /area_min 55 · area_under 65/.test(X.outs[0]) && !((X.hy || {}).tradeTables || []).length, `59㎡대 질문에 ${n} → 부르지 않고 다시 부르게`, [X.seen, X.outs]);
     const Y = await talk(AREA_Q[0], [AR(o), AR({ area_min: 55, area_under: 65 })]); t(Y.seen.length === 1 && aa(Y)[0] === '{"area_min":55,"area_under":65}', `${n} → 고쳐 부르면 실행`, aa(Y)); }
   { const X = await talk(AREA_Q[0], [AR({ area: 84 }), AR({ area: 84 })]); t(!X.seen.length, '같은 틀린 면적을 되풀이해도 표를 내지 않음', X.outs); }
-  { const X = await talk('수유동 59㎡대와 84㎡대 아파트 비교', [AR(), AR({ area: 59 }), AR({ area: 84 })]); t(X.seen.length === 2 && aa(X).join() === '{"area":59},{"area":84}' && /면적마다 따로/.test(X.outs[0]), '두 면적 비교 — 한 번에 부르면 나눠 부르게, 각각은 실행', [aa(X), X.outs[0]]); }
+  { const X = await talk('수유동 59㎡대와 84㎡대 아파트 비교 최근 6개월', [AR(), AR({ area: 59 }), AR({ area: 84 })]); t(X.seen.length === 2 && aa(X).join() === '{"area":59},{"area":84}' && /면적마다 따로/.test(X.outs[0]), '두 면적 비교 — 한 번에 부르면 나눠 부르게, 각각은 실행', [aa(X), X.outs[0]]); }
   { const X = await talk('수유동 59㎡대 시세 보고 한 단계 큰 평형도 알려줘', [AR({ area: 59 }), AR({ area: 74 })]); t(X.seen.length === 2, '말한 면적을 먼저 본 뒤 AI 가 더 견주는 면적은 허용(옳은 답을 막지 않음)', X.outs); }
   { const X = await talk('우리 집은 59㎡대인데 수유동 전체 면적 거래를 보여줘', [AR(), AR({ area_free: 'y' })]); t(X.seen.length === 2 && aa(X)[1] === '{}', 'AI 가 전체 면적이 맞다고 하면(area_free) 그대로', aa(X)); }
   { const X = await talk('수유동 전용 84㎡ 아파트 실거래', [AR({ area: 84 })]); t(aa(X)[0] === '{"area":84}', '숫자만 말한 면적은 AI 값 그대로', aa(X)); }

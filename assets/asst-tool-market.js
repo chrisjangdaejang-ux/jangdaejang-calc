@@ -103,11 +103,13 @@
     if (!code && a.region) { const X = ADT(E), IX = await ixOf(E), R = X && X.regionOf ? X.regionOf({ region: a.region }, E, IX) : null; if (R && R.code) code = R.code; }
     if (!code) return { ok: false, why: 'need', need: ['region'], ask: { key: 'region', t: '그 단지는 어느 시·군·구에 있나요?', why: '이걸 여쭤보는 이유: 분양권 거래는 시·군·구 파일에서 단지를 찾아요(같은 이름 단지가 다른 지역에도 있어요)' } };
     const L = async p => { try { return E && E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
+    const TLs = root.JDJ_TLIST || req('./trade-list.js'), liveLast = c => (c.nx === 0 ? Promise.resolve(c.last) : TLs.silvLast(code, ix, { getJ: L }, c));
     const ix = await L('silv/' + code + '/index'); if (!ix) return { ok: false, why: 'nodata', value: { code } };
     /* 단지 이름이 없으면 되묻기만 하지 않고 그 지역(동) 분양권·입주권 단지를 최근 거래 순으로(3차 매트릭스 '둔산동 분양권 거래 있어?' — 대표 원칙: 있는 자료를 날짜와 함께) */
     if (!a.name) {
       const dn = a.dong || (String(a.region || '').split(/\s+/).find(w => /(동|\d가|읍|면)$/.test(w) && (ix.c || []).some(c => c.dong === w)) || '');
-      const all = (ix.c || []).slice().sort((x, y) => String(y.last).localeCompare(String(x.last)));
+      /* 단지 색인의 마지막 날은 해제된 계약일 수 있어 해제를 뺀 날로 바꿈 · 모두 해제된 단지는 뺌 */
+      const all = (await Promise.all((ix.c || []).filter(c => +c.n > 0).map(async c => Object.assign({}, c, { last: await liveLast(c) })))).sort((x, y) => String(y.last).localeCompare(String(x.last)));
       const inD = dn ? all.filter(c => c.dong === dn) : all, use = (inD.length ? inD : all).slice(0, 6);
       const dt = d => String(d || '').replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3');
       const head = `${ix.gn || ''}${dn ? ' ' + dn : ''} 분양권·입주권 단지 — 최근 거래 순${dn && !inD.length ? ` (${dn}에는 공개된 분양권·입주권 거래가 없어 ${ix.gn} 전체)` : ''}`;
@@ -116,7 +118,8 @@
         basis: use.map(c => `${c.nm}(${c.dong}) 분양권 ${c.nb}건·입주권 ${c.ni}건 · 마지막 계약 ${dt(c.last)}`) };
     }
     const cx = P.findComplex(ix, String(a.name), a.dong || ''); if (!cx) return { ok: false, why: 'notfound', value: { code, name: a.name, cands: (ix.c || []).slice(0, 5).map(x => x.nm) } };
-    const ys = P.yearsFor(ix, a.from || '', a.to || '', cx); let rows = [];
+    const dL = a.from || a.to ? '' : String(await liveLast(cx) || ''), ys = dL ? [dL.slice(0, 4)] : P.yearsFor(ix, a.from || '', a.to || '', cx);   /* 기간을 안 말하면 해제를 뺀 마지막 계약이 있는 해(연도별 건수 ys 에는 해제도 들어 있음) */
+    let rows = [];
     for (const y of ys) { const j = await L('silv/' + code + '/' + y); if (j && j.rows) rows = rows.concat(j.rows); }
     const tr = P.rowsOf(rows, { id: cx.id, kind: a.kind === 'i' || a.kind === 'b' ? a.kind : '', area: a.area || 0 }).filter(t => (!a.from || t.ymd >= a.from) && (!a.to || t.ymd <= a.to));
     const sm = P.summary(tr), pj = cx.pj && ix.pj ? ix.pj[cx.pj] : null;

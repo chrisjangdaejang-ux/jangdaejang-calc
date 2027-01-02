@@ -3,6 +3,7 @@
    ② 도구는 그대로 실행 · 필수 입력이 비면 계산하지 않고 need(빠진 항목·이유) — 되묻기는 도구 계약으로
    ③ 후처리 4가지만(숫자 출처·개인정보·경쟁 서비스 이름·집예보 가격 예측) · AI 장애 때만 v1 대체 · 켜기 스위치(기본 꺼짐) */
 'use strict';
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const fs = require('fs'), path = require('path');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), T = require('../tax/tax-engine.js'), ADJ = require('../tax/adjusted-areas.js');
 let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; console.log('✗ ' + k, x !== undefined ? JSON.stringify(x).slice(0, 600) : ''); } else console.log('✓ ' + k); };

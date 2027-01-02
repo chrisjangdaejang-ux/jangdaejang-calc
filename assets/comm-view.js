@@ -191,9 +191,10 @@
     if (!doc || !Array.isArray(doc.units)) { DOC = null; $('cmMsg').textContent = '거래 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. 지역을 다시 선택해 주세요.'; $('cmRes').hidden = true; return; }
     /* 이번 달 신고 거래까지(12/26 값 일치 점검 D — comm 파일은 지난달까지, 지도·거래 목록 원자료 tx 는 이번 달까지): 공용 assets/comm-bldg.js mergeDoc */
     const TL = window.JDJ_TLIST, CB = window.JDJ_CBLD, BCX = window.JDJ_BMAPC;
-    if (TL && TL.loadTx && CB && CB.mergeDoc && /^\d{6}$/.test(String(doc.to || ''))) {
+    if (TL && TL.primeEnds) await TL.primeEnds();
+    if (TL && TL.loadAll && CB && CB.mergeDoc && /^\d{6}$/.test(String(doc.to || ''))) {
       const t = String(doc.to); let y = +t.slice(0, 4), mm = +t.slice(4, 6) + 1; if (mm > 12) { mm = 1; y++; } const from = String(y) + String(mm).padStart(2, '0') + '01';
-      try { const [c, b, i] = await Promise.all(['comm', 'bldg', 'indu'].map(k => TL.loadTx(k, g, { from }).catch(() => null))); doc = CB.mergeDoc(doc, { comm: c || [], bldg: b || [], indu: i || [] }); } catch (e) { /* 원자료를 못 받으면 comm 그대로 */ }
+      try { const A = await TL.loadAll(['comm', 'bldg', 'indu'], g, { from }); if (A) doc = CB.mergeDoc(doc, A); } catch (e) { /* 원자료를 못 받으면 comm 그대로 */ }
       if (S.g !== g) return;
     }
     DOC = doc; $('cmMsg').textContent = '';
@@ -295,7 +296,7 @@
       <div class="dhead"><div><h2>${esc(u.d)} ${esc(u.j)}${u.u ? ` <small style="font-size:15px;color:#4E5968">${esc(u.u)}</small>` : ''}</h2><div class="loc">${esc(sidoName(S.g))} ${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)} · ${esc(u.lu || '')}${u.by ? ` · ${u.by}년 준공` : ''} · 대표 전용 ${u.a}㎡</div>${window.JDJ_MAPJ ? `<div class="mapj-row">${JDJ_MAPJ.btn(mjOf(u), 'top', '', 'comm_to_map')}</div>` : ''}</div></div>
       <p class="cm-one">이 건물의 구분상가·사무실은 ${last ? `최근 3개월 거래 기준 전용 3.3㎡당 ${K.perPy(last.v)}(㎡당 ${K.perM2(last.v)})에 거래됐어요.` : any ? `${ymK(any.at)}에 마지막으로 전용 3.3㎡당 ${K.perPy(any.v)}에 거래됐고, 최근 3개월에는 거래가 없어요.` : '시세에 쓸 수 있는 거래(직거래·지분 거래 제외)가 없어요.'}</p>
       <div class="stats">
-        <div class="st key"><div class="k">대표 전용 ${u.a}㎡ 환산</div><div class="v">${last ? won(val(last.v)) : any ? won(val(any.v)) : '확인 불가'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? ymL(any.at) + ' 마지막 거래 기준' : '시세 계산에 쓸 거래가 없어요'}</div></div>
+        <div class="st key"><div class="k">대표 전용 ${u.a}㎡ 환산</div><div class="v">${last ? won(val(last.v)) : any ? won(val(any.v)) : '확인 불가'}</div><div class="d">${last || any ? '추정값(㎡당 가운데값 × 전용) · ' : ''}${last ? ymL(last.at) + ' 기준' : any ? ymL(any.at) + ' 마지막 거래 기준' : '시세 계산에 쓸 거래가 없어요'}</div></div>
         <div class="st"><div class="k">최근 3년 거래</div><div class="v">${tr.length}건</div><div class="d">수집한 전체 ${u.n}건</div></div>
       </div>
       ${u.hi ? `<div class="hib">${hiBox(`3.3㎡당 최고가 (${ymK(DOC.hm)} 이후)`, u.hi)}${hiBox('최근 1년 3.3㎡당 최고가', u.hi1)}</div>` : ''}

@@ -13,7 +13,7 @@ rows.push(R('20261223', '해남읍 해리', '대', 300, 24000));
 const TL = { loadTx: async (k, c) => k === 'land' && c === '46820' ? rows.slice() : null };
 const E = { today: '2026-12-26', ix, ixP: async () => ix, loadNR: async (f, c) => f === 'land' && c === '46820' ? { e: {}, to: '202611', pfrom: '202312' } : null, TL, BMAPC: BC, G: require('../assets/guide-core.js') };
 (async () => {
-  const r = await AT.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답' }, E);
+  const r = await AT.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1 }, E);
   const L = (r.value || {}).rows || [], B = String((r.value || {}).basis || '');
   const exp = BC.landRecent(rows, { byJimok: true, jimok: '답' });
   t(r.ok && L.length === 2 && /해남읍 — 3\.3㎡당 .* · 최근 3개월 2026\.09\.2\d~2026\.12\.23 계약 6건/.test(L[0]) && /삼산면 — .* · 최근 1년 2025\.12\.24~2026\.12\.23 계약 4건/.test(L[1]), '최근 3개월(5건 이상) · 적으면 최근 1년 · 기간 날짜·건수', L);

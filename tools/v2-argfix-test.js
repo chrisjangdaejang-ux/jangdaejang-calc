@@ -1,6 +1,7 @@
 /* v2 공용 인자 검증(argFix) — #333 HOLD P0 '토지 필요경비 1천→2천 정정해도 카드 세액 불변'
    원인: AI 가 필요경비를 원 단위(10,000,000)로 넣으면 도구 범위(만 원, 999만 9,999 이하) 검사에서 호출이 통째로 빠짐(why args) → 카드가 경비 없이 계산된 앞 값 그대로
    손계산(소득세법 95·103·104조): 2억→3억 5년 · 경비 1,000만: 차익 9,000만 ×0.9 −250 = 7,850만 ×24% −576 = 1,308 ×1.1 = 1,439만 / 경비 2,000만: 8,000 → 6,950 → 1,092 → 1,201만 */
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), T = require('../tax/tax-engine.js'), ADJ = require('../tax/adjusted-areas.js');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('FAIL', m, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
 function fakeGw(calls) { const sent = []; let k = 0;
@@ -42,7 +43,7 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
       return { ok: true, live: true, tier: 'luna', model: 'x', won: 0.1, step: 'tool', items: [{ role: 'user', content: 'u' }], calls: [{ call_id: 'c0', name: 'nonres_rank', arguments: JSON.stringify({ kind: 'building', region: '평택시', price_min: 30000, price_max: 50000, metric: 'pp' }) }] }; } });
     const H = V2.create({ gw, E, TL: AT }); let argsSeen = null; const run0 = AT.run; AT.run = async (c, e) => { if (c.tool === 'nonres_rank') argsSeen = Object.assign({}, c.args); return { ok: false, why: 'nodata' }; };
     await H.handle('대지 3.3㎡당도 따로', null, { turns: [{ r: 'u', t: '평택 비전동 통건물 12억 이하' }, { r: 'b', t: '목록' }] }); AT.run = run0;
-    t(argsSeen && argsSeen.price_min == null && +argsSeen.price_max === 120000, '사용자가 말하지 않은 가격 범위(3억~5억)는 빼고 사용자 조건(12억 이하)으로', argsSeen);
+    t(!argsSeen || (argsSeen.price_min == null && argsSeen.price_max == null), '사용자가 말하지 않은 가격 범위(3억~5억)로는 조회하지 않음', argsSeen);
     const EQ = LLM.eqWrong('계산식은 2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 8,400만 원이에요.');
     t(EQ.length === 1 && EQ[0].right === 7400 && !LLM.eqWrong('2억 4,000만 원 − 1억 5,000만 원 − 1,600만 원 = 7,400만 원').length, '식 검산(틀린 8,400만 → 맞는 값 7,400만)', EQ); }
   /* 6회차 l001-1: 사용자 금액의 10배로 넣은 매매가(25억 → 250억) */

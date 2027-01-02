@@ -47,7 +47,7 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(c && c.ok && c.call.args.n === 10, 'nonres_rank n 20 → 10', c);
   /* ④ 기간을 말하지 않으면 months 를 뺌(s041) · 말하면 그대로 */
   r = await go('광주 서구 빌라 시세 어때?', [], [['area_trades', { kind: 'villa', deal: 'sale', region: '광주 서구', months: 12 }]]);
-  t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months == null, "기간 말 없음 → months 뺌(s041)", r.seen);
+  t(!ran(r, 'area_trades').length && r.out.some(o => /^cond_/.test(o.why) && /months/.test(o.value.msg)), "기간 말 없음 → 지어낸 기간으로 조회하지 않고 다시 부르게(s041)", r.out);
   r = await go('광주 서구 빌라 최근 1년 시세', [], [['area_trades', { kind: 'villa', deal: 'sale', region: '광주 서구', months: 12 }]]);
   t(ran(r, 'area_trades')[0] && ran(r, 'area_trades')[0][1].months === 12, "'최근 1년' → months 12 그대로", r.seen);
   /* ⑥ 시세 질문에 순위표를 붙이지 않음(s041) · 장소가 있는 구·동을 이름에(x02) — 코드 연결 */

@@ -56,7 +56,9 @@ const ITEMS = [{ apt: '엑스포', dong: '전민동', code: '30200', area: 116.4
   const s2 = []; const TL2 = { NAMES: AT.NAMES, TOOLS: AT.TOOLS, run: async c => { s2.push(Object.assign({}, c.args)); return { ok: true, value: { head: 'x', items: [] } }; } };
   const go = async (q, a) => { s2.length = 0; await V2.create({ gw: { chat: async (req, run) => ({ ok: true, text: '네.', results: [{ tool: 'budget_search', args: a, r: await run('budget_search', a) }] }) }, E: {}, TL: TL2 }).handle(q, null, {}); return s2[0] || {}; };
   const d1 = await go('부산 해운대구 좌동 5억으로 살 아파트', { deal: 'sale', region: '해운대구', max: 50000 });
-  check('⑤ 사용자 말의 동(좌동)을 AI 가 빼면 채움', d1.dong === '좌동', d1);
+  check('⑤ 사용자 말의 동(좌동)을 AI 가 빼면 조회하지 않고 알려 줌', d1.region == null, d1);
+  const d1b = await go('부산 해운대구 좌동 5억으로 살 아파트', { deal: 'sale', region: '해운대구', dong: '좌동', max: 50000 });
+  check('⑤ 좌동을 넣어 부르면 그대로', d1b.dong === '좌동', d1b);
   const d2 = await go('부산 해운대구 좌동 5억으로 살 아파트', { deal: 'sale', region: '수영구', max: 50000 });
   check('⑤ AI 가 다른 구를 골랐으면 그 구에 없는 동은 채우지 않음', !d2.dong, d2);
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);

@@ -143,11 +143,12 @@ const RIVAL = /(직방|다방|네이버\s*부동산|호갱노노|피터팬|부�
   const esc = x => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'), html = HYB.html(m1, { esc, href: x => x, row: 1 });
   check('화면: 표·단추 그림(html)', /hy-t/.test(html) && /data-qv="~서울 월세 100만 원 이하 빌라/.test(html), String(html).slice(0, 300));
   /* nonres_rank 오피스텔·빌라도 비슷한 종류 단추 */
-  const nrE = mkE({ loadNR: async (f, c) => (f === 'offi' || f === 'villa') && c === '11560' ? { to: '202611', hm: '202501', units: [{ d: '여의도동', j: '1', n: '가', a: 30, s: [1, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900] }], b: [] } : null });
-  const nr1 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, nrE);
-  check('nonres_rank 오피스텔: 빌라(다세대)도 보기 단추·종류 차이 한 줄', nr1.ok && nr1.quick && nr1.quick.some(q => q[1] === '빌라(다세대)도 보기') && /업무시설/.test((nr1.value.kindNote || [])[0] || ''), nr1);
-  const nr2 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, mkE({ loadNR: async (f, c) => f === 'offi' && c === '11560' ? { to: '202611', hm: '202501', units: [{ d: '여의도동', j: '1', n: '가', a: 30, s: [1, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900, 900] }] } : null }));
-  check('nonres_rank: 빌라 자료가 없으면 빌라 단추 숨김', nr2.ok && !(nr2.quick || []).some(q => /빌라/.test(q[1])), nr2.quick);
+  const nrX = villa => mkE({ loadAux: async p => (p === 'tx/offi/11560' ? { y: { 2026: 2 }, at: 'r2', to: '20261120' } : p === 'tx/villa/11560' ? (villa ? { y: { 2026: 9 }, at: 'r2', to: '20261120' } : { y: {}, at: 'r2', to: '' }) : null), getBin: async () => require('zlib').gzipSync(JSON.stringify({ r: [[20261101, '여의도동', '1', '가', 30, 3, 30000, 0], [20261120, '여의도동', '2', '나', 40, 5, 45000, 1]] })) });
+  const nr1 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, nrX(1));
+  check('nonres_rank 오피스텔: 빌라(다세대)도 보기 단추·종류 차이 한 줄', nr1.ok && /4억 5,000만/.test(nr1.value.rows[0]) && nr1.quick && nr1.quick.some(q => q[1] === '빌라(다세대)도 보기') && /업무시설/.test((nr1.value.kindNote || [])[0] || ''), nr1);
+  require('../assets/trade-list.js').TXC && Object.keys(require('../assets/trade-list.js').TXC).forEach(k => delete require('../assets/trade-list.js').TXC[k]);
+  const nr2 = await TL.run({ id: 'n', tool: 'nonres_rank', args: { kind: 'offi', region: '영등포구' } }, nrX(0));
+  check('nonres_rank: 빌라 거래가 없으면 빌라 단추 숨김', nr2.ok && !(nr2.quick || []).some(q => /빌라/.test(q[1])), nr2.quick);
   check('화면: 집 찾기 표가 없을 때 nonres_rank 의 종류 단추를 답에 붙임', /x\.tool === 'nonres_rank'\) && x\.r && Array\.isArray\(x\.r\.quick\)/.test(fs.readFileSync(path.join(__dirname, '../assets/assistant-hybrid.js'), 'utf8')));
 
   /* ⑨ 도구 설명·서버 규칙·버전 */

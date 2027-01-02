@@ -55,7 +55,7 @@ t(V.fixSpoken('이옥으로 살 수 있는 곳').fixes[0].to === '2억', '음성
   t(TL.rowLink('offi', { dong: '역삼동', jibun: '823', name: 'A' }, q).href === 'mine/?t=o&og=11680&ob=' + encodeURIComponent('역삼동|823'), '오피스텔 줄 → 건물 상세');
   t(/^mine\/\?t=v&vg=11680&vb=/.test(TL.rowLink('villa', { dong: '개포동', jibun: '1187-8', name: '청아람' }, q).href), '빌라 줄 → 건물 상세');
   const c = TL.rowLink('comm', { dong: '수서동', jibun: '724' }, q); t(c.href === 'parcel/' && c.paddr === '강남구 수서동 724', '구분상가 줄 → 개별 부동산(주소는 탭 안에만)', c);
-  t(/^trades\/\?k=house&g=11680/.test(TL.rowLink('house', { dong: '개포동', jibun: '1**' }, q).href), '가려진 지번(단독) → 그 동 거래 목록');
+  { const l = TL.rowLink('house', { dong: '개포동', jibun: '1**' }, q); t(!l.href && l.why === '지번 비공개' && /^trades\/\?k=house&g=11680/.test(l.area), '가려진 지번(단독) → 이름은 잇지 않고 까닭, 동네 거래는 따로(대표 1/2 09:42)'); }
   const R = TL.rowsOf ? null : null;
   const tb = TL.table('apt', [{ date: '20261208', dong: '대치동', name: '은마', jibun: '316', area: 76.8, amt: 281000, floor: 1 }], { g: '11680', gu: '강남구', dong: '대치동' });
   t(Array.isArray(tb.hrefs) && /^mine\/\?d=/.test(tb.hrefs[0]), '최근 계약 표에 줄 주소', tb.hrefs);
