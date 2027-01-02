@@ -34,7 +34,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
       getRange: (r, c, nr, nc) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); }, getValues: () => [['키', '대표']] }),
       appendRow: a => rows.push(a.slice()), deleteRow: i => rows.splice(i - 2, 1)
     };
-    const src = [cut('function pushKept(', '\n'), cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function ownerAdminAccts', '/** Cloudflare 08:00 발송 결과'),
+    const src = [cut('function pushSince(', '\n'), cut('function pushKept(', '\n'), cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function ownerAdminAccts', '/** Cloudflare 08:00 발송 결과'),
       cut('function pushOmLedgerPlan', '/* v170 모든 사용자'), cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet'), cut('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'),
       cut('function pushLate(', 'function pushRxGet'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
     const env = {

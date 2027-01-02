@@ -15166,7 +15166,8 @@ function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgor
 function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
 function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
 /** 그때(at)부터 지금까지 이어진 신청인가(#1074 8301370559). 알림을 끄면 그 기기의 보고를 지우므로, 끄거나 그 뒤 다시 신청했으면 그 전에 보낸 원고는 '확인 없음'이라고도 할 수 없고 늦은 보고도 받지 않음. 만든날 칸 = 신청한 시각(예전 줄은 날짜뿐 → 그날 0시) */
-function pushKept(r, at) { const v = r && r[4]; return !!r && !((v instanceof Date ? v.getTime() : Date.parse(String(v || '').slice(0, 10) + 'T00:00:00+09:00')) > at); }
+function pushSince(r) { const v = r && r[4]; return v instanceof Date ? v.getTime() : Date.parse(String(v || '').slice(0, 10) + 'T00:00:00+09:00'); }
+function pushKept(r, at) { return !!r && !(pushSince(r) > at); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
 function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 3); }
 function pushDispatch(b) {
@@ -15215,7 +15216,7 @@ function pushKeyWay(ky, dg, old) {
   if (!w || !y.p) return ky; y.w = w; return JSON.stringify(y);
 }
 /* ===== 알림 번호가 바뀐 기기(웹 주소 바뀜 · 앱 토큰 바뀜) =====
-   예전 번호의 줄·보고·진단은 옮길 때 바로 지움(처리방침 그대로). 대신 예전 번호를 되돌릴 수 없게 바꾼 표식만 그 기기의 신청 줄 안(키 칸 m: [[표식, 옮긴 시각]…])에 2일 둠. 쓰는 곳은 셋뿐:
+   예전 번호의 줄·보고·진단은 옮길 때 바로 지움(처리방침 그대로). 대신 예전 번호를 되돌릴 수 없게 바꾼 표식만 그 기기의 신청 줄 안(키 칸 m: [[표식, 옮긴 시각, 예전 번호의 신청 시각]…])에 2일 둠. 쓰는 곳은 셋뿐:
      ① 예전 번호로 보낸 알림의 늦은 보고를 받아 줌 ② 오늘 이미 받은 기기가 번호만 바뀌어 같은 소식을 또 받지 않게 ③ 확인을 지운 기기를 '안 왔다'고 보고 둘째 길로 또 보내지 않게
    표식은 줄에만 있어 끄기·만료·정리로 줄이 지워지면 함께 사라지고, 탈퇴하면 바로 지움 → 끈 기기의 늦은 보고는 받지 않음 */
 const PUSH_MOVED_MS = 2 * 864e5, PUSH_MOVED_MAX = 10;
@@ -15263,6 +15264,7 @@ function pushOmTargetsPlan(rows, fixedId) { return pushOmPick(rows, fixedId).ite
 /** appOff: 앱 알림 스위치가 꺼져 있음. 먼저 전체 명단에서 정한 뒤, 정해진 기기가 앱이면 0대(why 'app_off') — 앱 줄을 미리 빼고 고르면 '여러 대라 보류'가 1대로 풀리거나
     대표로 확인되지 않은 예전 고정 웹 기기가 대신 뽑힘(1/2 ChatGPT #998 8284305749). 다른 기기로 저절로 바꾸지 않음(#132). 점검·시험·재지정도 모두 이 판정 하나를 씀 */
 function pushOmPick(rows, fixedId, appOff) {
+  if (appOff === undefined) { try { appOff = PropertiesService.getScriptProperties().getProperty('APP_PUSH_ON') !== '1'; } catch (e) { appOff = true; } }   // 부르는 쪽이 빠뜨려도 지금 스위치를 봄 — 명단을 받은 뒤 끄면 보내기 직전 선점에서 막힘(#998)
   const k = pushOmPickAll(rows, fixedId);
   return appOff && k.items.some(t => /^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(t.e)) ? { items: [], cand: k.cand, why: 'app_off' } : k;
 }
@@ -15286,7 +15288,7 @@ function pushOmPickAll(rows, fixedId) {
 function pushOmTargets() {
   const P = PropertiesService.getScriptProperties(), sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : [];
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
-  const pk = pushOmPick(ownerAuthRows(rows), /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', P.getProperty('APP_PUSH_ON') !== '1'), items = pk.items;
+  const pk = pushOmPick(ownerAuthRows(rows), /^[a-f0-9]{32}$/.test(fixed) ? fixed : ''), items = pk.items;
   const ownRows = rows.filter(r => Number(r[8]) === 1 || (fixed && String(r[0]) === 'k' + fixed)).length;
   return { ok: true, items: items, own: ownRows, noKey: Math.max(0, ownRows - pk.cand), cand: pk.cand, why: pk.why === 'none' && ownRows ? 'auth' : pk.why, single: 1 };   // v220 single: 단일 기기 강제 서버(Cloudflare 가 확인)
 }
@@ -15655,7 +15657,7 @@ function pushSub(b) {
   let ky = pushKeyWay(ky0, b.dg, i >= 0 ? rows[i][7] : pi >= 0 ? rows[pi][7] : '');
   const guard = pi >= 0 && (Number(rows[pi][8]) === 1 || prev === String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''));   // 대표 줄·고정 대표 번호
   const same = pi >= 0 && !guard && !!ky && pushProofOk(rows[pi], e, b.pf), chg = Number(b.chg) === 1;
-  ky = pushMovedPut(ky, (i >= 0 ? pushMovedGet(rows[i][7]) : []).concat(same ? pushMovedGet(rows[pi][7]).concat([[pushMovedMark(uKey(prev)), Date.now()]]) : []));   // 옮긴 표식은 줄과 함께
+  ky = pushMovedPut(ky, (i >= 0 ? pushMovedGet(rows[i][7]) : []).concat(same ? pushMovedGet(rows[pi][7]).concat([[pushMovedMark(uKey(prev)), Date.now(), pushSince(rows[pi]) || Date.now()]]) : []));   // 옮긴 표식은 줄과 함께
   if (chg && !same) return { ok: false, code: 'unproven', err: '같은 기기인지 확인하지 못했어요.' };   // 사람이 누르지 않은 바뀜은 증명이 있을 때만(동의하지 않은 아침 알림이 켜지지 않게)
   const m = chg ? (Number(rows[pi][2]) === 0 ? 0 : 1) : Number(b.m) === 0 ? 0 : 1, g = chg ? String(rows[pi][3] || '') : pushCodes(b.g).join(',');
   /* 예전 줄 지우기: 성공 true. 실패하면 false(부른 쪽이 새 줄을 되돌림) */
@@ -16129,12 +16131,14 @@ function pushArrShape(day, fix) {
 function pushReport(P, r) {
   const mid = String(r.mid || ''), h = String(r.msha || ''), q = Math.floor(Number(r.req)), omt = r.kind === 'omt', md = /-(\d{4})(\d\d)(\d\d)-v/.exec(mid); let day = !omt && md ? md.slice(1).join('-') : kDay(r.at);
   try {
-    /* k = 적을 번호. 보낸 기록은 그때 번호(r.k)로 찾고, 번호가 바뀐 기기면 지금 번호로 적음(신청 시각은 옮길 때 이어받아 pushKept 가 그대로 맞음) */
-    let S, k = r.k, row = null; if (r.k !== 'pv') { const sh = book().getSheetByName(SH_PUSH), R = sh ? pushRows(sh) : []; row = R.find(x => String(x[0]) === r.k) || pushMovedOf(R, [r.k])[r.k] || null; if (!row) return 'no'; k = String(row[0]); }
+    /* k = 적을 번호. 보낸 기록은 그때 번호(r.k)로 찾고, 번호가 바뀐 기기면 지금 번호로 적음. 신청이 이어졌는지는 그 번호의 신청 시각(since)으로 — 지금 줄의 만든날로 보면 나중에 켠 줄에 합친 기기의 보고가 거절됨 */
+    let S, k = r.k, since = null;
+    if (r.k !== 'pv') { const sh = book().getSheetByName(SH_PUSH), R = sh ? pushRows(sh) : []; let row = R.find(x => String(x[0]) === r.k);
+      if (row) since = pushSince(row); else { row = pushMovedOf(R, [r.k])[r.k]; if (!row) return 'no'; k = String(row[0]); since = +pushMovedGet(row[7]).find(x => x[0] === pushMovedMark(r.k))[2] || Infinity; } }
     if (omt) { const cur = q > 0 && q === Number(omTestGet(P).req); if (cur) day = kDay(q); S = [{ ref: 'omt:' + (cur ? q : 0), at: 0 }]; }   // 지금 요청 번호가 아니면 0(묶이지 않은 것)으로. 날은 요청한 날 — 자정 앞뒤에 통신이 늦어도 다음 날로 밀리지 않음(engine #627 8301347575)
     else if (!(r.kind === 'om' ? OWNER_MID : r.kind === 'dy' ? DAILY_MID : /^$/).test(mid) && !(r.kind === 'dy' && !mid) || (h ? !/^[a-f0-9]{64}$/.test(h) : mid && r.step !== 'rx' && r.step !== 'clk')) return 'no';
     else S = pushSends(P, r.kind, day).filter(x => (r.k === 'pv' || x.k === r.k) && (!mid || (h ? x.ref === mid + ':' + h : x.ref.indexOf(mid + ':') === 0)));
-    if (r.k !== 'pv') S = S.filter(x => pushKept(row, x.at || r.at));   // 알림을 껐거나 그 뒤 다시 신청한 기기의 예전 보고가 지운 기록을 되살리지 않게
+    if (r.k !== 'pv') S = S.filter(x => !(since > (x.at || r.at)));   // 알림을 껐거나 그 뒤 다시 신청한 기기의 예전 보고가 지운 기록을 되살리지 않게
     if (!S.length || r.at < Math.min.apply(null, S.map(x => x.at)) - 60000) return 'no';
     if (!mid && S.some(x => x.ref !== S[0].ref)) { pushLostAdd(P, day); return 'no'; }   // 예전 판 휴대폰(원고 번호 없음): 그날 그 기기로 보낸 원고가 하나면 그 원고, 둘 이상이면 어느 것인지 몰라 그날을 '불완전'으로
     if (pushArrShape(day, true)) throw new Error('shape');

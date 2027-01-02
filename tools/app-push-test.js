@@ -37,7 +37,7 @@ const fn = n => { const m = new RegExp('^(?:function|const|var) ' + n + '\\b[\\s
   check('④ 앱 주소를 서버가 받아 줌 · 키 모양 통과', S.PUSH_HOSTS.test(ep(1)) && S.pushKeyUsable(k1.p, k1.a) && !!S.pushKeyCell(k1) && ep(1).length <= 800);
   let p = S.pushDailyTargetsPlan([row(W, k1, { 9: AC, 6: '2026-12-27' }), row(ep(1), k2, { 9: AC })], '', [], '', '', opt); check('④ 같은 계정이 웹과 앱에서 모두 켜도 한 대만(나중에 쓴 앱)', p.items.length === 1 && p.items[0].e === ep(1) && p.dup === 1, p);
   p = S.pushDailyTargetsPlan([row(W, k1, { 9: AC, 8: 1 }), row(ep(1), k2, { 9: AC })], '', [], '', '', opt); check('④ 대표 계정은 공용 원고를 앱으로도 겹쳐 받지 않음', p.items.length === 0, p);
-  p = S.pushOmPick([row(ep(1), k2, { 8: 1 })], ''); check('④ 대표 기기가 앱이면 대표 원고 대상 = 앱 한 대', p.items.length === 1 && p.items[0].e === ep(1), p);
+  p = S.pushOmPick([row(ep(1), k2, { 8: 1 })], '', false); check('④ 대표 기기가 앱이면 대표 원고 대상 = 앱 한 대', p.items.length === 1 && p.items[0].e === ep(1), p);
   check('⑤ 토큰이 바뀌면 예전 줄의 증명값으로 같은 기기 확인 · 남의 증명은 거절', S.pushProofOk(row(ep(1), k1), ep(2), sha(k1.a + '|' + ep(2))) && !S.pushProofOk(row(ep(1), k1), ep(2), sha(k2.a + '|' + ep(2))) && !S.pushProofOk(row(ep(1), k1), ep(3), sha(k1.a + '|' + ep(2))));
   { let sent = 0; const P = require('./push-owner-test.js'), day = '2026-12-29', rec = []; const z = await P.run({ sha: 'a'.repeat(40), request: '123-1', now: () => T0 + 60000, msg: { mid: 'owner-20261229-v1', msha: 'b'.repeat(64), mday: day }, claim: async () => ({ ok: true, item: { e: ep(1) } }), send: async () => { sent++; return { statusCode: 404 }; }, done: async b => { rec.push(b.status); return { ok: true }; } });
     check('⑥ GitHub 예비 길은 앱 기기에 보내지 않고 실패(안 나감)로 기록', sent === 0 && rec.join() === 'failed', [z, rec]); }
