@@ -110,6 +110,14 @@ t('다른 동의 같은 지번은 아님', C.dealsAt(Object.assign({}, EM, { vil
 for (const s of C.SRC) { const r = DA({ [s.f]: null }), x = C.dealText('err', r.list, r.miss), y = DA({ [s.f]: {} }); t(s.f + ' 을 못 받거나 모양이 다르면 없다고 하지 않음', r.miss.length === 1 && y.miss.length === 1 && !/찾지 못했/.test(x.t) && x.s.includes(s.t) && x.retry); }
 t('모두 정상 빈 문서 → 찾지 못했어요', DA({}).miss.length === 0 && /찾지 못했어요/.test(C.dealText('ok', [], []).t));
 { const R = { sgg: { 11680: { k: { a: 5, v: 0 } } } }, N = C.reallyNone; eq('404 는 공개 목록에 그 시·군·구가 없을 때만 빈 곳', [N('rent', R, '11680'), N('rent/v', R, '11680'), N('rent/o', R, '11680'), N('offi', { sgg: { 11380: {} } }, '11680'), N('offi', { sgg: { 11680: { n: 3 } }, status: { trade: 'ok' } }, '11680'), N('offi', { sgg: { 11680: { dem: {} } }, status: { trade: 'ok' } }, '11680'), N('offi', { sgg: { 11680: { dem: {} } }, status: { trade: 'fail' } }, '11680'), N('price', { sgg: { 11380: {} } }, '28720'), N('offi', null, '11680'), N('offi', { sgg: {} }, '11680'), N('villa', { sido: [{ g: [{ c: '11680', b: 3 }] }] }, '11680'), N('villa', { sido: [{ g: [{ c: '11380', b: 3 }] }] }, '11680'), N('villa', {}, '11680')], [false, true, true, true, false, true, false, true, false, false, false, true, false]); }
+eq('점으로 표시한 까닭을 가려 적음(모양 없음 · 아주 작음 · 보통)', [1, 2, 0].map(q => C.card(Object.assign({}, FD('청담동 9009').list[0], { q }), NM).note.slice(0, 5)), ['건물 모양', '아주 작은', '']);
+/* 매매 신고가 모두 해제된 지번(총괄 2027-01-02): 살아 있는 거래가 하나도 없고 모든 갈래를 확인했을 때만 */
+{ const vd = (k, x) => ({ b: [], vd: { [k]: x || [2, 20261109] } }), g = DA({ villa: vd('청담동|9003') }), x = C.dealText('ok', g.list, g.miss, g.gone);
+  t('모두 해제된 지번은 해제됐다고 말함', x.t === '신고됐던 매매가 모두 해제됐어요' && /빌라.*2건 해제\(마지막 계약일 2026\.11\.09\)/.test(x.s) && !x.yes && !/만원|억/.test(x.s));
+  t('다른 동·다른 지번·모양이 다른 값은 잇지 않음', ['논현동|9003', '청담동|9003-1', '청담동|산9003'].every(k => !DA({ villa: vd(k) }).gone.length) && !DA({ villa: vd('청담동|9003', [0, 1]) }).gone.length);
+  const l = DA({ villa: Object.assign(V('9003'), { vd: { '청담동|9003': [1, 20261109] } }) }); t('살아 있는 거래가 있으면 해제 글을 쓰지 않음', l.list.length === 1 && !l.gone.length && /^이 지번에/.test(C.dealText('ok', l.list, l.miss, l.gone).t));
+  const m = DA({ villa: vd('청담동|9003'), offi: null }); t('못 받은 자료가 있으면 모두 해제됐다고 단정하지 않음', /다 확인하지 못했어요/.test(C.dealText('err', m.list, m.miss, m.gone).t));
+  t('새 칸이 없는 지금 자료에서는 예전과 같음', /찾지 못했어요/.test(C.dealText('ok', DA({}).list, [], DA({}).gone).t)); }
 { const a = C.dealText('ok', [], []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }], []), d = C.dealText('old');
   t('거래 없음은 사실만', /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t("있어도 '이 지번'까지만 말함(건물 특정 아님)", /^이 지번에/.test(c.t) && /다른 건물 거래일 수도/.test(c.s) && d.t === '확인 중'); }
 /* 같은 지번·같은 이름이 아주 많아도 전체 수가 맞고 끝까지 볼 수 있음 */
@@ -169,6 +177,9 @@ for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }
   { let n = 0, wrong = 0; for (const g of NM.sggs) for (const c of NM.list(g).keys()) for (const [st, lot] of [['1', '9020-2'], ['2', '산9020-2']]) { const o = st === '1' ? '2' : '1', p = C.rowKey(c, st, lot), b = { pnu: p, st, lot }, dead = { pnu: '', st: 'x', lot: '' }, row = { bjd: c, st, lot }; n++; if (!C.same(b, row) || C.same(dead, row) || C.same(b, { bjd: c, st: o, lot }) || C.same(b, { bjd: c, st: 'x', lot })) wrong++; }
     eq(`모든 동 ${n / 2}개 × 두 방향: 정리된 지도 줄을 색인으로 되살리지 않음`, wrong, 0); eq('특수지·미확인은 상태와 글자가 같을 때만', [C.same({ pnu: '', st: '5', lot: '9020-2' }, { bjd: '1168010400', st: '5', lot: '9020-2' }), C.same({ pnu: '', st: 'x', lot: 'ㄱ' }, { bjd: '1168010400', st: '5', lot: 'ㄱ' })], [true, false]);
     eq('집계 읽기', [C.tally({ ok: 3, u: 0 }), C.tally({ ok: 3 }), C.tally({ u: 2, src: 2 }), C.tally({ u: 2, src: 3 }), C.tally({ u: 2, src: 3, 'x:반복': 1 }), C.tally({ ok: '3', u: 0 }), C.tally(null)], [{ ok: 3, u: 0 }, null, { ok: 0, u: 2 }, null, { ok: 0, u: 2 }, null, null]);
+    { const M = C.lotSpots([['a', '1168010400', '9001', '', 127.1, 37.5, 'apt', '', '1'], ['b', '1168010400', '9001', '', 127.2, 37.6, 'apt', '', '1'], ['c', '1168010400', '산9001', '', 127.3, 37.7, 'house', '', '2'], ['d', '1168010400', '9001', '', 127.4, 37.8, 'none', '', 'x'], ['e', '1168010400', '9001', '', 127.5, 37.9, 'none', '', '5']]);
+      eq('지번의 건물 자리: 확인된 주소만, 산과 일반은 따로', [...M].map(([k, v]) => [k, v.length]), [['1168010400190010000', 2], ['1168010400290010000', 1]]); }
     eq('번호가 겹치거나 빈 색인', [C.uniq([['a'], ['b']], [['c']]), C.uniq([['a'], ['a']], []), C.uniq([['a']], [['a']]), C.uniq([[' ']], null), C.uniq(null, [['c']])], [true, false, false, false, true]); }
+  eq('눈금보다 작은 건물의 점은 모양 한가운데에서 가장 가까운 테두리 위', [C.dotOf([0, 0, 40, 0, 0, 0]), C.dotOf([0, 0, 0, 30]), C.dotOf([5, 5, 6, 5, 6, 6, 5, 6]).map(v => v >= 5 && v <= 6), C.dotOf([3, 4])], [[20, 0], [0, 15], [true, true], [3, 4]]);
   console.log(`allbld: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

@@ -1,7 +1,7 @@
 /* 전국 모든 건물(거래가 없는 건물 포함) — 지도 칸·검색 색인을 읽고 계산하는 부분(화면 그리기는 assets/allbld.js)
    대표 2026-12-30 '거래가 있는 곳만이 아니라 모든 건물이 지도와 검색에 나와야 한다' · 2027-01-01 '전국 모든 건물이 들어간 뒤 출시'
    자료(엔진 scripts/master_bld.py — 국토교통부 GIS건물통합정보, CC BY):
-     t/14/{x}/{y}.json.gz  지도 칸 {k:[칸 이름], r:[건물…]} — 모양 p 는 칸 안 0~4096 정수(칸 경계에 걸친 건물은 그 밖으로도 나감), q 1 = 모양이 깨져 자리만 맞음
+     t/14/{x}/{y}.json.gz  지도 칸 {k:[칸 이름], r:[건물…]} — 모양 p 는 칸 안 0~4096 정수(칸 경계에 걸친 건물은 그 밖으로도 나감), q 1 = 모양이 깨져 자리만 · 2 = 눈금(약 0.5m)보다 작아 점으로 맞음
                            m = 나머지 고리 [[x,y,…],…](떨어진 동·안쪽 구멍, 없을 수 있음) — p 와 m 을 짝수-홀수 규칙으로 함께 봄
      s/{시군구}.json.gz    검색 색인 [[건물 번호, 법정동코드, 지번, 이름, 경도, 위도, 유형]…]
                            여덟째 값(있을 때만) = 없어진 법정동코드 건물의 원본 법정동명
@@ -57,6 +57,8 @@
   /** 색인·지도 줄 → 필지번호. 찾기·지도·거래 연결이 모두 이 열쇠 하나를 씀. 확인된 일반·산 번지가 아니면 '' → 아무 거래와도 잇지 않음(엔진 key_of 와 같은 규칙) */
   function rowKey(bjd, st, lot) { const l = normLot(lot); return sure(st) && l && (l[0] === '산') === (st === '2') ? pnuOf(bjd, l) : ''; }
   /** 지도에서 온 건물 b{pnu, st, lot}와 색인 줄 {bjd(원본 코드), st, lot}의 주소가 똑같은가 — 번호만 같고 주소가 어긋나면 어느 쪽도 확정하지 않음 */
+  /** 시·군·구 색인 줄 → Map(필지번호 → 그 필지 건물들의 자리) — 주소가 확인된 건물만 */
+  function lotSpots(S) { const M = new Map(); for (const r of S || []) { const k = rowKey(r[1], r[8], r[2]); if (!k) continue; const p = { lat: +r[5], lng: +r[4] }; if (!(p.lat && p.lng)) continue; const a = M.get(k); if (a) a.push(p); else M.set(k, [p]); } return M; }
   const same = (b, r) => sure(b.st) ? !!b.pnu && b.pnu === rowKey(r.bjd, r.st, r.lot) : !sure(r.st) && b.st === r.st && String(b.lot || '') === String(r.lot || '');
   /** count.json 의 시·군·구 집계 → {ok, u} | null(믿을 수 없음). 엔진은 0인 칸을 적지 않으므로, 칸이 없을 때는 원본 줄 수(src)가 나머지 합과 똑같을 때만 0으로 봄 */
   function tally(e) {
@@ -134,6 +136,13 @@
   const insideR = (px, py, R) => R.reduce((s, p) => s !== inside(px, py, p), false);
   const edgeR = (px, py, R) => R.reduce((m, p) => Math.min(m, edge2(px, py, p)), Infinity);
   const areaR = R => R.length === 1 ? areaOf(R[0]) : R.reduce((s, p, i) => s + areaOf(p) * (R.reduce((n, o, j) => n + (j !== i && inside(p[0], p[1], o) ? 1 : 0), 0) % 2 ? -1 : 1), 0);
+  /** 눈금보다 작아 납작해진 건물(q 2)의 점을 찍을 자리: 모양의 한가운데에서 가장 가까운 테두리 위(첫 꼭짓점에 찍으면 긴 건물은 점이 한쪽 끝으로 몰림) */
+  function dotOf(p) {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, b = [p[0], p[1]], m = Infinity; for (let i = 0; i + 1 < p.length; i += 2) { x1 = Math.min(x1, p[i]); x2 = Math.max(x2, p[i]); y1 = Math.min(y1, p[i + 1]); y2 = Math.max(y2, p[i + 1]); }
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) { const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], n = ex * ex + ey * ey, t = n ? Math.max(0, Math.min(1, ((cx - p[j]) * ex + (cy - p[j + 1]) * ey) / n)) : 0, x = p[j] + t * ex, y = p[j + 1] + t * ey, d = Math.hypot(x - cx, y - cy); if (d < m) { m = d; b = [x, y]; } }
+    return b;
+  }
   /** 누른 자리의 건물: 품은 건물 가운데 가장 작은 것, 없으면 tol(칸 단위) 안에서 가장 가까운 것 → {t, i} | null */
   function hit(tiles, lat, lng, tol) {
     let best = null, near = null; tol = tol || 0;
@@ -346,7 +355,7 @@
       ['용도', use || (KIND[b.k] || (b.part ? W : WAIT)), use && KIND[b.k] && b.k !== 'etc' && use !== KIND[b.k] ? KIND[b.k] : use || b.k !== 'multi' ? '' : '아파트인지 빌라인지 확인 중'],
       ['준공연도', b.yr ? b.yr + '년' : W, ''],
       ['층수', up || dn ? [up ? `지상 ${up}층` : '', dn ? `지하 ${dn}층` : ''].filter(Boolean).join(' · ') : W, '']
-    ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]).reduce(blank(b.part), []), note: b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
+    ].concat(ar.length ? ar : [['면적', W, '']]).filter(r => r[1]).reduce(blank(b.part), []), note: +b.q === 2 ? '아주 작은 건물이라 지도에는 점으로 표시했어요.' : b.q ? '건물 모양 자료가 없어 지도에는 자리만 점으로 표시했어요.' : '' };
   }
   /* ---------- 이 지번의 거래 ----------
      공개된 실거래 7갈래를 모두 봐야 '찾지 못했다'고 말할 수 있음. 지번은 온전히 적힌 것만(normLot — '9003*'·'9003 외'는 잇지 않음), 동 이름은 글자가 똑같을 때만, 실제 계약 줄이 있을 때만 거래로 셈 */
@@ -379,11 +388,13 @@
       for (const u of L) { const o = s.one(u); if (!o || !want || flat(o[0]) !== dn || normLot(o[1]) !== want || !o[3].length) continue;
         const nm = String(o[2] || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(), k = s.t + '|' + (normLot(nm) ? '' : nm), b = B.get(k) || B.set(k, { t: (s.t + ' ' + (normLot(nm) ? '' : nm)).trim(), d: {} }).get(k); b.d[s.d] = Math.max(b.d[s.d] || 0, ...o[3]); }
     }
-    return { list: [...B.values()].map(b => ({ t: b.t, s: Object.keys(b.d).map(k => `${k}(마지막 ${dt(b.d[k])} 계약)`).join('·') })), miss };
+    /* 살아 있는 거래가 없을 때만: 이 지번의 매매 신고가 모두 해제된 갈래(엔진 void_lots.py 가 공개 파일에 붙인 vd {'동|지번': [해제 수, 늦은 계약일]}) — 금액은 자료에도 없음 */
+    const gone = []; if (!B.size && want) for (const s of SRC) { const v = obj(docs[s.f]) && obj(docs[s.f].vd) ? docs[s.f].vd : null; if (v) for (const k in v) { const i = k.lastIndexOf('|'), x = v[k]; if (flat(k.slice(0, i)) === dn && normLot(k.slice(i + 1)) === want && Array.isArray(x) && +x[0] > 0 && ymdOk(x[1])) gone.push({ t: s.t, n: +x[0], d: dt(x[1]) }); } }
+    return { gone, list: [...B.values()].map(b => ({ t: b.t, s: Object.keys(b.d).map(k => `${k}(마지막 ${dt(b.d[k])} 계약)`).join('·') })), miss };
   }
   /** 거래 유무 문장. st: 'wait' | 'err'(자료를 다 확인하지 못함 — miss 에 못 받은 갈래) | 'old'(예전 행정구역 코드라 견줄 수 없음) | 'ok' + list[{t, s}].
       지번이 같다고 이 건물 거래인 것은 아니어서 늘 '이 지번'으로 말함 */
-  function dealText(st, list, miss) {
+  function dealText(st, list, miss, gone) {
     const mask = '단독·다가구·통건물·공장 매매는 국토교통부가 지번을 가려 공개해서, 이 건물 거래인지 확인할 수 없어요.';
     if (st === 'wait') return { t: '확인하고 있어요…', s: '' };
     if (st === 'hold') return { t: '확인 중', s: '이 건물은 지번을 확인하는 중이라 거래와 잇지 않았어요. 번지 글자가 같은 다른 땅의 거래를 보여 드리지 않기 위해서예요.' };
@@ -393,10 +404,11 @@
     const no = miss && miss.length ? `아직 확인하지 못한 자료: ${miss.join(', ')}` : '';
     if (list && list.length) return { t: '이 지번에 신고된 거래가 있어요', s: list.slice(0, 6).map(x => x.t + (x.s ? ' ' + x.s : '')).join(' / ') + (list.length > 6 ? ` 외 ${list.length - 6}곳` : '') + '. 지번까지만 맞춰 본 것이라, 같은 지번의 다른 건물 거래일 수도 있어요.' + (no ? ' ' + no : ''), yes: true, retry: !!no };
     if (st === 'err') return { t: '거래를 다 확인하지 못했어요', s: no ? no + '. 그래서 거래가 없다고 말할 수 없어요.' : '', retry: true };
+    if (gone && gone.length) return { t: '신고됐던 매매가 모두 해제됐어요', s: gone.map(x => `${x.t} 매매 신고 ${x.n.toLocaleString('ko-KR')}건 해제(마지막 계약일 ${x.d})`).join(' / ') + '. 해제된 금액은 시세가 아니어서 보여 드리지 않아요. ' + mask };
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, lotSpots, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, dotOf, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

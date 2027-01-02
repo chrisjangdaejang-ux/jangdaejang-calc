@@ -858,7 +858,7 @@ function kindLegend(lv){
   if (!K || S.mode !== 'price' || (lv !== 'danji' && lv !== 'dong')) return '';
   const ks = ['o', 'v', 'd'].concat(S.dl === 's' ? ['bld', 'land'] : []).filter(k => K.shows(S.kd, k)); if (!ks.length) return '';
   return `<div class="kd-lg">${K.shows(S.kd, 'a') ? '<span><i class="ksw" style="background:#087F60"></i>아파트</span>' : ''}${ks.map(k => { const t = KTAG(k); return `<span><i class="ktag" style="background:${t.c}">${esc(t.tag)}</i>${esc(t.t)}</span>`; }).join('')}`
-    + (ks.some(k => k !== 'o') ? '<span class="sm"><i class="kdash" aria-hidden="true"></i>점선 = 동 시세 요약(개별 위치 아님)</span>' : '') + (ks.includes('bld') && MAP && MAP.zoom() >= 16 ? '<span class="sm">\'금액 · 위치 추정\' = 신고 실거래 금액 · 추정 위치</span>' : '') + '</div>';
+    + (ks.some(k => k !== 'o') ? '<span class="sm"><i class="kdash" aria-hidden="true"></i>점선 = 동 시세 요약(개별 위치 아님)</span>' : '') + (ks.includes('bld') && MAP && MAP.zoom() >= 16 && !abEach() ? '<span class="sm">\'금액 · 위치 추정\' = 신고 실거래 금액 · 추정 위치</span>' : '') + '</div>';
 }
 function legend(){
   const el = $('legend'), lv = MAP && IX ? C.level(MAP.zoom()) : '';
@@ -1093,10 +1093,18 @@ function liveGeo(bb){
     LGEO.want(want);
   }, 500);
 }
+/* 건물이 하나하나 그려진 화면(assets/allbld.js each)에서는 상가·건물 동 묶음과 추정 위치 말풍선을 지도에 찍지 않음(대표 2027-01-02 '건물별로 안 나온다').
+   지번이 가려진 거래는 어느 건물인지 알 수 없으므로 건물에 붙이지 않고, 아래 안내의 단추로 그 동 거래 목록 카드를 엶 */
+const abEach = () => !!(AB && AB.each && AB.each());
+function abMore(at){
+  if (!at || !K || !bShow() || !K.shows(S.kd, 'bld')) return null; const f = BF[at.g], dn = at.dong.split(' ')[0], it = f && f.items && f.items.bld.find(x => x.dong === dn); if (!it) return null;
+  const k = BTY === 'g' ? '통건물' : BTY === 'f' ? '공장·창고' : BTY === 'c' ? '구분상가' : '상가·건물';
+  return { t: `${dn} ${k} 거래 목록 ›`, s: BTY === 'c' ? '' : '지번이 가려진 거래는 어느 건물인지 알 수 없어 목록으로 보여 드려요', go: () => openBldCard(it) };
+}
 function kInView(bb){
-  const out = []; if (!K || S.mode !== 'price') return out;
+  const out = []; if (!K || S.mode !== 'price') return out; const EA = abEach();
   for (const k of ['o', 'v', 'd']) if (K.shows(S.kd, k)) for (const g in KX[k]) { const X = KX[k][g]; if (X.st === 'ok') for (const it of X.items) if (C.inBox(bb, it.lat, it.lng, 0.15) || (it.zone && zoneHits(bb, it))) out.push(it); }
-  if (bShow() && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 16) for (const g in BF) for (const it of (BF[g].items && BF[g].items.est) || []) if (C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 통건물 추정 위치(약 100m, 점선) — 확대 16부터
+  if (!EA && bShow() && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 16) for (const g in BF) for (const it of (BF[g].items && BF[g].items.est) || []) if (C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 통건물 추정 위치(약 100m, 점선) — 확대 16부터
   if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c') && MAP && MAP.zoom() >= 16) for (const g in CF) for (const it of CF[g].items || []) if (it.lat != null && C.inBox(bb, it.lat, it.lng, 0.05)) out.push(it);   // 구분상가 건물(지번 공개) — 확대 16부터 건물 점
   if (bShow()) { const bp = bPad(bb); for (const g in BF) { const f = BF[g]; if (!f.items) continue; for (const k of ['bld', 'land']) if (K.shows(S.kd, k)) for (const it of f.items[k]) if (C.inBox(bb, it.lat, it.lng, 0.15) || zoneHits(bb, it) || (!it.zr && C.inBox(bb, it.lat, it.lng, bp))) out.push(it); } }   // 상가·건물·토지도 주거 동 요약과 같은 기준(동 반경 zoneHits, #650)
   return out;
@@ -1382,7 +1390,8 @@ function render(){
       const bz = kitems.filter(x => x.d.zone || x.d.est);   // 위치 추정 거래도 다른 건물과 묶어 숨기지 않고 하나씩(12/26 운영 412px에서 묶여 안 보이던 것)   // 동 요약(빌라·단독·다가구·상가·건물·토지)은 단지 묶음에 넣지 않고 따로(동 하나 = 말풍선 하나) — 동 가운데 한 점이 둘레 단지를 '+N'으로 덮지 않게 단지보다 뒤에 자리 잡음
       /* 동 요약: 화면과 겹치는 동(kInView 동 반경 기준)은 모두 — 동 가운데가 화면 밖이면 말풍선을 화면 가장자리 안쪽에(대표 12/25 전체 점검 P0: 확대 16에서 빌라·단독 '자료 없음') */
       const c0 = MAP.project(bb.n, bb.w), c1 = MAP.project(bb.s, bb.e), toLL = (x, y) => ({ lng: bb.w + (x - c0.x) / ((c1.x - c0.x) || 1) * (bb.e - bb.w), lat: bb.n + (y - c0.y) / ((c1.y - c0.y) || 1) * (bb.s - bb.n) });
-      for (const x of bz) { if (x.d.approx) continue;   // 위치 자료가 없는 동(구 가운데 둘레 임시 자리)은 엉뚱한 곳에 보이지 않게 지도에서 빼고 목록·찾기로만(12/25 전수 점검: 대전 서구 장안동·흑석동이 둔산동 옆에)
+      for (const x of bz) { if (x.d.kind === 'bld' && x.d.zone && abEach()) continue;   // 건물이 하나하나 그려진 화면: 상가·건물 동 요약은 목록에만
+        if (x.d.approx) continue;   // 위치 자료가 없는 동(구 가운데 둘레 임시 자리)은 엉뚱한 곳에 보이지 않게 지도에서 빼고 목록·찾기로만(12/25 전수 점검: 대전 서구 장안동·흑석동이 둔산동 옆에)
         let at = BMV.get(x.d.key) || null, p = at ? MAP.project(at.lat, at.lng) : MAP.project(x.d.lat, x.d.lng); if (at) at = Object.assign({}, at, { x: p.x, y: p.y }); const vv = vOf(x), sel = KSEL === x.d;   // 상가·건물·토지: 화면 안 그 동 쪽(BMV) 먼저
         if (p.x < 0 || p.y < 0 || p.x > sz.w || p.y > sz.h) { p = { x: Math.max(70, Math.min(sz.w - 70, p.x)), y: Math.max(48, Math.min(sz.h - 40, p.y)) }; at = Object.assign(toLL(p.x, p.y), { x: p.x, y: p.y }); }
         djc.push({ d: x.d, b: x.b, main: vv.main, old: vv.old || '', oldAt: vv.oldAt || '', vv, k: true, at, list: [{ it: x }], p: (sel ? 1e7 : 0) + (at ? 0 : 1e3) + (x.d.n || 0) / 1e6, box: djBox(p.x, p.y, vv.tag + ' ' + (vv.main || vv.old + ' ' + vv.oldAt), '', vv.name, false) }); }
@@ -3559,7 +3568,7 @@ function lotTap(ll){
    꺼져 있으면 파일도 받지 않고 AB 가 null 이라 아래·위 갈래가 모두 예전 그대로 */
 let AB = null;
 async function abInit(){
-  AB = await E.allbld({ MAP, $, S, DATA, SITE: JB.SITE, reveal, box: () => $('sheet'), sel: () => SEL ? null : KSEL, select: o => { SEL = null; KSEL = o; render(); },
+  AB = await E.allbld({ MAP, $, S, DATA, SITE: JB.SITE, reveal, more: abMore, changed: () => { legend(); render(); }, box: () => $('sheet'), sel: () => SEL ? null : KSEL, select: o => { SEL = null; KSEL = o; render(); },
     sheet: (title, inner, first) => { $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2 class="ab-h">${esc(title)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>${inner}`;
       if (first) showSheet(); else { sheetHead($('sheet')); $('sheet').querySelector('.x').onclick = () => closeSheet(); const mv = $('sheet').querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true); fitSheet(); } },
     search: q => { if (!$('sheet').hidden) closeSheet(); $('q').value = q; openSearchQuery = ''; runSearch(); },

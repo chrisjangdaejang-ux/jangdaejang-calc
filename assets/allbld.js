@@ -9,7 +9,7 @@
   const C = root.JDJ_ALLBLDC, D = root.document, esc = C.esc;
   const CSS = `.ab-cv{position:absolute;pointer-events:none;max-width:none!important;max-height:none!important}
 .ab-note{position:absolute;left:calc(var(--ml,0px) + 12px);bottom:calc(var(--mb,0px) + 26px);z-index:24;max-width:calc(100% - var(--ml,0px) - 84px);box-sizing:border-box;background:rgba(255,255,255,.94);border:1px solid var(--line,#DDE5E2);border-radius:10px;padding:5px 9px;font-size:12px;line-height:1.45;color:var(--sub,#43565B);display:flex;flex-wrap:wrap;gap:1px 9px;align-items:center;word-break:keep-all}
-.ab-note[hidden]{display:none}.ab-note span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ab-note i{width:11px;height:11px;border-radius:3px;border:1.5px solid #66757C;background:rgba(102,117,124,.22)}.ab-note i.y{border-color:#087F60;background:rgba(8,127,96,.3)}
+.ab-note[hidden]{display:none}.ab-note span{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.ab-note button[data-ab-list]~span{white-space:normal}.ab-note i{width:11px;height:11px;border-radius:3px;border:1.5px solid #66757C;background:rgba(102,117,124,.22)}.ab-note i.y{border-color:#087F60;background:rgba(8,127,96,.3)}
 .ab-note button{font:inherit;font-weight:800;color:var(--brand-strong,#096F55);background:var(--brand-soft,#E5F5EF);border:1px solid var(--brand-line,#B8DDD0);border-radius:999px;min-height:44px;padding:0 14px;cursor:pointer}
 .mwrap:has(.ab-note:not([hidden])) .legend{bottom:calc(var(--mb,0px) + 34px + var(--abh,28px))}body.ab-on .legend{max-width:calc(100% - var(--ml,0px) - 84px)}
 body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
@@ -54,7 +54,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function draw() {
       const s = SEL && H.sel() === SEL.o ? SEL : (SEL = null);
       if (on() && !boot) begin();
-      if (!on() || !SRC) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
+      if (!on() || !SRC) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; flip(); return; }
       const bb = MAP.bounds(), keys = C.tilesIn(bb).map(t => t.key); if (PIN && !keys.includes(PIN)) keys.push(PIN);
       ST.want(keys); ready().catch(() => {}); links(bb);
       const t0 = root.performance.now(), sz = MAP.size(), c = MAP.center(), p0 = MAP.project(c.lat, c.lng), px = Math.round(sz.w * .25), py = Math.round(sz.h * .25), W = sz.w + 2 * px, Hh = sz.h + 2 * py, R = Math.min(root.devicePixelRatio || 1, 2);
@@ -78,7 +78,17 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       }
       if (s && s.t && shown.includes(s.t)) paint(g, s.t, [s.i], 'rgba(8,127,96,.34)', '#064F3D', 3.5);
       perf = { draw: Math.round((root.performance.now() - t0) * 10) / 10, n };
-      foot(n);
+      foot(n); flip();
+    }
+    /** 지금 화면에 건물이 하나하나 그려졌나 — 지도의 동 묶음·추정 위치 말풍선을 걷어도 되는 때(건물 자료를 못 받았거나 건물이 없으면 예전 말풍선 그대로) */
+    const each = () => on() && boot === 'ok' && cv.style.display !== 'none' && perf.n > 0 && !ST.stat().err;
+    /* 답이 바뀔 때마다 화면에 알려 말풍선을 다시 그리게 함. 확대하는 동안 그림판을 감춘 사이(hid)에는 화면이 '아니오'를 듣고 동 묶음을 찍으므로, 건물이 다시 그려지면 답이 전과 같아도 꼭 알림 — 묶음이 남지 않게(1/2 실제 화면 검사에서 찾음) */
+    let was = false, hid = false; const flip = () => { const e = each(); if (e !== was || (e && hid)) { was = e; hid = false; if (H.changed) H.changed(); } };
+    /** 화면 가운데에서 가장 가까운 건물의 법정동 {g, dong} — 이름표로 확인되는 필지번호만 */
+    function dongAt() {
+      if (!NM || !each()) return null; const c = MAP.center(), X = C.wx(c.lng), Y = C.wy(c.lat); let m = Infinity, p = '';
+      for (const t of shown) { const x = (X - t.x) * C.EXT, y = (Y - t.y) * C.EXT, B = t.box; for (let i = 0; i < t.n; i++) { const k = i * 4, dx = Math.max(B[k] - x, 0, x - B[k + 2]), dy = Math.max(B[k + 1] - y, 0, y - B[k + 3]), d = dx * dx + dy * dy; if (d < m && t.r[i][t.c.pnu]) { m = d; p = t.r[i][t.c.pnu]; } } }
+      const d = p && NM.dong(p.slice(0, 10)); return d ? { g: p.slice(0, 5), dong: d } : null;
     }
     /* 고리가 하나인 건물은 한 번에 300동씩 나눠 칠함(큰 길 하나에 수천 동을 담으면 오히려 느림).
        떨어진 동·구멍이 있는 건물(m)은 건물마다 짝수-홀수로 따로 칠함 — 여러 건물을 한 길에 담아 짝수-홀수로 칠하면 겹친 이웃 건물끼리 서로 지워짐 */
@@ -89,7 +99,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
         g.beginPath();
         for (let j = s; j < Math.min(L.length, s + 300); j++) {
           const r = t.r[L[j]], p = r[t.c.p];
-          if (q != null && r[q]) { const x = m.ox + p[0] * m.ax + p[1] * m.bx, y = m.oy + p[0] * m.ay + p[1] * m.by; g.moveTo(x + 4, y); g.arc(x, y, 4, 0, 6.3); continue; }
+          if (q != null && r[q]) { const two = +r[q] === 2, d = two ? C.dotOf(p) : p, x = m.ox + d[0] * m.ax + d[1] * m.bx, y = m.oy + d[0] * m.ay + d[1] * m.by; if (two) ring(p); g.moveTo(x + 4, y); g.arc(x, y, 4, 0, 6.3); continue; }
           const R = C.ringsOf(r, t.c); if (R.length > 1) many.push(R); else ring(p);
         }
         g.fill(); g.stroke();
@@ -102,10 +112,11 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (s.err) h = s.old ? '<span>이 브라우저에서는 건물 모양을 볼 수 없어요</span>' : `<span>건물 일부를 불러오지 못했어요</span><button type="button" data-ab-retry>다시 시도</button>`;
       else if (s.wait) h = '<span role="status">건물을 불러오는 중이에요…</span>';
       else if (n) h = `<span><i></i>건물</span>${H.items ? '<span><i class="y"></i>거래 표시가 있는 지번</span>' : ''}<span>자료: 국토교통부</span>${H.preview ? '<span>미리 보기</span>' : ''}`;
+      const M = n > 0 && H.more ? H.more(dongAt()) : null; if (M && h.indexOf('data-ab-retry') < 0) h += `<button type="button" data-ab-list>${esc(M.t)}</button><span>${esc(M.s)}</span>`;
       if (note._h !== h) { note.innerHTML = h; note._h = h; } note.hidden = !h; const th = h ? note.offsetHeight + 'px' : ''; if (note._t !== th) { note._t = th; $('mwrap').style.setProperty('--abh', th || '28px'); }
     }
-    note.addEventListener('click', e => { if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
-    if (MAP.onZoomStart) MAP.onZoomStart(() => { cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
+    note.addEventListener('click', e => { if (e.target.closest('[data-ab-list]')) { const M = H.more && H.more(dongAt()); if (M) M.go(); return; } if (e.target.closest('[data-ab-retry]')) { if (boot === 'err') begin(); else ST.retry(); } });
+    if (MAP.onZoomStart) MAP.onZoomStart(() => { if (cv.style.display !== 'none') hid = true; cv.style.display = 'none'; });      // 확대하는 동안 크기가 안 맞는 그림을 보이지 않음(멈추면 다시 그림)
 
     /* ---------- 건물 카드 ---------- */
     let SEL = null, seq = 0, want = null;
@@ -116,7 +127,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       if (!b.part) look(b);      // 찾기에서 고른 건물은 지도 칸의 주소와 같은지 본 뒤에(pend) 거래를 찾음
     }
     function show(b, d, first) {
-      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (!b.part && !b.fail && pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
+      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (!b.part && !b.fail && pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss, d.gone);
       const dd = (v, s) => `<b class="ab-v${/확인 중$|불러오는/.test(v) ? ' ab-w' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}`;
       const go = near.slice(0, 4).map((x, i) => `<button type="button" class="ab-go" data-ab-near="${i}">${esc(x.t)} 시세·거래 보기 ›</button>`).join('') || (T.yes && X.where.ok ? '<button type="button" class="ab-go" data-ab-find>이 지번의 거래 찾아보기 ›</button>' : '') + (T.retry ? '<button type="button" class="ab-go" data-ab-again>거래 자료 다시 불러오기</button>' : '');
       const html = `<p class="meta">${esc(b.nm ? X.where.short || X.where.full : C.KIND[b.k] || '건물 정보')}</p>
@@ -147,7 +158,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       return ready().then(async () => { if (!alive()) return; const dong = NM.dong(b.bjd), lot = C.normLot(b.lot), g = b.bjd.slice(0, 5), off = C.special(b.st) ? 'special' : C.sure(b.st) ? '' : 'hold'; if (!dong && !b.tried && b.loc !== 'no') { b.tried = true; const o = await oldName(b); if (!alive()) return; if (o) { b.g = o.g; b.dong = o.dong; b.bjd = o.bjd; if (NM.dong(b.bjd)) return look(b); } }
         if (off) return show(b, { st: off });
         if (!dong || !lot) return show(b, { st: 'old' });
-        const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss });
+        const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss, gone: r.gone });
       }).catch(() => { if (alive()) show(b, { st: 'err' }); });
     }
 
@@ -272,7 +283,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function fin(q, busy, ex, R, v) { if (enter !== v || !q.lot || busy || !R) return; enter = ''; if (ex) return; if (R.n === 1) pick(R.list[0], job.g); else if (!R.n && root.JDJ_PSEARCH) root.JDJ_PSEARCH.tryGo(v); }
     const normLen = s => String(s || '').replace(/\s+/g, '').length;
     const dongsOf = (q, g) => { const s = q.codes && q.codes.get(g); return s && s.size === 1 ? NM.dong([...s][0]) : s ? [...s].map(c => NM.dong(c).split(' ').pop())[0] : ''; };
-    new MutationObserver(() => { const out = $('sres'); if (out.children.length && !out.querySelector('[data-ab-row]')) later(60); }).observe($('sres'), { childList: true });
+    new MutationObserver(() => { const out = $('sres'); if (out.children.length && !out.querySelector('[data-ab-row]')) later(0); }).observe($('sres'), { childList: true });
     $('q').addEventListener('input', () => { more = 0; go = ''; enter = ''; region = ''; all = false; only = ''; });
     $('q').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { enter = $('q').value.trim(); later(80); } });
     /* 도로명 주소 Enter: 필지 상세로 바로 가지 않고 건물부터(못 찾으면 목록의 단추로 필지 상세). 다른 Enter 처리보다 먼저 받음 */
@@ -283,8 +294,25 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
+    /* 지번 → 그 지번에 선 건물들의 자리(거래 지도가 위치 없는 줄을 채울 때, assets/map-live.js). [] = 자료를 다 받았고 확인된 건물이 없음 · null = 못 받음.
+       색인은 한 번에 한 시·군·구씩 차례로 받고, 사람이 찾는 중인 색인을 끊지 않음. 공식 필지번호가 똑같을 때만 */
+    const LS = new Map(), nap = ms => new Promise(r => setTimeout(r, ms)); let chain = Promise.resolve();
+    async function spotsOf(g) {
+      const t0 = Date.now(), late = () => Date.now() - t0 > 45000; if (!boot) begin(); while (boot === 'wait' && !late()) await nap(60); if (boot !== 'ok') return null;
+      const v = SRC.v + '|' + SRC.g, h = LS.get(g); if (h && h.v === v) return h.m;
+      /* 받은 색인(X)은 직접 쥐고 기다림 — 찾기 창고(휴대폰은 한 칸)에서 밀려나도 다시 받지 않음. 찾기가 이 색인을 끊었을 때만 찾기가 끝난 뒤 다시 */
+      for (let X = null; ;) {
+        if (late()) return null;
+        if (!X || X.ac.signal.aborted && X.st !== 'ok') { X = null; if ([...IX].some(([k, x]) => k !== g && x.st === 'wait')) { await nap(120); continue; } X = index(g); }
+        if (X.st === 'err') return null; if (X.st !== 'ok') { await nap(60); continue; }
+        if (SRC.v + '|' + SRC.g !== v) return null;
+        const m = C.lotSpots(X.s); LS.delete(g); LS.set(g, { v, m }); while (LS.size > (phone ? 1 : 2)) LS.delete(LS.keys().next().value); return m;
+      }
+    }
+    root.JDJ_LOTXY = q => { const g = String(q && q.code || ''); if (!/^\d{5}$/.test(g)) return Promise.resolve(null);
+      const run = chain.then(async () => { const nm = await ready(), k = C.pnuFor(nm, g, q.dong, q.jibun); if (!k) return []; const m = await spotsOf(g); return m ? (m.get(k) || []).map(p => ({ lat: p.lat, lng: p.lng })) : null; }).catch(() => null); chain = run; return run; };
     refresh();
-    return { refresh, tap, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
+    return { refresh, tap, each, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
   }
   root.JDJ_ALLBLD = { start };
 })(window);
