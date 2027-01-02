@@ -3,7 +3,7 @@
    한 번에 한 요청씩 처리(Durable Object) → 구글 서버의 잠금(withLock)과 같은 효과. 응답 경로에서 구글 서버를 기다리지 않음. */
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
-import { dailyMorning, dailyRid, phaseOf } from './morning.js';
+import { dailyMorning, dailyRid, phaseOf, secondMorning } from './morning.js';
 const DAILY_RETRY = 20, DAILY_WAIT = 10000, dayOf = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 연결 문제로 멈추면 10초 뒤 다시, 잇달아 20번까지(09:00 전에만)
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
@@ -29,7 +29,22 @@ export class Ledger extends DurableObject {
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
     return true;
   }
+  /** 1/2 둘째 길 — 'second-send' 이름의 객체만. 알람 한 번 = 새 실행이라 사람이 많아도 나눠서 이어 감. 주소·기기 정보는 저장하지 않음(답을 못 받은 번호만) */
+  async secondArm() {
+    const o = await this.ctx.storage.get('second'), day = dayOf(Date.now());
+    await this.ctx.storage.put('second', { n: 0, day, pend: o && o.day === day && o.pend || '' });
+    if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
+    return true;
+  }
+  async secondAlarm(s) {
+    const st = this.ctx.storage, now = Date.now(); let r;
+    try { r = await secondMorning(this.env, now, { pend: s.day === dayOf(now) ? s.pend : '' }); } catch (e) { r = { act: 'skip', why: 'err' }; }
+    if (r.act !== 'skip' || r.why && !/^(off|none|not_time)$/.test(r.why)) console.log('p2', JSON.stringify({ act: r.act, why: r.why, n: r.n, okN: r.okN, unk: r.unk, bad: r.bad, late: r.late, recorded: r.recorded, r: r.r }));
+    if (r.more && s.n < 400) { await st.put('second', { n: s.n + 1, day: s.day, pend: r.pend || '' }); await st.setAlarm(Date.now() + (r.pend ? DAILY_WAIT : 500)); }
+    else if (r.pend) await st.put('second', { n: 0, day: s.day, pend: r.pend }); else await st.delete('second');
+  }
   async alarm() {
+    const s2 = await this.ctx.storage.get('second'); if (s2) return this.secondAlarm(s2);
     const st = this.ctx.storage, d = await st.get('daily'); if (!d) return;
     let r = null;
     if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run, pend: d.pd === dayOf(Date.now()) ? d.pend : undefined }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
