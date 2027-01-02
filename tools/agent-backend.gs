@@ -16054,6 +16054,7 @@ function pushRxGet() { const o = {}; pushReports().forEach(x => { if (x.step ===
 const SH_ARR = '아침도착기록', ARRH = ['날짜', '기기번호', '종류', '시각', '방법', '원고'], REP_STEP = ['rx', 'shown', 'clk', 'view'];
 const SH_2ND = '아침둘째기록', S2H = ['날짜', '사람', '기기번호', '종류', '선점번호', '상태', '시각', '길', '첫기기', '원고'];
 const SECOND_WAIT = 9 * 60000, SECOND_LIM = 5;   // 08:30 접수 → 08:40 실행에서 판단(실행이 몇 초 일러도 되게)
+function kstMinOf(now) { const d = new Date(now + 9 * 3600000); return d.getUTCHours() * 60 + d.getUTCMinutes(); }
 function kDay(now) { return new Date(now + 9 * 3600000).toISOString().slice(0, 10); }
 function kCell(v) { return v instanceof Date ? ymd(v) : String(v || ''); }   // 시트가 날짜로 바꿔도 같은 글자로
 /** 대표 원고 장부를 속성 한 칸(9KB) 안에 맞춤 — 오래된 줄부터 덜어 냄(마지막 5줄은 남김). 7일이 지난 줄은 기기 번호·계정 표식을 지움(처리방침 '날짜별 발송 결과 7일' — 원고 번호·접수 여부는 남아 같은 원고를 다시 보내지 않음). 수신·열람은 장부에 적지 않음(보고 줄에서 계산 — ownerLedgerSeen) */
@@ -16159,9 +16160,11 @@ function push2Trim(P, now, must) {
       const arr = Object.keys(G).map(q => G[q]).sort((x, y) => y[3] - x[3]).filter(r => (c[r[1] + r[2]] = (c[r[1] + r[2]] || 0) + 1) <= 2).reverse(), V = arr.concat(stay);
       if (V.length === A.length && !A.some(r => past(r) && r[4] !== 'rx')) return;
       try { sh.getRange(2, 1, A.length, ARRH.length).setValues(V.concat(A.slice(V.length).map(() => ARRH.map(() => '')))); SpreadsheetApp.flush(); }
-      catch (e) {   // 08:10 에는 08:20 에 다시. 발송 직전에도 덮어쓰기가 안 되면 도착 줄을 덧붙인 뒤(기기 고르기가 달라지지 않게 — 못 붙여도 지우기가 먼저), 지금 줄을 다시 읽어 표시·누름·열람을 줄째로 지움
-        if (!must) throw e; const has = {}; read().forEach(r => { if (r[4] === 'rx') has[[kCell(r[0]), r[1], r[2], r[5], Number(r[3])].join('|')] = 1; });
-        try { arr.slice(-300).forEach(r => { if (!has[[r[0], r[1], r[2], r[5], r[3]].join('|')]) sh.appendRow(r); }); } catch (x) {}
+      catch (e) {   // 덮어쓰기가 안 되면: 08:10 에는 그냥 08:20 에 다시. 08:20 부터는 도착 줄을 하나씩 덧붙인 뒤(기기 고르기가 달라지지 않게, 이미 붙인 것은 건너뜀) 지금 줄을 다시 읽어 표시·누름·열람을 줄째로 지움.
+        // 도착 줄을 다 못 옮기면 08:20 에는 지우지 않고 다시, 발송 직전(must, 15초까지)에는 지우기가 먼저 — 잃은 수를 운영 기록에 남김
+        if (!must && kstMinOf(now) < 500) throw e; const has = {}, key = r => [kCell(r[0]), r[1], r[2], r[5], Number(r[3])].join('|'), t0 = Date.now(); read().forEach(r => { if (r[4] === 'rx') has[key(r)] = 1; }); const todo = arr.filter(r => !has[key(r)]); let n = 0;
+        try { for (; n < todo.length && !(must && Date.now() - t0 > 15000); n++) sh.appendRow(todo[n]); } catch (x) {}
+        if (n < todo.length) { if (!must) throw e; ownerSendNote(P, { mid: 'device', result: 'keep:rx_lost ' + (todo.length - n) }); }
         pushDropRows(sh, read().map(r => past(r) && (r[4] !== 'rx' || kCell(r[0]) < far))); SpreadsheetApp.flush(); return; }
       try { pushDropRows(sh, A.map((r, k) => k >= V.length)); } catch (e) {} }
   ].forEach(f => { try { f(); } catch (e) { bad = bad || e; } });
@@ -16268,13 +16271,13 @@ function pushJudge(P, now, day) {
   const x = L.filter(e => e && e.day === day && e.mid && e.status !== 'failed').pop(), why = pushSilent(P, day, x && x.mid + ':' + x.msha); if (why === 'lost') pushLostMail(P, now, day); if (why || !x) return why && why !== 'recv' ? { skip: why } : {};
   const z = push2Rows(day).find(y => y.kind === 'om'), sec = z ? '둘째 길(' + (z.way === 'same' ? '같은 길 다시' : '다른 길') + '): ' + ({ accepted: '푸시 서비스 접수, 확인 없음', unknown: '결과 불명', failed: '보내기 실패', late: '마감이 지나 보내지 않음', claimed: '보내다 멈춤(결과 없음)' }[z.st] || z.st) : push2On(P) ? '둘째 길: 보낼 수 있는 길이 없었음' : '둘째 길: 꺼져 있음';
   const T = pushTold(P), mailed = T['owner-cf-unknown-' + x.mid] || T['owner-noack-' + x.mid];   // 이 원고로 이미 메일을 보냈거나 보낼 것으로 적었으면 기록만
-  pushTell(P, now, 'owner-noany-' + x.mid, x.mid, 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off'), '대표 비서톡 도착 확인 없는 날 — ' + day, mailed ? null : [x.mid + ': 푸시 서비스는 받았지만 휴대폰 확인(도착·표시·누름·앱에서 봄)이 ' + kDay(now) + ' ' + hmK(now) + ' 까지 하나도 없어요.', sec + '.', '이 시각 뒤로는 다시 보내지 않아요.']);
+  pushTell(P, now, 'owner-noany-' + x.mid, x.mid, 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off'), '대표 비서톡 도착 확인 없는 날 — ' + day, mailed ? null : [x.mid + ': ' + (x.status === 'accepted' ? '푸시 서비스는 받았지만' : x.status === 'unknown' ? '푸시 서비스의 답을 받지 못했고' : '보내기를 시작했지만 결과가 기록되지 않았고') + ' 휴대폰 확인(도착·표시·누름·앱에서 봄)이 ' + kDay(now) + ' ' + hmK(now) + ' 까지 하나도 없어요.', sec + '.', '이 시각 뒤로는 다시 보내지 않아요.']);
   return { noany: 1 };
 }
 /** 다음 아침 발송 전(08:10, 못 하면 08:20): 어제 판단을 끝내고 닫은 뒤 바로 지움. 닫은 뒤에는 어제 원고의 보고를 받지 않음. 08:10 전에는 하지 않음.
     must: 둘 다 걸렀으면 그날 첫 발송을 잡기 전에(pushCloseFirst) — 판단을 못 해도 지움(약속한 기간이 먼저) */
 function pushCloseDay(P, now, must) {
-  const d = new Date(now + 9 * 3600000), day = kDay(now); if (d.getUTCHours() * 60 + d.getUTCMinutes() < 490) return { ok: true, skip: 'early' }; if (P.getProperty('PUSH_CLOSED') === day) return { ok: true };
+  const day = kDay(now); if (kstMinOf(now) < 490) return { ok: true, skip: 'early' }; if (P.getProperty('PUSH_CLOSED') === day) return { ok: true };
   if (!pushClosed(P)) { try { pushJudge(P, now, kDay(now - 864e5)); } catch (e) { if (!must) throw e; } P.setProperty('PUSH_CLOSED', day + 'j'); }
   push2Trim(P, now, must); P.setProperty('PUSH_CLOSED', day); return { ok: true };
 }
@@ -16286,7 +16289,7 @@ function pushCloseFirst(P, now, fail) {
 function pushThenMail(P, now, f) { let r, bad = null; try { r = f(); } catch (e) { bad = e; } if (bad || r.skip !== 'early') pushMailOut(P, now); if (bad) throw bad; return r; }
 /** 09:10 뒤 오늘 대표 원고의 확인 없는 날 판단 */
 function pushMorningSum(P, now) {
-  const d = new Date(now + 9 * 3600000); if (d.getUTCHours() * 60 + d.getUTCMinutes() < 550) return { ok: true, skip: 'early' };
+  if (kstMinOf(now) < 550) return { ok: true, skip: 'early' };
 return pushThenMail(P, now, () => { let bad = null; pushCloseFirst(P, now, e => { bad = e; }); const r = pushJudge(P, now, kDay(now)); if (bad) throw bad; return Object.assign({ ok: true }, r); });
 }
 function hmK(ms) { return new Date((+ms || 0) + 9 * 3600000).toISOString().slice(11, 16); }
