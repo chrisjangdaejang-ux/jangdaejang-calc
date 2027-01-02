@@ -313,7 +313,9 @@
      tx/<종류>/<구>/<연도>.json.gz — 고른 기간의 연도 파일만 받아(기본 최근) 같은 거래 줄로 바꿈. 검색·비서·리포트가 이 함수 하나를 씀. */
   const TXC = {};                     // '종류|구|연도' → 거래 줄 배열(한 번 받은 연도는 다시 안 받음)
   /** 연도별 원자료 한 줄. f = 그 파일의 칸 이름(파일마다 판이 다를 수 있음). 새 파일은 맨 뒤 'ri' 칸에 리 이름('' = 동 지역이거나 원자료에도 리가 없음), 예전 파일은 칸이 없어 r.ri 도 없음(= 모름) */
-  function txRow(kind, t, f) { const r = txRow0(kind, t), k = r && Array.isArray(f) ? f.indexOf('ri') : -1; if (k >= 0) r.ri = d1(t[k]); return r; }
+  function txRow(kind, t, f) { const r = txRow0(kind, t), k = r && Array.isArray(f) ? f.indexOf('ri') : -1; if (k >= 0) setRi(r, d1(t[k])); return r; }
+  /** 리를 아는 줄은 동 이름 자체를 '읍·면 리'로(1/2 ChatGPT #1069 — 건물 묶기·고르기·상세 주소가 저마다 r.dong 을 쓰므로 읽을 때 한 번만 정함). 리가 빈 읍·면 줄만 ri='' 로 남김(= 모름) */
+  function setRi(r, ri) { const d = d1(r.dong); if (!EMD.test(d)) return r; if (ri) { r.dong = `${d} ${ri}`; delete r.ri; } else r.ri = ''; return r; }
   function txRow0(kind, t) {
     if (!Array.isArray(t)) return null;
     if (kind === 'house') return { date: String(t[0]), dong: t[1], sub: t[2], jibun: String(t[3] || ''), name: '', area: pos(t[4]), land: pos(t[5]), amt: pos(t[7]), direct: t[8] === 1 ? 1 : t[8] === 0 ? 0 : null, by: t[6] || '' };
@@ -368,8 +370,9 @@
     const F = (await read1(RI_SRC[kind] + g, getJ)).j, M = new Map(), put = (d, j, n) => { const p = d1(d).split(' '); if (p.length < 2 || !n || !j || /\*/.test(j)) return; const k = [p[0], j, n].join('|'); if (!M.has(k)) M.set(k, new Set()); M.get(k).add(p[1]); }; if (!F) return rows;
     if (/rent$/.test(kind)) (F.units || []).forEach(u => put(u[0], String(u[3] || ''), u[1])); else if (Array.isArray(F.b)) F.b.forEach(b => put(b.d, String(b.j || ''), b.n)); else (F.units || []).forEach(u => (Array.isArray(u) ? put(u[1], String(u[8] || ''), u[2]) : put(u.d, String(u.j || ''), u.n)));
     const top = rows.reduce((m, r) => (need(r) && String(r.date) > m ? String(r.date) : m), ''), y1 = top ? periodFrom(top, 12) : '';   // 쓸지 말지는 최근 1년 줄로만 정함 — 도구마다 읽은 해가 달라도 같은 답이 되게
+    rows.forEach(r => { const p = d1(r.dong).split(' '); if (p.length > 1 && E.has(p[0])) put(r.dong, String(r.jibun || ''), r.name); });   // 거래 줄 자체에 같은 지번·이름이 다른 리로 적혀 있으면 가를 수 없음(ChatGPT #1069)
     let all = true, hit = false; const ri = r => { const s = M.get([d1(r.dong), String(r.jibun || ''), r.name].join('|')); return s && s.size === 1 ? [...s][0] : ''; };
-    const out = rows.map(r => { if (!need(r)) return r; const x = ri(r), in1 = String(r.date) >= y1; if (!x) { if (in1) all = false; } else if (in1 && W.indexOf(`${d1(r.dong)} ${x}`) >= 0) hit = true; return Object.assign({}, r, { ri: x }); });
+    const out = rows.map(r => { if (!need(r)) return r; const x = ri(r), in1 = String(r.date) >= y1; if (!x) { if (in1) all = false; } else if (in1 && W.indexOf(`${d1(r.dong)} ${x}`) >= 0) hit = true; return setRi(Object.assign({}, r), x); });
     if (!all && !hit) return rows; Object.keys(rows).forEach(k => { if (!/^\d+$/.test(k)) out[k] = rows[k]; }); return out;
   }
   /** 연도 파일 자리(engine #647): 색인 yd[연도] = [원자료 지문, 내용 지문(md5), 해제 수, 첫 날, 끝 날, 자리]. 자리가 'b' 면 '<연도>-b', 없으면 '<연도>'. 내용 지문 앞 8자리를 주소 뒤에 붙여 브라우저에 남은 옛 내용을 쓰지 않음 */
@@ -710,6 +713,7 @@
   function rowLink(kind, r, q) {
     const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
     if (!/^\d{5}$/.test(g) || !r) return { href: '' };
+    if (r.ri === '') return { href: '', why: '어느 리인지 확인 안 됨', area: RENT_OF[kind] ? undefined : href(kind, { g, gu: q && q.gu, dong: r.dong }) };   // 같은 읍·면의 다른 리에 같은 지번·이름이 있을 수 있어 건물로 잇지 않음
     /* 전월세 거래는 그 건물의 전월세 상세로(매매 화면이 아님). 지번을 모르면 이름이 같아도 잇지 않음(대표 1/2) */
     if (RENT_OF[kind]) return open && r.dong && (r.name || k0 !== 'apt') ? { href: `jeonse/?k=${{ apt: 'a', offi: 'o', villa: 'v' }[k0]}&g=${g}&d=${enc((k0 === 'apt' ? [g] : []).concat([r.dong, j, r.name || '']).join('|'))}` } : { href: '', why: '지번 비공개' };
     if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
