@@ -450,7 +450,7 @@
       /* ④ 부동산 종류와 거래 종류는 따로(ChatGPT #612 07:36Z m02 — '수성구 빌라' 다음 '전세는?'에 아파트 전세 순위(nonres_rank kind=jeonse)로 11~14억):
          사용자가 가장 최근에 말한 부동산 종류(빌라·오피스텔·단독·상가·건물·토지·공장·아파트)와 도구가 볼 종류가 다르면 계산하지 않고 다시 고르게 */
       /* 이번 말의 거래 종류(매매·전세·월세)와 다른 조회: 순위·거래 목록은 막고, 예산 찾기는 한 번 확인('전세 2억에 사는데 5억 이하 집') */
-      { const Q1 = AREQ0(), off = Q1 && Q1.tradeOff && /^(region_rank|nonres_rank|area_trades|trade_volume|budget_search|recent_trades|region_lease)$/.test(name) ? Q1.tradeOff(CALL(name, args), t) : null, KT = { sale: '매매', jeonse: '전세', wolse: '월세' };
+      { const Q1 = AREQ0(), off = Q1 && Q1.tradeOff && /^(region_rank|nonres_rank|area_trades|trade_volume|budget_search|recent_trades)$/.test(name) ? Q1.tradeOff(CALL(name, args), t) : null, KT = { sale: '매매', jeonse: '전세', wolse: '월세' };
         if (off && !(name === 'budget_search' && (used || []).some(u => u && u.tool === name && u.r && u.r.why === 'trade_conflict'))) return { ok: false, why: 'trade_conflict', again: name === 'budget_search' ? 1 : undefined, value: { said: off.map(x => KT[x]).join('·'), msg: `이번 질문은 ${off.map(x => KT[x]).join('·')} 거래를 묻고 있어요 — 거래 종류를 맞춰 다시 부르세요(거래 목록은 area_trades 의 deal 'sale'·'rent' 과 lease 'jeonse'·'wolse')${name === 'budget_search' ? '. 그 말이 지금 사는 집 이야기이면 그대로 다시 부르세요' : ''}` } }; }
       { const ptOf = TYPE_OF[name], pt = typeof ptOf === 'function' ? ptOf(args) : ptOf;
         /* 한 말(메시지) 안에서 종류를 여럿 말했으면 모두 허용(12/28 #934 — '아파트 매매와 오피스텔 비교해줘. 아파트 전세는 제외.'의 마지막 문장만 보고 오피스텔을 막던 것) */

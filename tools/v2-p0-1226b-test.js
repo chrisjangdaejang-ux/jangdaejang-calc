@@ -39,7 +39,7 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   r = await go('전세는?', [{ r: 'u', t: '대구 수성구 빌라 시세' }, { r: 'b', t: '네' }], [['region_lease', { region: '대구 수성구', kind: 'villa' }]]);
   t(ran(r, 'region_lease').length === 1, 'm02 빌라 전세(region_lease kind=villa)는 통과', r.seen);
   r = await go('수성구 아파트랑 빌라 전세 비교', [], [['nonres_rank', Object.assign({ region: '대구 수성구', kind: 'jeonse' }, AT.TOOLS.nonres_rank.args.house_type ? { house_type: 'apt' } : {})]]);
-  t(ran(r, 'nonres_rank').length === 1, '두 종류를 함께 말하면(아파트·빌라) 아파트 도구도 통과', r.out);
+  t(ran(r, 'nonres_rank').length === (AT.TOOLS.nonres_rank.args.house_type ? 1 : 0), '두 종류를 함께 말하면 종류마다 따로 통과(집 종류 칸이 없으면 섞인 순위라 막음)', r.out);
   r = await go('황성동 땅 평당 얼마야', [{ r: 'u', t: '경주 아파트 2억대로 볼만한 곳' }, { r: 'b', t: '후보예요' }], [['area_trades', { region: '대구 수성구', kind: 'apt' }]]);
   t(!ran(r, 'area_trades').length && r.out.some(o => o.why === 'kind_conflict'), '앞 대화에 아파트가 있어도 이번에 땅을 물으면 아파트 거래 표 막음', r.out);
   r = await go('양평 땅 2억에 2021년 5월에 샀는데 나중에 팔면 양도세 얼마야?', [], [['transfer_tax', { acq: '2021-05', acqp: 20000, salep: 20000, hh: 1, kind: 'land' }]]);
