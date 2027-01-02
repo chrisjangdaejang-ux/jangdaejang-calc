@@ -62,7 +62,7 @@ t('지역·종류가 없으면 잇지 않음', !PL.linkOf({ k: 'apt', n: '가' }
 { /* 화면 시험의 계획이 실제로 세워지는지(본문이 중간에 끊기면 여기서 잡힘) · 칸으로 나눠도 빠짐·겹침이 없는지 */
   const L = (...a) => { const z = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'name-links-screen-test.js'), '--list', ...a], { encoding: 'utf8', maxBuffer: 1e8 }); try { return JSON.parse(z.stdout.trim().split('\n').pop()); } catch (e) { return []; } };
   const F = L('--mode=detail', '--sd=sgg'), P3 = [1, 2, 3].flatMap(i => L('--mode=detail', '--sd=sgg', `--part=${i}/3`)), K = x => [x.g, x.ty, x.dv].join('|'); t('화면 시험 계획: 시·군·구 256곳 × 7종류 × 2기기, 번호는 1부터', F.length === 256 * 7 * 2 && F.every((x, i) => x.id === i + 1), F.length);
-  t('화면 시험 계획: 세 칸으로 나눠도 빠짐·겹침 없음', P3.length === F.length && new Set(P3.map(K)).size === F.length, P3.length); t('화면 시험 계획: 비서 표 12종류 × 시·도 × 2기기', L('--sd=all').length % 24 === 0 && L('--sd=all').length >= 384, L('--sd=all').length); t('화면 시험 계획: 비서 밖 화면 36곳 × 2기기(주소의 = 에서 잘리지 않음)', (x => x.length === 72 && x.some(y => y.p === 'rank/?sd=s00'))(L('--mode=pages')), L('--mode=pages').length); }
+  t('화면 시험 계획: 세 칸으로 나눠도 빠짐·겹침 없음', P3.length === F.length && new Set(P3.map(K)).size === F.length, P3.length); t('화면 시험 계획: 비서 표 12종류 × 시·도 × 2기기', L('--sd=all').length % 24 === 0 && L('--sd=all').length >= 384, L('--sd=all').length); t('화면 시험 계획: 비서 밖 화면 37곳 × 2기기(주소의 = 에서 잘리지 않음)', (x => x.length === 74 && x.some(y => y.p === 'rank/?sd=s00'))(L('--mode=pages')), L('--mode=pages').length); }
 /* ② 도구가 준 표 */
 (async () => {
   const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'name-links-jeju.json'), 'utf8')), mo = FX.months, real = FX.units;
