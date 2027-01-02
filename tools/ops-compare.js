@@ -32,7 +32,8 @@ async function guData(g) {
   return { to, units: p.units.map(u => ({ u, deals: (u[11] || []).map(t => [String(t[0]), +t[3], t[4]]).concat(((r.u || {})[`${u[1]}|${u[8]}|${u[2]}`] || []).filter(t => t[6] !== 1 && t[5] === u[3] && String(t[0]) > cut).map(t => [String(t[0]), +t[3], t[4]])) })) };
 }
 function answer(G, x) {
-  const in3 = x.deals.filter(t => t[0] >= back(G.to, 3) && t[0] <= G.to), in12 = x.deals.filter(t => t[0] >= back(G.to, 12) && t[0] <= G.to), L = in3.length >= 5 ? in3 : in12;
+  const ok = x.deals.filter(t => +t[1] > 0);   // 금액이 0·음수·빈칸인 줄은 거래로 세지 않음
+  const in3 = ok.filter(t => t[0] >= back(G.to, 3) && t[0] <= G.to), in12 = ok.filter(t => t[0] >= back(G.to, 12) && t[0] <= G.to), L = in3.length >= 5 ? in3 : in12;
   return L.length ? { v: Math.round(med(L.map(t => t[1]))), n: L.length, m: in3.length >= 5 ? 3 : 12 } : null;
 }
 /** '28억 6,000만원' · '9,500만 원' → 만원 */
@@ -68,7 +69,7 @@ if (require.main !== module) return;
       const after = t => String(t || '').replace(/\u2060/g, '').replace(/^.*?\([^)]*\)/, '');   // '최근 시세 (84㎡대)28억…' 의 84 를 값으로 읽지 않게
       add(nm, V, '내 집', mine && won(after(mine.t)), W, a.ans ? `정답 ${a.ans.m === 3 ? '3개월' : '1년'} ${a.ans.n}건` : '1년 안 거래 없음');
       const map = await read('map/?' + q, () => { const x = document.querySelector('#r3B'), s = document.querySelector('#r3S'); if (x && s && /\d/.test(x.innerText)) return { t: x.innerText, s: s.innerText }; const c = document.querySelector('#sheet dl.kv'), none = c && c.offsetParent && /최근 시세\s*최근[^\n]*거래 없음/.test(c.innerText); window.__n = none ? (window.__n || 0) + 1 : 0; return window.__n > 16 ? { none: 1, s: '카드에 "거래 없음"으로 나옴' } : null; }); add(nm, V, '지도 카드', map && (map.none ? 0 : won(map.t)), W == null ? 0 : W, map ? map.s.slice(0, 60) : '지도에서 단지 카드가 열리지 않음');
-      const ask = await read(`ask/?k=${[a.sd + '|' + key, pair.k].map(pk).join('!')}&b=${[a.b, pair.b].map(pk).join('!')}`, () => { const x = document.querySelector('#res .pr'); if (!x) return null; const m = /최근 시세\s*([\d,억만\s]+원)/.exec(x.innerText); return m ? { t: m[1] } : { none: 1, s: x.innerText.replace(/\s+/g, ' ').slice(0, 40) }; }); add(nm, V, '단지 비교', ask && (ask.none ? 0 : won(ask.t)), W == null ? 0 : W, ask && ask.none ? '첫 단지 칸 글자: ' + ask.s : '');
+      const ask = await read(`ask/?k=${[a.sd + '|' + key, pair.k].map(pk).join('!')}&b=${[a.b, pair.b].map(pk).join('!')}`, () => { const x = document.querySelector('#res .pr'); if (!x) return null; const m = /최근 시세\s*([\d,억만\s]+원)/.exec(x.innerText); return m ? { t: m[1] } : /최근 거래 없음|거래가 없어요/.test(x.innerText) ? { none: 1, s: x.innerText.replace(/\s+/g, ' ').slice(0, 40) } : null; }); add(nm, V, '단지 비교', ask && (ask.none ? 0 : won(ask.t)), W == null ? 0 : W, ask && ask.none ? '첫 단지 칸 글자: ' + ask.s : '');
       const ck = [[a.sd, a.g, a.dong, a.apt, a.b], [pair.sd, pair.g, pair.dong, pair.apt, pair.b]].map(z => z.map(v => e(v).replace(/~/g, '%7E').replace(/!/g, '%21')).join('~')).join('!');
       const rep = await read(`buy/report/?r=seoul&o=none&mode=cmp&cmp=${e(ck)}`, () => { const r = [...document.querySelectorAll('#report tr')].find(x => /^\s*추정 시세/.test(x.innerText)); const c = r && r.querySelectorAll('td')[r.querySelector('th') ? 0 : 1]; return c && /\d/.test(c.innerText) ? { t: c.innerText.split('\n')[0].replace(/\u2060/g, '') } : null; }); { /* 이 칸은 '28.6억'처럼 줄여 보임 → 정답도 같은 자리에서 반올림해 견주고 그렇다고 적음 */ const s = rep && /^([\d,]+)\.(\d+)\s*억/.exec(rep.t.trim()), r0 = s ? 10 ** (4 - s[2].length) : 1; add(nm, V, '예산 리포트 비교', rep && won(rep.t), W == null ? null : Math.round(W / r0) * r0, rep ? `화면 글자 ${rep.t.trim()}${s ? '(줄여 보임 — 이보다 작은 차이는 안 보임)' : ''}` : ''); }
       const sw = await read('switch/?' + q, () => { const m = /추정 시세\s*([\d,]+억(?:\s*[\d,]+만\s*)?원?|[\d,]+만\s*원)/.exec(document.body.innerText.replace(/\u2060/g, '')); return m ? { t: m[1] } : null; }); add(nm, V, '갈아타기', sw && won(sw.t), W);
@@ -94,5 +95,6 @@ if (require.main !== module) return;
   fs.writeFileSync(path.join(OUT, 'result.json'), JSON.stringify({ base: BASE, at: new Date().toISOString(), data: IX.updated, rows }, null, 1));
   console.log('\n화면별'); for (const k in by) console.log(`  ${k}: 같음 ${by[k].같음} · 다름 ${by[k].다름} · 확인 못 함 ${by[k]['확인 못 함']}`);
   console.log(`\n칸 ${rows.length}개 · 같음 ${N('같음')} · 다름 ${N('다름')} · 확인 못 함 ${N('확인 못 함')} (자료 ${IX.updated})`);
-  process.exit(N('다름') ? 1 : N('확인 못 함') ? 3 : 0);
+  if (!rows.length) console.log('견준 칸이 0 — 통과가 아니에요(ONLY·VIEWS 를 확인하세요)');
+  process.exit(N('다름') ? 1 : N('확인 못 함') || !rows.length ? 3 : 0);
 })().catch(x => { console.error('멈춤:', x.message); process.exit(1); });
