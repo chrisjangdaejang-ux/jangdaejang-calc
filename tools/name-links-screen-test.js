@@ -26,7 +26,7 @@ function look() {
   const cv = [...document.querySelectorAll('main canvas')].filter(e => own(e) && vis(e, 180, 60)).length;
   const tr = [...document.querySelectorAll('main table tr, main li')].filter(e => vis(e, 120, 12) && /\d{2,4}\s*[.\-\/년]\s*\d{1,2}\s*[.\-\/월]\s*\d{1,2}/.test(e.innerText) && /\d\s*(억|만)/.test(e.innerText)).length;
   const x = (document.querySelector('main') || document.body).innerText.replace(/\s+/g, ' ');
-  const zn = document.querySelector('#zdeal .links a') && /(따로 골라낼 수 없어요|하나로 확인하지 못했어요)/.exec(x);
+  const zn = document.querySelector('#zdeal .links a') && /(따로 골라낼 수 없어요|하나로 확인하지 못했어요)/.exec(x) || /거래를 특정할 수 없어요/.exec(x);
   return { zn: !!zn, u: decodeURIComponent(location.pathname + location.search), g: g + cv, tr, x, doc: !!document.querySelector('#docGo:not([hidden])') || /건축물대장/.test(x), few: (/[^.]{0,40}(그래프를 그릴 수 없|차트로 보여 드릴 값이 적)[^.]{0,40}/.exec(x) || [''])[0].trim(), no: (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했).{0,20}/.exec(x) || [''])[0] };
 }
 (async () => {

@@ -264,6 +264,11 @@
   function load(f, k) { return window[k] ? Promise.resolve() : new Promise(function (ok, no) { var s = document.createElement('script'); s.src = JB.SITE + 'assets/' + f; s.onload = ok; s.onerror = no; document.head.appendChild(s); }); }
   function deals(z, umd) {
     var el = $('zdeal'), a; if (!el) return;
+    if (!/^\d{5}$/.test(String(z.g || ''))) {   // 구역 자료에 시·군·구 코드가 빠진 곳(대구·세종·통합 전 광주·전남): 시·도 이름과 시·군·구 이름이 정확히 하나일 때만 채움
+      get(DATA + 'index.json').then(function (I) { var sd = /^(광주광역시|전라남도)$/.test(z.sido || '') ? '전남광주통합특별시' : z.sido, all = Object.keys(I.sgg || {}).filter(function (c) { return I.sgg[c].sido === sd; }), hit = all.filter(function (c) { return I.sgg[c].name === z.gn; });
+        if (!hit.length && all.length === 1) hit = all;
+        if (hit.length === 1) deals(Object.assign({}, z, { g: hit[0], gn: I.sgg[hit[0]].name }), umd); else el.innerHTML = '<p class="note">구역 공식 자료에 시·군·구가 적혀 있지 않아, 이 구역의 거래를 특정할 수 없어요.</p>';
+      }).catch(function () { el.innerHTML = '<p class="note">공개 실거래를 지금 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.</p>'; }); return; }
     var m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가|로))\s*\d/.exec(String(z.addr && z.addr.v || '')), dong = umd || (m && m[1]) || '';
     var area = function (why) { var q = 'g=' + z.g + '&gu=' + encodeURIComponent(String(z.gn || '').split(' ').pop()) + (dong ? '&d=' + encodeURIComponent(dong) : '');
       el.innerHTML = '<p class="note">' + why + '</p><div class="links">' + [['villa', '빌라'], ['house', '단독·다가구'], ['land', '토지']].map(function (k) { return '<a href="' + JB.SITE + 'trades/?k=' + k[0] + '&' + q + '" data-track="redev_zone_area">' + esc(dong || z.gn || '이 시·군·구') + ' ' + k[1] + ' 거래·그래프 보기<span>›</span></a>'; }).join('') + '</div>'; };

@@ -171,10 +171,10 @@ button.more[hidden]{display:none}
   }
   /* 월별 그래프(대표 1/2 — 이름을 누르면 거래내역과 그래프): 지금 고른 동·기간·면적의 거래만. 값과 건수는 눈금이 달라 위아래 두 칸. 거래가 없는 달은 선을 잇지 않고 비움(0원으로 그리지 않음) */
   function graph(rows) {
-    var by = {}, ms = [], W = 360, L = 8, R = 8, ds0 = rows.map(function (x) { return +String(x.date).slice(0, 4); }), YR = !!jb && rows.length > 0 && Math.max.apply(null, ds0) - Math.min.apply(null, ds0) > 2;   // 한 건물은 거래가 드물어 3년이 넘으면 해마다 묶음(달로 자르면 앞 거래가 그림에서 빠짐)
+    var by = {}, ms = [], W = 360, L = 8, R = 8, ds0 = rows.map(function (x) { return +String(x.date).slice(0, 4); }), YR = (!!jb || $('fPer').value === 'all') && rows.length > 0 && Math.max.apply(null, ds0) - Math.min.apply(null, ds0) > 2;   // 한 건물·자료 전체는 3년이 넘으면 해마다 묶음(달로 자르면 앞 거래가 그림에서 빠짐)
     rows.forEach(function (x) { var m = String(x.date).slice(0, YR ? 4 : 6); (by[m] = by[m] || []).push(x); });
-    var ks = Object.keys(by).sort(); $('grBox').hidden = !ks.length || (!jb && ks.length < 2);
-    if (ks.length < 2) { $('gr').innerHTML = ''; $('grTip').textContent = jb && ks.length ? '이 건물은 공개된 거래가 모두 ' + (ks[0].length > 4 ? ks[0].slice(0, 4) + '년 ' + (+ks[0].slice(4)) + '월' : ks[0] + '년') + ' 것뿐이라 추이 그래프를 그릴 수 없어요. 아래 거래 목록을 봐 주세요.' : ''; return; }
+    var ks = Object.keys(by).sort(); $('grBox').hidden = !ks.length;
+    if (ks.length < 2) { $('gr').innerHTML = ''; $('grTip').textContent = ks.length ? (jb ? '이 건물은 공개된 거래가 모두 ' : '고른 조건의 거래가 모두 ') + (ks[0].length > 4 ? ks[0].slice(0, 4) + '년 ' + (+ks[0].slice(4)) + '월' : ks[0] + '년') + ' 것뿐이라 추이 그래프를 그릴 수 없어요. 아래 거래 목록을 봐 주세요.' : ''; return; }
     if (YR) for (var y0 = +ks[0]; y0 <= +ks[ks.length - 1]; y0++) ms.push('' + y0); else
     for (var y = +ks[0].slice(0, 4), m = +ks[0].slice(4), e = ks[ks.length - 1], i = 0; i < 400; i++) { var z = '' + y + (m < 10 ? '0' : '') + m; ms.push(z); if (z === e) break; if (++m > 12) { m = 1; y++; } }
     if (ms.length > 36) ms = ms.slice(-36);
@@ -238,10 +238,10 @@ button.more[hidden]{display:none}
   ['fDong', 'fArea', 'fSort', 'fDir', 'fDeal'].forEach(function (id) { $(id).addEventListener('change', render); });
   var tm; $('fName').addEventListener('input', function () { clearTimeout(tm); tm = setTimeout(render, 250); });
   $('more').addEventListener('click', function () { more(50); });
-  if (jb) {   // 한 건물: 최근 3년, 계약한 달이 둘이 안 되면 자료 전체(거래가 드문 건물의 그래프가 비지 않게)
-    await ensure(cond().from);
-    var mo = {}; T.filter(ALL, cond()).forEach(function (x) { mo[String(x.date).slice(0, 6)] = 1; });
-    if (Object.keys(mo).length < 2) { $('fPer').value = 'all'; await ensure(''); }
+  /* 기간을 말하지 않았는데 계약한 달이 둘이 안 되면 3년 → 자료 전체로 넓힘(거래가 드문 곳의 그래프가 비지 않게 — 화면의 기간 칸에 그대로 보임). 말한 기간은 바꾸지 않음 */
+  if (!from0) { var mos = function () { var mo = {}; T.filter(ALL, cond()).forEach(function (x) { mo[String(x.date).slice(0, 6)] = 1; }); return Object.keys(mo).length; };
+    for (var wi = 0, W3 = jb ? ['36', 'all'] : ['12', '36', 'all']; wi < W3.length; wi++) { $('fPer').value = W3[wi]; await ensure(cond().from); if (mos() > 1) break; } }
+  if (jb) {
     var IX = await get('index'), nmG = IX && IX.sgg && IX.sgg[g] && IX.sgg[g].name;
     if (nmG) { $('docGo').hidden = false; $('docGo').addEventListener('click', function () { try { sessionStorage.setItem('jdj_parcel_q', (nmG + ' ' + d0[0] + ' ' + jb).slice(0, 100)); } catch (e) {} }); }
   }
