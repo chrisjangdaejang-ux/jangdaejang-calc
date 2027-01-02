@@ -270,10 +270,10 @@
     P.units.forEach(u => {
       if (!areas.some(a => a.g === g && (!a.d || a.d === u[1]))) return;
       if (band && u[3] !== band) return;
-      const bs = M.bandSummary(u, P.months); if (!(bs.price > 0) || bs.stale) return;
+      const bs = M.bandSummary(u, P.months, P.units); if (!(bs.price > 0)) return;
       const nd = LN.need(bs.price, c); if (nd.need > c.cash) return;
       const sv = ((TG && TG.u) || {})[[u[1], u[8], u[2], u[3]].join('|')] || [];
-      out.push({ g, d: u[1], a: u[2], b: u[3], j: u[8], price: bs.price, at: bs.at, L: nd.loan.L, cashUse: nd.need, fv: sv[0] == null ? null : Math.min(99, sv[0]), rate: c.rate, grp: c.g });
+      out.push({ g, d: u[1], a: u[2], b: u[3], j: u[8], price: bs.price, at: bs.at, basis: bs.basisS, L: nd.loan.L, cashUse: nd.need, fv: sv[0] == null ? null : Math.min(99, sv[0]), rate: c.rate, grp: c.g });
     });
     return out;
   }

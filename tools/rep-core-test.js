@@ -34,7 +34,7 @@ const rp = R.rentRep(rents, W);
 t(rp.j.m === 3 && rp.j.n === 5 && rp.j.v === 34000 && rp.j.ref.n === 6 && rp.j.ref.v === 33000, '전세 신규 5건 가운데값 + 갱신 포함 참고', rp.j);
 t(rp.w.m === 12 && rp.w.n === 1 && rp.w.v === 50 && rp.w.dep === 1000 && rp.w.ref.n === 2 && rp.w.ref.dep === 1500, '월세 신규(적으면 1년) + 보증금 같은 행 · 갱신 포함 참고', rp.w);
 t(R.basisText(rp) === '신규 계약 기준', '전월세 기준 글자');
-t(R.rentRep([rr('20261201', 1, 0, '')], W).j.n === 1, '구분 칸 없는 예전 계약은 신규로');
+t(R.rentRep([rr('20261201', 1, 0, '')], W).j.n === 0, '구분이 안 적힌 계약은 신규로 세지 않음');
 /* ⑦ 지도·comm_price 가 쓰는 bldmap-core recent 가 이 함수를 씀(같은 값) */
 { const deals = [20261220, 20261201, 20261110, 20261020, 20261001, 20260301].map((d, i) => ({ k: 'c', date: d, area: 33.05785, land: null, amt: 10000 + i * 1000, flag: 0 }));
   const a = BC.recent(deals, 20261224, 'p', 'l'), b = R.commPpy(deals.map(d => ({ date: String(d.date), area: d.area, amt: d.amt, share: 0 })), 'c', W, { minV: 3 });

@@ -59,6 +59,8 @@
     months = months || 12; return { lo: fromYmd(to, months), hi: toYmdEnd(to), from: ymAdd(to, -(months - 1)), to: String(to) };
   }
 
+  /** 동 이름 견주기(trade-list dongIs 한 곳 — '애월읍'은 그 안의 리를 모두). 그 파일을 쓰지 않는 화면은 목록에서 고른 이름 그대로 */
+  const sameD = (d, w) => { const T = (root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null)); return T && T.dongIs ? T.dongIs(d, w) : d === w; };
   /** 전월세 계약 모으기 — files {v, o}(rent/v·rent/o 파일, 없으면 null), o {band, dong, to, months(기본 36 = 자료 창 전체)}
       → 최신순 [{k, dong, name, jibun, ymd, area, floor, dep, rent, ct(0 신규·1 갱신·2 미기재)}] */
   function rentDeals(files, o) {
@@ -66,7 +68,7 @@
     ['v', 'o'].forEach(k => {
       const f = files && files[k]; if (!f || !Array.isArray(f.units)) return;
       for (const u of f.units) {
-        if (o.dong && u[0] !== o.dong) continue;
+        if (o.dong && !sameD(u[0], o.dong)) continue;
         for (const t of (Array.isArray(u[10]) ? u[10] : [])) {
           if (!(t[0] >= lo) || bandOfArea(t[1]) !== band || !(t[3] >= 0)) continue;
           out.push({ k, dong: u[0], name: u[1], jibun: u[3], ymd: t[0], area: t[1], floor: t[2], dep: +t[3] || 0, rent: +t[4] || 0, ct: t[5] });
@@ -113,12 +115,12 @@
   function saleDeals(vh, of, o) {
     o = o || {}; const out = [], band = String(o.band || '1'), lo = o.to ? fromYmd(o.to, o.months || 36) : 0;
     if (vh && vh.ta) for (const key of Object.keys(vh.ta)) {
-      const p = key.split('|'); if (o.dong && p[0] !== o.dong) continue;
+      const p = key.split('|'); if (o.dong && !sameD(p[0], o.dong)) continue;
       for (const t of vh.ta[key] || []) if (t[0] >= lo && bandOfArea(t[1]) === band && t[3] > 0)
         out.push({ k: 'v', dong: p[0], jibun: p[1], name: p.slice(2).join('|'), ymd: t[0], area: t[1], floor: t[2], amt: t[3], direct: t[4] === 1 });
     }
     if (of && Array.isArray(of.units)) for (const u of of.units) {
-      if (o.dong && u.d !== o.dong) continue;
+      if (o.dong && !sameD(u.d, o.dong)) continue;
       for (const t of u.t || []) if (t[0] >= lo && bandOfArea(t[1]) === band && t[3] > 0)
         out.push({ k: 'o', dong: u.d, jibun: u.j, name: u.n, ymd: t[0], area: t[1], floor: t[2], amt: t[3], direct: t[5] === 1 });
     }
@@ -138,7 +140,7 @@
       for (let k = a.length - 1; k >= 1; k--) if (a[k] > 0) return { v: a[k], at: ymAdd(base, a[0] + k - 1) };
       return null;
     };
-    return f.units.filter(u => u[1] === want && (!dong || u[0] === dong)).map(u => ({ dong: u[0], area: u[7], nj: u[2], nw: u[3],
+    return f.units.filter(u => u[1] === want && (!dong || sameD(u[0], dong))).map(u => ({ dong: u[0], area: u[7], nj: u[2], nw: u[3],
       j: last(u[4], f.rm), wd: last(u[5], f.m0), wr: last(u[6], f.m0) })).sort((a, b) => (b.nj + b.nw) - (a.nj + a.nw));
   }
   /** 동 목록(빌라·오피스텔·단독 파일 합침, 가나다순) */

@@ -67,8 +67,10 @@
 <script src="../assets/factors-core.js?v=1"></script>
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/check-core.js?v=18"></script>
+<script src="../assets/place-read.js?v=1"></script>
 <script src="../assets/ask-core.js?v=18"></script>
 <script src="../assets/ask.js?v=26"></script>
+<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
 <script src="../assets/mapjump.js?v=4"></script>
 <script src="../assets/offi-core.js?v=10"></script>
@@ -460,6 +462,21 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();</script>
 
   <section id="res" hidden aria-live="polite"></section>
+  <!-- 고른 단지·건물의 건축물대장·토지 정보(대표 1/2 09:42 '건축물대장, 토지 기본정보까지') — 지번이 공개된 곳만. 주소는 이 탭 안에만 넘김(parcel/) -->
+  <p id="docGo" hidden style="margin:12px 0"><a class="btn primary" href="../parcel/" data-track="mine_to_parcel" style="display:flex;min-height:48px;align-items:center;justify-content:center;text-decoration:none">건축물대장·토지 정보·공시지가 보기 ›</a></p>
+  <script>(function () {
+    /* 대상 = 지금 화면에 떠 있는 상세의 주소 줄(시·도부터). 주소창이나 미리 적어 둔 값은 쓰지 않음 — 단지를 막 바꾼 순간에도 앞 단지의 대장이 열리지 않게(1/2 독립 검증) */
+    var go = document.getElementById('docGo');
+    function addr() {
+      var L = document.querySelectorAll('#res .dhead .loc,#vlRes .dhead .loc,#ofRes .dhead .loc,#cmRes .dhead .loc');
+      for (var i = 0; i < L.length; i++) { if (!L[i].getClientRects().length) continue;
+        var x = L[i].textContent.split(' · ')[0].replace(/\s+/g, ' ').trim().replace(/^세종특별자치시 세종시/, '세종시');
+        return /^[가-힣]+(시|도) .*(동|읍|면|리|가|로) (산 ?)?\d+(-\d+)?$/.test(x) ? x : ''; }
+      return ''; }
+    function show() { var h = !addr(); if (go.hidden !== h) go.hidden = h; }
+    if (window.MutationObserver) new MutationObserver(show).observe(document.querySelector('main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    go.addEventListener('click', function (e) { var x = addr(); try { if (x) sessionStorage.setItem('jdj_parcel_q', x.slice(0, 100)); else sessionStorage.removeItem('jdj_parcel_q'); } catch (er) {} if (!x) { e.preventDefault(); show(); } });
+  })();</script>
   <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res:not([hidden]),#vlRes:not([hidden]),#ofRes:not([hidden]),#cmRes:not([hidden])" hidden></div>
 
   <section id="askBox" aria-label="단지 이름으로 물어보기"></section>
@@ -716,7 +733,7 @@ function render(d, map, units){
   const AT = M.areaTypes(u0), AP = M.areaPick(AT, S.ar || (mine && mine.ar)), u = AP ? M.areaUnit(u0, AP.a, IX.months) : u0, ALT = u !== u0;
   if (AT.length && AP && S.ar !== AP.a && (S.ar || (mine && mine.ar))) S.ar = AP.a;
   const few = M.isFew(u), last = M.lastDeal(u, IX.months);
-  const sm = M.bandSummary(u, IX.months), sgg = IX.sgg[d.code];
+  const sm = M.bandSummary(u, IX.months, units), sgg = IX.sgg[d.code];
   const r3 = P.bandRecent ? P.bandRecent(u0, 3, units) : null, rr = repRecent(u0, units, r3);   // rr = 대표값(기간 공통 규칙: 3개월 5건부터 3개월, 아니면 최근 1년 — 내 비서·지도와 같음) · 평형 전체(지도 카드·내 비서와 같은 행) · 최근 3개월 = 구 공개 자료 마지막 계약일부터(거래 목록과 같은 건수·날짜, 메인 12/26)
   /* 전체 기간 시세(price/h)·최고가(행 칸 12)가 있을 때만 — 없으면 예전 화면 그대로 */
   const G0 = CUR && CUR.d.key === d.key ? CUR : {}, HT = P.histOf(G0.g, G0.hf, u0), hist = G0.g && G0.g.hist;
@@ -724,6 +741,8 @@ function render(d, map, units){
   /* 다른 평형 전세가율(세입자 보호): 80% 이상 평형은 맨 위에 그 평형 이름으로, 차트 아래 '다른 평형' 줄마다 표시 */
   const RJ = window.JDJ_RENT;   // 다른 평형 전세가율도 jrRecent(같은 기준) — fillJr 가 받은 뒤 #jrTop·#jrOther 에 채움
   const HI = M.highs(u0, hist, sm.price || (last ? last.price : 0));
+  /* 글 속 '동 대장 단지(이름)' → 그 단지 상세. 같은 동에서 그 이름이 한 곳(지번 하나)일 때만 */
+  const lnA = t => { const L = f.ln && f.ln !== d.apt ? [...new Map(units.filter(x => x[0] === u[0] && x[1] === u[1] && x[2] === f.ln).map(x => [String(x[8] || ''), x])).values()] : []; if (L.length !== 1) return t; const n = esc(f.ln), b = units.find(x => x[0] === u[0] && x[1] === u[1] && x[2] === f.ln && x[3] === u[3]) || L[0]; return t.replace(`(${n})`, `(<a href="./?d=${encodeURIComponent([u[0], u[1], L[0][8] || '', f.ln].join('|'))}&amp;b=${encodeURIComponent(b[3])}" data-track="mine_lead_name" style="color:inherit;display:inline-block;padding:10px 0;text-underline-offset:3px">${n}</a>)`); };
   const dp = M.dongPosition(units, u), gp = M.sggPosition(sgg, u, IX.months), vol = M.volume(u0);
   const sv = sgg && sgg.c ? M.volumeCounts(sgg.c) : null;
   const arTxt = ALT ? '' : ` (${esc(BN(S.band))})`, arD = ALT ? `전용 ${u[4]}㎡ · ` : '';
@@ -732,8 +751,8 @@ function render(d, map, units){
   const meta = [f.by ? PL.ageText(f.by, null, '준공') : '', f.hh ? `${f.hh.toLocaleString()}세대` : ''].filter(Boolean).join(' · ');
   const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';   /* 빈 숫자 칸 '-' 대신 이유(대표 지적 '빈 숫자 칸' — sweep empty-num 12/10) */
   const chBasis = c => c ? `${ym(c.fromAt)} ${M.manS(c.from)} → ${ym(c.toAt)} ${M.manS(c.to)}` : '비교할 달의 거래가 없어요';
-  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months), q3 = P.bandRecent ? P.bandRecent(x, 3, units) : null, q12 = P.bandRecent ? P.bandRecent(x, 12, units) : null, qq = repRecent(x, units, q3); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
-    <td class="num" data-l="최근 시세"><span class="sv">${qq ? `${M.won(qq.med)}<br><small>${qq.lab} ${qq.n.toLocaleString()}건 가운데</small>` : b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>월별 시세(${ym3(b.at)})</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
+  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months, units), q3 = P.bandRecent ? P.bandRecent(x, 3, units) : null, q12 = P.bandRecent ? P.bandRecent(x, 12, units) : null, qq = repRecent(x, units, q3); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
+    <td class="num" data-l="최근 시세"><span class="sv">${qq ? `${M.won(qq.med)}<br><small>${qq.lab} ${qq.n.toLocaleString()}건 가운데</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
     <td class="num" data-l="${M.isFew(x) ? '거래 달·3.3㎡당 가격' : '최근 1년 실거래 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : q12 && q12.n > 0 ? (q12.lo === q12.hi ? M.won(q12.lo) : `${M.won(q12.lo)}<br>~ ${M.won(q12.hi)}`) : '-'}</span></td>
     <td class="num" data-l="1년 거래"><span class="sv">${q12 ? q12.n : b.cnt12}건</span></td></tr>`; }).join('');
@@ -744,18 +763,18 @@ function render(d, map, units){
   const rs = M.reasonItems(f, {apt:d.apt, dong:d.dong, sgg:sggName(d.code), sido:sidoName(d.code), sidoShort:sdo.short || '', nfv:sdo.nfv, nfvg:(IX.sgg[d.code] || {}).nfvg, label:LABEL, gname:sggName, schNA:true, PL, G:PL ? PL.gloss() : null, sid:sdo.id, ev:EVD, sp:SUP, IX, code:d.code});
   const rli = o => `<li class="${o.c}">${esc(o.t)}${o.ev && PL ? PL.evHtml(o.ev, false, esc) : ''}</li>`;
   const pk = M.premiumKey({sd:S.sd, code:d.code, dong:d.dong, apt:d.apt, band:S.band});
-  const MAPJ = window.JDJ_MAPJ, MAPJ_O = { items: [{ sd: S.sd, d: d.key, b: S.band }], name: d.apt, price: (rr ? rr.med : 0) || sm.price || (last ? last.price : 0) };
+  const MAPJ = window.JDJ_MAPJ, MAPJ_O = { items: [{ sd: S.sd, d: d.key, b: S.band }], name: d.apt, price: (rr ? rr.med : 0) || (last ? last.price : 0) };
   const posBar = p => { if (!p) return ''; const lo = Math.min(p.me, p.ref) * 0.85, hi = Math.max(p.me, p.ref) * 1.15, x = v => ((v - lo) / (hi - lo) * 100).toFixed(1);
     return `<div class="bar" aria-hidden="true"><em style="left:${x(p.ref)}%"></em><i style="left:${x(p.me)}%"></i></div>`; };
 
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 위 맨 앞 숫자 칸과 같은 값(새로 계산하지 않음) */
   const RF = window.JDJ_RF || null;
   /* 맨 위 '최근 시세' = 최근 3개월 실거래 가운데값(구 공개 자료 마지막 계약일부터 — 아래 '최근 3개월 거래' 칸·지도 카드·내 비서와 같은 숫자, 대표 원칙 '모든 화면 숫자 같게' 12/26).
-     월별 시세(sm.price, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 '월별 시세(실제 날짜 범위)'로 */
+     월별 시세(sm.est, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 '월별 시세(실제 날짜 범위)'로 */
   const KS = rr ? [`최근 시세 (${esc(BN(S.band))})`, M.won(rr.med), `${ALT ? `${esc(BN(S.band))} 전체 · ` : ''}${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}`]
     : few && last ? [`최근 거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 ${last.n}건 · 최근 3년 ${u[5]}건`]
-    : !sm.price && last ? [`마지막 실거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 · 최근 3개월 거래 없음`]
-    : [sm.price ? `월별 시세${arTxt}` : `최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.at ? '월별 시세(' + ym3(sm.at) + ')' + (sm.stale ? ' · 이후 거래 없음' : '') : '최근 3개월 거래 없음'}`];
+    : !sm.price && last ? [`마지막 실거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 · 최근 1년 거래 없음`]
+    : [`최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.price ? sm.basis : '최근 1년 거래 없음'}`];
   const CF = f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}) : null;
   $('res').innerHTML = `
   <div class="djbar"><div class="dj-left"><span class="dj-ttl">${esc(d.apt)}</span></div><button type="button" id="djFind">다른 단지 찾기</button></div>
@@ -784,7 +803,7 @@ function render(d, map, units){
     ${HI ? P.highsHtml(HI, 'hib') : ''}
     ${!has ? `<p class="basis lowc">최근 3년 거래 <b>${u[5]}건</b> 기준이에요. 거래가 적어 한두 건 가격에 따라 시세가 크게 달라질 수 있으니 아래 실거래 목록을 함께 봐 주세요.</p>` : ''}
     ${RF ? '<details class="rf-src"><summary>계산 근거</summary>' : ''}
-    <p class="basis"><b>계산 근거</b> · ${(few || !sm.price) && last ? (last.real ? `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실제 거래 금액${last.n > 1 ? ' 중간값' : ''}(전용 ${u[4]}㎡, 직거래 포함) · ` : `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실거래 3.3㎡당 가격 ${last.own ? '' : '(3개월) '}중간값 ${M.manS(last.ppy)}원 × 전용 ${u[4]}㎡ ÷ 3.3058 · `) : ''}${rr ? `최근 시세 = ${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약 — ${esc(sggName(d.code))} 공개 자료 마지막 계약일부터, 3개월 거래가 5건보다 적으면 최근 1년) 실거래 ${rr.n.toLocaleString()}건 거래 금액 가운데값(직거래 포함, 해제 제외) · ` : ''}${sm.ppy ? `${sm.at ? ym(sm.at) + ' 기준 ' : ''}월별 시세(그래프) = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값 ${M.manS(sm.ppy)}원 × ` : '환산 금액 = 3.3㎡당 가격 × '}전용 ${u[4]}㎡ ÷ 3.3058 (100만 원 단위 반올림, ${ALT ? '고른 전용면적 기준' : '이 평형에서 가장 많이 거래된 전용면적 기준'} — 이 면적 거래를 먼저 쓰고, 최근 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요) · 1년 변동: ${chBasis(sm.ch1)} · 3년 변동: ${chBasis(sm.ch3)}.${HT ? '' : ' 5년 추이는 공개 자료 기간(최근 3년)을 넘어 아직 보여 드리지 못해요.'}${HI && HI.hi ? ` · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래(이 평형 안 모든 전용면적).` : ''}</p>
+    <p class="basis"><b>계산 근거</b> · ${(few || !sm.price) && last ? (last.real ? `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실제 거래 금액${last.n > 1 ? ' 중간값' : ''}(전용 ${u[4]}㎡, 직거래 포함) · ` : `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실거래 3.3㎡당 가격 ${last.own ? '' : '(3개월) '}중간값 ${M.manS(last.ppy)}원 × 전용 ${u[4]}㎡ ÷ 3.3058 · `) : ''}${rr ? `최근 시세 = ${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약 — ${esc(sggName(d.code))} 공개 자료 마지막 계약일부터, 3개월 거래가 5건보다 적으면 최근 1년) 실거래 ${rr.n.toLocaleString()}건 거래 금액 가운데값(직거래 포함, 해제 제외) · ` : ''}${sm.est.ppy ? `${sm.est.at ? ym(sm.est.at) + ' 기준 ' : ''}월별 시세(그래프, 추정) = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값 ${M.manS(sm.est.ppy)}원 × ` : '환산 금액 = 3.3㎡당 가격 × '}전용 ${u[4]}㎡ ÷ 3.3058 (100만 원 단위 반올림, ${ALT ? '고른 전용면적 기준' : '이 평형에서 가장 많이 거래된 전용면적 기준'} — 이 면적 거래를 먼저 쓰고, 최근 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요) · 1년 변동: ${chBasis(sm.ch1)} · 3년 변동: ${chBasis(sm.ch3)}.${HT ? '' : ' 5년 추이는 공개 자료 기간(최근 3년)을 넘어 아직 보여 드리지 못해요.'}${HI && HI.hi ? ` · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래(이 평형 안 모든 전용면적).` : ''}</p>
     ${RF ? '</details>' : ''}
 
     <details class="save" id="saveBox">
@@ -851,7 +870,7 @@ function render(d, map, units){
         <p class="basis">${ym(gp.at)} 기준 이 집 ${M.manS(gp.me)} / ${esc(sggName(d.code))} 전체 ${M.manS(gp.sggPpy)} (구 안 모든 아파트 3개월 실거래 3.3㎡당 가격 중간값)</p>`
         : '<p class="basis">같은 달 구 자료가 없어 비교하지 못했어요.</p>'}</div>
     </div>
-    ${f.lg != null ? `<p class="basis" style="margin-top:10px">${esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || '')}</p>` : ''}
+    ${f.lg != null ? `<p class="basis" style="margin-top:10px">${lnA(esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || ''))}</p>` : ''}
   </div>
 
   ${FV ? `<div class="panel" id="fvSec">
@@ -900,7 +919,7 @@ function render(d, map, units){
     <h2>이 집으로 이어서 계산하기</h2>
     <div class="links rf-next">
       <a class="main" href="../switch/?src=mine&amp;sd=${encodeURIComponent(S.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(S.band)}"><b>이 집 팔고 갈아타기 계산 →</b><small>양도세·매도 후 남는 돈·새 대출 (이 단지·평형을 지금 집으로 넣어 드려요)</small></a>
-      ${(sm.price || (last && last.price)) && window.JDJ_PRICE ? `<a href="${esc(JDJ_PRICE.loanHref({src:'mine', price: (rr ? rr.med : 0) || sm.price || last.price, code: d.code, apt: d.apt, band: S.band, area: u[4]}))}" data-track="mine_to_loan"><b>이 집 대출 한도 계산하기 →</b><small>최근 시세·지역을 채워 LTV·DSR 한도와 매달 갚을 돈을 보여 드려요</small></a>` : ''}
+      ${(rr || (last && last.price)) && window.JDJ_PRICE ? `<a href="${esc(JDJ_PRICE.loanHref({src:'mine', price: (rr ? rr.med : 0) || last.price, code: d.code, apt: d.apt, band: S.band, area: u[4]}))}" data-track="mine_to_loan"><b>이 집 대출 한도 계산하기 →</b><small>최근 시세·지역을 채워 LTV·DSR 한도와 매달 갚을 돈을 보여 드려요</small></a>` : ''}
       <a href="../tax/"><b>이 집 세금 계산 →</b><small>양도세·취득세·보유세</small></a>
       ${has && FV ? `<a href="../premium/?p=single&amp;k=${encodeURIComponent(pk)}"><b>이 단지 미래가치 상세 리포트 (유료) →</b><small>보유 기간별 근거·오를/내릴 이유·적중 기록 상세</small></a>` : ''}
     </div>
@@ -943,8 +962,8 @@ function render(d, map, units){
   LASTD = d; fillAlert(d);
   if (window.JDJ_MAPJ) JDJ_MAPJ.restore();
   fillAgents(d);
-  if (window.JDJ_TAXBOX) JDJ_TAXBOX.mount($('taxSec'), {price: sm.price || (last ? last.price : 0), area: u[4], sido: (sgg || {}).sido, gu: sggName(d.code), apt: d.apt, band: S.band, code: d.code, dong: d.dong, jibun: d.jibun, mode: 'mine', bpEl: $('bp'), bdEl: $('bd')}).catch(() => {});
-  if (window.JDJPolicy) JDJPolicy.mount($('polSec'), {mode:'mine', codes:[{sgg:d.code, dong:d.dong}], name:() => sggName(d.code) + ' ' + d.dong, sggName:() => sggName(d.code), price: sm.price || (last ? last.price : 0),
+  if (window.JDJ_TAXBOX) JDJ_TAXBOX.mount($('taxSec'), {price: (rr ? rr.med : 0) || (last ? last.price : 0), area: u[4], sido: (sgg || {}).sido, gu: sggName(d.code), apt: d.apt, band: S.band, code: d.code, dong: d.dong, jibun: d.jibun, mode: 'mine', bpEl: $('bp'), bdEl: $('bd')}).catch(() => {});
+  if (window.JDJPolicy) JDJPolicy.mount($('polSec'), {mode:'mine', codes:[{sgg:d.code, dong:d.dong}], name:() => sggName(d.code) + ' ' + d.dong, sggName:() => sggName(d.code), price: (rr ? rr.med : 0) || (last ? last.price : 0),
     head:'<h2>이 지역에 영향을 주는 정책<small>이 단지가 있는 ' + esc(sggName(d.code) + ' ' + d.dong) + '에 적용 중이거나 국회에서 논의 중인 정책이에요</small></h2>'}).catch(e => console.warn('policy', e));
   if (window.JDJDev && !(NARON && DEVP)) JDJDev.mount($('devSec'), {code:d.code, dong:d.dong, jibun:d.jibun, apt:d.apt, sggName,
     head:'<h2>주변 개발사업<small>서울시·국토부 등 공식 원문으로 확인한 사업만, 이 단지에서 가까운 순이에요</small></h2>'}).catch(e => console.warn('devproj', e));
@@ -1077,11 +1096,10 @@ function fillRedev(d, u0, units, r3){
   });
 }
 function fillJr(d, u0, units){
-  const box = $('jrNow'); if (!box || !P.jrRecent) return;
-  P.jrRecent(u0, units).then(v => {
+  const box = $('jrNow'); if (!box || !P.gapRecent) return;
+  P.gapRecent(u0, units).then(v => {   // 매매-전세 차이·전세가율·월세 수익률(지도 카드·내 비서와 같은 함수)
     if (!v || !$('jrNow') || !CUR || CUR.d.key !== d.key || u0[3] !== S.band) return;
-    const RJ = window.JDJ_RENT, warn = RJ && RJ.vjNote ? RJ.vjNote(v.r, '', '../jeonse/checklist/') : P.jrChip(v.r, '', '../jeonse/checklist/');
-    $('jrNow').innerHTML = (warn || '') + `<p class="basis">${esc(BN(S.band))} 지금 전세가율 <b>${Math.round(v.r * 100)}%</b> = ${esc(P.jrSay(v))}</p>`;
+    const RJ = window.JDJ_RENT; $('jrNow').innerHTML = `<h3 style="margin:16px 0 8px;font-size:17px">매매-전세 차이와 수익률</h3>` + P.gapPanel(v.lost ? v : { bands: [v] }, { one: r => RJ && RJ.vjNote ? RJ.vjNote(r, '', '../jeonse/checklist/') : P.jrChip(r, '', '../jeonse/checklist/') });
   });
   const RJ = window.JDJ_RENT, others = d.bands.filter(x => x !== u0);
   if (RJ && RJ.bandTop && others.length) Promise.all(others.map(x => P.jrRecent(x, units).then(v => v ? { bd: x[3], r: v.r, at: '' } : null))).then(L => {
@@ -1216,12 +1234,12 @@ function homeCard(h, u, u0, units){
       <div><label>매수 시기<input class="hbd" type="month" min="1980-01" max="${new Date().toISOString().slice(0, 7)}" value="${esc(h.bd)}"></label></div></div>
       <div class="acts"><button type="button" class="btn primary hsave">저장</button></div></div></div>`;
   if (!u) return head + `</div><p class="miss">최근 자료에서 이 단지·평형을 찾지 못했어요. 최근 3년 동안 거래가 없었거나 단지 정보가 바뀌었을 수 있어요.</p>` + acts;
-  const sm = M.bandSummary(u, IX.months), last = M.lastDeal(u, IX.months), alt = (!sm.price || M.isFew(u)) && last;
+  const sm = M.bandSummary(u, IX.months, units), last = M.lastDeal(u, IX.months), alt = (!sm.price || M.isFew(u)) && last;
   const r3 = (u0 || u) && P.bandRecent ? P.bandRecent(u0 || u, 3, units) : null;   // 평형 전체 행(지도·내 비서와 같음) · 구 공개 자료 마지막 계약일부터(거래 목록과 같은 기준)
   const rr = repRecent(u0 || u, units, r3), r3ok = !!rr;   // 내 집 카드 큰 숫자도 단지 화면 맨 위와 같은 값(기간 공통 규칙 — 3개월 5건 미만이면 최근 1년)
   const pr = r3ok ? rr.med : alt ? last.price : sm.price, vb = M.vsBuy(pr, h.bp), hm = M.heldMonths(h.bd, IX.dataTo);
   const sgg = IX.sgg[h.code], gp = M.sggPosition(sgg, u, IX.months);
-  return head + `<div class="p"><b>${pr ? M.won(pr) : '거래 없음'}</b><small style="display:block;font-size:13.5px;color:#4E5968">${r3ok ? `${rr.lab}(${esc(P.rangeTxt(rr.from, rr.to))} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}` : alt ? M.ymLabel(last.at) + (M.isFew(u) ? ` 거래 (3년 ${u[5]}건)` : ' 마지막 실거래') : sm.at ? M.ymLabel(sm.at) + ' 최근 시세' : '최근 3개월 거래 없음'}</small></div></div>
+  return head + `<div class="p"><b>${pr ? M.won(pr) : '거래 없음'}</b><small style="display:block;font-size:13.5px;color:#4E5968">${r3ok ? `${rr.lab}(${esc(P.rangeTxt(rr.from, rr.to))} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}` : alt ? M.ymLabel(last.at) + (M.isFew(u) ? ` 거래 (3년 ${u[5]}건)` : ' 마지막 실거래') : sm.price ? esc(sm.basis) : '최근 1년 거래 없음'}</small></div></div>
     <div class="grid">
       <div class="st"><div class="k">매수가 대비</div><div class="v">${vb ? `<span class="${updown(vb.pct)}">${vb.diff >= 0 ? '+' : ''}${M.won(vb.diff)}</span>` : '-'}</div><div class="d">${vb ? M.pctTxt(vb.pct) + ` · 매수가 ${M.won(h.bp)}` : h.bp ? `매수가 ${M.won(h.bp)} · 최근 3개월 거래가 없어 비교하지 못했어요` : '매수가를 넣으면 보여 드려요'}${hm != null ? ` · 보유 ${Math.floor(hm / 12) ? Math.floor(hm / 12) + '년 ' : ''}${hm % 12}개월` : ''}</div></div>
       <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${r3 ? r3.n : sm.recent3}건</div><div class="d">${r3 ? `${esc(P.rangeTxt(r3.from, r3.to))} 계약${r3.ppy ? ` · 3.3㎡당 가운데 ${manK(r3.ppy)}` : ''}` : `3개월 중앙 3.3㎡당 가격 ${sm.ppy ? manK(sm.ppy) : '-'}`}</div></div>

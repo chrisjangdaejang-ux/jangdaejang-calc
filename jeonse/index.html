@@ -31,7 +31,9 @@
 <script src="../assets/auth.js?v=14"></script>
 <script src="../assets/kchat.js?v=4"></script>
 <script src="../assets/mine-core.js?v=29"></script>
+<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script src="../assets/rent-core.js?v=9"></script>
 <script src="../assets/result.js?v=1"></script>
 <script src="../assets/hug-core.js?v=1"></script>
@@ -240,6 +242,7 @@ body.dj main.wrap>.tag,body.dj main.wrap>h1,body.dj main.wrap>.lead,body.dj #jsC
 b.chk{display:inline-block;font-size:12px;font-weight:800;color:#8A5A00;background:#FFF3D6;border-radius:6px;padding:0 6px}
 .jgd{margin-top:8px;border:1px solid var(--line);border-radius:12px;padding:0 12px}.jgd summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}
 .jgd ul,.jgc{margin:6px 0 10px;padding-left:18px;font-size:14.5px;line-height:1.6;color:var(--sub)}
+.plk{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:#9DB8BD;text-underline-offset:3px}
 </style>
 <link rel="stylesheet" href="../assets/result.css?v=3">
 <script src="../assets/back.js?v=8" defer></script>
@@ -426,7 +429,7 @@ function pickDong(keepKey){
   $('danji').disabled = !list.length;
   /* 다른 화면(내 집 시세 오피스텔 탭)에서 넘어온 키는 건물 이름 표기가 다를 수 있어 동·지번이 같은 건물로 대신 */
   if (keepKey && !grp.has(keepKey)){ const p = String(keepKey).split('|'), alt = p[1] ? [...grp.keys()].find(k => k.startsWith(p[0] + '|' + p[1] + '|')) : null; if (alt) keepKey = alt; }
-  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey); }
+  if (keepKey && grp.has(keepKey)){ $('danji').value = keepKey; showUnit(keepKey, S.band); }   // 주소에 면적대가 있으면 그 면적으로(내 비서 표에서 누른 줄)
 }
 let qt = null;
 function runSearch(){
@@ -559,10 +562,12 @@ function render(){
       ${kind === 'v' ? `<a href="../mine/?t=v&amp;vg=${encodeURIComponent(c.code)}&amp;vb=${encodeURIComponent([c.d.dong, c.d.jibun, c.d.name || ''].join('|'))}" data-track="jeonse_to_villa_price"><b>이 빌라 매매 시세 →</b><small>매매 시세 추이, 최근 거래, 대지권, 같은 동 빌라 숫자</small></a>` : ''}
       ${kind === 'o' ? `<a href="../mine/?t=o&amp;og=${encodeURIComponent(c.code)}&amp;ob=${encodeURIComponent(c.d.dong + '|' + (c.d.jibun || '#' + c.d.name))}" data-track="jeonse_to_offi"><b>이 오피스텔 매매 시세·임대수익률 →</b><small>실제 월세 계약으로 계산한 수익률, 임대수요·공급</small></a>` : ''}
       ${kind === 'a' && P ? P.btn({sd:S.sd, sgg:c.code, dong:c.d.dong, apt:c.d.name, band:S.band, jibun:c.d.jibun}, 'jeonse', {label:'이 단지 매매 시세 흐름 보기'}) : ''}
+      ${/^(산\s*)?\d+(-\d+)?$/.test(c.d.jibun || '') && (IX.sgg[c.code] || {}).name ? `<a id="docGo" href="../parcel/" data-track="jeonse_to_parcel"><b>건축물대장·토지 정보·공시지가 보기 →</b><small>이 건물의 공적 자료를 한 화면에서</small></a>` : ''}
     </div>
   </div>
   <div id="agentSec"></div>`;
   $('res').hidden = false; djOn();
+  { const dg = $('docGo'); if (dg) dg.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', `${c.code === '36110' ? '' : sidoName(c.code) + ' '}${IX.sgg[c.code].name} ${c.d.dong} ${c.d.jibun}`.slice(0, 100)); } catch (e) {} }; }   // 주소는 이 탭 안에만
   /* 공유(assets/share.js): 이 집의 공개 실거래 흐름·전세가율만. 내가 넣은 보증금·공시가격·선순위채권은 담지 않음 */
   if (window.JDJ_SHARE){ const jr = sm.jr ? R.risk(sm.jr.r) : null;
     JDJ_SHARE.update({allowNum: true,
@@ -651,13 +656,21 @@ function checkPanel(kind){
 }
 
 /* ---------- 우리 동네 전세 흐름(구 사실 정보) ---------- */
+/* 입주 예정 단지 → 그 분양 공고, 이주 구역 → 그 정비구역 화면(대표 1/2 '나열된 부동산을 누르면 그 부동산으로'). 같은 시·군·구에서 이름이 똑같은 곳이 공식 목록에 딱 하나일 때만 이음(place-link uniqueId). 칸이 화면에 보일 때만 목록을 받음 */
+function factLinks(code, box){
+  const L = [...box.querySelectorAll('[data-pl]')], PL = window.JDJ_PLINK; if (!L.length || !PL || !PL.uniqueId) return;
+  const go = async k => { const E = L.filter(x => x.dataset.pl === k); if (!E.length) return; let D; try { D = await getJ(k === 'cy' ? 'bunyang/notices.json' : 'redev/zone/index.json'); } catch (e) { return; }
+    E.forEach(x => { if (!x.isConnected) return; const id = PL.uniqueId(k === 'cy' ? (D.rows || []).filter(y => y && y.src === 'apt') : D.z, code, x.textContent, k === 'cy' ? 'no' : 'id'), h = id && PL.linkOf({ k, id }).href; if (!h) return; const a = document.createElement('a'); a.href = '../' + h.replace('&from=asst', ''); a.className = 'plk'; a.textContent = x.textContent; a.dataset.track = 'jeonse_fact_' + k; x.replaceWith(a); }); };
+  const run = () => { go('cy'); go('zone'); }, f = L[0].closest('.facts') || box;
+  if (!window.IntersectionObserver) return run(); const o = new IntersectionObserver(z => { if (z.some(y => y.isIntersecting)) { o.disconnect(); run(); } }, { rootMargin: '300px' }); o.observe(f);
+}
 function areaPanel(code, box){
   const g = RX.sgg[code] || {}, gs = R.guSeries(g), nm = sggName(code);
   const ch1 = gs ? R.change(gs.s, gs.months, 12) : null, last = gs ? R.latest(gs.s, gs.months) : null;
   const sup = g.sup, mig = g.mig;
   const srcM = String((RX.src || {}).mig || '').match(/(\d{2})년\s*(\d{1,2})월/);
-  const supRows = sup ? sup.rows.map(r => `<li>${esc(r[0])} <small>· ${r[1].toLocaleString()}세대 · ${esc(R.ymKo(r[2]))} 입주 예정</small></li>`) : [];
-  const migRows = mig ? mig.rows.map(r => `<li>${esc(r[0])} <small>${[r[1], r[2] ? `기존 ${r[2].toLocaleString()}가구` : '', r[4] ? `${R.ymKo(r[4])} 이주 시작` : r[3] ? `${R.ymKo(r[3])} 관리처분인가` : '관리처분 단계'].filter(Boolean).map(esc).join(' · ')}</small></li>`) : [];
+  const supRows = sup ? sup.rows.map(r => `<li><span data-pl="cy">${esc(r[0])}</span> <small>· ${r[1].toLocaleString()}세대 · ${esc(R.ymKo(r[2]))} 입주 예정</small></li>`) : [];
+  const migRows = mig ? mig.rows.map(r => `<li><span data-pl="zone">${esc(r[0])}</span> <small>${[r[1], r[2] ? `기존 ${r[2].toLocaleString()}가구` : '', r[4] ? `${R.ymKo(r[4])} 이주 시작` : r[3] ? `${R.ymKo(r[3])} 관리처분인가` : '관리처분 단계'].filter(Boolean).map(esc).join(' · ')}</small></li>`) : [];
   const more = (rows, n) => rows.length > n ? rows.slice(0, n).join('') + `</ul><details class="msum"><summary>${rows.length - n}곳 더 보기</summary><ul>${rows.slice(n).join('')}</ul></details><ul>` : rows.join('');
   box.innerHTML = `<div class="panel"><h2>우리 동네 전세 흐름 · ${esc(nm)}<small>공개된 사실 정보만 모았어요</small></h2>
     ${gs ? `<div class="chead"><h3>${esc(nm)} 아파트 전세 추이 (3.3㎡당 보증금)</h3></div><div class="chart" id="cG" style="min-height:140px"></div>
@@ -673,6 +686,7 @@ function areaPanel(code, box){
     </div>
     <div class="outlook">전세 전망은 과거 자료와 맞춰 보는 중이에요 — 과거에 그대로 써 봐서 잘 맞으면 이 자리에 보여 드려요.</div></div>`;
   if (gs) chartInto($('cG'), [{ a: gs.s, c: '#4338CA', w: 2.4 }], gs.months, v => Math.round(v).toLocaleString(), 170, [{ k: '3.3㎡당 전세', a: gs.s, c: '#4338CA', fmt: v => manK(v) }], { aria: nm + ' 아파트 전세 추이' });
+  factLinks(code, box);
 }
 
 /* ---------- 단독·다가구: 동 × 면적대 ---------- */
@@ -849,8 +863,8 @@ function wireSafety(u, sm){
     Promise.all([P.loadSgg(c.code, S.sd), kkData()]).then(([g, kk]) => {
       if (CUR !== c) return;
       const pu = P.findUnit(g.units || [], { sgg: c.code, dong: c.d.dong, apt: c.d.name, band: S.band, jibun: String(c.d.jibun) });
-      const b = pu ? M.bandSummary(pu, IX.months) : null;
-      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.recent3 } : { none: true }; c.kk = kk; runSafety();
+      const b = pu ? M.bandSummary(pu, IX.months, g.units) : null;
+      c.sale = b && b.price > 0 ? { price: b.price, at: b.at, n: b.rep.n, basis: b.basis } : { none: true }; c.kk = kk; runSafety();
     }).catch(() => { if (CUR === c){ c.sale = { none: true }; runSafety(); } });
   }
   runSafety();
@@ -868,7 +882,7 @@ function kkDraw(c, dep, sen){
   if (!c.sale){ box.innerHTML = '<p class="note">깡통전세 확률을 계산하는 중이에요…</p>'; return; }
   const head = ref => `<h3>깡통전세 확률 ${ref ? '<span class="tagr">참고</span>' : '<span class="tago">과거 결과로 확인됨</span>'}</h3>`;
   if (!KK || !c.kk){ box.innerHTML = head(true) + '<p class="note" style="font-size:15px">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</p>'; return; }
-  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">이 평형은 최근 3개월 매매 거래가 없어 지금 시세를 알 수 없어요. 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
+  if (c.sale.none){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">이 평형은 최근 1년 매매 거래가 없어 지금 시세를 알 수 없어요. 그래서 깡통전세 확률은 계산하지 않았어요.</p>`; return; }
   const e = KK.estimate({ kk: c.kk, code: c.code, dep, senior: sen, price: c.sale.price });
   if (e.miss){ box.innerHTML = head(c.kk.status !== 'ok') + `<p class="note" style="font-size:15px">${e.miss === 'dep' ? '전세 보증금을 넣으면 계산해 드려요.' : '이 지역은 과거 거래가 적어 계산하지 않았어요.'}</p>`; return; }
   const bt = c.kk.bt || {}, gu = sggName(c.code), pct = Math.round(e.ratio * 100);
@@ -883,7 +897,7 @@ function kkDraw(c, dep, sen){
     <div class="ev"><span class="st l${e.st.lv}">근거 강도 ${e.st.t}</span><b>과거 비슷한 계약 ${e.sim.n.toLocaleString()}건 중 ${e.sim.k.toLocaleString()}건</b><br>${simTxt}${e.fb ? ' 이 구는 과거 거래가 적어 같은 시·도 전체 흐름으로 계산했어요.' : ''}</div>
     <details class="msum"><summary>${e.ref ? '왜 참고로만 보여 주나요? · ' : ''}계산 근거 보기</summary>
     ${e.ref ? `<p class="basis"><b>참고로만 보여 드리는 이유</b> · ${esc(bt.from ? bt.from.slice(0, 4) : '')}~${esc(bt.to ? bt.to.slice(0, 4) : '')}년 실제 전세 계약 ${(bt.n || 0).toLocaleString()}건과 비교해 보니, 위험한 집을 가려내는 순서는 대체로 맞았지만 확률 숫자는 시기에 따라 크게 빗나갔어요. 예를 들어 확률을 50% 이상으로 본 계약 가운데 2년 뒤 실제로 집값이 보증금보다 낮아진 비율은 ${esc(yt)}였어요. 확률은 집값이 오르는 시기에는 실제보다 높게, 내리는 시기에는 낮게 나와요.</p>` : ''}
-    <p class="basis"><b>계산 근거</b> · 지금 매매 시세 ${esc(won(c.sale.price))}(${esc(ym(c.sale.at))} 기준 최근 3개월 실거래 중간값, 내 집 시세와 같은 값) · ${esc(gu)} 아파트 단지들의 과거 5년 동안 2년 집값 변화 ${e.pool.toLocaleString()}개를 그대로 적용하면, 2년 뒤 이 평형 시세는 10번 중 8번꼴로 ${e.range.p10 ? esc(won(e.range.p10)) : '-'}~${e.range.p90 ? esc(won(e.range.p90)) : '-'} 사이에 들어요(참고 범위) · 선순위채권·경매 비용은 따로 따져 봐야 해요.</p></details>`;
+    <p class="basis"><b>계산 근거</b> · 지금 매매 시세 ${esc(won(c.sale.price))}(${esc(c.sale.basis || '')}, 내 집 시세와 같은 값) · ${esc(gu)} 아파트 단지들의 과거 5년 동안 2년 집값 변화 ${e.pool.toLocaleString()}개를 그대로 적용하면, 2년 뒤 이 평형 시세는 10번 중 8번꼴로 ${e.range.p10 ? esc(won(e.range.p10)) : '-'}~${e.range.p90 ? esc(won(e.range.p90)) : '-'} 사이에 들어요(참고 범위) · 선순위채권·경매 비용은 따로 따져 봐야 해요.</p></details>`;
 }
 function hugDraw(c, o){
   const box = $('ksHug'), r = HG.check(o), cap = r.cap || (o.metro ? HG.CAP.metro : HG.CAP.other);

@@ -42,7 +42,7 @@ const d = L[0];
 const b0 = C.pick(d, months, {});
 check('전세가율 조건 자료 함수 누락 → 후보 없음', C.pick(d, months, {jr:'j80'}), null, '확인 못한 조건 통과 금지');
 check('전체 평형 대표 = 시세 있는 평형 중 84㎡에 가까운 것', b0.band, '84㎡대', '');
-check('대표 평형 시세 = 평당가 × 전용㎡ ÷ 3.3058 (100만 원 단위)', b0.price, M.toPrice(3000, 84.9), `3000 × 84.9 / 3.3058 = ${3000 * 84.9 / 3.3058}`);
+check('구 파일을 받기 전: 어림값을 시세로 보이지 않고 확인 중', [b0.price, b0.pend, b0.src, b0.mprice], [0, true, '', M.toPrice(3000, 84.9)], '');
 check('대형 필터 → 114㎡대(시세 없음 그대로 0)', [C.pick(d, months, { size: 'l' }).band, C.pick(d, months, { size: 'l' }).price], ['114㎡대', 0], '없는 시세를 메우지 않음');
 check('대형 + 가격 필터 → 맞는 평형 없음(null)', C.pick(d, months, { size: 'l', price: 'p9' }), null, '시세 없는 평형은 가격 필터에서 빠짐');
 check('소형 필터 → 59㎡대', C.pick(d, months, { size: 's' }).band, '59㎡대', '');
@@ -69,7 +69,25 @@ check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, �
 check('금액 줄임: 11.4억 / 9,800만 / 125억', [C.eokShort(114000), C.eokShort(9800), C.eokShort(1250000)], ['11.4억', '9,800만', '125억'], '');
 check('3.3㎡당 문구', C.ppyText(4520), '3.3㎡당 4,520만', '');
 check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 54, 46, 45, 31, 30, null].map(C.tone), ['t5', 't4', 't4', 't3', 't3', 't2', 't2', 't1', 'na'], '');
-check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], [C.eokShort(b0.price), '72점', '전세 45%'], '');
+/* 시·도·구·동 요약 말풍선: 거래 3 × 종류 4 × 평형 4 조합마다 자기 칸만 읽고, 칸이 없으면 다른 값으로 메우지 않음 */
+{ const KD = ['a', 'o', 'v', 'd'], DL = ['s', 'j', 'w'], SZ = ['', 's', 'm', 'l'], box = { pr: {}, c: {} }, want = {}; let i = 0;
+  for (const k of KD) for (const d of DL) { box.pr[k + d] = ['20261230', '20261001', '20251231']; box.c[k + d] = {}; for (const z of SZ) { i++; box.c[k + d][z] = [6, 20, 1000 + i, 2000 + i].concat(d === 'w' ? [3000, 4000] : []); want[k + d + z] = 1000 + i; } }
+  const bad = []; for (const k of KD) for (const d of DL) for (const z of SZ) { const r = C.sumValue(box, { kd: k, dl: d, size: z }); if (!r || r.num !== want[k + d + z] || (d === 'j') !== /^전세 3\.3㎡당/.test(r.v) || (d === 'w') !== /^월세 /.test(r.v)) bad.push(k + d + z); }
+  check('요약 말풍선 48조합이 저마다 자기 값', bad, [], '');
+  check("'전체' 종류는 아파트 칸", C.sumValue(box, { kd: 'all', dl: 'j', size: 'm' }).num, want.ajm, '');
+  check('3개월 5건 미만이면 1년 값', C.sumValue({ pr: { as: box.pr.as }, c: { as: { '': [2, 9, 100, 200] } } }, { kd: 'a', dl: 's', size: '' }).num, 200, '');
+  check('칸이 없으면 값 없음(매매 값으로 메우지 않음)', [C.sumValue({ pr: box.pr, c: { as: box.c.as } }, { kd: 'a', dl: 'j', size: '' }), C.sumValue(null, { kd: 'a', dl: 's' })], [null, null], '');
+  const one = (q, p) => C.sumValue({ pr: { as: p || box.pr.as, aw: p || box.pr.as }, c: { as: { '': q }, aw: { '': q } } }, { kd: 'a', dl: q.length > 4 ? 'w' : 's', size: '' });
+  check('말이 안 되는 요약 칸은 값으로 안 씀', [one([6, 2, 100, 200]), one([6, 20, Infinity, 200]), one([1.5, 20, 100, 200]), one([6, 20, 0, 200]), one([6, 20, 100, 200], ['20261399', '20261001', '20251231']), one([6, 20, 100, 200], ['20261230', '20260101', '20251231']), one([6, 20, 100, 200, -1, 5])], Array(7).fill(null), '');
+  check('요약이 못 따르는 조건은 까닭을 냄', [C.sumWhy({ mode: 'price', kd: 'a', price: 'p6' }), C.sumWhy({ mode: 'price', kd: 'a', size: 's' }), C.sumWhy({ mode: 'jr', kd: 'a', size: 's' }), C.sumWhy({ mode: 'price', kd: 'land' })], ['cond', '', 'size', 'kind'], ''); }
+check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], ['확인 중', '72점', '전세 45%'], '');
+/* 말풍선과 눌러서 연 카드가 같은 평형: 30㎡ 전세 1억·84㎡ 3억인 오피스텔에서 소형을 고르면 둘 다 1억(Codex #1091) */
+{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), m = /const rentSz = (L => \{.*?\});\n/.exec(H), K = require('../assets/map-kinds.js'), rent = [{ band: '30㎡대', area: 30, nj: 1, nw: 0, j: { v: 10000 } }, { band: '84㎡대', area: 84, nj: 1, nw: 0, j: { v: 30000 } }];
+  const at = z => new Function('S', 'C', 'return ' + m[1])({ size: z }, C)(rent), bub = z => K.valueOf({ kind: 'o', area: 30, rent }, 'j', z).v;
+  check('카드 전월세 = 말풍선과 같은 평형', ['s', 'm', ''].map(z => [K.rentPick(at(z), 'j').j.v, bub(z)]), [[10000, 10000], [30000, 30000], [30000, 30000]], '');
+  check('카드가 평형을 안 따르는 고르기를 쓰지 않음', /K\.rentPick\((?:it|d)\.rent/.test(H.replace("K.rentPick(d.rent, 'j'), [j, w]", '')), false, ''); }
+{ const K = require('../assets/map-kinds.js'), v = (o, d, z) => K.valueOf(o, d, z).main;
+  check('오피스텔·빌라도 평형을 따르고, 나눌 수 없는 동 요약은 비움', [v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 's'), v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 'l'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', 's'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', '')], ['2억', '', '', '3억'], ''); }
 check('자료 없는 값은 빈칸', C.mainText('jr', C.pick(d, months, { size: 'l' })), '', '전세가율 자료 없음');
 
 /* 묶음 평균 */

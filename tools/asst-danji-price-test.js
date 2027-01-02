@@ -79,10 +79,10 @@ Object.values(DJ).forEach(d => { const u = units.find(x => x[0] === d.code && x[
   }
   const R84 = await card('래미안대치팰리스', 84);
   const u84 = units.find(u => u[2] === '래미안대치팰리스' && u[3] === '84㎡대'), L84 = M.lastDeal(u84, FX.months);
-  check('래미안대치팰리스 84 — 최근 3개월 거래 없음(원인 재현: 3개월 중간값 0)', !M.bandSummary(u84, FX.months).price);
-  check('래미안대치팰리스 84 — 카드 첫 줄에 마지막 실거래 금액·연월', R84.c.head === `래미안대치팰리스 84㎡대 마지막 실거래는 ${W(L84.price)}이에요(${String(L84.at).slice(0, 4)}년 ${+String(L84.at).slice(4, 6)}월)`, R84.c.head);
-  check('래미안대치팰리스 84 — 숫자 칸: 마지막 실거래 + 최근 1년 범위, 3개월 거래 없음 표시', R84.c.nums[0].k === '마지막 실거래' && /최근 3개월은 거래 없음/.test(R84.c.nums[0].s) && R84.c.nums.some(n => /^최근 1년 거래 범위\(\d+건\)$/.test(n.k)), R84.c.nums);
-  check('래미안대치팰리스 84 — 설명: 그 뒤 시세는 달라졌을 수 있음', /마지막 실거래 가격/.test(R84.c.ex || ''), R84.c.ex);
+  check('래미안대치팰리스 84 — 최근 3개월 거래가 없어 최근 1년 대표값', M.bandSummary(u84, FX.months, units).rep.m === 12 && M.bandSummary(u84, FX.months, units).rep.n3 === 0);
+  check('래미안대치팰리스 84 — 카드 첫 줄 = 내 집·지도와 같은 대표값', R84.c.head === `래미안대치팰리스 84㎡대 최근 실거래 시세는 ${W(M.bandSummary(u84, FX.months, units).price)}이에요` && L84.price > 0, R84.c.head);
+  check('래미안대치팰리스 84 — 숫자 칸: 1년 값이라는 까닭 + 최근 1년 범위', R84.c.nums[0].k === '최근 시세' && /최근 1년.*최근 3개월 거래가 없어 1년 값/.test(R84.c.nums[0].s) && R84.c.nums.some(n => /^최근 1년 거래 범위\(\d+건\)$/.test(n.k)), R84.c.nums);
+  check('래미안대치팰리스 84 — 기준(asOf)에 기간과 건수', /최근 1년\(.*건 가운데값/.test(R84.c.asOf || ''), R84.c.asOf);
   for (const [apt, area, re] of [['래미안대치팰리스', 84, /억/], ['래미안대치팰리스', 0, /억/], ['은마', 84, /최근 실거래 시세는 \d+억/], ['은마', 77, /최근 실거래 시세는 \d+억/], ['잠실엘스', 84, /최근 실거래 시세는 \d+억/], ['잠실엘스', 59, /59㎡대 최근 실거래 시세는 \d+억/], ['해운대두산위브더제니스', 84, /억/]]) {
     const R = await card(apt, area);
     check(`${apt}${area ? ' ' + area : ''} 시세 카드에 금액(${R.c.head})`, re.test(R.c.head) && !/찾았어요/.test(R.c.head), R.c.head);

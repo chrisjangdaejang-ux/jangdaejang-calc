@@ -23,8 +23,9 @@
       sggName: c => ((E.ix && E.ix.sgg) || {})[c] ? E.ix.sgg[c].name : '',
       loadAux: p => AUX_RE.test(String(p)) ? get(p + '.json') : Promise.resolve(null),
       loadNR: (f, code) => NR_RE.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? get(f + '/' + code + '.json') : Promise.resolve(null),
+      repJ: p => get(String(p)).then(j => { if (!j) throw Object.assign(new Error(p), { status: 0 }); return j; }),   // 단지 대표값 붙이기(rep-core attachE)
       loadSido: sid => /^s\d\d$/.test(String(sid)) ? get(sid + '.json').then(j => (j && j.units) || []) : Promise.resolve([]),
-      loadUnits: code => /^\d{5}$/.test(String(code)) ? get('price/' + code + '.json').then(j => (j && j.units) || []) : Promise.resolve([]),
+      loadUnits: code => /^\d{5}$/.test(String(code)) ? (R => R && R.withRec ? R.withRec(code, get('price/' + code + '.json'), get) : get('price/' + code + '.json'))(root.JDJ_REP || req('./rep-core.js')).then(j => (j && j.units) || []) : Promise.resolve([]),
       loadRent: code => /^\d{5}$/.test(String(code)) ? get('rent/' + code + '.json') : Promise.resolve(null),
       wide: () => get('region/wide.json')
     };

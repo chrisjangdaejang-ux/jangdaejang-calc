@@ -3,10 +3,10 @@
    대표 12/17 21:18 '모든 유형·모든 카테고리로 다양하게 써 보면 찾을 수 있을 텐데' → 매물·지도·내 집·전월세·청약·세금·대출·재개발에 이어 갈아타기.
    실제 공개 자료로 전국 시·도 고르게, 여러 가격대·주택 수·보유/거주 기간·대출·지역을 섞어 휴대폰 360px·PC 1280px 에서:
    [매매 갈아타기 switch/] 지금 집 고르기 — 짝수: 단지 검색칸에 사람 말투로 쳐서 고르기(이름·띄어쓰기 없앰·'아파트' 붙임·앞 글자만) / 홀수: 내 집 시세에서 넘어오기(?src=mine)
-     상식 검사: ① 단지를 못 찾음·고른 단지/평형이 다름 ② 예상 매도가 ≠ 화면에 적힌 추정 시세 · 시세가 ㎡당 50만~1억 밖
+     상식 검사: ① 단지를 못 찾음·고른 단지/평형이 다름 ② 예상 매도가 ≠ 화면에 적힌 최근 시세 · 시세가 ㎡당 50만~1억 밖
      ③ 양도세 표 산수(양도차익 = 양도가액 − 취득가액 − 필요경비, 합계 ≤ 차익, 비과세면 0원) · 1주택·2년 보유·(조정이면 2년 거주)·12억 이하인데 과세
      ④ 매도 정산 산수(손에 남는 돈 = 매도가 − 대출 − 양도세 − 중개보수, 자기자본 = 남는 돈 + 보탤 현금)
-     ⑤ ③번 '지금 갈 수 있는 단지' — 추정 시세가 최대 집값보다 큼 · 필요 현금이 자기자본보다 큼 · 고른 지역 밖 단지 ⑥ 깨진 글 ⑦ 같은 낱말 두 번 ⑧ 가로 넘침 ⑨ 페이지 오류
+     ⑤ ③번 '지금 갈 수 있는 단지' — 최근 시세가 최대 집값보다 큼 · 필요 현금이 자기자본보다 큼 · 고른 지역 밖 단지 ⑥ 깨진 글 ⑦ 같은 낱말 두 번 ⑧ 가로 넘침 ⑨ 페이지 오류
    [전월세 타이밍 switch/timing/] 실제 전월세 계약(data/rent/{구}.json)의 보증금·월세로 지금 집·갱신·새 집 조건을 넣고 동네 시세(지금 동네·희망 동네)를 고른 뒤
      상식 검사: ① 카드 3개(재계약·만기 이사·지금 이사)가 없음·음수 ② '가장 적게' 표시가 실제 가장 작은 카드와 다름 · 강조 글과 차이 금액이 카드 숫자와 다름
      ③ 한 번 드는 비용 표 합계 ≠ 줄 합 ④ 보증금 자금(돌려받을 = 보증금 − 대출, 새 집 낼 = 보증금 − 대출) 틀림 ⑤ 동네 시세 '불러오지 못했어요' ⑥~⑨ 같음
@@ -130,11 +130,11 @@ async function runSwitch(p, base, w, x, rec) {
   rec.sel = sel.replace(/\s+/g, ' ').slice(0, 200);
   if (!sel.trim()) { rec.fails.push('① 지금 집이 안 골라짐'); return; }
   if (sel.indexOf(x.apt) < 0 || sel.indexOf(x.band) < 0) rec.fails.push(`① 고른 집이 다름: '${sel.slice(0, 60)}' ← ${x.apt} ${x.band}`);
-  const sm = /추정 시세 ([^원(]+)원/.exec(sel), shown = sm ? man(sm[1]) : NaN, sale0 = man((await p.inputValue('#sale')).replace(/,/g, '') + '만');
-  if (!(shown > 0)) rec.fails.push('② 추정 시세가 없음: ' + sel.slice(0, 80));
+  const sm = /최근 시세 ([^원(]+)원/.exec(sel), shown = sm ? man(sm[1]) : NaN, sale0 = man((await p.inputValue('#sale')).replace(/,/g, '') + '만');
+  if (!(shown > 0)) rec.fails.push('② 최근 시세가 없음: ' + sel.slice(0, 80));
   else {
-    if (!near(shown, sale0, 1)) rec.fails.push(`② 예상 매도가 ${sale0}만 ≠ 화면 추정 시세 ${shown}만`);
-    const pm = shown / x.area; if (pm < 20 || pm > 10000) rec.fails.push(`② 추정 시세 ㎡당 ${Math.round(pm)}만 원(전용 ${x.area}㎡ ${shown}만) — 말이 안 되는 값`);
+    if (!near(shown, sale0, 1)) rec.fails.push(`② 예상 매도가 ${sale0}만 ≠ 화면 최근 시세 ${shown}만`);
+    const pm = shown / x.area; if (pm < 20 || pm > 10000) rec.fails.push(`② 최근 시세 ㎡당 ${Math.round(pm)}만 원(전용 ${x.area}㎡ ${shown}만) — 말이 안 되는 값`);
   }
   const sale = shown > 0 ? shown : sale0;
   rec.in = { sale, acq: r100(sale * x.acqRatio), acqDate: x.acqDate, live: x.live, houses: x.houses, oldLoan: r100(sale * x.loanRatio), to: x.tsd + (x.tg ? ' ' + IX.sgg[x.tg].name : ''), extra: x.extra, income: x.income };
@@ -179,7 +179,7 @@ async function runSwitch(p, base, w, x, rec) {
     if (D.recs.length && !(P > 0)) rec.fails.push(`⑤ 최대 집값 '${D.maxP}'인데 단지 ${D.recs.length}곳`);
     for (const r of D.recs) {
       const pr = man(r.v[0]), nd = man(r.v[1]);
-      if (P > 0 && pr > P * 1.06 + 600) { rec.fails.push(`⑤ ${r.nm} 추정 시세 ${r.v[0]} > 최대 집값 ${D.maxP}`); break; }
+      if (P > 0 && pr > P * 1.06 + 600) { rec.fails.push(`⑤ ${r.nm} 최근 시세 ${r.v[0]} > 최대 집값 ${D.maxP}`); break; }
       if (cash >= 0 && nd > cash * 1.03 + 600) { rec.fails.push(`⑤ ${r.nm} 필요 현금 ${r.v[1]} > 자기자본 ${cash}만`); break; }
       if (r.loc.trim().indexOf(x.tsd) !== 0) { rec.fails.push(`⑤ 고른 지역(${rec.in.to}) 밖 단지: ${r.nm} ${r.loc.slice(0, 30)}`); break; }
       if (x.tg && r.loc.indexOf(IX.sgg[x.tg].name) < 0) rec.warns.push(`고른 시·군·구(${IX.sgg[x.tg].name}) 밖 단지: ${r.nm} ${r.loc.slice(0, 30)}`);

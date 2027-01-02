@@ -2,10 +2,10 @@
    '가장·제일·최고·비싼·싼·많이' 같은 말은 단지·동 이름이 아니라 질문 의도. 말한 지역(시·도, 시·군·구) 안에서만, 공개 실거래 자료(시·도 단지 파일 sNN.json)로
    ① 최근 거래 기준 가장 비싼(총액) ② 3.3㎡당 가장 비싼 ③ 가장 싼 ④ 최근 1년 거래가 가장 많은 단지를 기준 기간과 함께 보여 줌. 새 숫자를 지어내지 않고 자료 값 정렬만.
    DOM 없음 — 화면(assets/guide.js)·시험(tools/asst-rank-test.js·tools/asst-understand-test.js) 공용.
-   window.JDJ_ARANK = { intent, regionOf, rank, card, SUP, cleanName } */
+   순위 계산은 assets/deal-rank.js(실제 계약·대표 시세). 여기는 질문 뜻·지역 읽기와 단지 목록 받기만.
+   window.JDJ_ARANK = { intent, regionOf, follow, unitsFor, SUP, cleanName } */
 (function (root) {
   'use strict';
-  const PY = 400 / 121;   // 1평 = 3.3058㎡
   /* 시·도 다른 이름(index.json sido 의 name·short 에 더해) */
   const SIDO_ALIAS = { s00: ['서울', '서울시', '서울특별시'], s01: ['부산', '부산시', '부산광역시'], s02: ['대구', '대구시', '대구광역시'], s03: ['인천', '인천시', '인천광역시'],
     s04: ['광주', '광주광역시', '전남', '전라남도', '전남광주'], s05: ['대전', '대전시', '대전광역시'], s06: ['울산', '울산시', '울산광역시'], s07: ['세종', '세종시', '세종특별자치시'],
@@ -37,6 +37,8 @@
   /* '광주'는 두 곳(대표 12/26 09:38): '광주'·'광주광역시'(전남 말 없이) → 광주광역시 다섯 구(동·서·남·북·광산 — 전남광주통합특별시 전체가 아님),
      경기 말·경기 광주 읍·면 없이 '광주시'만 → 경기 광주시와 광주광역시 중 고르기(amb) */
   function regionOf(t, IX) {
+    /* 시·군·구 + 읍·면·동(리)을 이어 말한 것은 공식 이름 읽기 한 곳(place-read one)에서 먼저 정함 */
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(t), G = O && IX && IX.sgg && IX.sgg[O.code], sd = G && (IX.sido || []).find(s => s.name === G.sido); if (sd && !/^세종/.test(sd.name)) return { kind: 'sgg', id: sd.id, name: `${sd.short} ${G.name}`, codes: [O.code] }; }
     const r = regionOf0(t, IX), s = String(t || ''), sgg = (IX && IX.sgg) || {};
     const metro = () => Object.keys(sgg).filter(c => /광주/.test(String(sgg[c].sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(sgg[c].name || ''))).sort();
     if (r && r.kind === 'sido' && r.id === 's04' && /광주/.test(s) && !/(전남|전라\s*남도|전남\s*광주)/.test(s)) { const m = metro(); if (m.length) return { kind: 'sgg', id: 's04', name: '광주광역시', codes: m }; }
@@ -94,78 +96,8 @@
     return String(t || '').replace(/\s*(?:에서|중에)?\s*(?:가장|제일|젤|최고로?)\s+(?:비싼|싼|저렴한|비싸|많이|거래\s*많은|높은|낮은|큰|작은|넓은|좋은|오래된|새)\S*/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
-  const won = v => { v = Math.round(+v || 0); const e = Math.floor(v / 10000), r = v % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
-  const ymKo = ym => ym ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
 
-  /** units: 시·도 단지 파일(sNN.json units), months: index.json months. codes 가 있으면 그 구만.
-      대표 12/12 09:55 휴대폰 지적 반영: ① 순위 기준은 하나(hi·lo = 최근 거래 총액, pp = 전용 3.3㎡당) ② 실제로 거래가 있었던 달 값만(빈 달에 앞 달 값을 이어 쓴 것 제외),
-      최근 3개월 안 거래 ③ 최근 6개월 거래 2건 이상(1건뿐인 평형은 순위 밖) ④ 튀는 값 제외: 그 평형 지난 12개월 3.3㎡당 중간값의 1.6배 넘거나 0.6배 밑, 같은 단지 다른 평형 중간값의 1.8배 넘음.
-      돌려줌 { rows:[{code, dong, apt, jibun, band, area, price, ppy, at, n6, cnt12}], from, to, n, skip:{few, stale, odd} } */
-  function rank(units, months, M, opt) {
-    opt = opt || {}; const codes = opt.codes ? new Set(opt.codes) : null, metric = opt.metric || 'hi', N = opt.n || 5, off = opt.off || 0;
-    const okB = b => (!opt.aMin || b.area >= opt.aMin) && (!opt.aMax || b.area <= opt.aMax) && (!opt.pMax || b.price <= opt.pMax) && (!opt.pMin || b.price >= opt.pMin);
-    const last = months.length - 1, from = months[Math.max(0, last - 5)], to = months[last];
-    const med = a => { const v = a.filter(x => x > 0).sort((x, y) => x - y); return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0; };
-    const by = new Map(), skip = { few: 0, stale: 0, odd: 0 };
-    const cands = [];
-    for (const u of units || []) {
-      if (!u || (codes && !codes.has(u[0]))) continue;
-      if (opt.dong && String(u[1] || '').replace(/\d+가$|동$/, '') !== String(opt.dong).replace(/\d+가$|동$/, '')) continue;   // 동 하나만(대표 12/13 '청담동 고급빌라')
-      if (opt.dongs && !opt.dongs.has(String(u[1] || '').replace(/\d+가$|동$/, ''))) continue;   // 여러 동(랜드마크 근처 — 대표 12/26 '시립대 근처 가장 비싼 아파트')
-      if (opt.keys && !opt.keys.has([u[0], u[1], u[8] || ''].join('|'))) continue;   // 역 반경 안 단지(좌표)
-      const k = [u[0], u[1], u[8] || '', u[2]].join('|');
-      const s = u[6] || [], c = M.counts(u[7]), n = s.length;
-      const cur = by.get(k) || { code: u[0], dong: u[1], apt: u[2], jibun: u[8] || '', cnt12: 0, bands: [], hh: 0 };
-      if (u[9] && typeof u[9] === 'object' && +u[9].hh > 0) cur.hh = +u[9].hh;
-      cur.cnt12 += c.slice(-12).reduce((x, y) => x + y, 0); by.set(k, cur);
-      let li = -1; for (let i = n - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }   // 실제 거래가 있었던 마지막 달
-      /* small(소규모 고급 단지 — 대표 12/13 08:36 '1~2개 동·30세대 이하 아파트 등기도'): 거래가 드물어 최근 12개월 안 1건이면 봄 */
-      if (li < 0 || li < n - (opt.small ? 12 : 3)) { skip.stale++; continue; }
-      const n6 = c.slice(-6).reduce((x, y) => x + y, 0);
-      if (opt.small ? c.slice(-12).reduce((x, y) => x + y, 0) < 1 : n6 < 2) { skip.few++; continue; }
-      const hist = []; for (let i = Math.max(0, li - 12); i < li; i++) if ((c[i] || 0) > 0 && s[i] > 0) hist.push(s[i]);
-      const hm = med(hist), ppy = s[li];
-      if (hm > 0 && hist.length >= 3 && (ppy > hm * 1.6 || ppy < hm * 0.6)) { skip.odd++; continue; }
-      /* 거래가 적은(6개월 4건 미만) 평형이 그 구 3.3㎡당 중간값의 3.5배를 넘으면 제외(17개 시·도 점검 12/12 — 대구 수성범어W 99㎡대 2건 8,024만 원 = 수성구 중간값의 4.1배) */
-      const gp = opt.guPpy ? +opt.guPpy(u[0]) || 0 : 0; if (gp > 0 && n6 < 4 && ppy > gp * 3.5) { skip.odd++; continue; }
-      const r = { k, band: u[3], area: u[4], ppy, price: M.toPrice(ppy, u[4]), at: months[li], n6 };
-      cur.bands.push(r); cands.push(r);
-    }
-    /* 같은 단지 다른 평형과 견줘 3.3㎡당이 1.8배 넘게 튀면 제외 */
-    for (const d of by.values()) if (d.bands.length >= 2) { d.bands = d.bands.filter(r => { const o = med(d.bands.filter(x => x !== r).map(x => x.ppy)); if (o > 0 && r.ppy > o * 1.8) { skip.odd++; return false; } return true; }); }
-    let all = Array.from(by.values());
-    /* 소규모: 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하(세대수 확인 중으로 표시) */
-    if (opt.small) all = all.filter(d => d.hh ? d.hh <= 30 : d.cnt12 <= 4);
-    if (metric === 'vol') all = all.filter(d => d.cnt12 > 0).sort((a, b) => b.cnt12 - a.cnt12);
-    else {
-      all.forEach(d => { const bs = (metric === 'lo' ? d.bands.filter(b => b.area >= 40) : d.bands).filter(okB); d.best = bs.length ? bs.reduce((m, b) => !m ? b : metric === 'lo' ? (b.price < m.price ? b : m) : metric === 'pp' ? (b.ppy > m.ppy ? b : m) : (b.price > m.price ? b : m), null) : null; });
-      all = all.filter(d => d.best);
-      all.sort((a, b) => metric === 'lo' ? a.best.price - b.best.price : metric === 'pp' ? b.best.ppy - a.best.ppy : b.best.price - a.best.price);
-    }
-    return { off, opt, total: all.length, rows: all.slice(off, off + N).map(d => Object.assign({ code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, cnt12: d.cnt12, hh: d.hh || 0 }, d.best ? { band: d.best.band, area: d.best.area, price: d.best.price, ppy: d.best.ppy, at: d.best.at, n6: d.best.n6 } : {})), from, to, n: by.size, skip, metric };
-  }
-
-  /** 화면 카드({head, asOf, ex2, ex, stack}) — 줄마다 '이름·평형' 위, '값' 아래(휴대폰 좁은 화면에서 넘치지 않게 — 대표 12/12 09:55) */
-  function card(R, reg, metric, gu) {
-    const lab = { hi: '최근 거래가(총액) 높은 아파트', pp: '전용 3.3㎡당 가격 높은 아파트', lo: '최근 거래가(총액) 낮은 아파트(전용 40㎡ 이상)', vol: '최근 1년 거래가 많은 아파트' }[metric];
-    const where = reg.name + (R && R.opt && R.opt.where ? ' ' + R.opt.where : R && R.opt && R.opt.dong ? ' ' + R.opt.dong : '');
-    if (!R || !R.rows.length) return { head: `${where} ${lab} — 자료 미확인`, asOf: `${ymKo(R && R.from)}~${ymKo(R && R.to)} 실거래`, ex: '이 기간 공개 실거래 자료에서 조건에 맞는 단지를 찾지 못했어요. 거래가 없다는 뜻은 아니에요.' };
-    const rows = R.rows.slice(0, 5);
-    const sm = !!(R.opt && R.opt.small);
-    const o0 = R.off || 0, ex2 = rows.map((d, i) => [`${o0 + i + 1}. ${gu(d.code) ? gu(d.code) + ' ' : ''}${d.dong} ${d.apt}` + (metric === 'vol' ? '' : ` · 전용 ${d.area}㎡`) + (sm ? ` · 등기상 아파트(${d.hh ? d.hh + '세대' : '세대수 확인 중'})` : ''),
-      sm && metric !== 'vol' ? `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 1년 ${d.cnt12}건)` : metric === 'vol' ? `최근 1년 ${d.cnt12}건` : metric === 'pp' ? `전용 3.3㎡당 ${won(d.ppy)} · 약 ${won(d.price)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)` : `약 ${won(d.price)} · 전용 3.3㎡당 ${won(d.ppy)} (${ymKo(d.at)}, 최근 6개월 ${d.n6}건)`]);
-    const basis = { hi: '최근 거래 총액 순', pp: '전용면적 3.3㎡당 가격 순', lo: '최근 거래 총액 낮은 순', vol: '최근 1년 거래 건수 순' }[metric];
-    const fl = [R.opt && R.opt.aMin ? `전용 ${Math.round((R.opt.aMin + R.opt.aMax) / 2)}㎡ 안팎(${R.opt.aMin}~${R.opt.aMax}㎡)` : '', R.opt && R.opt.pMax ? `${won(R.opt.pMax)} 이하` : '', R.opt && R.opt.pMin ? `${won(R.opt.pMin)} 이상` : ''].filter(Boolean).join('·');
-    if (sm) return { head: `${where} 소규모 아파트(1~2개 동·30세대 이하 추정) ${rows.length}곳`, stack: true, asOf: `${ymKo(R.from)}~${ymKo(R.to)} 무렵까지 최근 1년 계약 국토교통부 실거래(집예보 집계)`, ex2,
-      ex: '등기상 아파트지만 규모가 작아 고급빌라처럼 거래되는 단지예요. 세대수 자료가 있으면 30세대 이하만, 없으면 최근 1년 거래 4건 이하인 단지를 모았어요(세대수 확인 중). 호가가 아닌 실거래예요.' };
-    return { head: `${where}${fl ? ' ' + fl : ''} ${lab} ${o0 ? `${o0 + 1}~${o0 + rows.length}위` : rows.length + '곳'}`, stack: true, asOf: metric === 'vol' ? `${ymKo(R.to)}까지 최근 1년 계약 국토교통부 실거래(집예보 집계)` : `${ymKo(R.from)}~${ymKo(R.to)} 계약 국토교통부 실거래(집예보 집계)`,
-      ex2, ex: metric === 'vol' ? `${basis}. 단지 안 모든 평형 거래 건수를 합쳤어요. 거래가 많다고 값이 오른다는 뜻은 아니에요.`
-        /* 대표 12/12 실제 화면 시험(대전 카드 '설명이 길어 읽기 어렵다') — 두 문장으로 */
-        /* 총액 순 카드에 '전용 3.3㎡당' 설명이 섞여 기준이 헷갈린다는 채점(12/12 실제 화면 시험 48958404195 대구·부산) — 기준마다 그 기준 말만 */
-        : metric === 'pp' ? `${basis}이에요. 단지마다 3.3㎡당 값이 가장 높은 평형의 최근 거래 중간값으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래). 전용면적 기준이라 공급면적 3.3㎡당 가격보다 높게 보여요.`
-        : `${basis}이에요. 단지마다 ${metric === 'lo' ? '가장 싼' : '가장 비싼'} 평형의 최근 거래 금액(중간값)으로 비교했어요(최근 6개월 2건 이상 · 튀는 거래 제외 · 호가 아닌 실거래).` };
-  }
-
+  const TLR = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   /** 순위 카드 바로 뒤 이어 묻기(대표 12/12 09:56 '3.3㎡당 가장 비싼 순으로'가 기본 답으로 빠짐): '3.3㎡당 순으로'·'총액 순'·'싼 순'·'거래 많은 순'·'84㎡만'·'34평만'·
       '수성구만'·'10억 이하만'·'5억 이상'·'더 보여줘' → 앞 순위 조건(prev = {reg, metric, opt})에 바꾼 것만 얹어 돌려줌. 순위 이어 묻기가 아니면 null */
   function follow(t, prev, IX) {
@@ -197,6 +129,8 @@
     if (L && L.gu && codes.length) {
       const got = await Promise.all(codes.map(c => Promise.resolve().then(() => L.gu(c)).then(u => (Array.isArray(u) ? u : null), () => null)));
       const ok = got.filter(Boolean);
+      /* 이번 달(신고 중) 계약도 같이 — 기간 끝 날과 가장 비싼 거래가 단지 시세 화면과 같게(화면에서만, 못 받아도 그대로 진행) */
+      { const T = TLR(); if (ok.length && T && T.preRecent && (L.rec || typeof window !== 'undefined')) await Promise.all(codes.map(c => Promise.resolve(T.preRecent(c, L.rec || undefined)).catch(() => null))); }
       if (ok.length) {
         let units = [].concat(...ok);
         if (opt.small && L.sido && sid) {   // 소규모(30세대 이하) 판정용 세대수 — 점수 파일에만 있음
@@ -210,14 +144,18 @@
     let units = null; try { units = sid && L && L.sido ? await L.sido(sid) : null; } catch (e) { units = null; }
     return { units, src: 'score', n: 0, miss: 0 };
   }
-  /** 순위 근거에 붙일 범위 한 줄(자료 그대로) */
-  function scopeLine(U) {
-    if (!U) return '';
-    if (U.src === 'price') return `시세 목록의 모든 아파트 단지(공개 실거래가 1건이라도 있는 단지 — 단지 시세 화면과 같은 자료)${U.miss ? ` · ${U.miss}개 시·군·구 자료는 받지 못해 빠졌어요` : ''}`;
-    return '미래가치 점수 대상 단지 파일 기준(시세 목록 구 파일을 받지 못해 일부 단지만)';
-  }
-
-  const API = { intent, regionOf, rank, card, cleanName, follow, SUP, unitsFor, scopeLine };
+  /** 공개 목록(index.json sgg)에 빠진 시·군·구를 법정동 이름표(bjd.json)로 채움 — 영양군·옹진군은 거래 자료가 있는데 목록에 없어 '도 전체'로 답하거나 합계에서 빠졌음(1/2). 목록에 생기면 목록 값 그대로 */
+  function fullIx(IX, BJ) { if (!IX || !IX.sgg || !BJ || !BJ.g || !BJ.sd) return IX; const sgg = Object.assign({}, IX.sgg); let n = 0;
+    Object.keys(BJ.g).forEach(c => { if (sgg[c]) return; const al = BJ.sd[String(c).slice(0, 2)] || [], sd = (IX.sido || []).find(x => al.indexOf(x.name) >= 0); if (sd) { sgg[c] = { name: BJ.g[c], sido: sd.name, s: [], c: [] }; n++; } }); return n ? Object.assign({}, IX, { sgg }) : IX; }
+  /** 비서 도구가 쓰는 지역 목록: 공개 목록 + 법정동 이름표. 이름표를 못 받으면 공개 목록 그대로(그때는 unknownSgg 가 막음) */
+  async function ixOf(E) { const IX = E && (E.ix || (E.ixP ? await E.ixP() : null)); if (!IX) return null; let BJ = (E && E.BJD) || root.JDJ_BJD || null;
+    if (!BJ && E && E.bjd) BJ = await Promise.resolve(E.bjd()).catch(() => null); if (!BJ && typeof require === 'function') { try { BJ = require('./bjd.json'); } catch (e) { BJ = null; } } return Object.keys(IX.sgg || {}).length > 200 ? fullIx(IX, BJ) : IX; }   // 전국 목록일 때만 채움(한두 구만 담긴 작은 목록은 그대로)
+  /** 되묻기: 시·도는 알지만 말한 시·군·구를 못 찾음 */
+  function askSgg(t, rg, IX) { if (!rg || rg.kind !== 'sido') return null; const u = unknownSgg(t, IX); return u ? { ok: false, why: 'need', need: ['region'], value: { said: u, head: `'${u}'을(를) 지역 목록에서 찾지 못했어요` }, ask: { t: `'${u}'을(를) 찾지 못했어요. 시·군·구 이름을 다시 알려 주시겠어요?`, why: `이걸 여쭤보는 이유: ${rg.name} 전체 값을 ${u} 값처럼 보여 드리지 않으려고요` } } : null; }
+  /** 말한 지역 글에 시·군·구 이름이 있는데 목록에서 못 찾은 것 — 있으면 그 이름, 없으면 ''. 시·도 전체로 말없이 바꾸지 않으려고 */
+  function unknownSgg(t, IX) { const no = new Set(); ((IX && IX.sido) || []).forEach(s => [s.name, s.short].concat(SIDO_ALIAS[s.id] || []).forEach(x => x && no.add(String(x)))); const have = new Set(); Object.values((IX && IX.sgg) || {}).forEach(g => String(g.name || '').split(/\s+/).concat(String(g.name || '').replace(/\s+/g, '')).forEach(x => have.add(x)));
+    return String(t || '').split(/[\s,·]+/).find(w => /^[가-힣]{1,6}(시|군|구)$/.test(w) && !no.has(w) && !have.has(w) && !/^(전체|도시|택지지구|지구|신도시|대도시|광역시|특별시|자치구|시군구)$/.test(w)) || ''; }
+  const API = { fullIx, ixOf, unknownSgg, askSgg, intent, regionOf, cleanName, follow, SUP, unitsFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

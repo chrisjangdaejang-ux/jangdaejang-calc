@@ -10,11 +10,11 @@ const P = { 'price/11230': { units }, 'poi/s00': { st: [['청량리', 127.0470, 
 const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null };
 (async () => {
   let o = await AT.TOOLS.region_rank.run({ region: '동대문구', dongs: '전농동,답십리동,청량리동', near: '서울시립대', metric: 'hi' }, E);
-  t(o.ok && o.value.rows.length === 2 && /서울시립대 근처로 전농동·답십리동 단지만/.test(o.value.head) && !o.value.rows.some(r => /청담동/.test(r)), '근처 동만(있는 동만 — 청량리동은 자료에 없어 뺌)', o.value);
-  t(/최근 3개월\(2026\.08\.29~2026\.11\.28 계약\)/.test(o.value.head) && !/6월~/.test(o.tbl.cap), '기간 하나 규칙: 마지막 계약일(11.28)부터 최근 3개월, 실제 날짜', [o.value.head, o.tbl.cap]);
+  t(o.ok && o.value.danji === 2 && /서울시립대 근처로 전농동·답십리동 단지만/.test(o.value.head) && !o.value.rows.some(r => /청담동/.test(r)), '근처 동만(있는 동만 — 청량리동은 자료에 없어 뺌)', o.value);
+  t(/최근 3개월 2026\.08\.29~2026\.11\.28\)/.test(o.value.head) && !/6월~/.test(o.tbl.cap), '기간 하나 규칙: 마지막 계약일(11.28)부터 최근 3개월, 실제 날짜', [o.value.head, o.tbl.cap]);
   t(/총액 기준\(평형 무관\) — 먼저 이 기준으로 답하고 84㎡ 기준/.test(o.value.basis_note || ''), '되묻기 전에 총액 기준으로 먼저 답하기 안내', o.value.basis_note);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '청량리역', radius: 1000, metric: 'hi' }, E);
-  t(o.ok && o.value.rows.length === 2 && /청량리역에서 직선 1,000m 안/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '역 반경 1km 안 단지만(용두동 라단지는 1.5km 밖)', o.value);
+  t(o.ok && o.value.danji === 2 && /청량리역에서 직선 1,000m 안/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '역 반경 1km 안 단지만(용두동 라단지는 1.5km 밖)', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', metric: 'hi' }, E);
   t(!o.ok && /dongs 에 넣어/.test(o.value.head), '역이 아닌 곳(대학)을 near 로만 부르면 근처 동 이름으로 다시 부르라고', o.value);
   /* 공개 장소 목록(data/places/near.json — engine #548): 대학·종합병원 실제 좌표 반경 */
@@ -22,7 +22,7 @@ const E = { ix, M, loadAux: async p => P[p] || null, loadSido: async () => null 
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '서울시립대', radius: 1000, metric: 'hi' }, E);
   t(o.ok && o.value.rows.length >= 1 && /서울시립대학교에서 직선 1,000m 안/.test(o.value.head) && /대학 좌표 — 교육부 대학알리미/.test(o.value.head) && !o.value.rows.some(r => /용두동/.test(r)), '대학 근처: 장소 목록 좌표 반경(시립대 → 서울시립대학교)', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '가나병원', radius: 500, metric: 'hi' }, E);
-  t(o.ok && o.value.rows.length === 1 && /용두동/.test(o.value.rows[0]), '종합병원 반경 500m', o.value);
+  t(o.ok && o.value.danji === 1 && /용두동/.test(o.value.rows[0]), '종합병원 반경 500m', o.value);
   o = await AT.TOOLS.region_rank.run({ region: '동대문구', near: '한빛대학교', radius: 1000, metric: 'hi' }, E);
   t(o.ok && /한빛대학교에서/.test(o.value.head), '같은 이름 분교가 다른 지역이면 질문 지역 쪽 좌표로', o.value);
   /* 반경 + 동 목록(#612 ChatGPT P0 #785): 좌표가 있으면 반경 우선(답십리동 나단지 — 시립대에서 1km 밖 — 는 빠짐) */

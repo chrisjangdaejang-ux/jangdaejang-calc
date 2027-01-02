@@ -274,12 +274,10 @@
     return `<div class="panel">${head}
       <div class="stats">
         <div class="st key"><div class="k">최근 전세 시세 (전용 ${u.a}㎡)</div><div class="v">${r.jNow ? won(r.jNow.v) : '확인 불가'}</div><div class="d">${r.jNow ? ymL(r.jNow.at) + ' 기준' : '최근 3개월 전세 계약이 없어요'}</div></div>
-        <div class="st"><div class="k">전세가율</div><div class="v">${r.jr ? Math.round(r.jr.v * 100) + '%' : '확인 불가'}</div><div class="d">${r.jr ? `전세 ÷ 매매 · ${ymL(r.jr.at)} 기준` : '같은 시기 매매·전세 시세가 함께 있어야 계산해요'}</div></div>
         <div class="st"><div class="k">최근 1년 전세 계약</div><div class="v">${r.nj}건</div><div class="d">최근 3년 목록 ${r.nj3}건</div></div>
         <div class="st"><div class="k">최근 1년 월세 계약</div><div class="v">${r.nw}건</div><div class="d">${r.wDep != null && r.wRent != null ? `중간값 ${won(r.wDep)} / 월 ${r.wRent.toLocaleString()}만 · ${wNote}` : '계약이 없어요'}</div></div>
       </div>
-      ${r.jr && P() ? P().jrChip(r.jr.v, r.jr.at, '../jeonse/checklist/') : ''}
-      <p class="basis"><b>계산 근거</b> · 전세 시세 = 이 건물 최근 3개월 순수 전세(월세 0) 계약의 전용 ㎡당 보증금 중간값 × 전용 ${u.a}㎡ · 전세가율 = 같은 달 전세 시세 ÷ 매매 시세 · 계약 수 = 표본 수예요. 표본이 적으면 한두 건에 값이 크게 흔들려요.</p>
+      <p class="basis"><b>계산 근거</b> · 전세 시세 = 이 건물 최근 3개월 순수 전세(월세 0) 계약의 전용 ㎡당 보증금 중간값 × 전용 ${u.a}㎡ · 계약 수 = 표본 수예요. 표본이 적으면 한두 건에 값이 크게 흔들려요.</p>
       ${jl.length ? `<h3 style="margin:14px 0 6px;font-size:16px">최근 전세 계약</h3><div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${tradeRows(jl, 10, t => `<tr><td>${esc(t.date)}${t.ct ? `<br><small>${t.ct}</small>` : ''}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b></td></tr>`)}</tbody></table></div>${tradeMore(jl, 10)}
       ${jl.length > 10 ? `<p class="basis">공개된 전세 계약 ${jl.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : r.nj ? '' : '<p class="note">최근 3년 전세 계약이 없어요.</p>'}
       <p class="basis">월세 계약(보증금·월세)은 아래 '최근 월세 계약' 표에 있어요.</p>
@@ -312,7 +310,7 @@
     <div class="panel">
       <div class="dhead"><div><h2>${esc(O.nameOf(u))}</h2><div class="loc">${esc(sidoName(S.g))} ${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)}${window.JDJ_PLAIN && JDJ_PLAIN.ageText(u.by) ? ` · ${JDJ_PLAIN.ageText(u.by, null, '준공')}` : ''} · 대표 전용 ${u.a}㎡</div>${MJ ? `<div class="mapj-row">${MJ.btn(mjo, 'top', '', 'offi_to_map')}</div>` : ''}</div></div>
       <div class="stats">
-        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last ? ymL(last.at) + ' 기준' : any ? '최근 3개월 거래 없음' : '최근 매매가 없어요'}${ltTxt ? ' · ' + ltTxt : ''}</div></div>
+        <div class="st key"><div class="k">${last ? '최근 시세' : '마지막 시세'} (전용 ${u.a}㎡)</div><div class="v">${last ? won(last.v) : any ? won(any.v) : '거래 없음'}</div><div class="d">${last || any ? '추정값(㎡당 가운데값 × 전용 ' + u.a + '㎡) · ' : ''}${last ? ymL(last.at) + ' 기준' : any ? '최근 3개월 거래 없음' : '최근 매매가 없어요'}${ltTxt ? ' · ' + ltTxt : ''}</div></div>
         <div class="st"><div class="k">임대수익률(표면)</div><div class="v">${y ? O.pct(y.r) : '확인 불가'}</div><div class="d">${y ? (u.rk && u.rk.g ? `${esc(sggName(S.g))} 오피스텔 ${u.rk.g[2]}곳 중 ${O.rankText(u.rk.g)}` : ymL(y.at) + ' 기준') : '매매·월세 계약이 적어요'}</div></div>
         <div class="st"><div class="k">1년 변동</div><div class="v">${chTxt(c1)}</div><div class="d">매매 시세 기준</div></div>
         <div class="st"><div class="k">3년 변동</div><div class="v">${chTxt(c3)}</div><div class="d">매매 시세 기준</div></div>
@@ -329,6 +327,7 @@
       <p class="basis">전용 ${u.a}㎡ 기준이에요. 그래프 위에서 손가락이나 마우스를 움직이면 그 달의 시세와 매매 신고 건수가 위 칸에 나와요. 흐린 점선은 거래가 없던 기간이에요. 점선은 앞뒤 실제 거래만 이은 선이라, 점선 위의 달에는 시세 값이 없어요.</p>
       <p class="basis">각 달 값 = 그 달까지 3개월 실거래 ㎡당 가격 중간값 × 전용 ${u.a}㎡${hasJ ? '(전세는 월세 없는 순수 전세 보증금만)' : ''}.</p>
     </div>
+    <div class="panel" id="ofGap"><h2>매매-전세 차이와 월세 수익률<small>같은 건물·같은 면적·같은 기간의 실제 계약끼리만 견줘요</small></h2><div><p class="note">불러오는 중이에요…</p></div></div>
 ${rentPanel(u, j)}
 
     <div class="panel">
@@ -383,6 +382,7 @@ ${rentPanel(u, j)}
     </div>`;
     if (P()) P().wireMore($('ofRes'));
     drawCharts(); narBind();
+    if (P() && P().gapBldg) { const k1 = key, g1 = S.g; P().gapBldg('o', g1, { dong: u.d, jibun: u.j, name: u.n }).then(r => { const el = document.querySelector('#ofGap > div'); if (el && S.key === k1 && S.g === g1) el.innerHTML = P().gapPanel(r, window.JDJ_RENT ? { one: r => JDJ_RENT.vjNote(r, '', '../jeonse/checklist/'), top: L => JDJ_RENT.bandTop(L, '../jeonse/checklist/'), tag: r => JDJ_RENT.bandTag(r) } : null); }); }   // 지도 카드와 같은 함수
     if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
       const k0 = key;
       JDJ_NEAR.around({ g: S.g, dong: u.d, xy: Array.isArray(u.xy) ? u.xy : null }).then(r => {

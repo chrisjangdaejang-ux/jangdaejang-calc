@@ -28,6 +28,6 @@ const E = { L, T: TX, G, today: '2026-12-23' };
   const nt = await AT.TOOLS.area_trades.run({ kind: 'shop', deal: 'rent', region: '강남구' }, E);
   check('area_trades: 상가 전월세는 목록이 없다고(지어내지 않음)', !nt.ok && nt.why === 'nomatch');
   const TS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
-  check('순위 도구가 표(정렬 기준 포함)를 줌 · 화면은 AI 가 표를 안 쓰면 도구 표로(운영: 대구 순위 표 0개)', /sort_basis: SB, head: metric === 'vol'/.test(TS) && /x\.tool === 'region_rank' \|\| x\.tool === 'nonres_rank'/.test(HS));
+  check('순위 도구가 표(정렬 기준 포함)를 줌 · 화면은 AI 가 표를 안 쓰면 도구 표로(운영: 대구 순위 표 0개)', /sort_basis: R\.near/.test(fs.readFileSync(path.join(__dirname, '..', 'assets', 'deal-rank.js'), 'utf8')) && /DR\.answer\(R, where/.test(TS) && /x\.tool === 'region_rank' \|\| x\.tool === 'nonres_rank'/.test(HS));
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();

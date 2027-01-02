@@ -29,6 +29,7 @@
 <script src="../../assets/stat.js?v=8"></script>
 <script src="../../assets/share.js?v=15"></script>
 <script src="../../assets/config.js?v=17"></script>
+<script src="../../assets/rep-core.js?v=2"></script>
 <script src="../../assets/mine-core.js?v=29"></script>
 <script src="../../assets/cal-core.js?v=7"></script>
 <script src="../../assets/rent-core.js?v=9"></script>
@@ -300,7 +301,7 @@ async function setHome(h, from){
   if (S.ce && !$('moveAt').value) { $('moveAt').value = S.ce; moveHint(); }
   const dep = me.dep && me.dep[hid(h)];
   if (dep && !num($('dep').value)) { $('dep').value = (+dep).toLocaleString(); depHint(); }
-  $('homeNow').innerHTML = `지금 집 <b>${esc(h.apt)} ${esc(BN(h.band))}</b> · ${esc(gname(h.code))} ${esc(h.dong)}${wa(h.dong)} 비교해요.`;
+  $('homeNow').innerHTML = `지금 집 <b><a href="${esc(jeonseHref({ kind: h.kind || 'a', g: h.code, d: h.dong, j: h.jibun, a: h.apt, b: h.band }))}" data-track="switch_rent_home_name" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:10px 0">${esc(h.apt)} ${esc(BN(h.band))}</a></b> · ${esc(gname(h.code))} ${esc(h.dong)}${wa(h.dong)} 비교해요.`;
   drawHomes(); drawBand(); drawKind(); drawMode(); await drawAreas(); await drawWork();
 }
 
@@ -416,7 +417,7 @@ async function run(scroll){
   const wc2 = S.work2 && work2Dn ? work2Dn[S.work2.g + '|' + S.work2.d] : null, work2 = wc2 ? [wc2[0], wc2[1]] : null;
   const per = {};
   await Promise.all([...new Set(gs.concat([h.code]))].map(async g => {
-    const [R, xy, dn, poi, gsF, pr] = await Promise.all([kind === 'a' ? rentA(g) : dataJ(T.rentPath(kind, g)), xyOf(g), dongOf(g), poiOf(g), G ? G.load(g) : null, kind === 'a' ? dataJ('price/' + g + '.json') : null]);
+    const [R, xy, dn, poi, gsF, pr] = await Promise.all([kind === 'a' ? rentA(g) : dataJ(T.rentPath(kind, g)), xyOf(g), dongOf(g), poiOf(g), G ? G.load(g) : null, kind === 'a' ? JDJ_REP.withRec(g, dataJ('price/' + g + '.json'), JDJ_REP.webJ(DATA)) : null]);
     per[g] = { R, xy, dn, st: poi && poi.st ? poi.st : [], gsF, pr };
   }));
   const fxOf = kind === 'a' ? (g, d, j, a, b) => { const sd = sidoOf(g), m = sd && FXM[sd.id]; return m ? m.get([g, d, j, a, b].join('|')) || null : null; } : null;
@@ -440,9 +441,9 @@ async function run(scroll){
   const PM = {};
   const priceOf = (g, r) => { const P = per[g].pr; if (!P || !P.units) return null;
     if (!PM[g]) { PM[g] = new Map(); P.units.forEach(x => PM[g].set([x[1], x[8], x[2], x[3]].join('|'), x)); }
-    const u = PM[g].get([r.d, r.j, r.a, r.b].join('|')); if (!u) return null; const b = M.bandSummary(u, P.months), ai = P.months.indexOf(b.at);
-    /* 마지막 달에 거래가 없어도 최근 3개월 안 거래면 그 값으로(기준 달을 함께 보여 줌 · asst-rank 3개월 창과 같은 기준). 예전엔 마지막 달만 받아 깡통전세 확률이 대부분 빠졌음 */
-    return b.price > 0 && ai >= 0 && ai >= P.months.length - 3 ? b : null; };
+    const u = PM[g].get([r.d, r.j, r.a, r.b].join('|')); if (!u) return null; const b = M.bandSummary(u, P.months, P.units);
+    /* 매매 시세 = 내 집·지도와 같은 대표값(3개월 5건부터, 아니면 최근 1년) */
+    return b.price > 0 ? b : null; };
   for (const r of rows) {
     if (!(r.med > 0)) continue;
     const gi = G && per[r.g].gsF ? G.pick(per[r.g].gsF, { code: r.g, dong: r.d, jibun: r.j, apt: r.a, band: r.b, area: r.area }) : null;
@@ -494,11 +495,11 @@ function srcLine(r){
   if (r.hug && r.hug.need !== 'pub') s.push(`HUG 기준: 상품개요(${HG.SRC.checked.replace(/-/g, '.')} 확인)`);
   if (r.plan) s.push(`중개보수: ${T.FEE_SRC.nm} 상한 + 부가세 10%(최대) — 간이과세 중개사무소는 더 적을 수 있어요`);
   if (r.plan && r.plan.mode === 'h') s.push('전환율: 이 단지 최근 1년 월세 실거래');
-  if (r.kk) s.push(`매매 시세: 국토교통부 매매 실거래 ${ymDot(r.sale.at)} 거래 중간값(최근 3개월 안 마지막 거래 달)`);
+  if (r.kk) s.push(`매매 시세: 국토교통부 매매 실거래 ${esc(r.sale.basis || '')}`);
   return `<p class="src">${s.join(' · ')}</p>`;
 }
 function jeonseHref(r){
-  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
+  if (r.kind === 'a') { const sd = sidoOf(r.g); return `${BASE}jeonse/?k=a&g=${encodeURIComponent(r.g)}&sd=${encodeURIComponent(sd ? sd.id : '')}&d=${encodeURIComponent([r.g, r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`; }
   return `${BASE}jeonse/?k=${r.kind}&g=${encodeURIComponent(r.g)}&d=${encodeURIComponent([r.d, r.j, r.a].join('|'))}&b=${encodeURIComponent(r.b)}`;
 }
 const nm = r => r.kind === 'v' && /^\(?[\d\-]+\)?$/.test(r.a) ? `${r.d} ${r.j} 건물` : r.a;
@@ -512,7 +513,7 @@ function costHtml(pl){
 }
 function card(r, cur, cheap){
   const gl = (r.gains || []).map(g => `<li class="${g.k === 'safe' ? 'sf' : ''}">${esc(T.GAIN_T[g.k](g))}</li>`).join('');
-  return `<article class="cand"><h3>${esc(nm(r))}${!cheap && cur ? `<span class="cnt">나아지는 점 ${(r.gains || []).length}가지</span>` : ''}${r.plan && r.plan.mode === 'h' ? '<span class="cnt hf">반전세</span>' : ''}</h3>
+  return `<article class="cand"><h3><a href="${esc(jeonseHref(r))}" data-track="switch_rent_name" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 0">${esc(nm(r))} ›</a>${!cheap && cur ? `<span class="cnt">나아지는 점 ${(r.gains || []).length}가지</span>` : ''}${r.plan && r.plan.mode === 'h' ? '<span class="cnt hf">반전세</span>' : ''}</h3>
     <div class="loc">${esc(gname(r.g))} ${esc(r.d)} · ${esc(r.b)}${r.wb ? ' (넓힌 평형)' : ''}${cheap && r.near != null ? ` · 지금 집에서 직선 ${kmT(r.near)}` : ''}</div>
     ${cheap ? `<div class="pr"><span class="save">${esc(won(r.save))} 덜 들어요</span><small>최근 전세 ${esc(won(r.med))} (최근 ${r.w}개월 신규 ${r.n}건 · ${esc(won(r.lo))}~${esc(won(r.hi))}) · 비교 기준 ${LAST.refBy === 'cur' ? '지금 단지 최근 전세' : '내 보증금'} ${esc(won(LAST.ref))}</small></div>`
       : `<div class="pr">최근 전세 <b>${esc(won(r.med))}</b><small>최근 ${r.w}개월 신규 계약 ${r.n}건 · ${esc(won(r.lo))}~${esc(won(r.hi))}${r.room >= 0 ? ` · 예산보다 ${esc(won(r.room))} 여유` : ''}</small></div>`}
@@ -595,13 +596,13 @@ async function runBuy(){
   meSet(x => { x.cash = cash; x.inc = inc; });
   out.innerHTML = '<p class="note">계산하는 중이에요…</p>';
   const gs = [...new Set(L.sc.list.map(a => a.g))], all = [];
-  for (const g of gs) { const [P, TG] = await Promise.all([dataJ('price/' + g + '.json'), dataJ('today/g/' + g + '.json')]); all.push(...T.buyFit(P, g, LN, M, L.sc.list, L.band, L.dep, cash, inc, TG)); }
+  for (const g of gs) { const [P, TG] = await Promise.all([JDJ_REP.withRec(g, dataJ('price/' + g + '.json'), JDJ_REP.webJ(DATA)), dataJ('today/g/' + g + '.json')]); all.push(...T.buyFit(P, g, LN, M, L.sc.list, L.band, L.dep, cash, inc, TG)); }
   T.buySort(all);
   if (!all.length) { out.innerHTML = `<p class="note" style="margin-top:10px">지금 입력으로는 이 지역 ${esc(L.band || '')} 아파트 가운데 살 수 있는 단지가 없어요(보증금 + 현금 ${esc(won(L.dep + cash))}, 연소득 ${inc ? esc(won(inc)) : '미입력'}).</p>`; return; }
   const top = all.slice(0, 5), b = top[0];
   out.innerHTML = `<p style="font-size:18px;font-weight:900;margin:12px 0 4px">전세 보증금 + 대출로 살 수 있는 단지 ${all.length.toLocaleString()}곳</p>
     <table class="bt"><thead><tr><th>단지</th><th>시세</th><th>대출</th></tr></thead><tbody>${top.map(r => `<tr><td>${esc(r.d + ' ' + r.a + ' ' + r.b)}${r.fv != null ? `<br><small class="note">미래가치 ${r.fv}점</small>` : ''}</td><td>${esc(won(r.price))}</td><td>${esc(won(r.L))}</td></tr>`).join('')}</tbody></table>
-    <p class="note">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.grp] || '')}, 금리 연 ${b.rate}% 가정)으로 계산했어요. 시세는 국토교통부 매매 실거래 최근 3개월 중간값이에요. 미래가치 점수는 공개 자료로 따져 본 참고 점수예요.</p>
+    <p class="note">대출 한도·필요 현금은 내 집 마련 계산기와 같은 규칙(무주택, ${esc({ reg: '규제지역', capfree: '수도권 비규제', local: '지방' }[b.grp] || '')}, 금리 연 ${b.rate}% 가정)으로 계산했어요. 시세는 국토교통부 매매 최근 3개월 실거래 금액의 가운데값(5건이 안 되면 최근 1년)이에요. 미래가치 점수는 공개 자료로 따져 본 참고 점수예요.</p>
     <div class="acts"><a href="${BASE}buy/" data-track="tsw_to_buy">내 집 마련 계산기에서 자세히 ›</a><a href="${BASE}mine/calendar/#ta" data-track="tsw_to_calendar">전세 만기 알림 받기 ›</a></div>`;
 }
 

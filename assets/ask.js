@@ -178,12 +178,12 @@
       let f = null;
       try {
         await index();
-        const j = await get('g' + d.code, DATA + 'price/' + d.code + '.json');
+        const pj = get('g' + d.code, DATA + 'price/' + d.code + '.json'), RP = window.JDJ_REP, j = await (RP ? RP.withRec(d.code, pj, RP.webJ(DATA)) : pj);
         /* 같은 동·같은 이름이라도 지번이 다르면 다른 단지 — 고른 단지(지번)의 행만, 없으면 자료 없음(다른 단지로 대신하지 않음) */
         const rows = (j.units || []).filter(x => x[0] === d.code && x[1] === d.dong && x[2] === d.apt && (!d.jibun || String(x[8]) === String(d.jibun)));
         const band = A.pickBand({ bands: rows }, hint);
         const u = rows.find(x => x[3] === band);
-        f = A.voiceFacts(d.apt, u, IX.months, M);
+        f = A.voiceFacts(d.apt, u, IX.months, M, j.units);
       } catch (e) { f = null; }
       if (my !== RUN) return null;   // 시세를 받는 사이 새로 물었으면 지난 카드로 덮어쓰지 않음
       const url = A.target([{ d, band: hint ? A.pickBand(d, hint) : '' }], hint, from);
@@ -270,6 +270,7 @@
     }
     async function hqReady() {
       const ld = src => new Promise(res => { const x = document.createElement('script'); x.src = JB.SITE + src; x.onload = res; x.onerror = res; document.head.appendChild(x); });
+      if (!root.JDJ_PLACE) await ld('assets/place-read.js?v=1');   // 지역 이름 읽는 순서 한 곳
       if (!root.JDJ_GUIDE_CORE) await ld('assets/guide-core.js?v=79');   // 금액(예산) 읽기
       if (!root.JDJ_HQ) await ld('assets/home-query.js?v=8');
       const H = root.JDJ_HQ; if (!H) return null;
