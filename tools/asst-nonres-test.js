@@ -148,7 +148,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   }
   /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
   { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, E);
-    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 1년 안에는 계약이 없어/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
+    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 3개월 안에는 계약이 없어 최근 3년으로/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();

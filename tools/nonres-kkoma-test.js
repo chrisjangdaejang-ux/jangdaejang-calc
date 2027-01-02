@@ -97,7 +97,7 @@ const amts = R => R.rows.map(r => r.amt);
   t(r.ok && !r.value.rows.some(l => /(6[0-9]|8[0-9])억/.test(l)), '사용자가 말한 금액(40억 이하)이 우선', r.value && r.value.rows);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_min: 200000, price_max: 1000000, metric: 'value' }, E);
   t(r.ok && r.tbl && r.tbl.sort_basis === '투자 검토 후보 — 대지 3.3㎡당 낮은 순' && /종합 점수·투자 추천 순위라고 하지 마세요/.test(r.value.opinion), '투자 검토 후보: 표 정렬 이름·부르는 법', r.tbl && r.tbl.sort_basis);
-  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', limit: 7 }, E); t(r.ok && r.value.rows.length === 7, 'limit 7 → 7건', r.value && r.value.rows.length);
+  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', limit: 7, period: 'm12' }, E); t(r.ok && r.value.rows.length === 7, 'limit 7 → 7건', r.value && r.value.rows.length);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_min: 200000, price_max: 1000000, metric: 'value' }, E);
   t(r.value.rows.some(l => /가까운 역 을지로4가역/.test(l)), '도구가 역 자료(poi)를 불러 붙임');
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', price_min: 200000, price_max: 1000000 }, E);
