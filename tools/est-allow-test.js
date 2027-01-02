@@ -15,7 +15,6 @@ const ALLOW = {
   'assets/ask-core.js': [1, '월별 시세 그래프 선'],
   'assets/asst-trend.js': [2, "답에 '추정 — 3.3㎡당 실거래 가운데값 × 전용면적'이라고 적음"],
   'assets/asst-budget-search.js': [2, "대표값 창구가 없는 곳만, 답에 '추정 시세'라고 적음 · 전세 후보 1차 거르기(값을 보이지 않음)"],
-  'assets/asst-rank.js': [1, '순위 어림값 — #1069 가 없애는 자리'],
   'assets/guide-core.js': [2, '구 평균으로 만든 예시 금액(예상 가격이라고 적음)'],
   'assets/narrative.js': [3, "'한 채로 어림하면' 문장과 평 환산"],
   'assets/premium-report.js': [1, "1년 안 거래가 없을 때만, '추정'이라고 적음"],
