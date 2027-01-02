@@ -16358,9 +16358,10 @@ function ownerDeviceCheck(b) {
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
   const fx1 = /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', all = ownerDevicePlan(rows, fx1), p = ownerDevicePlan(ownerAuthRows(rows), fx1), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
   if (p.why === 'none' && all.n) { p.why = 'auth'; p.n = all.n; p.ids = all.ids; }   // 대표 표시 기기는 있는데 지금 운영자 계정으로 확인되지 않음
-  const devLog = () => (parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).filter(e => e && e.mid === 'device'), had = devLog().map(e => JSON.stringify(e));
-  const note0 = 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n; ownerSendNote(P, { mid: 'device', result: note0 });   // 기록만(check: 는 메일 없음)
-  const logs = () => devLog().map(e => String(e.result)), noted = devLog().some(e => String(e.result) === note0 && had.indexOf(JSON.stringify(e)) < 0);   // 다시 읽어 '이번에 새로 생긴 줄'이 있을 때만 남긴 것(앞 점검의 같은 글자는 세지 않음)
+  const devLog = () => { const L = parseJ(P.getProperty('OWNER_SEND_LOG'), null); return (Array.isArray(L) ? L : []).filter(e => e && e.mid === 'device'); };   // 깨진 기록은 빈 것으로 보고 점검은 그대로(ownerSendNote 가 새로 시작)
+  const same = r => { const c = {}; devLog().forEach(e => { if (String(e.result) === r) { const k = JSON.stringify(e); c[k] = (c[k] || 0) + 1; } }); return c; };
+  const note0 = 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n; const had = same(note0); ownerSendNote(P, { mid: 'device', result: note0 });   // 기록만(check: 는 메일 없음)
+  const logs = () => devLog().map(e => String(e.result)), got = same(note0), noted = Object.keys(got).some(k => got[k] > (had[k] || 0));   // 다시 읽어 '이번에 새로 생긴 줄'이 있을 때만 남긴 것(앞 점검의 같은 글자는 세지 않음)
   /* 메일은 하루 한 통까지(대표 안내 한 통에 점검 내용도 함께). 보냈다는 표시(날짜|칸|번호)를 먼저 적고 보냄 — 표시를 못 적으면 보내지 않음(되풀이 방지).
      메일이 실패하면 표시를 걷고(세 번까지) 실패 줄(check:mail_failed:번호)도 남김 → 둘 중 하나만 되어도 다음 점검 때 다시. 둘 다 안 되면 그날은 더 보내지 않음(보냈는지 알 수 없으면 겹쳐 보내지 않는 쪽).
      기기는 정상인데 예비 길의 고정 번호만 다른 것은 대표가 고칠 수 없는 일이라 기록(check:…:fixed_diff)만 */
@@ -16414,7 +16415,7 @@ function pushTestStatus() {
   return { ok: true, enabled: P.getProperty('PUSH_TEST_ENABLED') === '1', device: /^[a-f0-9]{32}$/.test(String(P.getProperty('PUSH_TEST_DEVICE_ID') || '')), today: ymd(new Date()),
     ledger: L.map(x => ({ day: x.day, at: x.at, status: x.status, mid: x.mid || '', msha: x.msha || '', peek: x.peek || 0, shown: x.shown || 0, shownSha: x.shownSha || '', via: x.via || '', n: +x.n || 0, okN: +x.okN || 0, done: +x.done || 0, recv: +x.recv || 0, recvBy: Array.isArray(x.recvBy) ? x.recvBy.slice(0, 5).map(id6s) : [], noack: ops.indexOf('owner-noack-' + x.mid) >= 0 ? 1 : 0, noany: ops.indexOf('owner-noany-' + x.mid) >= 0 ? 1 : 0, to: Array.isArray(x.to) ? x.to.slice(0, 10).map(id6s) : [], resent: +x.resent || 0, rok: +x.rok || 0 })),
     lost: pushLost(P, kDay(Date.now())),
-    log: (parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).concat(pushReports().filter(x => x.kind === 'om').map(x => ({ at: x.at, mid: x.ref.split(':')[0], result: x.step === 'view' ? (x.k === 'pv' ? 'shown:pv' : 'shown') : (x.step === 'shown' ? 'recv' : x.step) + ':' + x.k.slice(1, 7) }))).sort((a, b) => a.at - b.at),
+    log: [].concat(parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).filter(e => e && typeof e === 'object' && e.mid).concat(pushReports().filter(x => x.kind === 'om').map(x => ({ at: x.at, mid: x.ref.split(':')[0], result: x.step === 'view' ? (x.k === 'pv' ? 'shown:pv' : 'shown') : (x.step === 'shown' ? 'recv' : x.step) + ':' + x.k.slice(1, 7) }))).sort((a, b) => a.at - b.at),
     omt: (function () { const t = omTestSeen(P); return { req: +t.req || 0, taken: +t.taken || 0, done: +t.done || 0, r: t.r || null, ack: +t.ack || 0, acks: Array.isArray(t.acks) ? t.acks.slice(0, 5).map(id6s) : [], acksU: Array.isArray(t.acksU) ? t.acksU.slice(0, 5).map(id6s) : [], ackOk: t.ackOk ? 1 : 0 }; })()   // 12/27 요청·기기와 안 맞는 수신 확인(acksU)도 보여 줌 — '없음'과 구분   // v204 시험 알림 결과(기기 번호 앞 6자만)
   };
 }
