@@ -15153,6 +15153,7 @@ const PUSH_PV_MAX = 20, PUSH_MAX = 5000;   // PUSH_MAX: 전체 공개 뒤 명단
 const SH_PUSH = '알림신청', PUSHH = ['기기번호', '알림주소', '아침', '지역', '만든날', '마지막도착', '마지막열림', '키', '대표', '계정'];   // v169 키 = 기기 공개 키 JSON {p,a}(원고를 알림에 직접 실을 때), 대표 = 대표 카카오 운영자 계정으로 켠 기기 1
 const PUSH_KEEP_DAYS = 180;
 const PUSH_ACTIONS = { omTestReq: 1, omTestStatus: 1, omTestTake: 1, omTestDone: 1, pushDailyTargets: 1, pushDailyLedger: 1, pushOmTargets: 1, pushOmLedger: 1, pushSub: 1, pushUnsub: 1, pushOpen: 1, pushList: 1, pushDone: 1, pushTestClaim: 1, pushTestDone: 1, pushTestPeek: 1, pushTestShown: 1, pushTestNote: 1, pushTestStatus: 1, ownerToday: 1, pushAck: 1, pushOmNoAck: 1, pushSecond: 1, pushOmResent: 1, pushDiag: 1 };   // v185 기기 수신 확인·미수신 경보·알림 신청 줄 진단
+PUSH_ACTIONS.ownerDeviceCheck = 1;   // 대표 기기 사전 점검 — 12/22 부터 이 목록에 없어 Cloudflare 의 22:00·07:00 요청이 모두 unknown 이었음(tools/gas-actions-test.js)
 PUSH_ACTIONS.pushStep = 1; PUSH_ACTIONS.pushStepStat = 1;   // 1/2 알림 켜기 단계별 숫자
 PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 알림 보내기 워크플로(PUSH_TOKEN)
 /* 브라우저 회사의 무료 푸시 중계 주소만 받아요(아무 주소나 저장하지 않게) */
@@ -16358,33 +16359,31 @@ function ownerDeviceCheck(b) {
   const fx1 = /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', all = ownerDevicePlan(rows, fx1), p = ownerDevicePlan(ownerAuthRows(rows), fx1), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
   if (p.why === 'none' && all.n) { p.why = 'auth'; p.n = all.n; p.ids = all.ids; }   // 대표 표시 기기는 있는데 지금 운영자 계정으로 확인되지 않음
   ownerSendNote(P, { mid: 'device', result: 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n });   // 기록만(check: 는 메일 없음)
-  let ops = false, own = false;
+  /* 메일은 하루 한 통까지(대표 안내 한 통에 점검 내용도 함께). 보냈다는 표시를 먼저 적고, 메일이 실패하면 걷어 다음 점검 때 다시. 표시를 못 적으면 보내지 않음(되풀이 방지).
+     기기는 정상인데 예비 길의 고정 번호만 다른 것은 대표가 고칠 수 없는 일이라 기록(check:…:fixed_diff)만 */
+  let own = false;
   if (!p.ok) {
     const what = p.why === 'auth' ? '대표 휴대폰은 있지만 지금 운영자 계정으로 로그인이 확인되지 않음 — 대표 계정으로 로그인한 채 내 비서를 한 번 열면 저절로 다시 확인돼요' : p.why === 'none' ? '아침 알림이 켜진 대표 휴대폰이 0대' : p.why === 'multi' ? '대표 휴대폰이 ' + p.n + '대라 받을 기기 1대를 정할 수 없음(중복 방지 — 서버가 아무 기기나 고르지 않음)' : '대표 기기에 원고를 실을 공개 키가 없음';
-    ops = bOps('owner-device-' + slot, day, '대표 기기 사전 점검 실패(' + when + ') — ' + what, [
-      when + ' 점검: ' + what + '. 이대로면 다음 08:00 대표 비서톡이 휴대폰에 가지 않아요.',
-      '기기(번호 앞 6자): ' + (p.ids.join(', ') || '없음') + ' · 자동으로 대표 기기를 바꾸지 않아요(v168).',
-      '대표에게 휴대폰에서 다시 켜 달라는 안내 메일을 보냈어요. 다시 켜면 다음 점검·발송이 자동으로 이어져요.']);
     const K = 'OWNER_DEV_MAIL', last = String(P.getProperty(K) || '');
-    if (last !== day + '|' + slot) {
+    if (last.slice(0, 10) !== day) {
       try {
-        MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
-          '대표님, ' + (slot === 'night' ? '내일 아침 8시' : '오늘 아침 8시') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
+        P.setProperty(K, day + '|' + slot);
+        try {
+          MailApp.sendEmail(Session.getEffectiveUser().getEmail(), `[${SITE_NAME}] 대표님 휴대폰 비서톡 알림을 다시 켜 주세요`, [
+          '대표님, ' + (slot === 'night' ? '내일 아침 8시 30분' : '오늘 아침 8시 30분') + ' 비서톡을 받을 휴대폰이 확인되지 않았어요(' + what + ').',
           '집예보에 로그인한 휴대폰에서 아래 순서대로 한 번만 눌러 주세요.',
           '1. 휴대폰에서 이 주소를 엽니다: ' + WEB_ROOT + 'assistant/',
           '2. 화면 위의 ⚙ (설정)을 누릅니다.',
           '3. [알림 설정]을 누릅니다.',
           '4. [휴대폰 알림 켜기]를 누르고, 휴대폰이 알림을 허용할지 물으면 [허용]을 누릅니다.',
-          '켜신 뒤에는 따로 하실 일이 없어요. 다음 점검에서 정상으로 확인되면 비서톡이 그대로 갑니다.'].join('\n'));
-        P.setProperty(K, day + '|' + slot); own = true;
+          '켜신 뒤에는 따로 하실 일이 없어요. 다음 점검에서 정상으로 확인되면 비서톡이 그대로 갑니다.',
+            '(점검 기록 ' + when + ': ' + p.why + ' · 기기 번호 앞 6자 ' + (p.ids.join(', ') || '없음') + ' · 대표 기기를 자동으로 바꾸지 않아요)'].join('\n'));
+          own = true;
+        } catch (e) { P.setProperty(K, last); }
       } catch (e) {}
     }
-  } else if (!p.fixedOk) {
-    ops = bOps('owner-device-fixed-' + slot, day, '대표 기기 사전 점검(' + when + ') — 예비 발송 길 고정 번호가 대표 기기와 다름', [
-      '아침 켠 대표 기기 ' + p.n + '대(' + p.ids.join(', ') + ') — 08:00 Cloudflare 발송은 정상이에요.',
-      '예비 GitHub 발송 길(08:30 뒤)이 쓰는 고정 대표 번호(PUSH_TEST_DEVICE_ID)는 이 기기와 달라요. 고정 번호 줄이 없거나 꺼져 있으면 예비 길도 이 대표=1 기기(1대일 때만)로 보내요(v196). 고정 번호 줄이 다른 기기에서 아직 켜져 있으면 예비 길은 그 줄로 가요.']);
   }
-  return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, stale: stale, mailed: { ops: ops, owner: own } };
+  return { ok: true, check: p.ok, why: p.why, n: p.n, fixedOk: p.fixedOk, ids: p.ids, stale: stale, mailed: { ops: false, owner: own } };
 }
 /* v196 대표 아침 보고 한 줄(대표 12/22 10:08 승인): 오늘 대표 원고(id owner-YYYYMMDD-…)가 접수됐는지·휴대폰 수신(ACK)·화면 표시, 안 갔으면 사유.
    GET opsStat.owner.line 으로 일일 보고가 그대로 옮김(원고 id·시각·사유 코드만 — 주소·기기 번호 없음). */

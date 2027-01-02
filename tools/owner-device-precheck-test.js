@@ -17,13 +17,13 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const sha = t => require('crypto').createHash('sha256').update(t).digest('hex'), AO = 'h' + sha('push|OWNER').slice(0, 24); globalThis.__ADM = ['OWNER'];
   const ky = JSON.stringify({ p: 'P', a: 'A' }), K = c => 'k' + c.repeat(32);
   const row = (c, m, key, own) => [K(c), 'https://fcm.googleapis.com/' + c, m, '', '', '', '', key ? ky : '', own ? 1 : '', own ? AO : ''];
-  const mk = (rows, fixed) => {
+  const mk = (rows, fixed, bad) => {
     const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: fixed || '' }, mails = [], ops = [], notes = [];
-    const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } };
+    const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { if (bad && bad.propFail === k) throw Error('속성'); props[k] = String(v); } };
     const f = new Function('PropertiesService', 'book', 'pushRows', 'SH_PUSH', 'ymd', 'ownerSendNote', 'bOps', 'MailApp', 'Session', 'SITE_NAME', 'WEB_ROOT', 'sha', src + '\nreturn { ownerDevicePlan, ownerDeviceCheck };')(
       { getScriptProperties: () => P }, () => ({ getSheetByName: () => ({}) }), () => rows, '알림신청', () => '2026-12-22',
       (_, o) => notes.push(o), (key, d, sub, lines) => { ops.push({ key, sub, lines }); return true; },
-      { sendEmail: (to, sub, body) => mails.push({ to, sub, body }) }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', sha);
+      { sendEmail: (to, sub, body) => { if (bad && bad.mailFail && bad.mailFail--) throw Error('메일'); mails.push({ to, sub, body }); } }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', sha);
     return Object.assign(f, { props, mails, ops, notes });
   };
   let S = mk([row('a', 1, 1, 1)], 'a'.repeat(32));
@@ -33,15 +33,18 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   S = mk([row('a', 0, 1, 1), row('b', 1, 1, 0)], 'a'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 12/22 상황: 대표 줄은 아침 꺼짐·대표 아닌 기기만 켜짐 → 0대(아침 켠 일반 기기를 대표로 세지 않음)', !r.check && r.n === 0 && r.why === 'none', r);
-  check('① 0대 → 운영 메일 1통 + 대표 안내 메일 1통(주소·버튼 이름 그대로)', S.ops.length === 1 && S.mails.length === 1 && /휴대폰 알림 켜기/.test(S.mails[0].body) && /\[알림 설정\]/.test(S.mails[0].body) && S.mails[0].body.indexOf('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/') >= 0 && /집예보에 로그인한 휴대폰에서/.test(S.mails[0].body) && !/카카오/.test(S.mails[0].body), S.mails[0]);
+  check('① 0대 → 메일은 대표 안내 한 통(주소·버튼 이름 그대로, 점검 기록 한 줄 함께)', S.ops.length === 0 && S.mails.length === 1 && /점검 기록 07:00: none/.test(S.mails[0].body) && /휴대폰 알림 켜기/.test(S.mails[0].body) && /\[알림 설정\]/.test(S.mails[0].body) && S.mails[0].body.indexOf('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/') >= 0 && /집예보에 로그인한 휴대폰에서/.test(S.mails[0].body) && !/카카오/.test(S.mails[0].body), S.mails[0]);
   check('① 자동 재지정 없음(고정 번호 그대로)', S.props.PUSH_TEST_DEVICE_ID === 'a'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 같은 점검(같은 날·같은 칸)은 대표 메일 한 번만', S.mails.length === 1, S.mails.length);
   r = S.ownerDeviceCheck({ slot: 'night' });
-  check('① 다른 점검 칸(22:00)은 다시 안내', S.mails.length === 2);
+  check('① 같은 날 22:00 점검도 실패해도 메일은 하루 한 통 · 기록은 점검마다', S.mails.length === 1 && S.notes.length === 3, [S.mails.length, S.notes]);
+  S.props.OWNER_DEV_MAIL = '2026-12-21|night'; r = S.ownerDeviceCheck({ slot: 'morning' }); check('① 다음 날이면 다시 한 통', S.mails.length === 2 && S.props.OWNER_DEV_MAIL === '2026-12-22|morning', S.props);
+  { const F = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { mailFail: 1 }); F.ownerDeviceCheck({ slot: 'morning' }); const n1 = F.mails.length; F.ownerDeviceCheck({ slot: 'night' }); F.ownerDeviceCheck({ slot: 'night' }); check('① 메일이 실패하면 다음 점검 때 다시(보낸 뒤에는 그날 더 안 보냄)', n1 === 0 && F.mails.length === 1, F.mails.length);
+    const G = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { propFail: 'OWNER_DEV_MAIL' }); G.ownerDeviceCheck({ slot: 'morning' }); check('① 보냈다는 표시를 못 적으면 보내지 않음', G.mails.length === 0); }
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
-  check('① v220 대표 기기 2대(둘 다 대표)인데 고정 번호 없음 → 받을 1대를 못 정함(multi) · 운영 메일 + 대표 안내 메일(전날 22:00·07:00 에 미리)', !r.check && r.why === 'multi' && r.n === 2 && S.mails.length === 1 && S.ops.length === 1 && /2대/.test(S.ops[0].sub), r);
+  check('① v220 대표 기기 2대(둘 다 대표)인데 고정 번호 없음 → 받을 1대를 못 정함(multi) · 대표 안내 메일 한 통(전날 22:00·07:00 에 미리)', !r.check && r.why === 'multi' && r.n === 2 && S.mails.length === 1 && S.ops.length === 0 && /2대/.test(S.mails[0].body), r);
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], 'c'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① v220 대표 기기 2대 중 하나가 고정 번호 → 그 1대로 정상(08:00 발송 대상과 같음)·메일 없음', r.check && r.why === '' && r.n === 2 && r.fixedOk && S.mails.length === 0, r);
@@ -54,7 +57,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('① 1대인데 공개 키 없음 → 실패(no_key)', !r.check && r.why === 'no_key' && S.mails.length === 1, r);
   S = mk([row('a', 1, 1, 1)], 'f'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'night' });
-  check('① 1대 정상이지만 고정 번호(예비 길)와 다름 → 운영 메일만(대표 안내 없음 — 대표가 고칠 수 없는 일)', r.check && !r.fixedOk && S.ops.length === 1 && !S.mails.length, r);
+  check('① 1대 정상이지만 고정 번호(예비 길)와 다름 → 기록만(메일 없음 — 대표가 고칠 수 없는 일)', r.check && !r.fixedOk && !S.ops.length && !S.mails.length && /fixed_diff/.test(S.notes[0].result), r);
   check('① 응답·메일에 알림 주소·키·번호 전체 없음', !JSON.stringify(r).includes('fcm.googleapis') && !JSON.stringify(S.ops).includes('a'.repeat(32)) && !JSON.stringify(r).includes('a'.repeat(32)));
   check('① 서버 v196 · PUSH_TOKEN 인증 · 요약 줄 · pushTestClaim 의 v168 규칙(대표=1 아닌 기기 자동 재지정 끔) 그대로', +((/const SERVER_VERSION = 'v(\d+)';/.exec(gs) || [])[1] || 0) >= 196 && /'ownerDeviceCheck'\) return pushTok\(b\) \? ownerDeviceCheck\(b\)/.test(gs) && gs.indexOf('v196 변경 요약') < gs.indexOf('v195 변경 요약') && /const o=err\('device_not_unique_or_inactive'\); o\.d=ownerDeviceDiag/.test(gs));
   const note = new Function('PropertiesService', 'ownerSendNote', cut('function pushTestNote', '/* ===================== v196 대표 기기') + '\nreturn pushTestNote;');
