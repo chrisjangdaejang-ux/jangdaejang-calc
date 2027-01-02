@@ -56,9 +56,12 @@
   function prevId() { var s = load(); return s.id || ls.get(PREV) || ''; }
   function unsubBody(endpoint) { return { action: 'pushUnsub', e: String(endpoint || '') }; }
   function openBody(id) { return { action: 'pushOpen', id: String(id || '').replace(/[^a-f0-9]/g, '').slice(0, 40) }; }
+  /** 1/2 알림 켜기가 어느 단계인지 숫자만 — 아이폰인지(w)와 단계 이름(s) 두 칸뿐. 기기 번호·주소·계정 없음 */
+  function stepBody(isIos, s) { return { action: 'pushStep', w: isIos ? 'ios' : 'etc', s: String(s || '').replace(/[^a-z]/g, '').slice(0, 5) }; }
+  function step(isIos, s) { return post(stepBody(isIos, s)); }
   function post(body) {
     if (!api()) return Promise.resolve({ ok: false, err: 'noapi' });
-    return fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, err: 'net' }; });
+    return fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.ok === false ? { ok: false, err: 'http' } : r.json(); }).catch(function () { return { ok: false, err: 'net' }; });
   }
 
   /* ---------- 서비스 워커·열쇠 ---------- */
@@ -259,7 +262,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody, step: step, stepBody: stepBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
