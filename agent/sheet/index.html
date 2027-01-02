@@ -255,7 +255,7 @@ function sheetHtml(s, ag){
     <h3>미래가치</h3>${fv}
     ${ST.note ? `<div class="note"><b>중개사 한마디</b> · ${esc(ST.note)}</div>` : ''}
     <div class="who">${who}<div style="text-align:right"><small style="color:#5F6B7A">만든 날 ${(d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`)(new Date())}</small></div></div>
-    <p class="src">자료: 국토교통부 아파트 매매 실거래가 공개 자료(해제·취소 신고 거래 제외, 시세·변동률은 직거래 제외)를 집예보가 정리. 향(방향)은 공개 실거래 자료에 없어 넣지 않았어요. 실제 거래가는 동·층·향·수리 상태에 따라 달라요. 집예보는 중개하지 않아요.</p>
+    <p class="src">자료: 국토교통부 아파트 매매 실거래가 공개 자료(해제·취소 신고 거래 제외, 시세·변동률·거래 수는 직거래 포함)를 집예보가 정리. 향(방향)은 공개 실거래 자료에 없어 넣지 않았어요. 실제 거래가는 동·층·향·수리 상태에 따라 달라요. 집예보는 중개하지 않아요.</p>
   </article>`;
 }
 
