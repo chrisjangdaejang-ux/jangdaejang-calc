@@ -65,7 +65,7 @@
   function danjiList(units, xy, sd) {
     const out = [], g = M().groupDanji(units || []);
     for (const d of g.values()) {
-      const p = xy && xy[[d.code, d.dong, d.jibun].join('|')];
+      const p = xy && (xy[d.key] || xy[[d.code, d.dong, d.jibun].join('|')]);      // 이름까지 맞춘 자리(구 파일) 먼저, 없으면 지번 자리(점수 자료)
       if (!Array.isArray(p) || !isFinite(p[0]) || !isFinite(p[1])) continue;
       const f = (d.bands.find(u => u[9] && typeof u[9] === 'object') || [])[9] || {};
       out.push({ key: d.key, sd, code: d.code, dong: d.dong, apt: d.apt, jibun: d.jibun, lng: p[0], lat: p[1], bands: d.bands, n: d.n,
@@ -142,21 +142,38 @@
     return pool.slice().sort((a, b) => score(a) - score(b) || b.n - a.n)[0];
   }
 
+  /* ---------- 단지 위치: 처음 여는 자리·핀·카드가 모두 이 규칙 하나 ----------
+     단지는 이름까지('구|동|지번|이름') 같아야 같은 단지 — 지번만 같은 다른 건물의 자리를 쓰지 않음. 한 이름에 자리가 둘이면 어느 것인지 모르므로 쓰지 않음.
+     나라 안이어도 그 구 밖이면 쓰지 않음: 구 기준점에서 60km, 같은 동 단지들(3곳부터)의 가운데에서 8km(전국 39,414곳 실제 가장 먼 것 45km · 5.4km, 1/3 잼) */
+  const okXY = p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] > 124 && p[0] < 132 && p[1] > 32.5 && p[1] < 39;
+  const kmXY = (a, b) => Math.hypot((a[0] - b[0]) * 88, (a[1] - b[1]) * 111), midXY = L => { const m = i => { const q = L.map(p => p[i]).sort((a, b) => a - b), n = q.length; return n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; }; return [m(0), m(1)]; };
+  const nearGu = (p, ctr) => okXY(p) && (!okXY(ctr) || kmXY(p, ctr) <= 60);
+  /** 구 파일 j, 구 코드 g, 구 기준점 ctr [경도, 위도](없으면 그 파일 단지들의 가운데) → {at: {열쇠: [경도, 위도]}, known: 파일에 있는 이름 열쇠(위치 없는 nx 포함)} */
+  function guPlaces(j, g, ctr) {
+    const at = {}, known = new Set(), no = new Set(), D = {}, rows = (j && Array.isArray(j.d) ? j.d : []).filter(Array.isArray), key = r => [g, r[0], r[2], r[1]].join('|'), all = rows.map(r => [r[3], r[4]]).filter(okXY), base = okXY(ctr) ? ctr : all.length > 2 ? midXY(all) : null;
+    for (const r of rows) { const p = [r[3], r[4]]; if (nearGu(p, base)) (D[r[0]] = D[r[0]] || []).push(p); }
+    for (const d in D) D[d] = D[d].length > 2 ? midXY(D[d]) : null;
+    for (const r of rows) { const k = key(r), p = [r[3], r[4]]; known.add(k); if (!nearGu(p, base) || (D[r[0]] && kmXY(p, D[r[0]]) > 8)) continue; if (at[k] && (at[k][0] !== p[0] || at[k][1] !== p[1])) no.add(k); at[k] = p; }
+    for (const k of no) delete at[k];
+    for (const r of j && Array.isArray(j.nx) ? j.nx : []) if (Array.isArray(r)) known.add(key(r));
+    return { at, known };
+  }
   /** 시세 목록 전체 단지(pmap/{구}.json, 엔진 scripts/pmap.py) 를 시·도 지도 자료 s = {units(점수 단지 원래 행), list, byKey} 에 더한다.
       j = {g, d: [[동, 이름, 지번, 경도, 위도, 평형 칸…]]}, nm = 자료 달 수(index.json months 길이). 평형 칸은 map-kinds aptU 로 mine-core 행 모양으로 되살림.
       점수 단지 평형은 원래 행에 lx(마지막 거래 달 칸)만 붙이고(마지막 거래 = 내 집 시세 lastDeal 과 같은 값),
       점수 없는 평형은 이미 있는 단지면 평형으로 더하고, 없으면 새 단지(좌표 있는 것만)로.
       새 단지에 점수 평형이 하나도 없으면 x = true(미래가치 보기에서 뺌). → 더한 단지 수 */
-  function mergeGu(s, j, sd, nm) {
+  function mergeGu(s, j, sd, nm, ctr) {
     if (!s || !j || !Array.isArray(j.d)) return 0;
     const K = root.JDJ_MAPK || (typeof require === 'function' ? require('./map-kinds.js') : null), code = String(j.g || '');
     const uk = u => [u[0], u[1], u[8], u[2], u[3]].join('|'), ui = new Map();
     for (const u of (s.units || [])) ui.set(uk(u), u);
     for (const d of s.list) for (const u of d.bands) ui.set(uk(u), u);
-    const fresh = [], fxy = {};
+    const fresh = [], PL = guPlaces(j, code, ctr).at;
     for (const r of j.d) {
       if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
-      const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
+      const [dong, apt, jibun] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
+      if (o && PL[key]) { o.lng = PL[key][0]; o.lat = PL[key][1]; }              // 점수 자료의 자리는 지번까지만 맞춘 것 — 이름까지 맞춘 자리가 있으면 그것
       const qm = r[6] && typeof r[6] === 'object' && !Array.isArray(r[6]) && prOk(j.pr) ? r[6] : null;   // 엔진 평형 칸 {평형: [3개월 수, 1년 수, 3개월 3.3㎡당 가운데, 3개월 금액 가운데]}(구 마지막 계약일부터)
       for (const b of r[5]) {
         const u = K.aptU(code, dong, apt, jibun, b, nm), mu = ui.get(uk(u)), q = qm && qm[b[0]];
@@ -166,11 +183,11 @@
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;
         if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
-        fresh.push(v); fxy[[code, dong, jibun].join('|')] = [lng, lat];
+        fresh.push(v);
       }
     }
     let n = 0;
-    for (const d of danjiList(fresh, fxy, sd)) {
+    for (const d of danjiList(fresh, PL, sd)) {
       if (s.byKey.has(d.key)) continue;
       d.x = !d.bands.some(u => u[9] !== 0);
       s.list.push(d); s.byKey.set(d.key, d); n++;
@@ -343,7 +360,7 @@
   /** 동그라미 안 구 이름: '수원시 장안구' → '장안구'(같은 시·도 안에서 보므로) */
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
-  const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
+  const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, guPlaces, okXY, nearGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
     eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;
