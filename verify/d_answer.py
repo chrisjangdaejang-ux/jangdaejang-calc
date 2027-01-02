@@ -39,7 +39,7 @@ def NF(k):
     return _F[k]
 
 
-KS = ('offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land')
+KS = ('apt', 'rent', 'offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land')
 
 
 def tx(k, g, E):

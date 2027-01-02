@@ -20,6 +20,12 @@ ROW = {      # 공개 줄 → 원자료 칸 순서(tx_export p_* 주석과 같�
 }
 
 
+_O = {}
+def get_offi(g):
+    if g not in _O: _O.clear(); _O[g] = (get(f'offi/{g}.json') or {}).get('units') or []
+    return _O[g]
+
+
 def write(kind, g, rows):
     by = defaultdict(list)
     for r in rows: by[str(r[0])[:6]].append('\t'.join('' if x is None else str(x) for x in ROW[kind](r, str(int(str(r[0])[6:8])))))
@@ -43,10 +49,12 @@ for g in M['codes']:
     for f in (f'price/{g}.json', f'price/h/{g}.json', f'price/old/{g}.json', f'rent/{g}.json', f'offi/{g}.json', f'rent/o/{g}.json', f'villa/{g}.json', f'villa/h/{g}.json', f'rent/v/{g}.json', f'house/{g}.json', f'rent/d/{g}.json'): put(f, p if f == f'price/{g}.json' else get(f))
     # 공개 거래 줄은 읍·면까지만이라, 오피스텔 원자료의 리 이름은 공개 오피스텔 건물(같은 읍·면·같은 지번)에서 되살림. 하나로 안 정해지면 그대로 둠
     ri = defaultdict(set)
-    for u in (get(f'offi/{g}.json') or {}).get('units') or []: ri[(str(u.get('d')).split(' ')[0], P.jb(u.get('j')))].add(u.get('d'))
+    for u in get_offi(g): ri[(str(u.get('d')).split(' ')[0], P.jb(u.get('j')))].add(u.get('d'))
     for k in ('offi', 'orent'):
         for r in (D['X'].get(k) or {}).get('rows', []):
             s = ri.get((r[1], P.jb(r[2])))
+            if s and len(s) > 1:      # 같은 읍·면 안 여러 리에 같은 지번: 건물 이름까지 같은 것 하나
+                s = {u.get('d') for u in (get_offi(g)) if str(u.get('d')).split(' ')[0] == r[1] and P.jb(u.get('j')) == P.jb(r[2]) and str(u.get('n') or '').strip() == str(r[3]).strip()} or s
             if s and len(s) == 1: r[1] = next(iter(s))
     rows = [[t[0], *k.split('|', 2), t[1], t[2], t[3], t[6], t[4]] for k, L in (rc.get('u') or {}).items() for t in L]
     rows = [[r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8]] for r in rows]; lastA = max([lastA] + [int(r[0]) for r in rows if not r[7]])

@@ -263,7 +263,7 @@
       sale: null, rent: null, range: null, kk: null, place: { gu, band: '', dong: '' } };
     if (kind === 'a') {
       x.kk = (E && E.kkData) || null;
-      if (d && f) { x.sale = f.price > 0 ? { price: f.price, at: f.at, band: f.band, ch1: f.ch1 || null } : { none: true, band: f.band }; x.place.name = d.apt; x.place.dong = d.dong; x.place.band = f.band; }
+      if (d && f) { x.sale = f.price > 0 ? { price: f.price, at: f.at, basis: f.basis, src: f.src, band: f.band, ch1: f.ch1 || null } : { none: true, band: f.band }; x.place.name = d.apt; x.place.dong = d.dong; x.place.band = f.band; }
     }
     return x;
   }

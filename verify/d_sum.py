@@ -2,15 +2,15 @@
 실행: python3 d_sum.py 폴더(D_KEEP 으로 남긴 것) → 조합(단계 × 종류 × 거래 × 평형)마다 같음·다름·없음. 끝 코드 0 모두 같음 · 1 다름 있음"""
 import json, os, statistics as st, sys
 from collections import Counter, defaultdict
-from d_answer import back, get, tx, up
+from d_answer import up
 T = sys.argv[1]; M = json.load(open(os.path.join(T, 'meta.json'), encoding='utf-8')); S = os.path.join(T, 'out', 'pmap', 'sum')
-K = {'a': ('apt', 'rent'), 'o': ('offi', 'orent'), 'v': ('villa', 'vrent'), 'd': ('house', 'hrent')}; LAST = {k: v['last'] for k, v in get('tx/index.json')['kinds'].items()}
+K = {'a': ('apt', 'rent'), 'o': ('offi', 'orent'), 'v': ('villa', 'vrent'), 'd': ('house', 'hrent')}
 AR = {'house': 4, 'hrent': 3}; AM = {'apt': 6, 'offi': 6, 'villa': 7, 'house': 7}; P = 400 / 121; R, bad = Counter(), []
 def answer(k, g):
     """{(동, 거래, 평형): [n3, n12, 값3, 값12, 보증금3, 보증금12]} — 동은 읍·면까지(공개 거래 파일이 그만큼만 실음)"""
     o = {}
     for kind, dl in ((K[k][0], 's'), (K[k][1], 'jw')):
-        X = tx(kind, g, LAST[kind]); B = defaultdict(list)
+        X = D0['X'][kind]; B = defaultdict(list)
         for r in (X or {}).get('rows', []):
             a = r[AR.get(kind, 4)]
             if not a: continue
@@ -27,7 +27,7 @@ def answer(k, g):
     return o
 IDX = json.load(open(os.path.join(S, 'index.json'), encoding='utf-8'))
 for g in M['codes']:
-    D = json.load(open(os.path.join(S, g + '.json'), encoding='utf-8'))
+    D0 = json.load(open(os.path.join(T, g + '.json'), encoding='utf-8')); D = json.load(open(os.path.join(S, g + '.json'), encoding='utf-8'))
     for k in K:
         A = answer(k, g); got = {}
         for d, c in [('', IDX['g'].get(g, {}).get('c', {}))] + list(D['d'].items()):

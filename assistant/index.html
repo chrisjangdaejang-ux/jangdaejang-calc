@@ -734,7 +734,10 @@ html body.gchat-on .jtab{display:flex!important}
 
 <script>
 /* 시세 파일을 받을 때 이번 달 신고분도 함께(대표값의 끝 날과 거래가 내 집과 같게 — assets/rep-core.js withRec) */
-function PREC(g, p) { return window.JDJ_REP && JDJ_REP.withRec ? JDJ_REP.withRec(g, p, JDJ_REP.webJ((window.JDJ_BASE || { DATA: location.pathname.indexOf('/jangdaejang-calc/') === 0 ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }).DATA + 'data/')) : p; }
+(function () {
+  var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
+  window.PREC = function (g, p) { return window.JDJ_REP && JDJ_REP.withRec ? JDJ_REP.withRec(g, p, JDJ_REP.webJ(JB.DATA + 'data/')) : p; };
+})();
 </script>
 <script>
 (function () {
