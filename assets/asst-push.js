@@ -103,13 +103,16 @@
     });
   }
   /** 서버에 신청. 서버가 '만료된 주소(gone)'라 하면 딱 한 번 새로 구독해 다시 */
-  function send(r, k, opt, pv, prev, a, renew, again) {
-    return take(r, k, renew).then(function (t) {
+  function send(r, k, opt, pv, prev, a, renew, again, guard) {
+    /* guard(저절로 다시 연결할 때만): 구독을 만들기 직전과 서버에 올리기 직전에 '그만 받기'를 다시 봄. 그사이 눌렀으면 방금 만든 구독을 걷고 멈춤 */
+    var ask = guard || function () { return Promise.resolve(''); };
+    return ask().then(function (h) { return h ? { halt: h } : take(r, k, renew).then(function (t) { return ask().then(function (h2) {
+      if (h2) return (t.made ? t.sub.unsubscribe().catch(function () {}) : Promise.resolve()).then(function () { return { halt: h2 }; });
       return Promise.all([dgOf(r), proof(a, t.sub.endpoint)]).then(function (v) {
         var b = subBody(t.sub.endpoint, opt, pv, prev, keysOf(t.sub), v[0]); if (b.prev && v[1]) b.pf = v[1];
         return post(b);
-      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true) : { res: res, sub: t.sub, made: t.made || !!renew }; });
-    });
+      }).then(function (res) { return res && res.gone && !again ? send(r, k, opt, pv, prev, a, true, true, guard) : { res: res, sub: t.sub, made: t.made || !!renew }; });
+    }); }); });
   }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
@@ -126,7 +129,7 @@
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
                 ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
-                offFlush({ e: String(sub.endpoint || ''), id: res.id });
+                offFlush({ e: String(sub.endpoint || ''), id: res.id }); stopClear();
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
             });
@@ -201,6 +204,10 @@
   function idOf(ep) {
     try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
   }
+  /** 알림의 [여기서는 그만 받기](kv/pstop = 누른 시각)를 따라야 하나: 'stop' 눌렀음 · 'unknown' 표시를 읽지 못함('안 눌렀다'고 보지 않음) · '' 아님. 누른 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음.
+      저절로 다시 연결하는 길(heal)은 시작·구독 직전·서버에 올리기 직전·올린 뒤에 모두 이 하나로 다시 봄 */
+  function halted() { return peekOf('pstop').then(function (t) { return t === undefined ? 'unknown' : +t > (+load().on || 0) ? 'stop' : ''; }); }
+  function stopClear() { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pstop', null); } catch (e) {} }   // 직접 다시 켰음
   /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
   function heal(force, renew) {
     var s = load();
@@ -220,7 +227,9 @@
             if (!force && !moved && !needKeys && !needOwn && s.h === today()) return { ok: true, act: 'none' };
             if (!force && s.u && !(s.g && s.g.length) && !moved && !needKeys && !needOwn) { s.h = today(); ls.set(STORE, JSON.stringify(s)); return { ok: true, act: 'none', why: 'keep-urgent' }; }   // 예전 판 기기: 관심 지역을 몰라 '중요 알림' 지역이 지워지지 않게 주소가 그대로면 건너뜀
             if (sm) s.hs = Date.now();
-            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew).then(function (z) {
+            return send(r, k, { morning: s.m !== 0, urgent: !!s.u, codes: s.g || [] }, !!s.pv, s.id, s.a, renew, false, halted).then(function (z) {
+              if (z.halt) return z.halt === 'stop' ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : { ok: true, act: 'none' };
+              return halted().then(function (h) { if (h === 'stop') { offSave(offList().concat([{ e: String(z.sub.endpoint || '') }])); return unsubscribe().then(function () { return { ok: true, act: 'none' }; }); }   // 올리는 사이에 눌렀음 → 방금 만든 줄(주소로)까지 지움
               var res = z.res, ks = keysOf(z.sub);
               /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
               var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
@@ -228,7 +237,7 @@
               if (!res || !res.ok || !res.id) { var nu = z.made || moved; if (nu) { s.bad = 1; s.h = ''; } if (sm || nu) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: z.made ? 'resub' : 'sync', why: 'net' }; }   // 새 주소로 바꿨는데 서버에 아직 못 알림 = 받는 중이 아님(다음에 열 때 다시)
               s.bad = 0;
               s.id = res.id; s.ep = String(z.sub.endpoint || '').slice(-24); s.h = today(); if (ks) { s.kv = 1; s.a = ks.a; keep(res.id, ks.a, k); } if (sm) s.os = sm; s.o = res.o ? 1 : 0; if (s.m == null) s.m = 1; if (!s.t) s.t = today(); ls.set(STORE, JSON.stringify(s));
-              return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 };
+              return { ok: true, act: renew ? 'renew' : z.made ? 'resub' : 'sync', o: res.o ? 1 : 0, k: res.k ? 1 : 0, stale: res.stale ? 1 : 0 }; });
             });
           });
         });
@@ -238,7 +247,7 @@
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
     /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = 누른 시각): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
-    return peekOf('pstop').then(function (t) { if (t === undefined) return { ok: true, act: 'none' };   /* 표시를 읽지 못함 — '안 눌렀다'고 보지 않고, 이번에는 다시 연결하지 않음 */ var s = load(); return s.id && +t > (+s.on || 0) ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1(); });
+    return halted().then(function (h) { return h === 'stop' && load().id ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : h ? { ok: true, act: 'none' } : tend1(); });
   }
   function tend1() {
     /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */

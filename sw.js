@@ -161,16 +161,18 @@ self.addEventListener('pushsubscriptionchange', e => {
       const old = e.oldSubscription, P = await kvWait(kvGet('pset'), 1500).catch(() => null) || {}, okeys = old && old.toJSON ? (old.toJSON() || {}).keys || {} : {};
       let vk = (old && old.options && old.options.applicationServerKey) || null;
       if (!vk && /^[A-Za-z0-9_-]{80,100}$/.test(String(P.vk || ''))) { const b = atob(P.vk.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((P.vk.length + 3) % 4)); vk = Uint8Array.from(b, c => c.charCodeAt(0)); }
-      const sub = e.newSubscription || await self.registration.pushManager.getSubscription() || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
+      /* 사용자가 껐으면(kv/poff 1) 자동으로 잇지 않음(끄기가 먼저). 껐는지 읽지 못해도('unknown') 새로 구독하거나 서버에 알리지 않음 — 앱을 다음에 열 때 화면이 맞춤 */
+      const offd = async () => { const v = await Promise.race([kvGet('poff', 1), new Promise(r => setTimeout(() => r(undefined), 1500))]).catch(() => undefined); return v === 1 ? 'off' : v === undefined ? 'unknown' : ''; };
+      const o0 = await offd(); if (o0) { if (o0 === 'off') { const s0 = e.newSubscription || await self.registration.pushManager.getSubscription(); if (s0 && s0.unsubscribe) await s0.unsubscribe(); } return; }
+      const have = e.newSubscription || await self.registration.pushManager.getSubscription(), sub = have || (vk ? await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vk }) : null);
       const j = sub && sub.toJSON ? sub.toJSON() : null, k = j && j.keys && j.keys.p256dh && j.keys.auth ? { p: String(j.keys.p256dh), a: String(j.keys.auth) } : null;
       const prev = old && old.endpoint ? (await hx(String(old.endpoint))).slice(0, 32) : /^[a-f0-9]{32}$/.test(String(P.id || '')) ? P.id : '', a = String((prev === P.id && P.a) || okeys.auth || P.a || '');
       if (!k || !prev || !a) return;
       const api = await self.JDJ_ACKQ.api(); if (!api) return;
-      const offd = async () => (await kvWait(kvGet('poff'), 1500).catch(() => null)) === 1;   // 사용자가 껐으면 자동으로 잇지 않음(끄기가 먼저)
-      if (await offd()) return;
+      const o1 = await offd(); if (o1) { if (o1 === 'off' || !have) { try { await sub.unsubscribe(); } catch (x) {} } return; }   // 구독하는 사이 껐음
       await asstPut('pmv', Date.now());   // 옮기는 중 — 화면의 끄기가 '다 지웠다'고 하지 않게
       const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushSub', e: sub.endpoint, m: 1, g: [], pv: 0, chg: 1, k, prev, pf: await hx(a + '|' + sub.endpoint) }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
-      if (await offd()) {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
+      if (await offd() === 'off') {   // 옮기는 사이에 껐음 → 방금 만든 줄도 지움(실패하면 화면이 다음에 pset 으로 마저 지움)
         const u = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pushUnsub', e: sub.endpoint }), signal: AbortSignal.timeout(20000) }).then(x => x.json()).catch(() => null);
         /* 옮기기 응답을 못 받았어도 서버는 옮겼을 수 있음 — 새 번호는 주소로 스스로 계산해 남김 */
         if (!(u && u.ok)) await asstPut('pset', { id: (await hx(String(sub.endpoint))).slice(0, 32), a: k.a, vk: P.vk || '' });
@@ -236,14 +238,16 @@ function rpPayload(e) {
     return { rid: String(j.rid), bd: String(j.bd || '').slice(0, 160), re: String(j.re || j.bd || '').slice(0, 600) };
   } catch (err) { return null; }
 }
-function kvGet(k) {
+/** strict: 읽지 못하면 null(없음)이 아니라 undefined */
+function kvGet(k, strict) {
+  const no = strict ? undefined : null;
   return new Promise(res => {
     try {
       const rq = indexedDB.open('jdj_asst', 1);
       rq.onupgradeneeded = () => { try { rq.result.createObjectStore('kv'); } catch (e) {} };
-      rq.onsuccess = () => { try { const db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = () => { db.close(); res(g.result == null ? null : g.result); }; g.onerror = () => { db.close(); res(null); }; } catch (e) { res(null); } };
-      rq.onerror = () => res(null);
-    } catch (e) { res(null); }
+      rq.onsuccess = () => { try { const db = rq.result, g = db.transaction('kv', 'readonly').objectStore('kv').get(k); g.onsuccess = () => { db.close(); res(g.result == null ? null : g.result); }; g.onerror = () => { db.close(); res(no); }; } catch (e) { res(no); } };
+      rq.onerror = () => res(no);
+    } catch (e) { res(no); }
   });
 }
 async function rpShow(o) {
