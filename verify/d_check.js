@@ -3,6 +3,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'); const [, , T, OUT, W, STAGE] = process.argv;
 const PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/', rd = f => { try { return JSON.parse(fs.readFileSync(path.join(T, f), 'utf8')); } catch (e) { return null; } }, M = rd('meta.json');
+/* 누락 가운데 '자료를 다 받아 본 결과 거래가 없음'인 까닭 — 그 밖의 누락은 자료 미확보로 보아 통과로 끝내지 않음 */
+const NO_DEAL = /^(1년 안 거래 없음|1년 안 신규 거래 없음|1년 안 매매나 신규 계약 없음|매매와 전월세의 크기가 다름|보증금이 매매가 이상)$/;
 if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않게 프로세스를 나눔)
   let rows = [], bad = false;
   for (const [st, dir] of [['now', process.env.NOW_DIR], ['fixed', process.env.CALC_DIR]]) { if (!dir) continue; const o = path.join(T, 'out_' + st + '.json'), r = cp.spawnSync(process.execPath, [__filename, T, o, dir, st], { stdio: 'inherit', maxBuffer: 1 << 28 }); if (r.status !== 0) { console.error('대조가 멈춤: ' + st); process.exit(2); } rows = rows.concat(JSON.parse(fs.readFileSync(o, 'utf8'))); }
@@ -11,7 +13,7 @@ if (!W) {   // 판마다 따로(같은 이름의 화면 함수가 섞이지 않�
   fs.writeFileSync(OUT, JSON.stringify({ part: 'D', asof: M.asof, raw_sha: M.raw_sha, pub_sha: M.pub_sha, rows }));
   const by = {}; for (const r of rows) { const k = [r.stage, r.type, r.deal, r.check].join(' '), b = by[k] = by[k] || [0, 0, 0, 0, 0, 0]; ['target', 'pass', 'error', 'missing', 'masked', 'unknown'].forEach((x, i) => { b[i] += r[x]; }); }
   console.log('판 종류 거래 검사 | 대상 통과 오류 누락 비공개 확인못함'); for (const k in by) console.log(k + ' | ' + by[k].join(' '));
-  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : rows.some(r => r.stage === 'fixed' && r.unknown) ? 3 : 0);
+  process.exit(bad ? 2 : rows.some(r => r.stage === 'fixed' && r.error) ? 1 : rows.some(r => r.stage === 'fixed' && (r.unknown || Object.keys(r.why).some(w => r.missing && !r.error && !r.unknown && !r.masked && !NO_DEAL.test(w)))) ? 3 : 0);
 }
 (async () => {
   const A = f => require(path.join(W, 'assets', f)), fixed = STAGE === 'fixed'; globalThis.window = undefined;

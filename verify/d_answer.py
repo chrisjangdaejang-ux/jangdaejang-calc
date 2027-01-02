@@ -5,7 +5,7 @@ import calendar, datetime, gzip, hashlib, json, os, re, statistics as st, sys, t
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/'; TXB = 'https://jipyebo-ai.chrisjangdaejang.workers.dev/'
-SHA = hashlib.sha1()
+SHA, NOTE = hashlib.sha1(), []
 
 
 def get(f, base=PUB, none=True):
@@ -37,15 +37,25 @@ def tx(k, g, E):
     ix = get(f'tx/{k}/{g}.json')
     if not ix or not ix.get('to'): return None
     SHA.update(json.dumps(ix, sort_keys=True).encode()); L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
+    if str(ix.get('k')) != k or str(ix.get('g')) != g: raise SystemExit(f'다른 종류·지역의 색인: {k} {g}')
+    Y = ix.get('y') or {}
+    if not Y.get(L[:4]): raise SystemExit(f'마지막 계약일 {L} 의 연도 건수가 색인에 없음: {k} {g}')
     for y in range(int(a12[:4]), int(end[:4]) + 1):
-        if (ix.get('y') or {}).get(str(y)): R += get(f'tx/{k}/{g}/{y}.json.gz', TXB if ix.get('at') == 'r2' else PUB, False)['r']
+        n = Y.get(str(y))
+        if not n:
+            if (ix.get('raw') or {}).get(str(y)): NOTE.append([k, g, y, '원자료 줄은 있는데 모두 해제 등으로 빠짐'])
+            continue
+        j = get(f'tx/{k}/{g}/{y}.json.gz', TXB if ix.get('at') == 'r2' else PUB, False)
+        if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise SystemExit(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
+        if any(str(r[0])[:4] != str(y) for r in j['r']): raise SystemExit(f'다른 해의 계약이 섞임: {k} {g} {y}')
+        R += j['r']
     return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
 
 
 def rep(X, key, val, ok=lambda r: True):
     G = defaultdict(list)
     for r in (X or {}).get('rows', []):
-        if ok(r): G[key(r)].append((str(r[0]), val(r)))
+        if ok(r) and val(r)[0] and val(r)[0] > 0: G[key(r)].append((str(r[0]), val(r)))
     o = {}
     for k, L in G.items():
         q = [v for d, v in L if d >= X['a3']]; m = 3 if len(q) >= 5 else 12; q = q if m == 3 else [v for _, v in L]
@@ -55,7 +65,7 @@ def rep(X, key, val, ok=lambda r: True):
 
 def pairs(S, Q, to):
     """[갭, 수익률] — S (날짜, 금액, 전용), Q (날짜, 보증금, 월세, 전용) 신규 계약. 못 내면 '까닭' 글자"""
-    a3, a12, out = back(to, 3), back(to, 12), []
+    a3, a12, out = back(to, 3), back(to, 12), []; S = [z for z in S if z[1] and z[1] > 0 and z[2] and z[2] > 0]; Q = [z for z in Q if z[3] and z[3] > 0]
     for X in ([z for z in Q if z[2] == 0 and z[1] > 0], [z for z in Q if z[2] > 0]):
         s, x = ([z for z in Y if a3 <= z[0] <= to] for Y in (S, X)); m = 3
         if len(s) < 5 or len(x) < 5: s, x = ([z for z in Y if a12 <= z[0] <= to] for Y in (S, X)); m = 12
@@ -95,7 +105,7 @@ def one(g, E):
         for u in p['units']:
             S = [(str(t[0]), t[3], t[1]) for t in u[11] or []] + [(str(t[0]), t[3], t[1]) for t in U.get(f'{u[1]}|{u[8]}|{u[2]}', []) if t[6] != 1 and t[5] == u[3] and str(t[0]) > cut]
             Q = [(str(t[0]), t[3], t[4], t[1]) for t in R[(u[1], u[2], u[3], str(u[8]))] if t[5] != 1]
-            s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to] for m in (3, 12)); v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
+            s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to] for m in (3, 12)); s, y = [z for z in s if z and z > 0], [z for z in y if z and z > 0]; v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
             apt.append([[u[1], str(u[8]), u[2], u[3]], v] + pairs(S, Q, to))
     return {'g': g, 'A': A, 'apt': apt, 'to': to, 'n': n, 'X': X, 'ri': RI, 'vs': vs, 'vr': vr}
 

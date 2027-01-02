@@ -146,14 +146,18 @@
   const prOk = p => !!p && real(p.to) && String(p.f3) === periodFrom(p.to, 3) && String(p.f12) === periodFrom(p.to, 12);
   const int = v => Number.isInteger(v) && v >= 0;
   /** 평형 칸 하나가 말이 되는지: 건수는 정수, 3개월 ≤ 1년, 1년 1건 이상, 건수가 있으면 금액도 있음 */
-  const cellOk = q => Array.isArray(q) && q.length >= 6 && int(q[0]) && int(q[1]) && q[1] > 0 && q[0] <= q[1] && +q[5] > 0 && +q[4] > 0 && (q[0] === 0 || (+q[3] > 0 && +q[2] > 0));
-  /** 구 하나의 칸 묶음이 온전한지: 기간이 맞고, 칸이 모두 말이 되고, 칸 수가 파일이 밝힌 수(nc)와 같음 — 일부가 빠진 파일을 '거래 없음'으로 읽지 않게 */
-  function setOk(c, nc) { if (!c || !prOk(c.pr) || !int(nc)) return false; let n = 0; for (const k in c.r) for (const b in c.r[k]) { if (!cellOk(c.r[k][b])) return false; n++; } return n === nc; }
+  const num = v => typeof v === 'number' && isFinite(v) && v > 0;
+  const cellOk = q => Array.isArray(q) && q.length >= 6 && int(q[0]) && int(q[1]) && q[1] > 0 && q[0] <= q[1] && num(q[5]) && num(q[4]) && (q[0] === 0 || (num(q[3]) && num(q[2])));
+  /** 열쇠 묶음의 [개수, 합 지문] — 열쇠(UTF-8)마다 FNV-1a 32비트를 더한 값(순서와 상관없음). 엔진 period_stats.key_sum 과 같은 값 */
+  function keySum(keys) { const E = new TextEncoder(); let n = 0, s = 0; for (const k of keys) { let h = 0x811c9dc5; for (const b of E.encode(k)) h = Math.imul(h ^ b, 0x01000193) >>> 0; n++; s = (s + h) >>> 0; } return [n, s]; }
+  /** 구 하나의 칸 묶음이 온전한지: 기간이 맞고, 칸이 모두 말이 되고, 평형 열쇠의 수·지문이 공개 색인의 nk(엔진이 지도·대표값 파일과 따로 시세 파일에서 센 것)와 같음
+      — 파일 스스로 밝힌 수는 믿지 않음. 단지·평형이 빠지거나 다른 것으로 바뀐 파일을 '거래 없음'으로 읽지 않게 */
+  function setOk(c, nk) { if (!c || !prOk(c.pr) || !Array.isArray(nk) || !int(nk[0]) || !int(nk[1])) return false; const K = []; for (const k in c.r) for (const b in c.r[k]) { if (!cellOk(c.r[k][b])) return false; K.push(k + '|' + b); } const s = keySum(K); return s[0] === nk[0] && s[1] === nk[1]; }
   /* 미리 센 칸을 쓰는 조건(모두): ① 그 칸을 센 시세 파일의 내용 지문(ed)이 지금 공개 중인 시세 파일의 지문(price_recent/index.json fp[구])과 같음 — 날짜가 아니라 내용이라 같은 날 다시 만든 것도 알아봄
-     ② 칸 묶음이 온전함(setOk). 하나라도 아니면 쓰지 않고, 내 집과 같은 원래 파일에서 바로 셈. 그것도 못 받으면 'lost' */
+     ② 칸 묶음이 온전함(setOk — 색인 nk 와 대조). 하나라도 아니면 쓰지 않고, 내 집과 같은 원래 파일에서 바로 셈. 그것도 못 받으면 'lost' */
   const GU = {}, SDF = {}, RAW = {}; let EDP = null;
-  const fpAll = getJ => EDP || (EDP = getJ('price_recent/index.json').then(j => { if (!j || !j.v) { EDP = null; return {}; } return j.fp && typeof j.fp === 'object' ? j.fp : {}; }).catch(() => { EDP = null; return {}; }));   // 빈 내용·실패는 기억하지 않고 다음에 다시 받음
-  const edNow = (getJ, g) => fpAll(getJ).then(f => String(f[g] || ''));
+  const fpAll = getJ => EDP || (EDP = getJ('price_recent/index.json').then(j => { if (!j || !j.v) { EDP = null; return {}; } return { fp: j.fp || {}, nk: j.nk || {} }; }).catch(() => { EDP = null; return {}; }));   // 빈 내용·실패는 기억하지 않고 다음에 다시 받음
+  const edNow = (getJ, g) => fpAll(getJ).then(f => ({ ed: String((f.fp || {})[g] || ''), nk: (f.nk || {})[g] }));
   const miss = e => { if (e && e.status === 404) return null; throw e; };
   /** 원래 파일(price/{구} + price_recent/{구})에서 센 칸. 이번 달 파일은 404(없음)일 때만 빈 것으로 — 통신 실패면 던짐 */
   function rawCells(g, getJ) {
@@ -163,14 +167,14 @@
   /** 구 하나의 대표값: price/rep/{시·도}.json(판이 맞을 때만) → 원래 파일에서 셈 → { st 'ok', pr, get(행) } | { st 'lost' } — 부르는 쪽은 예전 값으로 메우지 말고 못 받았다고 알려요 */
   function loadGu(g, sd, getJ) {
     if (GU[g]) return GU[g];
-    const pre = sd ? edNow(getJ, g).then(ed => !ed ? null : (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(e => { if (!e || e.status !== 404) delete SDF[sd]; return null; }))).then(j => {
-      const q = j && j.ed && j.ed[g] === ed && j.pr && j.pr[g], c = Array.isArray(q) && j.r && j.r[g] ? { pr: { to: q[0], f3: q[1], f12: q[2] }, r: j.r[g] } : null; return setOk(c, j && j.nc && j.nc[g]) ? c : null; })) : Promise.resolve(null);
-    return (GU[g] = pre.then(c => c || rawCells(g, getJ)).then(guOf, () => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') delete GU[g]; return v; }));
+    const pre = sd ? edNow(getJ, g).then(({ ed, nk }) => !ed ? null : (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(e => { if (!e || e.status !== 404) delete SDF[sd]; return null; }))).then(j => {
+      const q = j && j.ed && j.ed[g] === ed && j.pr && j.pr[g], c = Array.isArray(q) && j.r && j.r[g] ? { pr: { to: q[0], f3: q[1], f12: q[2] }, r: j.r[g] } : null; return setOk(c, nk) ? c : null; })) : Promise.resolve(null);
+    return (GU[g] = pre.then(c => c || rawCells(g, getJ)).then(guOf, () => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') { delete GU[g]; EDP = null; if (sd) delete SDF[sd]; } return v; }));   // 못 받으면 색인·시·도 파일까지 잊고 다음에 처음부터
   }
   /** 지도 파일 pmap/{구}.json 의 평형 칸(7번째)·기간을 믿을 수 있는 것으로: 판 표시가 맞으면 그대로, 아니면 원래 파일에서 센 칸으로 바꿈(단지 행·좌표는 그대로). 못 받으면 던짐 */
   async function freshMap(doc, g, getJ) {
     if (!doc || !Array.isArray(doc.d)) return doc;
-    const ed = await edNow(getJ, g); if (ed && doc.ed === ed) { const r = {}; let i = 0; for (const d of doc.d.concat(doc.nx || [])) if (d[6] && typeof d[6] === 'object') r[i++] = d[6]; if (setOk({ pr: doc.pr, r }, doc.nc)) return Object.assign({}, doc, { rep: 1 }); }
+    const { ed, nk } = await edNow(getJ, g); if (ed && doc.ed === ed) { const r = {}; for (const d of doc.d.concat(doc.nx || [])) if (d[6] && typeof d[6] === 'object') r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')] = d[6]; if (setOk({ pr: doc.pr, r }, nk)) return Object.assign({}, doc, { rep: 1 }); }
     const c = await rawCells(g, getJ), fix = L => (L || []).map(d => { const e = d.slice(0, 6), q = c.r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')]; if (q) e[6] = q; return e; });
     return Object.assign({}, doc, { rep: 1, pr: c.pr, d: fix(doc.d) }, doc.nx ? { nx: fix(doc.nx) } : {});
   }
@@ -217,7 +221,7 @@
     return { gap, yld };
   }
   const _reset = () => { EDP = null; for (const o of [GU, SDF, RAW]) for (const k in o) delete o[k]; };   // 시험용: 받은 것 잊기
-  const API = { _reset, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);
