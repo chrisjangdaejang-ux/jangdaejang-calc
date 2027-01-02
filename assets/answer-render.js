@@ -58,7 +58,7 @@
       if (!t) continue;
       const hd = /^#{1,6}\s+(.+)$/.exec(t);
       if (hd || /^\*\*[^*\n]+\*\*$/.test(t)) olN = 0;   // 새 소제목이면 번호 다시
-      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${inl(t)}</p>`);
+      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${pl ? pl.wrapText(inl(t), P, e, opt.href) : inl(t)}</p>`);
     }
     flush();
     return out.join('');
@@ -78,7 +78,9 @@
     if (!T || !Array.isArray(T.rows) || !T.rows.length) return '';
     /* 첫 칸(단지·건물 이름)에 상세 화면 주소가 있으면 누르면 바로 그 개요로(대표 12/17 13:07) — 사이트 안 상대 주소만 */
     /* 거래 줄(trade-list rowLink): 아파트·오피스텔·빌라 → 내 집 상세, 구분상가 → 개별 부동산 화면(주소는 data-paddr — 누를 때 이 탭 안에만 넘김, 주소창에 남기지 않음) */
-    const H = Array.isArray(T.hrefs) ? T.hrefs : [], PA = Array.isArray(T.paddrs) ? T.paddrs : [], go = (c, k) => { const u = String(H[k] || ''), pa = u === 'parcel/' ? String(PA[k] || '').slice(0, 80) : ''; return u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${e(c)} ›</a>` : cellH(c, e); };
+    /* 물건을 특정할 수 없는 줄(지번 비공개·동네 평균): 이름은 그대로, 까닭과 [동네 거래 보기]를 따로 */
+    const WY = Array.isArray(T.whys) ? T.whys : [], AR = Array.isArray(T.areas) ? T.areas : [], spot = k => (WY[k] ? `<small class="tl-sub">${e(WY[k])}</small>` : '') + (/^trades\/\?[^"<>\s]*$/.test(AR[k] || '') ? `<a class="hy-area" href="${e(href ? href(AR[k]) : AR[k])}" data-track="asst_tbl_area">동네 거래 보기</a>` : ''), whyN = WY.indexOf('지번 비공개') >= 0 ? '지번 비공개: 국토교통부가 지번을 가려 공개한 거래라 어느 건물·땅인지 특정할 수 없어, 이름을 상세 화면에 잇지 않았어요.' : '';
+    const H = Array.isArray(T.hrefs) ? T.hrefs : [], PA = Array.isArray(T.paddrs) ? T.paddrs : [], go = (c, k) => { const u = String(H[k] || ''), pa = u === 'parcel/' ? String(PA[k] || '').slice(0, 80) : ''; return u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u) ? `<a class="hy-tgo" href="${e(href ? href(u) : u)}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${e(c)}\u00a0›</a>` : cellH(c, e) + spot(k); };
     const cols = Math.max(Array.isArray(T.head) ? T.head.length : 0, T.rows.reduce((m, r) => Math.max(m, Array.isArray(r) ? r.length : 0), 0));
     const wideCls = cols >= 3 ? ' hy-tw-x' : '';
     const sortTag = T.sort_basis && (!T.cap || String(T.cap).indexOf(T.sort_basis) < 0) ? ` <span class="hy-sort-tag">${e(T.sort_basis)}</span>` : '';
@@ -86,10 +88,10 @@
     /* 접기(fold = 펼쳐 둘 줄 수 — 기간별 거래 표: 최근 1개월만 펼치고 3개월·6개월·1년은 [다른 기간 보기], 대표 12/24 22:17).
        접힌 줄도 화면 글(HTML)에 그대로 있어 숫자는 빠지지 않고, 단추(체크 상자 + 이름표)로만 보이기/숨기기 — 자바스크립트 없음 */
     const f = T.fold > 0 && T.fold < T.rows.length ? T.fold : 0, id = f ? 'hyf' + (++FID) + Math.random().toString(36).slice(2, 6) : '';
-    const tw = `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map((x, k) => `<th scope="col">${T.hhrefs && /^mine\/\?[^"<>\s]*$/.test(T.hhrefs[k] || '') ? `<a class="hy-tgo" href="${e(href ? href(T.hhrefs[k]) : T.hhrefs[k])}" data-track="asst_tbl_go">${e(x)} ›</a>` : e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${cellH(c, e)}</td>`).join('')}</tr>`).join('')}</tbody></table>${T.note && !f ? `<p class="hy-m hy-tnote">${e(T.note)}</p>` : ''}</div>`;
+    const tw = `<div class="hy-tw${wideCls}" tabindex="0" role="region" aria-label="${e(T.cap || '비교 표')}"><table class="hy-t hy-t2">${capH}${T.head ? `<thead><tr>${T.head.map((x, k) => `<th scope="col">${T.hhrefs && /^mine\/\?[^"<>\s]*$/.test(T.hhrefs[k] || '') ? `<a class="hy-tgo" href="${e(href ? href(T.hhrefs[k]) : T.hhrefs[k])}" data-track="asst_tbl_go">${e(x)}\u00a0›</a>` : e(x)}</th>`).join('')}</tr></thead>` : ''}<tbody>${T.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((c, i) => i === 0 ? `<th scope="row">${go(c, k)}</th>` : `<td>${cellH(c, e)}</td>`).join('')}</tr>`).join('')}</tbody></table>${(T.note || whyN) && !f ? `<p class="hy-m hy-tnote">${e([T.note, whyN].filter(Boolean).join(' '))}</p>` : ''}</div>`;
     if (!f) return tw;
     const lab = T.foldLabel || '다른 기간 보기';
-    return `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(lab)}">${tw}<label class="tl-fold-btn" for="${id}"><span class="o">${e(lab)} ▾</span><span class="c">접기 ▴</span></label></div>${T.note ? `<p class="hy-m tl-note">${e(T.note)}</p>` : ''}`;
+    return `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(lab)}">${tw}<label class="tl-fold-btn" for="${id}"><span class="o">${e(lab)} ▾</span><span class="c">접기 ▴</span></label></div>${T.note || whyN ? `<p class="hy-m tl-note">${e([T.note, whyN].filter(Boolean).join(' '))}</p>` : ''}`;
   }
 
   function tradeTablesH(groups, e, href) {
@@ -123,6 +125,8 @@
     + '.hy-kpis .hy-kpi{background:var(--surface,#FFFFFF);border:1px solid var(--brand-line,#B8DDD0)}.hy-kpis .hy-kpi dd{color:var(--brand-strong,#096F55)}'
     + '.hy-ch{background:#FFFBEB;border:1px solid #F3D9A4;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
     + '.hy-wls{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hy-wl{display:block;border:1px solid var(--line,#E1E8E5);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--text,#192D32);background:var(--surface,#FFFFFF)}.hy-wl b{display:block;font-size:15px}.hy-wl small{display:block;font-size:12.5px;color:var(--text-sub,#4A5E63);margin-top:2px;word-break:keep-all}.hy-wp{display:block;font-weight:800;color:var(--brand-strong,#096F55);margin-top:2px}.hy-wo{display:block;font-size:13px;font-weight:800;color:var(--brand-strong,#096F55);margin-top:6px}.hy-wait{color:var(--text-sub,#4A5E63);font-size:14px;margin:6px 0 0}'
+    + '.hy-tgi{display:inline;padding:10px 0}'
+    + '.hy-area{display:inline-block;padding:11px 0;font-size:12.5px;font-weight:600;color:var(--text-sub,#4A5E63);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}'
     + '.hy-tgo{color:var(--brand-strong,#096F55);font-weight:800;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;display:inline-block;min-width:44px;padding:11px 0;word-break:keep-all}.hy-tgo:hover{text-decoration-thickness:2px}.hy-tgo:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px;border-radius:4px}'
     + '.hy-tw{position:relative;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;margin-top:10px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:var(--surface,#FFFFFF)}'
     + '.hy-tw:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px}'

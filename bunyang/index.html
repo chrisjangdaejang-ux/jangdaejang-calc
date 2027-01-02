@@ -430,6 +430,17 @@ function related(x) {
   return `<h4>함께 보면 좋은 단지 <small style="font-size:13.5px;font-weight:500;color:var(--sub2)">${esc(x.gn)} 분양·입주예정</small></h4><div class="rel">${same.slice(0, 6).map(y => { const s = ST[y.st];
     return `<button type="button" data-id="${esc(y.id)}"><b><span class="st ${s[0]}">${s[1]}</span>${esc(y.n)}</b><small>${esc(y.k === '정비사업' ? (y.k2 || '정비사업') : y.k)} · ${y.st === 'plan' ? esc(y.stn) : y.st === 'mv' ? '입주 예정 ' + ym(y.mv) : (d8(y.rc && y.rc[0]) || d8(y.pb)) + ' 접수'}${y.hh ? ' · ' + fmt(y.hh) + '세대' : ''}</small></button>`; }).join('')}</div>`;
 }
+/* 이 공고 자리의 동네 거래·그래프(대표 1/2): 새 분양 단지는 아직 실거래가 없으므로 그렇게 말하고, 공급 위치의 시·군·구와 동이 하나로 확인될 때만 그 동의 분양권·아파트 거래로 */
+async function nearTrades(x) {
+  const el = $('dTr'); if (!el || x.st === 'plan') return;
+  let I = null; try { const r = await fetch(JB.DATA + 'data/index.json'); I = r.ok ? await r.json() : null; } catch (e) {}
+  if (!I || !I.sgg || ($('dName') || {}).textContent !== x.n) return;
+  const ad = String(x.ad || ''), sd = /^(광주광역시|전라남도)$/.test(x.sd || '') ? '전남광주통합특별시' : x.sd, c = Object.keys(I.sgg).filter(k => I.sgg[k].sido === sd && (I.sgg[k].name === x.g || ad.indexOf(' ' + I.sgg[k].name + ' ') > 0 && String(x.g || '').split(' ')[0] === I.sgg[k].name.split(' ')[0]));
+  if (c.length !== 1) return;
+  const nm = I.sgg[c[0]].name, rest = ad.split(nm).slice(1).join(nm), m = /^\s*((?:[가-힣]{1,6}(?:읍|면)\s+)?[가-힣]{1,6}\d{0,2}(?:동|리|\d?가)|[가-힣]{1,6}(?:읍|면))(?=\s|,|$)/.exec(rest), d = m ? m[1].replace(/\s+/g, ' ') : '';
+  const q = k => `../trades/?k=${k}&g=${c[0]}&gu=${encodeURIComponent(nm.split(' ').pop())}${d ? '&d=' + encodeURIComponent(d) : ''}`;
+  el.innerHTML = `<h4>실거래와 가격 그래프</h4><p class="caution">이 단지는 아직 분양 단계라 실거래가 없어요. 대신 ${esc(d || nm)}의 실제 거래를 볼 수 있어요.</p><div class="btns"><a class="btn" href="${q('presale')}" data-track="bunyang_near_presale">${esc(d || nm)} 분양권 거래·그래프</a><a class="btn" href="${q('apt')}" data-track="bunyang_near_apt">${esc(d || nm)} 아파트 거래·그래프</a></div>`;
+}
 function detail(x, push) {
   if (!x) return;
   const s = ST[x.st] || ST.pre;
@@ -458,7 +469,7 @@ function detail(x, push) {
       ${trow('규제 정보', x.f && x.f.length ? `<div class="fl">${x.f.map(f => `<span>${esc(f)}</span>`).join('')}</div>` : '')}</table>
       <h4>분양 7개 일정</h4><table>${sched}</table>
       ${ty.length ? `<h4>주택형별 공급</h4><table><tr><th>주택형</th><th class="num">전용</th><th class="num">세대</th><th class="num">분양 최고가</th></tr>${ty.map(t => `<tr><td>${esc(t[0])}</td><td class="num">${t[1] ? t[1] + '㎡' : '-'}</td><td class="num">${t[2] ? fmt(t[2]) : '-'}</td><td class="num">${won(t[3]) || '-'}</td></tr>`).join('')}</table>` : ''}
-      ${cmpHtml(x)}`;
+      ${cmpHtml(x)}<div id="dTr"></div>`;
   }
   const u = okUrl(x.u);
   $('sheet').innerHTML = `<div class="sh-top"><b>${s[1]}</b><button type="button" class="x" id="dClose">닫기</button></div>
@@ -472,6 +483,7 @@ function detail(x, push) {
     let el = $('planNear'); if (!el) { el = document.createElement('div'); el.id = 'planNear'; $('sheet').querySelector('.btns').before(el); }
     el.innerHTML = JDJ_CYP.planCard(n.rows[x.id], n);
   }).catch(() => {});
+  nearTrades(x);
   $('sheet').scrollTop = 0;
   $('dClose').onclick = closeDlg; $('dClose').focus();
   $('sheet').querySelectorAll('.rel button').forEach(b => b.onclick = () => detail(ROWS.find(y => y.id === b.dataset.id)));
