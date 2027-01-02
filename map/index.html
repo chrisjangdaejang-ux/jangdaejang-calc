@@ -1077,8 +1077,8 @@ const liveOn = () => !!(!LGMOVE && MLIVE && K && MAP && liveSrc() && S.mode === 
 let LGSIG = '';
 function liveStop(){ clearTimeout(LGTM); LGTM = null; LGSIG = ''; if (LGEO) LGEO.stop(); }
 function liveGeo(bb){
+  const src = liveSrc(); if (src !== LGSRC) { liveStop(); lgReset(); LGEO = null; LGSRC = src; }   // 찾는 길이 생기거나 바뀌거나 사라지면 앞 길의 점을 먼저 뺌
   if (!liveOn()) { liveStop(); return; }
-  const src = liveSrc(); if (src !== LGSRC) { liveStop(); lgReset(); LGEO = null; LGSRC = src; }   // 건물 자리 자료가 나중에 켜지면 그때부터 그 길로
   if (!LGEO) { const own = src !== 'kakao', ask = own ? MLIVE.lotAsk(src) : MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make(Object.assign({ ask, found: () => render() }, own ? { cap: 5000 } : {})); }   // 우리 자료는 한 방문 500곳 제한을 둘 까닭이 없음
   const ks = ['v', 'o'].filter(k => K.shows(S.kd, k)); if (K.shows(S.kd, 'a')) ks.push('a'); if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c')) ks.push('c');
   const gus = [...new Set([...Object.keys(KX.v), ...Object.keys(KX.o), ...Object.keys(GU), ...Object.keys(CF)])].filter(g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return !c || (Math.abs(c[1] - bb.n) < 0.4 && Math.abs(c[0] - bb.e) < 0.5); });   // 시·군·구 가운데가 약 40km 안인 곳만
