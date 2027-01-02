@@ -19,6 +19,8 @@
   const WHY = '이걸 여쭤보는 이유: ';
   const q = (t, label) => ['~' + t, label || t];
   const median = a => { const x = a.filter(v => v > 0).sort((p, r) => p - r), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
+  /* 변동률의 가운데값: 내림(0보다 작음)·보합(0)도 그대로 셈 — 위 median 은 가격용이라 0 이하를 버려서, 내린 단지가 모두 빠지고 늘 '오름'으로 답하던 것(2027-01-02 잠실동 실제 −5.1% → 답 +6.9%) */
+  const medianR = a => { const x = a.filter(v => typeof v === 'number' && isFinite(v)).sort((p, r) => p - r), n = x.length; return n ? (n % 2 ? x[(n - 1) / 2] : (x[n / 2 - 1] + x[n / 2]) / 2) : null; };
   /* 조사: 공통 받침 판별(assets/plain-words.js J) — 그 파일이 없을 때만 같은 규칙 */
   const PLJ = () => root.JDJ_PLAIN && root.JDJ_PLAIN.J ? root.JDJ_PLAIN.J : (typeof require === 'function' ? (() => { try { return require('./plain-words.js').J; } catch (e) { return null; } })() : null);
   const J = (w, a, b) => { const f = PLJ(); if (f) return f(String(w || ''), a, b); w = String(w || ''); const c = w.charCodeAt(w.length - 1); const j = c >= 0xAC00 && c <= 0xD7A3 ? (c - 0xAC00) % 28 : /[136780]$/.test(w) ? 1 : 0; return w + (j ? a : b); };
@@ -160,7 +162,7 @@
     const ratios = Object.keys(A).filter(k => P[k]).map(k => median(A[k]) / median(P[k]) - 1);
     const by = GROUPS.map(g => { const xs = rec.filter(x => grpOf(x.a) === g); return { g, n: xs.length, med: median(xs.map(x => x.p)) }; });
     const mon = []; for (let i = last - 5; i <= last; i++) mon.push({ i, n: tr.filter(x => mIdx(x.d) === i).length });
-    return { n: rec.length, nd: rec.filter(x => x.dir).length, med: median(rec.map(x => x.p)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, mon, last, from: last - 2, fromD, toD };
+    return { n: rec.length, nd: rec.filter(x => x.dir).length, med: median(rec.map(x => x.p)), by, chg: ratios.length >= 5 ? medianR(ratios) : null, nCmp: ratios.length, mon, last, from: last - 2, fromD, toD };
   }
   /** 전월세(rent/{구}.json units): [동, 단지, 면적대, …, [7] 월별 전세 중간값, …, [10] 계약 [날짜, 전용, 층, 보증금, 월세, 신규/갱신, 기간], [11] {jr} ] */
   function rentSummary(files, deal, dong, apt) {
@@ -182,7 +184,7 @@
     const ratios = deal === 'wolse' ? [] : Object.keys(A).filter(k => P[k]).map(k => median(A[k]) / median(P[k]) - 1);
     const by = GROUPS.map(g => { const xs = rec.filter(x => grpOf(x.a) === g); return { g, n: xs.length, dep: median(xs.map(x => x.dep)), mo: median(xs.map(x => x.mo)) }; });
     const mon = []; for (let i = last - 5; i <= last; i++) mon.push({ i, n: tr.filter(x => mIdx(x.d) === i).length });
-    return { n: rec.length, nAll: recAll.length, depAll: median(recAll.map(x => x.dep)), basis: '신규 계약', dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? median(ratios) : null, nCmp: ratios.length, jr: median(jrs), jrN: jrs.length, mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d), fromD, toD };
+    return { n: rec.length, nAll: recAll.length, depAll: median(recAll.map(x => x.dep)), basis: '신규 계약', dep: median(rec.map(x => x.dep)), mo: median(rec.map(x => x.mo)), by, chg: ratios.length >= 5 ? medianR(ratios) : null, nCmp: ratios.length, jr: median(jrs), jrN: jrs.length, mon, last, from: last - 2, recent: tr.sort((a, b) => b.d - a.d), fromD, toD };
   }
   const pctS = r => (r >= 0 ? '+' : '−') + Math.abs(Math.round(r * 1000) / 10).toFixed(1) + '%';
   const flowS = (chg, n) => chg == null ? '' : `${Math.abs(chg) < 0.005 ? '보합' : chg > 0 ? '오름' : '내림'} ${pctS(chg)}`;
