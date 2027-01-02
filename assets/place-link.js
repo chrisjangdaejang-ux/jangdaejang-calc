@@ -12,6 +12,15 @@
   const masked = j => /[*＊]/.test(S(j)), open = j => /^(산\s*)?\d+(-\d+)?$/.test(S(j));
   const tl = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const q = o => Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + enc(o[k])).join('&');
+  /* 엔진과 같은 면적대 칸(전용㎡) — 거래 한 건의 면적으로 상세 화면의 평형을 고름 */
+  const BINS = [[45, '40㎡ 이하'], [55, '49㎡대'], [65, '59㎡대'], [80, '74㎡대'], [90, '84㎡대'], [105, '99㎡대'], [125, '114㎡대'], [150, '135㎡대'], [1e9, '150㎡ 이상']];
+  const bandOf = a => (+a > 0 ? BINS.find(b => +a < b[0])[1] : '');
+  const RK = { rent: 'apt', orent: 'offi', vrent: 'villa', hrent: 'house' };
+  /** 거래 목록(trade-list rowsOf)의 한 줄 → 그 부동산 상세 주소. 전월세 줄은 전월세 상세로. 이을 수 없으면 '' */
+  function rowHref(kind, r, g, gu) {
+    if (!r) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
+    return (l.href || '').replace(/&from=asst$/, '');
+  }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
@@ -150,7 +159,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
