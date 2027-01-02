@@ -54,20 +54,26 @@
     try { const B = root.JDJ_BASE && root.JDJ_BASE.SITE; if (typeof fetch === 'function' && B) { root.JDJ_BJD = await fetch(B + 'assets/bjd.json?v=1').then(r => r.ok ? r.json() : null); return root.JDJ_BJD; } } catch (e) {}
     return null;
   }
+  /* 시·도·시·군·구 이름이 동 이름보다 먼저(대표 1/2 전국 누르기에서 잡힘): '성동'은 대구의 성동이 아니라 성동구, '세종·서초·분당'은 그 시·구 전체 — 동 하나로 좁히지 않음. 동은 '서초동'처럼 동 이름을 다 말했을 때만.
+     '김해 강동'처럼 앞말이 그 동이 있는 다른 시·군·구면 동이 맞음 */
+  const stemOf = n => { const w = String(n || '').split(' ').pop(), s = w.replace(/(특별자치시|특별자치도|특별시|광역시|시|군|구)$/, ''); return s.length >= 2 ? s : w; };
+  function regionWord(w, ix) { return !!w && ((ix && ix.sido || []).some(x => x.short === w || x.name === w || stemOf(x.name) === w) || Object.values(ix && ix.sgg || {}).some(x => x.name === w || stemOf(x.name) === w)); }
   /** 글(a.dong 또는 a.region)에서 법정동 이름 → { dong, codes[], rest(동을 뺀 지역 글) } */
-  function dongOf(a, BJ) {
+  function dongOf(a, BJ, ix) {
     if (!BJ || !BJ.d) return null;
     const ent = Array.isArray(BJ.d) ? BJ.d : Object.entries(BJ.d);
     const words = [].concat(a.dong ? [String(a.dong)] : [], String(a.region || '').split(/\s+/)).map(w => w.trim()).filter(w => /[가-힣0-9](동|가|읍|면|리)$/.test(w) && !/(특별시|광역시|자치시|자치도|도)$/.test(w));
     /* 여러 법정동(행정동을 법정동으로 푼 '인의동,구평동,황상동' — assistant-tools hmapFix): 모든 동이 들어 있는 시·군·구만 */
     if (a.dong && String(a.dong).indexOf(',') > 0) { const ps = String(a.dong).split(',').map(x => x.trim()).filter(Boolean); const codes = ent.filter(x => ps.every(p => (x[1] || []).indexOf(p) >= 0)).map(x => x[0]); if (codes.length) return { dong: ps.join(','), codes, rest: String(a.region || '').trim() }; }
-    for (const w of words) { const codes = ent.filter(x => (x[1] || []).indexOf(w) >= 0).map(x => x[0]); if (codes.length) return { dong: w, codes, rest: String(a.region || '').replace(w, '').trim() }; }
+    for (const w of words) { const codes = ent.filter(x => (x[1] || []).indexOf(w) >= 0).map(x => x[0]);
+      if (codes.length && w !== String(a.dong || '').trim() && regionWord(w, ix)) {   /* 동 칸에 따로 적어 준 이름은 늘 동으로 — '대구'+'성동'=수성구 성동, '서울'+'성동'은 되물음 */ const rest = String(a.region || '').split(/\s+/).filter(x => x && x !== w), G = ix.sgg || {}; if (!rest.some(x => codes.some(c => G[c] && (G[c].name === x || stemOf(G[c].name) === stemOf(x) || G[c].name.split(' ').indexOf(x) >= 0)))) continue; }
+      if (codes.length) return { dong: w, codes, rest: String(a.region || '').replace(w, '').trim() }; }
     return null;
   }
   /** 지역 글 + 동 이름 → { rg, dong } 또는 { need } — 매매·전월세가 같은 함수(12/24 독립 검토 반례: 전월세에 교집합 검증이 없어 '부산 상계동 월세'가 서울로 가던 것)
       말한 시·도·구와 동 코드는 늘 교집합: 없으면 다른 지역으로 바꾸지 않고 되물음 · 여러 곳이면 되물음 */
   async function dongScope(a, E, ix, AR) {
-    const BJ = await bjdOf(E), dg = dongOf(a, BJ);
+    const BJ = await bjdOf(E), dg = dongOf(a, BJ, ix);
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
     let aliasDong = '';
     /* 동네·생활권 이름('인천 송도'·'분당'·'잠실')은 시·도로만 잡히면 길잡이 지역 사전(guide-core extract — REGION_ALIAS·PLACE_ALIAS)으로 시·군·구까지(12/26 연속 대화: '송도 3억 5천 아파트'가 인천 전체 517곳으로) */
@@ -76,7 +82,7 @@
       if (ex && ex.region && ex.region.code && (!rg || ex.region.sido === rg.name)) { const sd = (ix.sido || []).find(x => x.name === ex.region.sido) || {}; rg = { kind: 'sgg', id: sd.id || '', name: `${sd.short || ''} ${ex.region.name}`.trim(), codes: [ex.region.code] };
         /* 생활권 이름이 그 구의 법정동 하나와 같으면(송도 → 송도동) 그 동으로 좁힘(메인 12/26) */
         const ent = BJ && BJ.d ? (Array.isArray(BJ.d) ? BJ.d : Object.entries(BJ.d)) : [], dl = (ent.find(x => String(x[0]) === String(ex.region.code)) || [])[1] || [];
-        const w2 = String(a.region).split(/\s+/).map(w => w.replace(/(에서|으로|쪽|근처)$/, '')).find(w => w.length >= 2 && dl.indexOf(w + '동') >= 0);
+        const w2 = String(a.region).split(/\s+/).map(w => w.replace(/(에서|으로|쪽|근처)$/, '')).find(w => w.length >= 2 && !regionWord(w, ix) && dl.indexOf(w + '동') >= 0);
         if (w2) aliasDong = w2 + '동'; } }
     /* 말한 시·도·구와 동 코드는 늘 교집합(12/24 12:33 독립 검토 반례 — '부산 상계동'이 서울 노원구로, '부산 대치동'이 서울 강남구로 바뀌던 것): 교집합이 없으면 다른 지역으로 바꾸지 않고 되물음 */
     if (dg && dg.codes.length) { const sgN = c => ((ix.sgg || {})[c] || {}), inRg = !rg ? dg.codes
@@ -451,7 +457,7 @@
     let rg = rtxt && !(stw && !a.station && stNm(rtxt) === stw) ? AR.regionOf(rtxt, ix) : null;
     /* 동 이름(전월세도 — 대표 12/24 상계동): 동이 역 이름(상계역)과 겹쳐도 사용자가 '동'이라 말했으면 동으로(역은 station 칸에 넣은 경우만) */
     let dongF = '';
-    if (rtxt && dongOf(a, await bjdOf(E))) { const DS = await dongScope(a, E, ix, AR); if (DS.need) return DS.need; rg = DS.rg; dongF = DS.dong; if (!a.station) stw = ''; }
+    if (rtxt && dongOf(a, await bjdOf(E), ix)) { const DS = await dongScope(a, E, ix, AR); if (DS.need) return DS.need; rg = DS.rg; dongF = DS.dong; if (!a.station) stw = ''; }
     if (rg && rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
     const rgSid = rg ? (rg.id || sidoOfCode(ix, rg.codes[0])) : '';
     let stn = null;
@@ -682,7 +688,7 @@
     const dongs = Object.keys(D).map(k => ({ code: k.split('|')[0], dong: k.split('|')[1], d: TR.hav(D[k].c, xy) })).filter(x => x.d <= R).sort((x, y) => x.d - y.d);
     return { name, xy, sid, dongs };
   }
-  const API = { run, DEAL, METRO, lastIn, jeonOf, loadRentAll, normArgs, stationWord, KIND, KIND_NOTE, SIB, nearDongs };
+  const API = { run, dongScope, DEAL, METRO, lastIn, jeonOf, loadRentAll, normArgs, stationWord, KIND, KIND_NOTE, SIB, nearDongs };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_BSEARCH = API;
 })(typeof window !== 'undefined' ? window : globalThis);

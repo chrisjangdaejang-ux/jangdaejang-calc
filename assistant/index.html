@@ -155,7 +155,7 @@
 <script src="../assets/asst-switch-recommend.js?v=2"></script>
 <script src="../assets/asst-parcel.js?v=8"></script>
 <script src="../assets/answer-schema.js?v=8"></script>
-<script src="../assets/answer-render.js?v=4"></script>
+<script src="../assets/place-link.js?v=1"></script><script src="../assets/answer-render.js?v=4"></script>
 <script src="../assets/assistant-hybrid.js?v=111"></script>
 <script src="../assets/asst-consent.js?v=2"></script>
 <script src="../assets/asst-llm-eval.js?v=1"></script>
@@ -1307,7 +1307,9 @@ html body.gchat-on .jtab{display:flex!important}
      지우는 것은 세법의 '1세대 N주택·다주택'뿐(뒤가 '주택형'이면 평면 종류라 남김). '실손'과 한 자리 세대가 함께 있으면 보험 이름인지 가구 수인지 제목만으로 알 수 없어 장식 숫자를 아예 띄우지 않음 — 제목·본문은 그대로 보임(ChatGPT #1016) */
   function newsNum(title) { var t = String(title); if (/실손/.test(t) && /(^|[^\d,.])\d\s*세대/.test(t)) return ''; t = t.replace(/(^|[^\d,.])1\s*세대\s*(?:\d+\s*주택(?!\s*형)|다주택)/g, '$1 '); var m = t.match(/[\d][\d,.]*\s*(?:가구|세대|곳|건|억(?:\s*[\d,]+만)?\s*원?|만\s*원|%|%p|개|채)/g); return m ? m.slice(0, 2).join(' · ') : ''; }
   function omBody(m) {
-    var H = function (t) { return OMX ? OMX.html(t) : esc(t); }, t = String(m.t || '');
+    /* 원고에 places(어느 부동산인지 — assets/place-link.js 계약)가 있으면 본문 속 이름을 그 상세로. 없으면 글자 그대로(이름만 보고 짐작해 잇지 않음) */
+    var PLK = typeof window !== 'undefined' ? window.JDJ_PLINK : null, OPL = PLK && Array.isArray(m.places) && m.places.length ? PLK.compact([{ ok: true, places: m.places }]) : null;
+    var H = function (t) { var h = OMX ? OMX.html(t) : esc(t); return OPL ? PLK.wrapText(h, OPL, esc, function (u) { return SITE + u; }) : h; }, t = String(m.t || '');
     if (!m.at || dk(m.at) !== TODAY) return H(t).replace(/(^|\n)(출처\s*[:：][^\n]*)/g, '$1<details class="om-src"><summary>출처 보기</summary>$2</details>');
     var i = t.indexOf('\n\n'), first = i > 0 ? t.slice(0, i) : t, rest = i > 0 ? t.slice(i + 2) : '', P = omSplit(rest), out = '<div class="omt-hi">' + H(first) + '</div>';
     var dj = MYDJ && Array.isArray(MYDJ.rows) && MYDJ.rows.length ? MYDJ : null, has = dj && dj.rows.some(function (r) { return !r.none; });
@@ -1549,7 +1551,7 @@ html body.gchat-on .jtab{display:flex!important}
     var S = OMX ? OMX.split(log, TODAY, dk) : { today: [] };
     var at = Date.now(), me0 = S.today.filter(function (m) { return m && m.who === 'me' && !m.gone && +m.at > 0; }).map(function (m) { return +m.at; }).sort(function (x, y) { return x - y; })[0];
     if (me0 && me0 <= at) at = me0 - 1;
-    CHAT.push([{ who: 'bot', om: 1, dy: 1, id: id, at: at, t: nameFill(cfg.text), choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) }], true);
+    CHAT.push([{ who: 'bot', om: 1, dy: 1, id: id, at: at, t: nameFill(cfg.text), places: Array.isArray(cfg.places) ? cfg.places.slice(0, 20) : undefined, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) }], true);
     if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
     T('asst_daily_msg', { v: cfg.id });
     return true;
@@ -1571,7 +1573,7 @@ html body.gchat-on .jtab{display:flex!important}
     /* 대표 12/17 12:53: 새로 설치한 앱에서 바로 질문을 보낸 뒤 아침 원고가 늦게 도착해 '질문 → 아침 원고 → 답' 순서로 끼어 보임 → 오늘 내가 보낸 첫 질문보다 앞에 놓아요(아침 원고는 하루의 맨 앞 소식) */
     var at = Date.now(), me0 = S.today.filter(function (m) { return m && m.who === 'me' && !m.gone && +m.at > 0; }).map(function (m) { return +m.at; }).sort(function (x, y) { return x - y; })[0];
     if (me0 && me0 <= at) at = me0 - 1;
-    var om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
+    var om = { who: 'bot', om: 1, id: 'om:' + cfg.id, at: at, t: cfg.text, places: Array.isArray(cfg.places) ? cfg.places.slice(0, 20) : undefined, choices: (Array.isArray(cfg.choices) ? cfg.choices : []).filter(function (c) { return Array.isArray(c) && c[0] && c[1]; }).slice(0, 3) };
     // 오늘 기존 질문·답변·문맥은 지우지 않는다. 기존 자동 아침 소식만 접어 구분.
     S.today.forEach(function (m) { if (m && (m.am && /^p:/.test(String(m.id || '')) || m.more && !m.omm || m.hello || m.om || /^omdiag:/.test(String(m.id || '')))) m.gone = 1; });   // 예전 '알림이 꺼져 있어…' 안내 줄도 원고가 오면 숨김
     CHAT.push([om], true); if (CHAT.sortByTime) CHAT.sortByTime(); CHAT.repaint(true);
@@ -3193,5 +3195,6 @@ html body.gchat-on .jtab{display:flex!important}
   fit(); setTimeout(fit, 600);
 })();
 </script>
+<script>/* 상세 화면에서 돌아오면 보던 줄로(assets/place-link.js) */ try { window.JDJ_PLINK && window.JDJ_PLINK.backMount(document, '.gch-log'); } catch (e) {}</script>
 </body>
 </html>

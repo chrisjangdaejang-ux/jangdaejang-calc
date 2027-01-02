@@ -31,7 +31,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function html(rows) {
     if (!rows.length) return '<p class="rc-empty">비교할 곳이 없어요. 내 집을 등록하거나 관심 단지를 담으면 여기서 나란히 비교해 드려요.</p>';
-    return `<div class="rc-grid" style="--n:${rows.length}"><div class="rc-h"></div>${rows.map(r => `<div class="rc-h"><b>${esc(r.name)}</b><small>${esc(r.place)}</small></div>`).join('')}`
+    return `<div class="rc-grid" style="--n:${rows.length}"><div class="rc-h"></div>${rows.map(r => `<div class="rc-h"><b>${r.href ? `<a href="${esc(r.href)}" data-track="retire_name" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:10px 0">${esc(r.name)}</a>` : esc(r.name)}</b><small>${esc(r.place)}</small></div>`).join('')}`
       + COLS.map(([k, t]) => `<div class="rc-k">${t}</div>${rows.map(r => { const c = r.cells[k] || {}; return `<div class="rc-c lv-${c.lv || 'n'}"><b>${esc(c.v)}</b>${c.s ? `<small>${esc(c.s)}</small>` : ''}</div>`; }).join('')}`).join('') + '</div>'
       + `<p class="rc-note">거리는 모두 직선 거리예요. 주택연금 예상 월 지급액은 나이·집값에 따라 정해지니 <a href="${HF}" target="_blank" rel="noopener">한국주택금융공사</a> 예상 연금 조회에서 확인해 주세요. 비교 정보일 뿐, 특정 지역을 권하지 않아요.</p>`;
   }
