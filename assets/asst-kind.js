@@ -357,7 +357,7 @@
     if (recentOnly) {
       const n = (k === 'house' ? (D.t || {}).n : null) || null, f0 = String(D.from || '');
       if (Array.isArray(n) && f0 && !dong) { const i0 = (+from.slice(0, 4) - +f0.slice(0, 4)) * 12 + (+from.slice(4, 6) - +f0.slice(4, 6)); const s = n.slice(Math.max(0, i0)).reduce((a, b) => a + (b || 0), 0); if (s >= cnt) { cnt = s; cntNote = `건수는 ${ymT(from)} 계약분부터 ${dot(rows[0].d)}까지 월별 신고 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
-      else if (k === 'presale' && D.cx) { const cs = D.cx.filter(c => inDong(c.e, dong)); const s = cs.reduce((a, c) => a + (c.b12 || 0) + (c.i12 || 0), 0); if (s > cnt) { cnt = s; cntNote = `건수는 최근 1년 단지별 분양권·입주권 전매 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
+      else if (k === 'presale' && D.cx) { const cs = D.cx.filter(c => inDong(c.q ? `${c.e} ${c.q}` : c.e, dong)); const s = cs.some(c => c.b12 === null || c.i12 === null) ? 0 : cs.reduce((a, c) => a + (c.b12 || 0) + (c.i12 || 0), 0); if (s > cnt) { cnt = s; cntNote = `건수는 최근 1년 단지별 분양권·입주권 전매 합계이고, 아래 목록은 그중 최근 ${Math.min(5, rows.length)}건이에요`; } }
       if (!cntNote) cntNote = `공개 목록에 있는 최근 ${rows.length}건만 셌어요`;
     }
     if (k === 'house' && !widened && Array.isArray(D.ta) && D.c2 && D.c2.from && from < String(D.c2.from)) cntNote = `개별 거래 목록은 ${ymT(String(D.c2.from))} 계약분부터 있어 그 전 거래는 이 건수에 없어요`;   // ta 창(최근 2년) 밖 기간을 물었을 때

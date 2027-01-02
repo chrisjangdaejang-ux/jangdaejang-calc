@@ -44,7 +44,7 @@
     const base = [];   // 종류·지역·면적 조건에 맞는 계약(기간은 아래에서)
     for (const r of rows) {
       if (lease ? !(lease === 'j' ? r.mon === 0 && r.dep > 0 : r.mon > 0) : !(r.amt > 0)) continue;
-      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, r.dong, r.jibun || ''].join('|')))) continue;
+      if ((DP && !DP.hit.has(TLX().rowDong(r))) || (o.jimok && r.sub !== o.jimok) || (o.keys && !o.keys.has([g, rd(r), r.jibun || ''].join('|')))) continue;
       if ((o.aMin && !(r.area >= o.aMin)) || (o.aMax && !(r.area <= o.aMax))) continue;
       base.push(r);
     }
@@ -122,7 +122,7 @@
       else { const ms = TL.missYears(L, W.y.from, to), some = L.some(r => r.date >= W.y.from && r.date <= to); if (ms.length) s = some ? 'part' : 'lost'; else if (L.none) s = 'none';
         else if ((L.upto && L.upto < to && !(x.last && L.upto >= x.last)) || (L.capped && L.capped > W.m.from) || (!o.rowsFor && (x.tx || x.k === 'presale') && !L.tx && !apt && !x.zero)) s = 'part';   // 끝 날까지 못 덮음 · 최근 N건으로 잘림 · 연도별 원자료 대신 옛 공개 파일(잘린 목록일 수 있음)
         else if (L.tx && L.tx.pub && L.tx.older && W.m.from.slice(0, 4) < S(L.tx.pub)) s = 'part'; else if (L.tx && L.tx.off && L.tx.off.length) s = 'old'; }   // 공개 시작 연도보다 앞선 기간 · 판이 다름
-      if (s !== 'lost' && s !== 'none') R.push(reduce(L, x.k, x.g, o, W));
+      if (s !== 'lost' && s !== 'none') R.push(reduce(o.dong && o.getJ ? await TL.riFill(x.k, x.g, L, o.dong, o.getJ).catch(() => L) : L, x.k, x.g, o, W));
       if (s === 'old') { st.old.push(x.g); s = 'ok'; }
       const p = byG[x.g] || (byG[x.g] = []); p.push({ k: x.k, s });
     });

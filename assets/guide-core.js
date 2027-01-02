@@ -259,18 +259,10 @@
       src: '서울시 내 손안에 서울 「2호선 역명 따라 만나는 옛이야기」 — 건대입구역 "광진구 화양동에 소재"(확인 2026-12-27)' }];
   const PLACE_CTX = /^\s*(?:역)?\s*(?:에\s*있는\s*|에서\s*(?:가까운|걸어서)\s*|쪽\s*)?(?:근처|주변|인근|부근|일대|쪽|상권|동네|역세권|아파트|오피스텔|빌라|상가|원룸|투룸|전세|월세|매매|시세|집값|땅|토지|건물)/;
   /** 글 안의 생활권 이름 → { w, opts:[{code, dongs}], wide, src } 또는 null */
-  function placeOf(text) {
-    const raw = String(text || '');
-    for (const P of PLACE_ALIAS) for (const w of P.w) {
-      let i = raw.indexOf(w);
-      while (i >= 0) {
-        const pre = raw.slice(0, i), post = raw.slice(i + w.length);
-        /* 지도 검색용 생활권 이름(서면·강남역·홍대·성수·건대입구)은 글에서는 장소 문맥일 때만(메인 12/27 — '서면으로 계약' 같은 다른 뜻 오인 방지): 바로 뒤가 근처·주변·상권·동네·쪽·일대·역세권 또는 부동산 낱말 */
-        if (P.map && !PLACE_CTX.test(post)) { i = raw.indexOf(w, i + 1); continue; }
-        if (!/[가-힣A-Za-z0-9]$/.test(pre) || /(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre.replace(/\s/g, ''))) { if (!(P.no && P.no.test(post))) return { w, opts: P.o, wide: P.wide || '', src: P.src, old: !!P.old }; }
-        i = raw.indexOf(w, i + 1);
-      }
-    }
+  function placeOf(text, env) {
+    /* 읽는 순서는 place-read.js 한 곳: 공식 행정구역이 먼저, 별칭은 남은 낱말이 통째로 같을 때만(1/2 '보령시 청라면'이 인천 청라로, '강릉시 사천면 판교리'가 분당 판교로 읽히던 것) */
+    const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), hit = PR ? PR.alias(text, PLACE_ALIAS, env, PLACE_CTX) : null;
+    if (hit) return { w: hit.w, opts: hit.P.o, wide: hit.P.wide || '', src: hit.P.src, old: !!hit.P.old };
     return null;
   }
   /** 지도 찾기 칸: 검색어 전체가 생활권 이름이면(띄어쓰기 무시, '부산 서면'처럼 앞에 시·도·시·군·구 이름이 붙어도) → { w, opts, src } | null.
@@ -440,9 +432,9 @@
       if (z) { out.zone = { id: z.id, n: z.n, gn: z.gn || '', st: z.st, sn: z.sn || '' }; if (out.stage == null && +z.st >= 3) out.stage = String(z.st); }
     }
     if (/장기일반/.test(flat)) out.rtype = 'l'; else if (/단기/.test(flat) && /임대/.test(flat)) out.rtype = 's';
-    const sgg = (ctx && ctx.sgg) || [];
-    let best = null;
-    for (const g of sgg) {
+    const sgg = (ctx && ctx.sgg) || [], PRD = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), OFC = PRD && PRD.one ? PRD.one(raw, ctx) : null, ofG = OFC && sgg.find(x => String(x.code) === OFC.code);
+    let best = ofG ? { code: ofG.code, name: ofG.name, sido: ofG.sido, short: ofG.short } : null;   // 시·군·구 + 읍·면·동(리)을 이어 말했으면 그곳으로 정해짐(place-read one)
+    if (!ofG) for (const g of sgg) {
       const nm = String(g.name || ''), cand = [nm.replace(/\s/g, '')];
       const last = nm.split(' ').pop(); if (last !== nm) cand.push(last);
       const bare = last.replace(/(구|시|군)$/, ''); if (bare.length >= 2) cand.push(bare);
@@ -511,7 +503,7 @@
     }
     /* '광주'·'광주시'는 광주광역시(전남광주통합특별시의 동·서·남·북·광산구)와 경기 광주시 두 곳 — 하나로 정하지 않음(대표 12/26 09:38 운영: '광주 오피스텔 2억'을
        경기 광주시로만 답하던 것). '광주광역시'·광주 구 이름 → 광주광역시 구 고르기, '경기 광주'·곤지암·오포 등 경기 광주 동네 → 경기 광주시, 그 밖엔 두 곳 중 고르게 */
-    { const G2 = gwangjuOf(raw, flat, best, sgg);
+    if (!ofG) { const G2 = gwangjuOf(raw, flat, best, sgg);
       if (G2) { if (G2.pick) best = G2.pick; else { best = null; out.cityChoice = G2.choice; } } }
     if (best) out.region = { code: best.code, name: best.name, sido: best.sido, short: best.short };
     else if (!out.cityChoice) {

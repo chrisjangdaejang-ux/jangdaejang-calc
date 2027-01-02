@@ -142,6 +142,7 @@
     let dong = /^(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면](,(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면]){0,11}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
     if (!dong && String(a.dong || '').trim()) return null;   // 읽지 못한 동 이름이면 말없이 시·군·구 전체로 답하지 않음(1/2 '애월읍 하귀1리'가 제주시 전체로 나가던 것)
       // 여러 법정동(행정동을 푼 'a동,b동')도
+    if (dong && L.riFill) all = await L.riFill(hit.k, code, all, dong, getJ).catch(() => all);
     let rows = L.filter(all, { dong }); const dWant = dong, DW = { wide: rows.wide || [], part: rows.part || [] }, riSay = L.dongSay(DW, dWant); if (DW.wide.length) dong = L.dongName(DW, dWant);   // 리를 가를 수 없는 자료: 읍·면 전체로 답하고 그렇게 밝힘
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
@@ -345,6 +346,27 @@
       mode 'rank' 는 동별(아파트는 단지별) 전세가율 높은 순. 면적대(area ±15%)를 주면 그 면적만. 모두 공개 실거래 값 그대로의 중간값 — 추정 없음 */
   /* 대표 12/24 22:05 공통 원칙(ChatGPT 12/25 00:33 반례 반영): 지표별로 — 최근 1년 매매·전월세 중간값은 그대로 두고, 전세가율·수익률의 같은 건물 짝이 1년에 없으면
      그 지표만 최근 3년 짝으로 '참고' 계산(기간·짝 수를 같은 값에서 표·근거 모두에). 1년·3년 모두 거래가 없고 동을 물었으면 시·군·구 전체로(밝힘) */
+  /** 이 시·군·구에 있는 이름인지: 거래 줄 → 법정동 사전 → 읍·면·리 표. 하나도 확인 못 하면 false(되묻기) */
+  async function dongKnown(code, dong, all, E) {
+    const L = TLS(), W = String(dong || '').split(',').map(x => x.trim()).filter(Boolean); if (!W.length) return false;
+    const B = root.JDJ_BJD || (E && E.bjd ? await Promise.resolve(E.bjd()).catch(() => null) : null) || (typeof require === 'function' ? (() => { try { return require('./bjd.json'); } catch (e) { return null; } })() : null), RI = L.riMap ? await L.riMap().catch(() => null) : null;
+    const D = [].concat((B && B.d && B.d[code]) || []), R = (RI && RI.g && RI.g[code]) || {}, full = D.concat(...Object.keys(R).map(e => [e].concat(String(R[e]).split(' ').map(r => `${e} ${r}리`))));
+    return W.every(w => full.some(d => L.dongHit(d, w) === 1) || (all || []).some(r => L.dongHit(L.rowDong(r), w) === 1));
+  }
+  /** 물은 동의 사실 한 곳(시세·전세가율·순위 도구가 같이 씀): 최근 3개월 건수 · 마지막 거래일 · 최근 1년 건수와 가운데값 → { known, n3, n12, last, say, zero(0건 표) } | null(자료를 못 받음) */
+  async function dongFacts(k, a, E) {
+    const L = TLS(), ask = m => tradesFor(k, { region: a.region, code: a.code, dong: a.dong, sub: a.sub, months: m, raw: 1 }, E).catch(() => null);
+    let r = await ask(36); if (!r) { const c = await tradesFor(k, { region: a.region, code: a.code, months: 36, raw: 1 }, E).catch(() => null); return c ? { known: false } : null; }   // 시·군·구 자료는 읽히는데 동 이름을 못 읽음
+    if (!r.rows.length) { if (!(await dongKnown(r.code, a.dong, r.all, E))) return { known: false }; r = (await ask(120)) || r; }
+    const K = L.KINDS[k] || {}, per = m => { const f = L.periodFrom(r.to, m), R = r.rows.filter(x => x.date >= f && x.date <= r.to); return { n: R.length, t: `${L.dateKo(f)}~${L.dateKo(r.to)}`, s: L.summary(k, R) }; }, A = per(3), Y = per(12), won = L.won || (v => v + '만 원');
+    const nm = `${r.gu} ${r.dong || a.dong}`.trim(), last = r.rows.length ? r.rows.reduce((m, x) => (x.date > m ? x.date : m), '') : '', first = r.all.length ? r.all.reduce((m, x) => (x.date < m ? x.date : m), '99999999') : '';
+    const val = K.rent ? [Y.s.jn ? `전세 가운데값 ${won(Y.s.jmed)}(신규 ${Y.s.jn}건)` : '', Y.s.wn ? `월세 가운데값 보증금 ${won(Y.s.wdep)}·월 ${won(Y.s.wmon)}(신규 ${Y.s.wn}건)` : ''].filter(Boolean).join(' · ') : Y.s.med ? `거래가 가운데값 ${won(Y.s.med)}${Y.s.mn < Y.n ? `(${Y.s.mn}건 기준)` : ''}` : '';
+    /* 리를 알 수 없는 읍·면 거래가 1년 안에 있으면 '0건'이 아니라 '확인된 것만 0건'이라고 밝힘 */
+    const em = new Set(String(a.dong).split(',').map(x => x.trim()).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), fy = L.periodFrom(r.to, 12), un = em.size ? r.all.filter(x => x.ri === '' && em.has(String(x.dong).trim()) && x.date >= fy && x.date <= r.to).length : 0;
+    const say = `${r.ri && !un ? r.ri + '. ' : ''}${nm} ${K.t}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}${un ? ` — 리까지 확인된 거래만 센 값이에요. 어느 리인지 알 수 없는 ${[...em].join('·')} 거래가 최근 1년에 ${un}건 더 있어요` : ''}.`;
+    const zero = { cap: `${nm} · ${K.t} 기간별 거래 수·중간값`, head: ['기간', '거래 수'], months: [3, 12], rows: [[`최근 3개월\n${A.t}`, `${A.n}건`], [`최근 1년\n${Y.t}`, `${Y.n}건`]], note: last ? `마지막 거래는 ${L.dateKo(last)}이에요.` : '공개 자료에서 이 동의 거래를 찾지 못했어요.' };
+    return { known: true, n3: A.n, n12: Y.n, last, name: nm, gu: r.gu, say, zero };
+  }
   async function leaseStats(kind, a, E) {
     let r = await leaseStats1(kind, a, E, 1), note = '';
     if (r && r.mode === 'stat' && !r.empty && (r.o.ratio == null || r.o.yld == null)) {
@@ -357,7 +379,9 @@
       }
     }
     if (r && r.empty && a.mode !== 'rank' && a.mode !== 'yield') { const r3 = await leaseStats1(kind, a, E, 3); if (r3 && !r3.empty) { r = r3; note = '최근 1년에는 매매·전월세가 신고되지 않아 최근 3년 거래로 계산했어요'; } }
-    if (r && r.empty && a.dong) { const rg = await leaseStats(kind, Object.assign({}, a, { dong: '' }), E); if (rg && !rg.empty) { r = rg; note = `${a.dong}에는 최근 3년 매매·전월세가 함께 신고된 거래가 없어 ${rg.where} 전체로 보여 드려요`; } }
+    if (r && r.empty && a.dong) { const F = await dongFacts({ apt: 'apt', offi: 'offi', villa: 'villa', house: 'house' }[kind], a, E); if (F && !F.known) return { unknown: 1, dong: a.dong };
+      const rg = F ? await leaseStats(kind, Object.assign({}, a, { dong: '' }), E) : null; if (rg && !rg.empty) { const L = TLS(), area = rg.where; r = Object.assign({}, rg, { ref: area, facts: F.say + ' 최근 3년 안에 매매·전월세가 함께 신고된 곳이 없어 전세가율·수익률을 계산하지 못했어요.' });
+        r.basis = `${r.facts} ${L.refCap(area, rg.basis)}`; if (r.tbl) r.tbl = Object.assign({}, r.tbl, { cap: L.refCap(area, r.tbl.cap), ref: area }); return r; } }
     if (r && !r.empty && note) { r.note = note; r.basis = note + ' · ' + r.basis; if (r.tbl) r.tbl.cap = note + ' — ' + r.tbl.cap; }
     return r;
   }
@@ -788,7 +812,7 @@
     const line = `아래 [${lab}] 단추나 입력칸 왼쪽 📎 단추로 올려 주세요. 사진·파일은 이 기기 안에서만 읽고, 집예보 서버를 포함해 어디에도 보내거나 저장하지 않아요.`;
     if (String(msg.hy.t || '').indexOf('📎') < 0) msg.hy.t = String(msg.hy.t || '').replace(/\s+$/, '') + '\n\n' + line;
     return true; }
-  const API = { loadFrom, colCounts, rangeRun, rangeTablesOf, docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
+  const API = { loadFrom, colCounts, rangeRun, dongFacts, rangeTablesOf, docAsk, docIntent, docRead, docWanted, docRefused, DOC_RX, v1extras, condOf, saidArgs, COND_T, topicOf, shortcuts, dupTbl, stripDupMd, stripCalcDupMd, TRADE_KIND, KIND_SAID, autoTrades, tradesFor, leaseStats, CALC_Q, calcViewsOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_AVIEW = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -75,6 +75,8 @@
   function regionFind(text, B) {
     if (!B || !B.g) return null;
     const ws = toks(text), G = B.g, D = B.d || {}, SD = B.sd || {};
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(text, { bjd: B }); if (O && O.emd && G[O.code]) return { codes: [O.code], name: `${G[O.code]} ${O.emd}`, dong: O.emd, sd: O.code.slice(0, 2), amb: null, used: ws.filter(w => O.words.indexOf(w) >= 0) };
+      const M = PR ? PR.official(text, { bjd: B }).filter(h => h.emd) : []; if (M.length === 1 && M[0].codes.length > 1) return { codes: [], name: '', dong: '', sd, amb: M[0].codes.slice(0, 4).map(c => ({ g: c, name: `${G[c]} ${M[0].emd}`, dong: M[0].emd })), used: [] }; }   // 공식 이름 읽기 한 곳(place-read)
     let sd = null;
     /* '경기 광주(시)'의 광주는 경기도 광주시 — 광주광역시(전남광주) 시·도로 덮어쓰지 않음(12/26 시험: '경기 광주시 아파트 시세'가 전남광주 구 고르기로 끝나던 것) */
     const ggGj = /경기\s*도?\s*광주/.test(String(text || ''));
