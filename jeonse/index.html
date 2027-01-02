@@ -498,7 +498,9 @@ if (window.JDJ_SHARE) JDJ_SHARE.setup({tool:'jeonse', keep:['k','sd','g','d','b'
 let SV_FILLED = false;
 /* 공유받은 조건으로 보기: 결과가 처음 그려질 때 한 번 내 값 칸을 채움 */
 function svFill(){ const SV = window.JDJ_SHARE && JDJ_SHARE.viewing(); if (SV_FILLED || !SV || !SV.f) return; SV_FILLED = true; JDJ_SHARE.formFill(SV.f, $('res')); }
-function render(){
+const lotNote = () => { const o = $('lotSay'); if (o) o.remove(); if (S.lot && CUR && S.lot.key === CUR.key) $('res').insertAdjacentHTML('afterbegin', `<div class="empty" id="lotSay" role="status">${esc(S.lot.t)}</div>`); };      // 평형을 바꿔 다시 그려도 남게
+function render(){ render0(); lotNote(); }
+function render0(){
   const c = CUR, u = c.units.find(x => x[2] === S.band), sm = R.summary(u, c.meta), kind = c.kind, k = R.kindOf(kind);
   const g = RX.sgg[c.code] || {};
   const chT = x => x ? `<span class="${updown(x.pct)}">${M.pctTxt(x.pct)}</span>` : '-';
@@ -963,7 +965,8 @@ async function init(){
   if (S.sd === sd && S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
   else if (S.sd === sd && S.kind === 'a' && qd && GA[sd]) {       // 빈 화면으로 두지 않음(engine #508 — 원래 지번으로 들어왔는데 전월세는 대표 지번 쪽에만 있던 것)
     const LK = window.JDJ_LOTKEEP, h = await getJ('price/h/' + qd.split('|')[0] + '.json').catch(() => null), r = LK.find(qd, GA[sd], h && h.mv);
-    if (r.key) { await showUnit(r.key, S.band); if (r.st === 'main' && S.key === r.key) $('res').insertAdjacentHTML('afterbegin', `<div class="empty" id="lotSay" role="status">${esc(LK.mainSay(r))}</div>`); }
+    if (S.sd !== sd || S.kind !== 'a' || S.key) { /* 기다리는 사이 사람이 다른 것을 골랐으면 그대로 둠 */ }
+    else if (r.key) { if (r.st === 'main') S.lot = { key: r.key, t: LK.mainSay(r) }; await showUnit(r.key, S.band); }
     else { $('res').hidden = false; $('res').innerHTML = `<div class="empty" role="status">${LK.noneHtml(r, '전월세')}</div>`; $('res').querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => showUnit(b.dataset.lk, '', {scroll:true}); }); }
   }
   let rz = null, lw = innerWidth;
