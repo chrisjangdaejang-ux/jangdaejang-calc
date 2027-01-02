@@ -166,11 +166,20 @@
 
   /* 도구 인자 → 자료 종류(배열이면 섞인 자료) */
   const KMAP = { apt: 'apt', villa: 'villa', offi: 'offi', off: 'offi', house: 'house', dandok: 'house', dagagu: 'house', house_rent: 'house', shop: 'comm', comm: 'comm', building: 'bldg', bldg: 'bldg', land: 'land', farmland: 'land', factory: 'factory', presale: 'presale', bunyang: 'presale', ipju: 'presale' };
+  /** 도구 호출이 보는 집 종류와 거래 종류 — 순위·시세·이어받기가 모두 이 함수 하나로 읽음(따로 읽어 '빌라 전세 최고'를 아파트로 보던 것).
+      type: apt·villa·offi·house·comm·bldg·land·factory·presale, 'home' = 집 네 종류 모두(종류를 말하지 않음), '' = 모름 · trade: sale·jeonse·wolse·rent(전월세 함께)·'' */
+  const HOME = { apt: 1, villa: 1, offi: 1, house: 1 };
+  function callOf(name, a, spec) { a = a || {}; spec = spec || {}; const k = String(a.kind || ''), d = String(a.deal || ''), l = String(a.lease || '');
+    if (name === 'nonres_rank') { if (k === 'jeonse' || k === 'wolse') return { type: spec.house_type ? KMAP[String(a.house_type || '')] || 'home' : 'apt', trade: k, mixed: !spec.house_type }; if (k === 'rent') return { type: 'comm', trade: 'wolse' }; return { type: KMAP[k] || '', trade: 'sale' }; }
+    if (/^(region_rank|price_trend|danji_compare|recent_trades)$/.test(name)) return { type: 'apt', trade: name === 'recent_trades' && /^(jeonse|wolse|rent)$/.test(d) ? d : 'sale' };
+    const type = name === 'budget_search' || name === 'price_check' || name === 'acq_tax' ? KMAP[k || 'apt'] || '' : KMAP[k] || '';
+    return { type, trade: /^(jeonse|wolse)$/.test(l) ? l : /^(jeonse|wolse|rent|sale)$/.test(d) ? d : k === 'house_rent' || name === 'region_lease' ? 'rent' : name === 'area_trades' || name === 'budget_search' ? 'sale' : '' }; }
+  const isLease = c => /^(jeonse|wolse|rent)$/.test(c.trade), SAYS_LEASE = t => /(전세|월세|전월세|임대)/.test(String(t || ''));
   function kindOf(name, a) {
     a = a || {}; const k = String(a.kind || '');
     switch (name) {
       case 'area_trades': case 'region_lease': case 'trade_volume': return KMAP[k] || (k === 'rent' || k === 'jeonse' ? 'apt' : '');
-      case 'nonres_rank': return k === 'rent' ? 'comm' : k === 'jeonse' ? ['apt', 'villa', 'offi'] : KMAP[k] || '';
+      case 'nonres_rank': return k === 'rent' ? 'comm' : k === 'jeonse' || k === 'wolse' ? KMAP[String(a.house_type || '')] || ['apt', 'villa', 'offi'] : KMAP[k] || '';
       case 'budget_search': return KMAP[k || 'apt'] || '';
       case 'region_rank': case 'price_trend': case 'recent_trades': case 'danji_compare': return 'apt';
       case 'price_check': return k === 'comm' && a.ctype === 'bldg' ? 'bldg' : KMAP[k || 'apt'] || '';
@@ -226,7 +235,7 @@
     if (F[k] != null && Math.abs(+F[k] - +v) < 0.01) return true; if (/^(land|gfa|py)/.test(k) || Object.keys(F).every(x => /^(land|gfa|py)/.test(x))) return false; const [lo, hi] = rangeA(F); return k === 'area' ? +v >= lo - 0.01 && +v <= hi + 0.01 && hi < 1e9 && lo > 0 : /min|over/.test(k) ? Math.abs(lo - +v) < 0.01 : Math.abs(hi - +v) < 0.01; };
   /** 덜 갖춰진 말인데 빠뜨린 직전 조건 → { set, say:[…] } (없으면 null). spec: 이 도구의 칸 */
   function carryMiss(name, args, t, o) { const L = o.last; if (!L || !CT.test(name) || whole(t, o)) return null; const LF = filters(L.args), AF = filters(args), sp = o.spec || {}, set = {}, say = [], T = fl(t), CF = only1(t), own = { p: o.money(t).length > 0, a: areasOf(t, 'apt').length + areasOf(t, 'land').length > 0, t: (o.months || []).length > 0 || !!o.other || /올해|작년|요즘|요새/.test(t) };
-    const deal = a => String((a.lease || (a.deal === 'rent' || a.kind === 'jeonse' ? 'rent' : a.deal) || 'sale')), dealSame = deal(L.args) === deal(args) || (!args.deal && !args.lease);
+    const c0 = callOf(L.tool, L.args, {}), c1 = callOf(name, args, sp), fam = c => (isLease(c) ? (c.trade === 'rent' ? 'rent' : c.trade) : 'sale'), dealSame = fam(c0) === fam(c1) || (fam(c0) !== 'sale' && fam(c1) !== 'sale' && (c0.trade === 'rent' || c1.trade === 'rent')) || !c1.trade;
     Object.keys(LF).forEach(y => { if (AF[y] || own[y] || freed(t, y) || (CF && y !== CF)) return; if (y === 'p' && !dealSame) return; if (/^(dong|name)$/.test(y) && (o.hasPlace || /전체|다른\s*(동|단지|곳)/.test(t) || (y === 'name' && !sp.name))) return; if (NAMES[y] && Object.values(NAMES[y]).some(re => re.test(t))) return;
       const ks = Object.keys(LF[y]), put = {}; ks.forEach(k => { const v = LF[y][k]; let k2 = k; if (!sp[k]) { if (y === 'p') k2 = { min: 'price_min', max: 'price_max', price_min: 'min', price_max: 'max' }[k] || ''; if (y === 't') k2 = k === 'months' && sp.period ? 'period' : k === 'period' && sp.months ? 'months' : ''; if (y === 'a') k2 = sp.area && rangeA(LF.a)[1] < 1e9 && rangeA(LF.a)[0] > 0 ? 'area' : ''; } if (!k2 || !sp[k2]) return; put[k2] = k2 === k ? v : y === 't' ? (k2 === 'period' ? `m${v}` : moOf(k, v)) : y === 'a' ? Math.round((rangeA(LF.a)[0] + rangeA(LF.a)[1]) / 2) : v; }); if (y === 't' && typeof put.months === 'string') return; if (Object.keys(put).length) { Object.assign(set, put); say.push(...Object.entries(put).map(([k, v]) => `${k} ${v}`)); } });
     return say.length ? { set, say } : null; }
@@ -237,7 +246,7 @@
   /** o = { money: 글 → [{v, i, s}], prev: 앞 말들(사용자·비서, 최신이 앞), strip: 글에서 지역·종류 이름을 뺀 나머지, places: 이번 말의 지역 글자들, won, months: 이번 말의 기간(개월) 배열, tries }
       → { stop } | { kept: [이어받은 조건 말] } — args 의 cond_said·carry_said 는 대조 뒤 뺌(도구 칸이 아님) */
   function condSource(name, args, t, o) { const AL = String(args.alone || ''), cs = fl(args.cond_said), cr = fl(args.carry_said); delete args.cond_said; delete args.carry_said; delete args.alone; if (!CT.test(name)) return { kept: [] };
-    const T = fl(t), W = o.won || (v => `${v}만 원`), roleOut = m => { const b = (/[^\d]{0,10}$/.exec(String(t).slice(0, m.i)) || [''])[0], rent = /jeonse|rent|wolse/.test(String(args.deal || '') + String(args.lease || '')); return rent ? /매매가?\s*(?:는|은|이|가)?\s*$/.test(b) : !/전세\s*(끼|안)/.test(b) && /(보증금|전세가?|월세)\s*(?:는|은|이|가)?\s*$/.test(b) && /매매/.test(t); }, here = o.money(t).filter(m => !negAt(t, m.i + String(m.s || '').length) && !roleOut(m)),   /* 매매가와 보증금을 함께 말했으면 그 거래의 금액만 */ prev = (o.prev || []).map(String), rest = x => fl(o.strip ? o.strip(x) : x).replace(/^(은|는|이|가|도|요|에서|에|의|그럼|그러면|그리고|어때|어때요)+|(은|는|이|가|도|요|에서|에|의|어때|어때요|어떤가요)+$/g, ''), only = !rest(t);
+    const T = fl(t), W = o.won || (v => `${v}만 원`), roleOut = m => { const b = (/[^\d]{0,10}$/.exec(String(t).slice(0, m.i)) || [''])[0], rent = isLease(callOf(name, args, o.spec)); return rent ? /매매가?\s*(?:는|은|이|가)?\s*$/.test(b) : !/전세\s*(끼|안)/.test(b) && /(보증금|전세가?|월세)\s*(?:는|은|이|가)?\s*$/.test(b) && /매매/.test(t); }, here = o.money(t).filter(m => !negAt(t, m.i + String(m.s || '').length) && !roleOut(m)),   /* 매매가와 보증금을 함께 말했으면 그 거래의 금액만 */ prev = (o.prev || []).map(String), rest = x => fl(o.strip ? o.strip(x) : x).replace(/^(은|는|이|가|도|요|에서|에|의|그럼|그러면|그리고|어때|어때요)+|(은|는|이|가|도|요|에서|에|의|어때|어때요|어떤가요)+$/g, ''), only = !rest(t);
     const nS = areasOf(t, 'apt').concat(areasOf(t, 'land')).filter(z => (z.nums || []).length && z.nums.every(n => negNum(t, n)));   /* 물린 면적의 반대쪽('60㎡ 미만 말고' → 60 이상)은 다른 면적을 말하지 않았을 때만. 금액은 반대쪽으로 읽지 않음('5억 이하 말고 전체') */
     const okC = !!cs && T.indexOf(cs) >= 0 && !!rest(cs), full = whole(t, o), LF = o.last ? filters(o.last.args) : null, okR = AL !== 'y' && ((!!cr && T.indexOf(cr) >= 0) || (AL === 'n' && !cr)) && (!full || (REF.test(cr || T) && !/전체|모든|새로/.test(cr || T))), bad = [], dir = [], kept = [], near = (a, b) => Math.abs(a - b) <= Math.max(1, Math.abs(b) * 1e-6), S = areasOf(t, 'apt').concat(areasOf(t, 'land')).filter(z => !((z.nums || []).length && z.nums.every(n => negNum(t, n)))), nums = S.flatMap(z => z.nums || []).concat(S.flatMap(z => [z.lo, z.hi, z.py])).filter(v => v > 0), AW = /대형|중형|소형|국평|국민\s*평형|평형|평수|㎡|제곱|\d\s*평/;
     const pa = prev.flatMap(x => areasOf(x, 'apt').flatMap(z => (z.nums || []).concat([z.lo, z.hi, z.py]))).filter(v => v > 0);
@@ -260,7 +269,7 @@
     return { kept: [...new Set(kept)] }; }
   /** 금액·면적·기간·신규 같은 거르는 조건이 있는 조회인지(동·단지 이름은 아님) */
   const narrowed = a => Object.keys(filters(a)).some(k => k !== 'dong' && k !== 'name');
-  const API = { condSource, carryMiss, narrowed, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
+  const API = { condSource, carryMiss, narrowed, callOf, isLease, SAYS_LEASE, HOME, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
