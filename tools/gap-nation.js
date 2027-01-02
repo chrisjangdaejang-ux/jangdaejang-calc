@@ -6,6 +6,7 @@
 const path = require('path'), A = f => require(path.join(__dirname, '..', 'assets', f)), arg = (k, d) => (process.argv.find(a => a.startsWith('--' + k + '=')) || '=' + d).split('=')[1];
 const P = A('price-sheet.js'), R = A('rep-core.js'), K = A('map-kinds.js'), AT = A('assistant-tools.js'), M = A('mine-core.js'), CORE = A('ask-core.js'), B = process.env.DATA_URL || 'https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-data/gh-pages/data/', T0 = Date.now(), SEC = +arg('sec', '280');
 const J = async (p, opt) => { for (let k = 0; ; k++) try { const r = await fetch(B + p + '.json', { signal: AbortSignal.timeout(40000) }); if (r.status === 404) return null; if (!r.ok) throw new Error(r.status); return await r.json(); } catch (e) { if (k > 2) throw new Error(p + ' ' + e.message); await new Promise(z => setTimeout(z, 800 * (k + 1))); } };
+Object.assign(globalThis, { JDJ_PRICE: P, JDJ_REP: R, JDJ_MINE: M, JDJ_TLIST: A('trade-list.js') });   // 실제 비서 화면처럼 공용 파일이 떠 있는 상태로(없으면 내 비서가 기간을 다른 길로 셈)
 const N = {}, inc = (k, n) => { N[k] = (N[k] || 0) + (n === undefined ? 1 : n); }, ex = [], bad = (k, x) => { inc('다름 · ' + k); if (ex.length < 25) ex.push([k].concat(x)); }, why = v => (v.ok ? (v.few ? '값(참고)' : '값') : v.why.replace(/\(.*\)/g, '').trim());
 const { own } = require('./gap-own.js');   // 따로 센 정답(제품의 계산 함수를 쓰지 않음)
 const mine = v => ({ g: v.ok ? [v.m, v.ns, v.nj, v.gap, +v.r.toFixed(6)] : null, y: v.yld != null ? [v.ym, v.yns, v.nw, +v.yld.toFixed(6)] : null }), jb0 = x => String(x || '').trim().replace(/^0+(?=\d)/, '').replace(/-0*$/, '');
