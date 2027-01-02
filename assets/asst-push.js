@@ -64,22 +64,24 @@
     return fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined }).then(function (r) { return r.ok === false ? { ok: false, err: 'http' } : r.json(); }).catch(function () { return { ok: false, err: 'net' }; });
   }
 
-  /* ---------- 한 번에 하나(#1030 8308566390) ----------
-     켜기·끄기·저절로 다시 연결(여기)과 주소 바뀜·[여기서는 그만 받기](sw.js)는 같은 자물쇠(jdj_push)를 쥐고 처음부터 끝까지 하나씩만 돎 → 다시 연결하는 도중에 꺼지거나, 끈 뒤에 늦은 등록이 되살리는 일이 없음.
-     다른 창이 25초 넘게 쥐고 있으면 하지 않고 busy 를 돌려줌. 자물쇠가 없는 옛 브라우저는 이 창 안에서만 차례를 지키고, 나머지는 heal 이 중단 표시를 다시 보아 막음 */
-  var turn = Promise.resolve(), began = 0;
-  /* 그사이 다른 창이 기다리다 못 참고(25초) 먼저 껐을 수 있나 — 자물쇠가 없거나, 내가 차례를 청한 뒤 24초가 넘었음. 이때는 자물쇠를 믿지 않고 중단 표시로만 판단 */
-  function loose() { return !locks() || Date.now() - began > 24000; }
+  /* ---------- 한 번에 하나(#1030 8308566390·8310346695) ----------
+     켜기·끄기·저절로 다시 연결(여기)과 주소 바뀜·[여기서는 그만 받기](sw.js)는 같은 자물쇠(jdj_push)를 쥔 동안에만 구독·서버 줄·기록을 바꿈. 자물쇠 밖에서 바꾸는 길은 없음.
+     25초 안에 차례가 안 오면: 켜기·다시 연결은 하지 않음. 끄기(keep)는 '나중에'라고 답하되 차례가 오면 반드시 함.
+     끄기를 누른 뜻(jdj_apush_want = 누른 시각)은 차례를 기다리기 전에 먼저 적음 → 앞의 일이 끝나며 이것을 보고 스스로 멈추고, 이 창이 닫혀도 다음에 열 때 끔 */
+  var turn = Promise.resolve(), WANT = 'jdj_apush_want';
   function locks() { try { return navigator.locks && typeof navigator.locks.request === 'function' ? navigator.locks : null; } catch (e) { return null; } }
-  function one(fn, busy) {
-    var got = false, run = function () { got = true; return fn(); }, no = function () { return got ? Promise.reject(new Error('push')) : busy(); };
-    var go = function () {
-      began = Date.now(); var L = locks(); if (!L) return run();
-      var c = typeof AbortController !== 'undefined' ? new AbortController() : null, t = c && setTimeout(function () { if (!got) c.abort(); }, 25000);
-      return L.request('jdj_push', c ? { signal: c.signal } : {}, run).then(function (v) { clearTimeout(t); return v; }, function () { clearTimeout(t); return no(); });
-    };
-    var p = turn.then(go); turn = p.catch(function () {}); return p;
+  function one(fn, busy, keep) {
+    var got = false, gone = false, c = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var run = function () { if (gone) return null; got = true; return fn(); };
+    var job = turn.then(function () { if (gone) return null; var L = locks(); return L ? L.request('jdj_push', c ? { signal: c.signal } : {}, run) : run(); });
+    turn = job.catch(function () {});
+    return new Promise(function (ok, no) {
+      setTimeout(function () { if (got) return; if (!keep) { gone = true; if (c) c.abort(); } ok(busy()); }, 25000);
+      job.then(ok, function (e) { if (!gone) no(e); });
+    });
   }
+  /** 이 시각 뒤에 (이 브라우저의 어느 창에서든) 끄기를 눌렀나 */
+  function wantOff(since) { return +(ls.get(WANT) || 0) > since; }
 
   /* ---------- 서비스 워커·열쇠 ---------- */
   function reg() {
@@ -134,9 +136,10 @@
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
     if (!support()) return subscribe1(opt, pv);
-    return Notification.requestPermission().then(function () { return one(function () { return subscribe1(opt, pv); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
+    return Notification.requestPermission().then(function () { var t0 = Date.now(); return one(function () { return subscribe1(opt, pv, t0); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
   }
-  function subscribe1(opt, pv) {
+  /* t0 = 켜기를 누른 시각. 그 뒤에 끄기를 눌렀으면 등록이 늦게 끝나도 켜지지 않음(나중에 누른 쪽이 이김) */
+  function subscribe1(opt, pv, t0) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
     return Notification.requestPermission().then(function (perm) {
       if (perm !== 'granted') return { ok: false, why: 'denied' };
@@ -145,13 +148,14 @@
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
           return offMark(0).then(function () { ls.del(OFFP); ls.del(OFFR); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
-              var sub = z.sub;
+              var sub = z.sub, late = function () { offSave(offList().concat([{ e: String(sub.endpoint || '') }])); return unsub1().then(function () { return { ok: false, why: 'off' }; }); };
+              if (wantOff(t0)) return late();
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
-                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
-                offFlush({ e: String(sub.endpoint || ''), id: res.id }); stopClear();
-                return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: t0 || Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                offFlush({ e: String(sub.endpoint || ''), id: res.id });
+                return stopSince(t0).then(function (h) { if (h) return late(); ls.del(WANT); stopClear(); return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 }; });
               });
             });
         });
@@ -187,8 +191,11 @@
   }
   /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv, later} — srv: 서버가 모두 지웠다고 답함 · later: 아직이지만 다음에 앱을 열 때 저절로 다시 함 */
   function unsubscribe() {
-    /* 다른 창이 오래 쥐고 있으면 끄기는 미루지 않고 하되, 그 창이 다시 이어도 다음에 꺼지게 중단 표시를 함께 남김 */
-    return one(unsub1, function () { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pstop', Date.now()); } catch (e) {} return unsub1().then(function (r) { return { ok: r.ok, srv: false, later: true }; }); });
+    ls.set(WANT, String(Date.now())); offMark(1);   // 뜻을 먼저 적음
+    return one(unsub1, function () {   // 차례가 아직 — 이 브라우저의 구독만 먼저 끊어 보고(되살아나면 앞의 일이 위의 뜻을 보고 다시 끔), 나머지는 차례가 오면
+      reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (x) { if (x) return x.unsubscribe(); }).catch(function () {});
+      return { ok: true, srv: false, later: true };
+    }, true);
   }
   function unsub1() {
     var s = load(), id = /^[a-f0-9]{32}$/.test(String(s.id || '')) ? String(s.id) : '';
@@ -230,8 +237,10 @@
     try { if (!root.crypto || !root.crypto.subtle || typeof TextEncoder === 'undefined') return Promise.resolve(''); return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(ep))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('').slice(0, 32); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); }
   }
   /** 알림의 [여기서는 그만 받기](kv/pstop = 누른 시각)를 따라야 하나: 'stop' 눌렀음 · 'unknown' 표시를 읽지 못함('안 눌렀다'고 보지 않음) · '' 아님. 누른 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음.
-      자물쇠가 있으면 그사이 눌릴 수 없음. 자물쇠가 없거나 오래 걸린 때(loose)를 위해 다시 연결하는 길(heal)은 구독 직전·서버에 올리기 직전·올린 뒤에도 이 하나로 다시 봄 */
-  function halted() { return peekOf('pstop').then(function (t) { return t === undefined ? 'unknown' : +t > (+load().on || 0) ? 'stop' : ''; }); }
+      자물쇠가 있으면 그사이 눌릴 수 없음. 자물쇠 없는 브라우저를 위해 다시 연결하는 길(heal)은 구독 직전·서버에 올리기 직전·올린 뒤에도 이 하나로 다시 봄 */
+  function halted() { if (wantOff(+load().on || 0)) return Promise.resolve('stop'); return peekOf('pstop').then(function (t) { return t === undefined ? 'unknown' : +t > (+load().on || 0) ? 'stop' : ''; }); }
+  /** 켜기를 누른(t0) 뒤에 알림에서 그만 받기를 눌렀나. 자물쇠가 있으면 켜는 동안 눌릴 수 없음(그 일은 차례를 기다림) → 자물쇠 없는 브라우저만 봄. 읽지 못하면 켜졌다고 하지 않음 */
+  function stopSince(t0) { return locks() ? Promise.resolve(wantOff(t0)) : peekOf('pstop').then(function (t) { return wantOff(t0) || t === undefined || +t > t0; }); }
   function stopClear() { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pstop', null); } catch (e) {} }   // 직접 다시 켰음
   /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
   function heal(force, renew) { return one(function () { return heal1(force, renew); }, function () { return { ok: false, act: 'none', why: 'busy' }; }).catch(function () { return { ok: false, act: 'none', why: 'error' }; }); }
@@ -257,7 +266,7 @@
               var wait = function () { s.hold = 1; s.h = ''; if (s.id) ls.set(STORE, JSON.stringify(s)); return { ok: false, act: 'none', why: 'unknown' }; };
               if (z.halt) return z.halt === 'stop' ? unsub1().then(function () { return { ok: true, act: 'none' }; }) : wait();
               return halted().then(function (h) { if (h === 'stop') { offSave(offList().concat([{ e: String(z.sub.endpoint || '') }])); return unsub1().then(function () { return { ok: true, act: 'none' }; }); }   // 올리는 사이에 눌렀음 → 방금 만든 줄(주소로)까지 지움
-              if (h && loose()) { var ne = String(z.sub.endpoint || ''); offSave(offList().concat([{ e: ne }])); return offSend([{ e: ne }]).then(function (left) { if (!left.length) offSave(offList().filter(function (x) { return x.e !== ne; })); return z.sub.unsubscribe().catch(function () {}); }).then(wait); }   // 자물쇠를 믿을 수 없는데(loose) 올리는 사이 눌렀는지 읽지 못함 → 방금 올린 것을 거두고 켜졌다고 하지 않음(다음에 열 때 다시 확인)
+              if (h && !locks()) { var ne = String(z.sub.endpoint || ''); offSave(offList().concat([{ e: ne }])); return offSend([{ e: ne }]).then(function (left) { if (!left.length) offSave(offList().filter(function (x) { return x.e !== ne; })); return z.sub.unsubscribe().catch(function () {}); }).then(wait); }   // 자물쇠 없는 브라우저에서 올리는 사이 눌렀는지 읽지 못함 → 방금 올린 것을 거두고 켜졌다고 하지 않음(다음에 열 때 다시 확인)
               var res = z.res, ks = keysOf(z.sub);
               /* 서버가 거절했거나 열쇠를 못 받았으면 '받는 중'으로 두지 않음(ChatGPT #953) · 통신이 끊긴 것(net·noapi)이면 그대로 두고 다음에 다시 */
               var no = res && !/^(net|noapi)$/.test(String(res.err || '')) && (!res.ok || !res.id), nk = res && res.ok && (!ks || res.k === false || res.k === 0);
@@ -276,7 +285,8 @@
   function tend() { return one(tend0, function () { return { ok: false, act: 'none', why: 'busy' }; }); }
   function tend0() {
     /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = 누른 시각): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
-    return halted().then(function (h) { return h === 'stop' && load().id ? unsub1().then(function () { return { ok: true, act: 'none' }; }) : h ? { ok: true, act: 'none' } : tend1(); });
+    return halted().then(function (h) { var none = function () { return { ok: true, act: 'none' }; }; if (!h) return tend1(); if (h !== 'stop') return none();
+      return load().id || ls.get(OFFP) === '1' ? unsub1().then(none) : peekOf('pset').then(function (P) { return P ? unsub1() : offFlush(null); }).then(none); });   // 이미 꺼진 기기도 남은 줄·밀린 삭제는 마저
   }
   function tend1() {
     /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */
