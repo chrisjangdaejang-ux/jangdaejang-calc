@@ -16098,7 +16098,7 @@ function pushRxGet(P) { try { const m = JSON.parse(P.getProperty('PUSH_RX') || '
    푸시 서비스는 접수(201)했는데 휴대폰에는 안 온 날(12/31·1/2)이 되풀이됨. 대표 원고(om)·공용 원고(dy)를 같은 함수로 처리. 사람이나 기기를 지정하는 예외는 없음.
    ① 사람 = 로그인 계정 표식, 로그인하지 않았으면 기기 하나(d+기기번호). 로그인 안 한 기기를 누구 것인지 짐작해 묶지 않음
    ② 길 목록 = 그 사람 계정으로 아침 알림을 켠 기기·브라우저들. 첫째 길로 보낸 뒤 9분이 지나도록 그 사람의 어느 길에서도 확인(도착·표시·누름·앱에서 봄)이 없을 때만,
-      아직 안 쓴 다른 길 가운데 가장 잘 받는 한 곳으로 한 번. 다른 길이 없으면 같은 길로 한 번(같은 원고가 이미 떠 있으면 sw.js 가 소리 없이 같은 자리만 바꿈)
+      아직 안 쓴 다른 길 가운데 가장 잘 받는 한 곳으로 한 번(앱 길은 앱 발송 스위치 APP_PUSH_ON 이 켜졌을 때만). 다른 길이 없으면 같은 길로 한 번(같은 원고가 이미 떠 있으면 sw.js 가 소리 없이 같은 자리만 바꿈)
    ③ 하루 한 번: 잠금 안에서 확인을 다시 본 뒤 '아침둘째기록'에 사람×날짜 줄을 먼저 적고 주소를 내줌. 응답 유실은 같은 번호로 다시 물으면 같은 기기, 도중에 꺼져도 그날은 다시 내주지 않음. 08:59 까지만
    ④ 켜기 = 스크립트 속성 PUSH_SECOND: 'om'(대표 원고만 — 첫 시험) → 'all'(모두). 비어 있으면 꺼짐(기본). 켜는 것은 대표 허락 뒤
       ('접수·불명은 다시 보내지 않음'(12/25 대표 승인 안전 조건)을 '확인이 없을 때 한 번만'으로 바꾸는 일이기 때문)
@@ -16152,24 +16152,28 @@ function pushFirsts(P, rows, now) {
 }
 /** 둘째 길을 쓸 사람과 길 고르기(순수 계산) → [{who, kind, k0, way, r}] */
 function push2Plan(o) {
-  const out = [], used = {}, got = {}, acc = {}, of = {}, now = o.now, isO = r => Number(r[8]) === 1 || (!!o.fixed && String(r[0]) === 'k' + o.fixed), seenK = {};
-  const sendable = r => { const e = String(r[1] || '').replace(/^'/, ''), y = parseJ(r[7], null); return /^k[a-f0-9]{32}$/.test(String(r[0])) && Number(r[2]) === 1 && PUSH_HOSTS.test(e) && !/^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e) && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); };
-  o.rows.forEach(r => { of[String(r[0])] = r; const a = String(r[9] || ''); if (PUSH_ACCT.test(a)) (acc[a] = acc[a] || []).push(r); });
-  o.two.forEach(x => { used[x.who] = 1; got[x.k] = 1; if (x.kind === 'om') used.om = 1; });
+  const out = [], used = {}, got = {}, mem = {}, of = {}, up = {}, now = o.now, isO = r => Number(r[8]) === 1 || (!!o.fixed && String(r[0]) === 'k' + o.fixed), seenK = {};
+  const sendable = r => { const e = String(r[1] || '').replace(/^'/, ''), y = parseJ(r[7], null); return /^k[a-f0-9]{32}$/.test(String(r[0])) && Number(r[2]) === 1 && PUSH_HOSTS.test(e) && (o.app || !/^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(e)) && !!y && !!y.p && !!y.a && pushKeyUsable(y.p, y.a); };
+  /* 한 사람으로 묶는 것은 두 가지뿐: 같은 로그인 계정 · 본인이 [앱에서 열기]로 직접 이어 준 같은 휴대폰(#1032 '같은폰' 칸, 아직 없으면 빈칸) */
+  const find = x => { while (up[x] && up[x] !== x) x = up[x]; return x; }, join = (a, b) => { a = find(a); b = find(b); if (a !== b) up[a] = b; };
+  o.rows.forEach(r => { const k = String(r[0]), a = String(r[9] || ''), g = String(r[10] || ''); of[k] = r; if (/^g[0-9a-f]{24}$/.test(g)) join(k, g); if (PUSH_ACCT.test(a)) join(k, a); });
+  o.first.forEach(f => { if (f.ac) join(f.k, f.ac); }); o.rows.forEach(r => { const w = find(String(r[0])); (mem[w] = mem[w] || []).push(r); });
+  o.two.forEach(x => { [x.who, x.k, x.k0].forEach(z => { if (z) used[find(z)] = 1; }); got[x.k] = 1; if (x.kind === 'om') used.om = 1; });
   o.first.forEach(f => { got[f.k] = 1; }); (o.seen || []).forEach(k => { seenK[k] = 1; });
-  const by = {}; o.first.forEach(f => { (by[f.who] = by[f.who] || []).push(f); });
+  const by = {}; o.first.forEach(f => { const w = find(f.k); (by[w] = by[w] || []).push(f); });
   Object.keys(by).forEach(w => {
     const F = by[w], om = F.filter(f => f.kind === 'om')[0], maybe = F.filter(f => ['accepted', 'unknown', 'claimed'].indexOf(f.st) >= 0), f = om || maybe[maybe.length - 1] || null;
     if (used[w] || om && used.om || !f || (om ? o.on !== 'om' && o.on !== 'all' : o.on !== 'all')) return;
     const q = f.kind;
-    if (F.some(x => x.seen || seenK[q + x.k]) || (acc[w] || []).some(r => seenK[q + String(r[0])])) return;   // 그 사람의 어느 길에서든 확인이 있음
+    if (F.some(x => x.seen || seenK[q + x.k]) || (mem[w] || []).some(r => seenK[q + String(r[0])])) return;   // 그 사람의 어느 길에서든 확인이 있음
     if (F.some(x => now - x.at < SECOND_WAIT)) return;   // 아직 이름(보내는 중 포함)
     const r0 = of[f.k]; if (!r0 || Number(r0[2]) !== 1) return;   // 그사이 알림을 껐거나 지움 — 그 뜻을 따름
     if (f.ac && f.ac !== String(r0[9] || '')) return;   // 그사이 로그인 계정이 바뀜 — 누구에게 간 것인지 분명하지 않음
-    if (!om && (isO(r0) || (acc[w] || []).some(isO))) return;   // 대표 계정은 대표 원고로만
+    if (!om && (isO(r0) || (mem[w] || []).some(isO))) return;   // 대표 계정은 대표 원고로만
     if (o.msg && (!o.msg[f.kind] || o.msg[f.kind] !== f.ref)) return;   // 첫째 길로 보낸 바로 그 원고만
-    const can = (acc[w] || []).filter(r => String(r[0]) !== f.k && !got[String(r[0])] && sendable(r)), b = can.length ? pushAcctBest(can.map((r, i) => ({ r: r, i: i })), o.lat, now).r : maybe.length && sendable(r0) ? r0 : null;
-    if (b) out.push({ who: w, kind: f.kind, k0: f.k, way: b === r0 ? 'same' : 'other', r: b });
+    const can = (mem[w] || []).filter(r => String(r[0]) !== f.k && !got[String(r[0])] && sendable(r)), b = can.length ? pushAcctBest(can.map((r, i) => ({ r: r, i: i })), o.lat, now).r : maybe.length && sendable(r0) ? r0 : null;
+    const ac = (mem[w] || []).map(r => String(r[9] || '')).filter(a => PUSH_ACCT.test(a)).sort()[0];
+    if (b) out.push({ who: ac || 'd' + f.k.slice(1), kind: f.kind, k0: f.k, way: b === r0 ? 'same' : 'other', r: b });
   });
   return out;
 }
@@ -16191,7 +16195,7 @@ function pushSecond(b) {
   const seen = pushDayRows(SH_ARR, ARRH.length, day).map(x => String(x.r[2]) + String(x.r[1])), c10 = {}; ['sh', 'ck'].forEach(s => { const st = pushCntGet(P, 'dy', s); if (st && st.day === day && typeof st.ids === 'string') for (let i = 0; i < st.ids.length; i += PUSH_CNT_W) c10[st.ids.substr(i, PUSH_CNT_W)] = 1; });   // 도착 기록이 저장에 실패했어도 표시 집계에 있으면 본 것
   rows.forEach(r => { const k = String(r[0]); if (c10[k.slice(1, 1 + PUSH_CNT_W)]) seen.push('dy' + k); });
   const msg = {}; ['om', 'dy'].forEach(k => { const x = b[k]; if (x && /^[a-f0-9]{64}$/.test(String(x.msha || ''))) msg[k] = String(x.mid) + ':' + x.msha; });
-  const arg = { rows: rows, first: first, two: two.filter(x => x.req !== req), seen: seen, on: on, fixed: fx, lat: parseJ(P.getProperty('PUSH_LAT'), {}), now: now, msg: msg }, plan = push2Plan(arg);
+  const arg = { rows: rows, first: first, two: two.filter(x => x.req !== req), seen: seen, on: on, fixed: fx, lat: parseJ(P.getProperty('PUSH_LAT'), {}), now: now, msg: msg, app: P.getProperty('APP_PUSH_ON') === '1' }, plan = push2Plan(arg);
   const item = p => { const y = parseJ(p.r[7], {}); return { id: String(p.r[0]).slice(1), e: String(p.r[1]).replace(/^'/, ''), p: y.p, a: y.a, kind: p.kind }; };
   if (mine.length) {   // 답이 유실돼 같은 번호로 다시 물음(아직 안 보냄): 그사이 확인이 왔거나 껐으면 내주지 않음. 새 기기는 잡지 않음
     const ok = mine.filter(x => x.st === 'claimed').map(x => plan.find(p => p.who === x.who && String(p.r[0]) === x.k)).filter(Boolean); return { ok: true, items: ok.map(item), left: plan.length - ok.length };

@@ -67,6 +67,14 @@ const PEOPLE = { own: [[W('o-cr'), AC('a'), 'cr120|app', 1], [W('o-sb'), AC('a')
   await T('원고가 늦어 첫째가 08:40 이면 둘째 08:50', { p: only('own'), om: null, ev: [['08:35:00', (E, r, set) => set({ om: omOf(1) })]] }, z => z.when(OC) === '08:40' && z.when(OS) === '08:50');
   await T('첫째가 08:50 이면 둘째 0(09시 마감)', { p: only('own'), om: null, ev: [['08:45:00', (E, r, set) => set({ om: omOf(1) })]] }, z => z.when(OC) === '08:50' && !z.two.length);
   await T('잡는 사이 09시가 되면 보내지 않음', { p: only('own'), lose: (b, E) => { if (b.step === 'claim') E.now = Math.max(E.now, at('09:00:01')); } }, z => z.n(OS) === 0 && !z.two.length);
+  /* 본인이 직접 이어 준 같은 휴대폰(#1032 '같은폰')은 로그인하지 않아도 한 사람 · 앱 길은 스위치가 켜졌을 때만 */
+  { const E = require('./gs-harness')({ now: DAY + 'T08:45:00+09:00' }), F = 'push2Plan', K = key(), L = (k, e, a, g) => ['k' + id(k), e, 1, '', '', '', '', JSON.stringify(K), '', a || '', g || ''], G = 'g' + '1'.repeat(24), APU = 'https://fcm.googleapis.com/zyapp/tok', f = k => ({ kind: 'dy', who: 'd' + id(k), k: 'k' + id(k), st: 'accepted', at: at('08:30:00'), ref: 'r' });
+    const plan = E.ctx && E.ctx[F] || new (require('vm').Script)(F).runInContext(E.ctx), q = (rows, first, x) => plan(Object.assign({ rows, first, two: [], seen: [], on: 'all', fixed: '', lat: {}, now: at('08:45:00'), msg: { dy: 'r' } }, x));
+    const web = L('w', W('w'), '', G), ap = L('a', APU, AC('b'), G);
+    let r = q([web, ap], [f('w')], { app: 1 }); check('⑤ 직접 이어 준 같은 휴대폰: 브라우저가 안 되면 앱으로', r.length === 1 && r[0].way === 'other' && r[0].r === ap, r);
+    r = q([web, ap], [f('w')]); check('⑤ 앱 발송 스위치가 꺼져 있으면 앱으로 보내지 않고 같은 길', r.length === 1 && r[0].way === 'same' && r[0].r === web, r);
+    check('⑤ 이어 준 어느 쪽에서든 확인이 있으면 안 보냄', !q([web, ap], [f('w')], { app: 1, seen: ['dyk' + id('a')] }).length); check('⑤ 이미 둘째를 쓴 뒤 이어 줘도 그날 더 안 보냄', !q([web, ap], [f('w')], { app: 1, two: [{ who: 'd' + id('a'), k: 'k' + id('a'), k0: 'k' + id('a'), kind: 'dy' }] }).length);
+    r = q([L('w', W('w')), L('a', APU, AC('b'))], [f('w')], { app: 1 }); check('⑤ 이어 주지 않았으면 묶지 않음', r.length === 1 && r[0].way === 'same', r); }
   { const z = await day({ p: only('one'), dev: () => no, ev: [['08:36:00', E => { delete E.sheets['공용발송기록']; }]] }); check('⑤ 첫째 기록이 사라지면 둘째도 멈춤(짐작해 보내지 않음)', z.cnt('one') === 1, br(z)); }
   { const z = await day({ p: only('own') }), q = b => z.E.post(Object.assign({ action: 'pushSecond' }, b)); z.E.now = at('08:55:00'); check('⑤ 열쇠 없이는 거절', q({ step: 'claim' }).err === 'auth'); check('⑤ 남의 번호로 결과를 적을 수 없음', q({ tok: TOK, step: 'done', req: 'f'.repeat(16), res: [] }).err === 'not_claimed'); }
   /* ⑥ 많은 사람: 한 실행 요청 한도 안에서 나눠 이어 감 */
