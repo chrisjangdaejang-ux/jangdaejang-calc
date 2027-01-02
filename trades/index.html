@@ -121,7 +121,7 @@ button.more[hidden]{display:none}
   var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
   if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
   if (jb && k === 'indu') {   // 연도별 원자료는 공장·창고 지번을 모두 가려 둠. 국토교통부가 지번을 공개한 호실 거래는 상가·건물 파일(comm/{구} ind.tr.c, 같은 칸 순서)에 최근 것만 실림 — 실린 범위를 그대로 밝힘
-    var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && Array.isArray(CD.ind.n.c) ? (typeof CD.ind.n.c[1] === 'number' ? CD.ind.n.c[1] : -1) : 0; docBtn();   // -1 = 집계 칸이 이상함(0건과 다름)
+    var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && Array.isArray(CD.ind.n.c) && Number.isInteger(CD.ind.n.c[1]) && CD.ind.n.c[1] >= 0 ? CD.ind.n.c[1] : -1; docBtn();   // -1 = 집계가 없거나 이상함 → 확인 못 함. '거래 없음'은 집계가 숫자 0일 때만
     if (!CD) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
     ALL = (Array.isArray(IR) ? IR : []).map(function (r) { return T.txRow('indu', r); }).filter(Boolean); loadedFrom = '';
     var ds = ALL.map(function (r) { return r.date; }).sort(); latest = ds[ds.length - 1] || '';

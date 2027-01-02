@@ -127,10 +127,11 @@ module.exports = { gaps, oracle, values, won, target, look, judge, gate };
 if (require.main !== module) return;
 
 const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', '140')[0], T0 = Date.now(), left = () => SEC * 1000 - (Date.now() - T0), MODE = arg('mode', 'ask')[0], LIVE = process.env.NL_BASE || '', STAGE = LIVE ? 'now' : 'fixed';   // NL_BASE = 지금 공개된 사이트 주소(읽기만)
+const SIDO = [['s00','서울특별시','서울'],['s01','부산광역시','부산'],['s02','대구광역시','대구'],['s03','인천광역시','인천'],['s04','전남광주통합특별시','전남광주'],['s05','대전광역시','대전'],['s06','울산광역시','울산'],['s07','세종특별자치시','세종'],['s08','경기도','경기'],['s09','강원특별자치도','강원'],['s10','충청북도','충북'],['s11','충청남도','충남'],['s12','전북특별자치도','전북'],['s13','경상북도','경북'],['s14','경상남도','경남'],['s15','제주특별자치도','제주']];   // 공개 index.json 의 시·도 번호·이름·줄임말
 const LIST = process.argv.includes('--list');   // 계획만 적고 끝(브라우저·통신 없이 단위 시험에서 확인)
 (async () => {
   const srv = LIVE || LIST ? null : await SV.start(0), base = LIVE || `http://127.0.0.1:${srv ? srv.address().port : 0}${L.SITE}`, dataB = base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + 'data/', b = LIST ? null : await chromium.launch(), TX = new Map(), out = [];
-  const NM0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sgg-names.json'), 'utf8')), ix = LIST ? { sgg: {}, sido: [...new Set(NM0.map(x => x[1]))].map(n => ({ name: n, short: n.slice(0, 2) })) } : await (await fetch(dataB + 'index.json')).json(), NMS = new Map(NM0.map(x => [x[0], { sido: x[1], name: x[2] }])), gOf = g => NMS.get(String(g)),   // 공식 256곳(공개 이름표에서 빠진 영양군·옹진군까지)
+  const NM0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sgg-names.json'), 'utf8')), ix = LIST ? { sgg: {}, sido: SIDO.map(x => ({ id: x[0], name: x[1], short: x[2] })) } : await (await fetch(dataB + 'index.json')).json(), NMS = new Map(NM0.map(x => [x[0], { sido: x[1], name: x[2] }])), gOf = g => NMS.get(String(g)),   // 공식 256곳(공개 이름표에서 빠진 영양군·옹진군까지)
      shortOf = s => (ix.sido.find(x => x.name === s) || {}).short;
   async function ctx(dv, ask) {
     const cx = await b.newContext(DEV[dv]), miss = []; await L.blockOutside(cx);

@@ -66,7 +66,7 @@
     /* 여러 법정동(행정동을 법정동으로 푼 '인의동,구평동,황상동' — assistant-tools hmapFix): 모든 동이 들어 있는 시·군·구만 */
     if (a.dong && String(a.dong).indexOf(',') > 0) { const ps = String(a.dong).split(',').map(x => x.trim()).filter(Boolean); const codes = ent.filter(x => ps.every(p => (x[1] || []).indexOf(p) >= 0)).map(x => x[0]); if (codes.length) return { dong: ps.join(','), codes, rest: String(a.region || '').trim() }; }
     for (const w of words) { const codes = ent.filter(x => (x[1] || []).indexOf(w) >= 0).map(x => x[0]);
-      if (codes.length && regionWord(w, ix)) { const rest = String(a.region || '').split(/\s+/).filter(x => x && x !== w), G = ix.sgg || {}; if (!rest.some(x => codes.some(c => G[c] && (G[c].name === x || stemOf(G[c].name) === stemOf(x) || G[c].name.split(' ').indexOf(x) >= 0)))) continue; }
+      if (codes.length && w !== String(a.dong || '').trim() && regionWord(w, ix)) {   /* 동 칸에 따로 적어 준 이름은 늘 동으로 — '대구'+'성동'=수성구 성동, '서울'+'성동'은 되물음 */ const rest = String(a.region || '').split(/\s+/).filter(x => x && x !== w), G = ix.sgg || {}; if (!rest.some(x => codes.some(c => G[c] && (G[c].name === x || stemOf(G[c].name) === stemOf(x) || G[c].name.split(' ').indexOf(x) >= 0)))) continue; }
       if (codes.length) return { dong: w, codes, rest: String(a.region || '').replace(w, '').trim() }; }
     return null;
   }
