@@ -1007,6 +1007,8 @@ const guReady = code => { const G = GU[code]; return !PMI || PMI === 'err' || (P
 /* ---------- 오피스텔·빌라 동·단독·다가구 동·아파트 전월세(pmap/{o,v,d,r}/{구}.json — 엔진 scripts/pmap.py, assets/map-kinds.js) ----------
    보여 줄 종류의 '화면에 보이는 구' 파일만 받아요. 빌라·단독·다가구는 건물별 위치가 공개되지 않아 동 위치에 '동 시세 요약'으로 보여요. */
 const KX = { o: {}, v: {}, d: {}, r: {} }, KXI = {}, KXP = {};
+/** 카드의 대표 전월세도 말풍선과 같은 평형에서: 평형을 골랐으면 그 평형 줄만(없으면 전체) */
+const rentSz = L => { const q = S.size ? (L || []).filter(r => C.sizeOf(r.area) === S.size) : []; return q.length ? q : L || []; };
 let KSEL = null;                                                   // 열린 종류 카드 항목
 const KTAG = k => (K && K.KINDS.find(x => x.id === k)) || {};
 function kIndex(k){
@@ -2293,7 +2295,7 @@ function openKindCard(it){
       : it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
       : it.lastS ? `최근 1년 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
-    const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+    const rj = K.rentPick(rentSz(it.rent), 'j'), rw = K.rentPick(rentSz(it.rent), 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
     note = '건물 위치는 공개 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v' && it.bld) {
@@ -2351,7 +2353,7 @@ function kdEmpty(it, deal, src){
   let ref = '';
   if (it.kind === 'o') {
     if (deal === 's') { const x = it.sale || it.saleOld; if (x) ref = `${ymL(x.at)} 시세 ${wonM(x.v)}`; }
-    else { const r = K.rentPick(it.rent || [], deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
+    else { const r = K.rentPick(rentSz(it.rent), deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
   } else if (it.last && it.last[deal]) { const L = it.last[deal]; ref = `${ymdK(L.d)} 계약 ${deal === 'w' ? `보증금 ${wonM(L.dep)} · 월 ${wonM(L.rent)}` : wonM(L.v)}`; }
   return `이 ${dl} 목록${scope ? `(${scope})` : ''}에는 계약이 없어요.${ref ? ` 참고로 마지막 ${dl}는 ${ref}이에요.` : ' 거래가 없었거나 아직 모으지 못한 것일 수 있어요.'}`;
 }
@@ -2645,7 +2647,7 @@ $('sheet').addEventListener('click', e => {
 /** 전세·월세만 있는 아파트 단지(매매 거래 3년 없음) 카드 */
 function openRentCard(d){
   SEL = { d, band: '' }; KSEL = null; render();
-  const rj = K.rentPick(d.rent || [], 'j'), rw = K.rentPick(d.rent || [], 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+  const rj = K.rentPick(rentSz(d.rent), 'j'), rw = K.rentPick(rentSz(d.rent), 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(`${sggName(d.code)} ${d.dong} · 아파트`)}</p>
     <dl class="kv"><dt>매매</dt><dd>최근 3년 매매 거래가 없어요<small>전세·월세 계약만 있는 단지예요</small></dd>${kvRows([['전세', j], ['월세', w]])}</dl>

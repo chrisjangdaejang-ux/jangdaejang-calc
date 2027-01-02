@@ -81,6 +81,13 @@ check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 
   check('말이 안 되는 요약 칸은 값으로 안 씀', [one([6, 2, 100, 200]), one([6, 20, Infinity, 200]), one([1.5, 20, 100, 200]), one([6, 20, 0, 200]), one([6, 20, 100, 200], ['20261399', '20261001', '20251231']), one([6, 20, 100, 200], ['20261230', '20260101', '20251231']), one([6, 20, 100, 200, -1, 5])], Array(7).fill(null), '');
   check('요약이 못 따르는 조건은 까닭을 냄', [C.sumWhy({ mode: 'price', kd: 'a', price: 'p6' }), C.sumWhy({ mode: 'price', kd: 'a', size: 's' }), C.sumWhy({ mode: 'jr', kd: 'a', size: 's' }), C.sumWhy({ mode: 'price', kd: 'land' })], ['cond', '', 'size', 'kind'], ''); }
 check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], ['확인 중', '72점', '전세 45%'], '');
+/* 말풍선과 눌러서 연 카드가 같은 평형: 30㎡ 전세 1억·84㎡ 3억인 오피스텔에서 소형을 고르면 둘 다 1억(Codex #1091) */
+{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), m = /const rentSz = (L => \{.*?\});\n/.exec(H), K = require('../assets/map-kinds.js'), rent = [{ band: '30㎡대', area: 30, nj: 1, nw: 0, j: { v: 10000 } }, { band: '84㎡대', area: 84, nj: 1, nw: 0, j: { v: 30000 } }];
+  const at = z => new Function('S', 'C', 'return ' + m[1])({ size: z }, C)(rent), bub = z => K.valueOf({ kind: 'o', area: 30, rent }, 'j', z).v;
+  check('카드 전월세 = 말풍선과 같은 평형', ['s', 'm', ''].map(z => [K.rentPick(at(z), 'j').j.v, bub(z)]), [[10000, 10000], [30000, 30000], [30000, 30000]], '');
+  check('카드가 평형을 안 따르는 고르기를 쓰지 않음', /K\.rentPick\((?:it|d)\.rent/.test(H.replace("K.rentPick(d.rent, 'j'), [j, w]", '')), false, ''); }
+{ const K = require('../assets/map-kinds.js'), v = (o, d, z) => K.valueOf(o, d, z).main;
+  check('오피스텔·빌라도 평형을 따르고, 나눌 수 없는 동 요약은 비움', [v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 's'), v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 'l'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', 's'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', '')], ['2억', '', '', '3억'], ''); }
 check('자료 없는 값은 빈칸', C.mainText('jr', C.pick(d, months, { size: 'l' })), '', '전세가율 자료 없음');
 
 /* 묶음 평균 */
