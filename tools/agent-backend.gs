@@ -16184,14 +16184,19 @@ function push2Trim(P, now) {
   ].forEach(f => { try { f(); } catch (e) { bad = bad || e; } });
   if (bad) throw bad;
 }
-/** 기한이 지났는데 아직 남은 기록이 누구 것인가 — 저장을 끝낸 뒤 다시 읽어 확인. {n 남은 수, k {기기}, om 대표 원고 쪽, all 누구 것인지 가를 수 없음(읽지 못함)} */
+/** 기한이 지났는데 아직 남은 기록이 누구 것인가 — 저장을 끝낸 뒤 다시 읽어 확인. {n 남은 수, k {기기}, ac {계정 표식}, om 대표 원고 쪽, all 누구 것인지 가를 수 없음}.
+    사람은 그 줄에 적힌 계정 표식으로 찾음(기기를 바꿔 옛 번호가 명단에 없어도). 도착 기록에는 계정이 없어 같은 기기의 발송 기록에서 찾고, 발송 기록에 계정이 비어 있으면 로그인하지 않은 기기 하나가 그 사람 */
 function pushOverdue(P, now) {
-  const o = { n: 0, k: {}, om: 0, all: 0 }, far = kDay(now - LAT_KEEP_DAYS * 864e5), add = k => { o.n++; if (/^k[a-f0-9]{32}$/.test(String(k))) o.k[k] = 1; else if (k === 'pv') o.om = 1; else o.all = 1; };
+  const o = { n: 0, k: {}, ac: {}, om: 0, all: 0 }, far = kDay(now - LAT_KEEP_DAYS * 864e5), of = {}, dev = k => /^k[a-f0-9]{32}$/.test(String(k)), know = (k, a) => { if (dev(k)) { of[k] = of[k] || {}; if (PUSH_ACCT.test(String(a || ''))) of[k][a] = 1; } };
+  const add = (k, a) => { if (dev(k)) o.k[k] = 1; else if (k) o.all = 1; if (PUSH_ACCT.test(String(a || ''))) o.ac[a] = 1; };
   try {
-    SpreadsheetApp.flush(); const A = pushArrRows(); pushArrPlan(A, now).over.forEach((x, i) => { if (x) add(String(A[i][1])); });
-    const s2 = book().getSheetByName(SH_2ND), n2 = s2 ? s2.getLastRow() : 0; if (n2 > 1) s2.getRange(2, 1, n2 - 1, S2H.length).getValues().forEach(r => { if (kCell(r[0]) < far) [r[2], r[8]].filter(Boolean).forEach(add); });
-    const s3 = book().getSheetByName(SH_DYC), n3 = s3 ? s3.getLastRow() : 0, cut = 'daily-' + far.replace(/-/g, ''); if (n3 > 1) s3.getRange(2, 1, n3 - 1, 2).getValues().forEach(r => { if (r[1] && String(r[0]).slice(0, 14) < cut) add(r[1]); });
-    const L = ownerTestLedger(P); if (!Array.isArray(L) || L.some(e => e && e.at < now - 7 * 864e5 && (e.to || e.dev || e.ac))) { o.n++; o.om = 1; }
+    SpreadsheetApp.flush(); const A = pushArrRows(), read = (nm, w) => { const sh = book().getSheetByName(nm), n = sh ? sh.getLastRow() : 0; return n > 1 ? sh.getRange(2, 1, n - 1, w).getValues() : []; }, cut = 'daily-' + far.replace(/-/g, '');
+    read(SH_2ND, S2H.length).forEach(r => { [r[2], r[8]].forEach(k => know(k, r[1])); if (kCell(r[0]) < far && (r[2] || r[8] || PUSH_ACCT.test(String(r[1])))) { o.n++; [r[2], r[8]].forEach(k => add(k, r[1])); } });
+    read(SH_DYC, DYCH.length).forEach(r => { know(r[1], r[5]); if (r[1] && String(r[0]).slice(0, 14) < cut) { o.n++; add(r[1], r[5]); } });
+    const L = ownerTestLedger(P); if (!Array.isArray(L)) { o.n++; o.om = 1; } else L.forEach(e => { if (!e) return; const ks = (Array.isArray(e.to) ? e.to : []).concat(e.dev || []).map(x => 'k' + x); ks.forEach(k => know(k, e.ac)); if (e.at < now - 7 * 864e5 && (ks.length || e.ac)) { o.n++; o.om = 1; ks.filter(dev).forEach(k => add(k, e.ac)); } });
+    read(SH_PUSH, PUSHH.length).forEach(r => know(String(r[0]), r[9]));
+    pushArrPlan(A, now).over.forEach((x, i) => { if (!x) return; const k = String(A[i][1]); o.n++; if (k === 'pv') o.om = 1; else if (!dev(k) || !of[k]) o.all = 1; else add(k, ''); });   // 명단에도 발송 기록에도 없는 기기 = 누구인지 모름
+    Object.keys(o.k).forEach(k => Object.keys(of[k] || {}).forEach(a => { o.ac[a] = 1; }));   // 그 기기와 이어진 계정은 모두(그사이 계정이 바뀌었으면 앞뒤 둘 다)
   } catch (e) { o.n++; o.all = 1; }
   return o;
 }
@@ -16199,9 +16204,8 @@ function pushOverdue(P, now) {
     10분마다 다시 확인해 지워지면 아직 안 잡힌 사람만 잡힘(접수·불명·보내는 중은 발송 기록이 막음). 08:59 까지 안 되면 그날은 앱 안에서만. 다 지운 날은 여기서 바로 끝남 */
 function pushHold(P, now) {
   const no = () => false; try { if (kstMinOf(now) < 490 || P.getProperty('PUSH_CLOSED') === kDay(now)) return no; } catch (e) {} try { if (pushCloseDay(P, now).ok) return no; } catch (e) {}
-  const o = pushOverdue(P, now), ac = {}; if (!o.n) return no;
-  if (!o.all) try { const sh = book().getSheetByName(SH_PUSH); (sh ? pushRows(sh) : []).forEach(r => { if (o.k[String(r[0])] && PUSH_ACCT.test(String(r[9] || ''))) ac[String(r[9])] = 1; }); } catch (e) { o.all = 1; }
-  const f = (r, om) => !!(o.all || om && o.om || r && (o.k[String(r[0])] || ac[String(r[9] || '')])); f.all = !!o.all; f.om = !!(o.all || o.om); return f;
+  const o = pushOverdue(P, now); if (!o.n) return no;
+  const f = (r, om) => !!(o.all || om && o.om || r && (o.k[String(r[0])] || o.ac[String(r[9] || '')])); f.all = !!o.all; f.om = !!(o.all || o.om); return f;
 }
 /** 오늘 첫째 길로 보낸 사람들 {kind, who, k(첫 기기), st, at, ref} — 대표 원고는 장부, 공용은 기기별 선점 줄에서. 기록이 깨졌으면 오류로 멈춤 */
 function pushFirsts(P, rows, day) {
