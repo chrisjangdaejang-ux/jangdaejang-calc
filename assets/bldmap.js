@@ -603,7 +603,7 @@ body.bm .mwrap{background:#EEF1F4}
     if (window.jdjStat) jdjStat('feature_use', { feature: 'bmap_share' });
   }
   let SU = 0;
-  function saveUrl() { clearTimeout(SU); SU = setTimeout(() => { if (!MAP) return; try { const q = new URLSearchParams(BC.toQuery(S, view())); if (BACK) q.set('bk', BACK); history.replaceState(history.state, '', location.pathname + '?' + q.toString()); } catch (e) {} }, 400); }
+  function saveUrl() { clearTimeout(SU); SU = setTimeout(() => { if (!MAP) return; try { const q = new URLSearchParams(BC.toQuery(S, view())); if (BACK) q.set('bk', BACK); if (/[?&]bg=v(?:&|$)/.test(location.search)) q.set('bg', 'v'); history.replaceState(history.state, '', location.pathname + '?' + q.toString()); } catch (e) {} }, 400); }
 
   /* ---------- 누름 ---------- */
   function bindShell() {
