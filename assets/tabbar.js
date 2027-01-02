@@ -117,7 +117,7 @@
       '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:var(--surface-muted,#F1F5F3)}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
       /* PC(1024px 이상): 아래 탭 대신 왼쪽 세로 메뉴. --jsw = 메뉴 폭(본문 왼쪽 여백과 같음) */
       '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:var(--surface,#fff);border-top:0;border-right:1px solid var(--line,#DCE5E1);backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
-      '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
+      '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;white-space:normal;word-break:keep-all;text-align:center;line-height:1.25;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
       '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:var(--surface-muted,#F1F5F3)}.jtab a.on{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);font-weight:800}' +
       '.jtab .jt-b{top:-6px;right:-10px}' +
             'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
