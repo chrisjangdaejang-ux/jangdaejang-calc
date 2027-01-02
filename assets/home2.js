@@ -16,7 +16,8 @@
   var LS = null; try { LS = window.localStorage; } catch (e) { LS = null; }
   var lget = function (k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
-  var J = function (u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+  /* 공개 자료는 assets/home-data.js 한 곳에서만 받음 — 모양 전체를 검사해 통과한 것만 오고, 못 받았거나 틀리면 null(= '없음'이 아니라 다시 불러오기) */
+  var HD = function (kind, url, arg) { return window.JDJ_HOMEDATA ? window.JDJ_HOMEDATA.load(kind, url, arg) : Promise.resolve(null); };
   var nf = function (n) { return Number(n || 0).toLocaleString('ko-KR'); };
   var T = function (n, p) { try { if (window.jdjStat) window.jdjStat('feature_use', Object.assign({ feature: n }, p || {})); } catch (e) {} };
   var $ = function (id) { return document.getElementById(id); };
@@ -301,7 +302,7 @@
   }
   /* ---------- 주간 브리핑(배치 5번) — 공개 자료 data/weekly/latest.json 의 한 줄 그대로(숫자를 새로 만들지 않음) ---------- */
   function drawWeekly() {
-    return J(DATA + 'weekly/latest.json').then(function (w) {
+    return HD('weekly', DATA + 'weekly/latest.json').then(function (w) {
       if (!w) { put($('h2WL'), 'fail', { t: WK_NO }, drawWeekly); return; }
       var line = ''; try { line = plainWeek(w) || (w.kr_line ? firstSentence(String(w.kr_line).replace(/^전국 지난주\([^)]*\) /, '전국 ')) : ''); } catch (e) {}
       if (!line) { put($('h2WL'), 'calc', {}, drawWeekly); return; }
@@ -357,7 +358,7 @@
   function setBtn() { var au = asstUrl(''); return '<a class="h2-b1" href="' + esc(au || SITE + 'my/watch/') + '" data-track="home2_today_set">' + (au ? SET_AREA : '관심 단지 보기') + '</a>'; }
   function regBox() { return ST.html('none', { t: '아직 등록한 관심 부동산이 없어요', p: '내 동네나 관심 단지를 정하면 새 거래와 일정을 먼저 챙겨요.', btn: setBtn() }); }
   function noneBox() { return ST.html('none', { t: '새 소식이 없어요', p: '관심 부동산에 변화가 생기면 여기에 알려 드려요.' }); }
-  function reToday() { return J(DATA + 'brief/market.json').then(today); }
+  function reToday() { return HD('market', DATA + 'brief/market.json').then(today); }
   /** 관심 지역마다 자료 상태: ok · err(못 받음·수집 실패) · late(오늘 자료가 아직) — 비서와 같은 판단(assistant-core areaState) */
   function areaSt(A, S, QA, M, td) {
     if (!S) return 'err'; var a = A.areaState ? A.areaState(S, QA, M).st : '';
@@ -386,7 +387,7 @@
     var TP = window.JDJ_TEMP, code = myArea(), box = none ? noneBox() : regBox(), T0 = '시장 온도를 ';
     var show = function (h) { $('h2Today').innerHTML = box + h; }, miss = function (k) { show(ST.html(k, { t: T0 + (k === 'calc' ? '계산하지 못했어요' : '불러오지 못했어요') })); ST.onRetry($('h2Today'), function () { return drawTemp(none); }); };
     if (!TP) { miss('calc'); return Promise.resolve(); }
-    return J(TP.DATA + 'index.json').then(function (I) {
+    return HD('temp', TP.DATA + 'index.json').then(function (I) {
       if (!I) { miss('fail'); return; }
       try {
         var r = TP.region(I, code) || TP.region(I, 'kr'), s = r && TP.summary(I, r);
@@ -415,11 +416,11 @@
     (sum.danji || []).forEach(function (d) { add(d.code); }); (sum.cmps || []).forEach(function (c) { (c.ds || []).forEach(function (d) { add(d.code); }); }); (sum.areas || []).forEach(add);
     if (!want.length && !plans.length) return drawTemp();
     var BD = DATA + 'brief/';
-    return Promise.all([J(BD + 'index.json'), J(BD + 'qa.json')]).then(function (r) {
+    return Promise.all([HD('briefIndex', BD + 'index.json'), HD('qa', BD + 'qa.json')]).then(function (r) {
       var IX = r[0], QA = r[1], td = A.todayKST(), briefs = {}, el = $('h2Today');
-      if (!IX || !Array.isArray(IX.areas)) { put(el, 'fail', { t: '맞춤 소식을 불러오지 못했어요' }, reToday); return; }
-      var have = {}; IX.areas.forEach(function (a) { if (a) have[a.g] = 1; });
-      return Promise.all(want.map(function (g) { return !have[g] ? null : J(BD + g + '.json').then(function (x) { briefs[g] = x && x.g === g ? x : null; }); })).then(function () {
+      if (!IX) { put(el, 'fail', { t: '맞춤 소식을 불러오지 못했어요' }, reToday); return; }
+      var have = {}; IX.areas.forEach(function (a) { have[a.g] = 1; });
+      return Promise.all(want.map(function (g) { return !have[g] ? null : HD('brief', BD + g + '.json', g).then(function (x) { briefs[g] = x; }); })).then(function () {
         var list, broke = false;
         try { list = A.proactive({ today: td, qa: QA, M: M, briefs: briefs, wks: {}, prefs: prefs, plans: plans, watch: on ? all : wl, homes: hm, mem: sum }) || []; } catch (e) { list = []; broke = true; }
         /* '새 소식이 없어요'는 전국 자료·품질 기록·관심 지역을 모두 오늘 것으로 받고 계산도 끝났을 때만 */
@@ -442,20 +443,20 @@
   }
 
   /* ---------- 오늘의 집값 소식(요약 두세 줄) ---------- */
-  function loadNews(M) { return Promise.all([J(DATA + 'today/index.json'), J(DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); }); }
-  function reNews() { return J(DATA + 'brief/market.json').then(loadNews); }
+  function loadNews(M) { return Promise.all([HD('today', DATA + 'today/index.json'), HD('quiz', DATA + 'today/quiz.json')]).then(function (r) { news(M, r[0], r[1]); }); }
+  function reNews() { return HD('market', DATA + 'brief/market.json').then(loadNews); }
   function news(M, Tf, Q) {
     var TD = window.JDJ_TODAY, nb = $('h2NB'); if (!nb) return;
     var now = new Date(), td = TD ? TD.kst(now).date : '';
     var c = null; try { c = TD && Tf && TD.dayOk(Tf.date, now) ? TD.scope(Tf, '', Q) : null; } catch (e) {}
     var at = '', n, hi, dr, top = null, kind = '';
-    if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = (c.hi || []).filter(function (x) { return x && x.a && x.g && x.p > 0; })[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
-    else if (M && M.kr && M.kr.n > 0 && [M.kr.n, M.kr.nhi || 0, M.kr.ndrop || 0].every(function (v) { return Number.isInteger(v) && v >= 0; })) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
+    if (c && c.n) { n = c.n; hi = c.nhi; dr = c.ndrop; top = c.hi[0] || null; kind = 'today'; at = TD.asOf(Tf.at, td); }
+    else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi; dr = k.ndrop; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
     if (!kind) {   // 정말 0건 = 오늘 파일을 받았고 그 안의 건수가 0. 아니면 못 받음·계산 못 함
       /* 새벽에는 어제 파일도 읽을 수 있어(today-core dayOk) 날짜까지 오늘인지 봄 — 어제 0건을 '오늘 거래 없음'이라고 하지 않게(ChatGPT #1078) */
-      var zero = !!(c && c.n === 0 && Tf.date === td), bad = !zero && !!(Tf && Tf.date === td);   // 오늘 파일은 받았는데 건수를 읽지 못함. 아침 브리핑의 0건만으로는 '오늘 없음'이라고 하지 않음(그 뒤 자료를 못 받은 것)
-      put(nb, zero ? 'none' : bad ? 'calc' : 'fail', zero ? { t: '오늘 새로 신고된 거래가 없어요' } : bad ? {} : { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' }, reNews); return;
+      var zero = !!(c && c.n === 0 && Tf.checked && Tf.date === td);   // checked: 앞 자료와 견줘 본 0건만. 아침 브리핑의 0건만으로는 '오늘 없음'이라고 하지 않음
+      put(nb, zero ? 'none' : 'fail', zero ? { t: '오늘 새로 신고된 거래가 없어요' } : { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' }, reNews); return;
     }
     var row = '';
     if (top && TD) {
@@ -487,13 +488,12 @@
   function drawDash(d) {
     var el = $('h2Dash'); if (!el) return;
     var box = $('h2DB');
-    var ok = function (x) { return x && typeof x.text === 'string' && x.text && !/실시간|NaN|undefined/.test(x.text); };
-    if (!d || d.v !== 1 || !ok(d.trades)) { put(box, d ? 'calc' : 'fail', {}, loadDash); return; }
-    var cells = [d.trades, d.complexes, d.stat_kinds].filter(ok);
-    if (d.solved_show === true && typeof d.solved_text === 'string' && d.solved_text && typeof d.solved === 'number' && d.solved >= 1000) cells.push({ text: d.solved_text, updated_text: '' });
+    if (!d) { put(box, 'fail', {}, loadDash); return; }
+    var cells = [d.trades, d.complexes, d.stat_kinds].filter(Boolean);
+    if (d.solved_show) cells.push({ text: d.solved_text, updated_text: '' });
     var cell = function (x) { var m = /^(.*?)\s*([\d,]+\s*\S*)$/.exec(x.text), k = m ? m[1] : '', v = m ? m[2] : x.text;
       return '<div><b>' + esc(v) + '</b><small>' + esc(k) + '</small>' + (agoK(x) ? '<i>' + esc(agoK(x)) + '</i>' : '') + '</div>'; };
-    var ts = d.today_stat, tsOk = ts && typeof ts.text === 'string' && ts.text && !/실시간|NaN|undefined/.test(ts.text);
+    var ts = d.today_stat, tsOk = !!ts;
     el.innerHTML = '<div class="h2-hd"><h2 id="h2DT">집예보가 모은 자료</h2>' + (d.period && d.period.text ? '<small>' + esc(d.period.text) + '</small>' : '') + '</div>'
       + '<div class="h2-card"><div class="h2-dg">' + cells.map(cell).join('') + '</div>'
       + (tsOk ? '<div class="h2-ts"><div class="h2-lab">오늘의 통계' + (ts.title ? ' · ' + esc(ts.title) : '') + '<small>' + esc(agoK(ts)) + '</small></div><p>' + esc(ts.text) + '</p>'
@@ -504,14 +504,14 @@
   }
   function loadDash() {
     var el = $('h2Dash'); if (el && !$('h2DB')) return Promise.resolve();
-    return J(DATA + 'site-stats.json').then(drawDash).catch(function () { put($('h2DB'), 'calc', {}, loadDash); });
+    return HD('stats', DATA + 'site-stats.json').then(drawDash).catch(function () { put($('h2DB'), 'calc', {}, loadDash); });
   }
 
   function start() {
     watchGreeting();
     moveBiz(); drawCont(); drawWeekly();
     loadDash();
-    J(DATA + 'brief/market.json').then(function (M) {
+    HD('market', DATA + 'brief/market.json').then(function (M) {
       today(M); return loadNews(M);
     });
   }

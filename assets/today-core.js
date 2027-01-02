@@ -34,11 +34,10 @@
     const q = Q && Q.q; if (!q) return list || [];
     return (list || []).filter(x => !(x.g === q.g && x.d === q.d && x.a === q.a && x.b === q.b && x.dt === q.dt && x.p === q.p));
   }
-  const cnt = v => Number.isInteger(v) && v >= 0;
   /** 지역 카드: today/index.json by[sid] (없으면 전국 all) → {where:'all'|sid, n, nhi, ndrop, nsus, new, hi, drop} */
   function scope(T, sid, Q) {
     const by = (T && T.by) || {}, w = sid && by[sid] ? sid : 'all', c = by[w];
-    if (!c || !cnt(c.n) || !['nhi', 'ndrop', 'nsus'].every(k => c[k] === undefined || cnt(c[k])) || !['new', 'hi', 'drop'].every(k => c[k] === undefined || Array.isArray(c[k]))) return null;   // 건수가 없거나 이상한 자료는 0건이 아니라 못 읽은 것(ChatGPT #1078)
+    if (!c) return null;
     return { where: w, n: c.n || 0, nhi: c.nhi || 0, ndrop: c.ndrop || 0, nsus: c.nsus || 0, new: noQuiz(c.new, Q), hi: noQuiz(c.hi, Q), drop: noQuiz(c.drop, Q) };
   }
   /** 보여 줄 카드 고르기. M = market.json, T = today/index.json, now = Date, sid = 고른 시·도

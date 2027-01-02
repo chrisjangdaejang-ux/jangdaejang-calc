@@ -39,8 +39,6 @@ check('아침에는 어제 브리핑이라도 보여 줌(날짜 표시)', TD.pic
 
 /* ---------- 지역·문제 거래 ---------- */
 check('지역 카드: 그 시·도 자료', TD.scope(T, 's00').new.map(r => r.a), ['리센츠'], '');
-check('건수·목록 모양이 이상한 자료는 읽지 않음(0건·음수·NaN 으로 보이지 않게)', [{}, { n: null }, { n: -1 }, { n: '3' }, { n: 1.5 }, { n: true }, { n: 1, nhi: null }, { n: 1, ndrop: -1 }, { n: 1, nhi: 'bad' }, { n: 1, ndrop: 2.5 }, { n: 1, hi: 'bad' }, { n: 1, new: {} }].filter(c => TD.scope({ by: { all: c } }, '') !== null).length, 0, '');
-check('0건과 정상 건수는 그대로 읽음', [0, 7].map(n => TD.scope({ by: { all: { n } } }, '').n), [0, 7], '');
 check('지역 자료가 없으면 전국', TD.scope(T, 's05').where, 'all', '');
 const Q = { q: { g: '11710', d: '잠실동', a: '트리지움', b: '84㎡대', dt: 20261103, p: 300000 } };
 check('오늘의 문제 거래는 TOP·새 거래 목록에서 뺌', TD.scope(T, '', Q).drop.length, 0, '같은 단지·평형·계약일·금액');
