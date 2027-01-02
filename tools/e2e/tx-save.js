@@ -7,7 +7,7 @@ if (!SRC) { console.error('사본 폴더를 적어 주세요'); process.exit(1);
 const G = ['11110', '11140', '11170', '11200', '11215', '11230', '11260', '11290', '11305', '11320', '11350', '11380', '11410', '11440', '11470', '11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '41131', '41133', '41135', '41290', '41310', '41450'];
 const YEARS = { land: 2 }, MORE = { 'land/11680': ['2024'] }; let n = 0, lost = [];
 fs.rmSync(path.join(OUT, 'tx'), { recursive: true, force: true });
-for (const k of ['land', 'comm', 'bldg', 'indu']) for (const g of G) {
+for (const k of ['land']) for (const g of G) {
   const f = path.join(SRC, 'tx', k, g + '.json'); if (!fs.existsSync(f)) { lost.push(k + '/' + g); continue; }
   const ix = JSON.parse(fs.readFileSync(f, 'utf8')), ys = Object.keys(ix.y || {}).filter(y => ix.y[y] > 0).sort().slice(-YEARS[k] || 1e9).concat(MORE[k + '/' + g] || []); delete ix.yd; delete ix.raw;
   fs.mkdirSync(path.join(OUT, 'tx', k, g), { recursive: true }); fs.writeFileSync(path.join(OUT, 'tx', k, g + '.json'), JSON.stringify(ix)); n++;

@@ -22,14 +22,26 @@ for (const m of ['http', 'https']) { const H = require(m); for (const k of ['req
 /** 화면(브라우저 창)에 걸기: 운영 서버 주소는 저장해 둔 원자료로만 답하고, 없으면 막고 새는 호출로 적음 */
 async function guard(ctx) {
   if (ctx[KEY]) return; ctx[KEY] = 1;
+  const SOON = new Map();
   await ctx.route(isProdUrl, async r => {
     const q = r.request(), u = new URL(q.url()), rel = decodeURIComponent(u.pathname).replace(/^\//, ''), H = { 'access-control-allow-origin': '*' };
-    if (q.method() === 'GET') { const b = saved(rel); if (b) { hits.set(rel, (hits.get(rel) || 0) + 1); return r.fulfill({ status: 200, headers: H, contentType: 'application/octet-stream', body: b }); } }
+    if (q.method() === 'GET') { const b = SOON.get(rel) || saved(rel); if (b) { hits.set(rel, (hits.get(rel) || 0) + 1); return r.fulfill({ status: 200, headers: H, contentType: 'application/octet-stream', body: b }); } }
     if (used < MAX) { used++; return r.continue(); }
     leaks.push(`화면 ${q.method()} ${u.pathname.slice(0, 120)}`); return r.abort();
   });
+  /* 상가·통건물·공장: 화면이 '공개 파일 뒤에 이번 달 신고분'을 붙이는 동작도 계속 시험되게, 그 시·군·구 공개 파일의 거래 몇 줄을 다음 달 2일·금액 +1,000만 원으로 바꾼 시험 줄로 답함.
+     공개 파일이 이미 이번 달까지면 실제처럼 붙일 것이 없음. 그보다 옛 연도는 답하지 않음(부르면 실패) */
+  const soon = async (r, k, g) => { const u = new URL(r.request().url()), base = u.href.replace(/\/data\/tx\/.*$/, '/data/'), q = await r.fetch({ url: base + 'comm/' + g + '.json' }); if (!q.ok()) return null;
+    const d = await q.json(), t = String(d.to || ''); if (!/^\d{6}$/.test(t)) return null; const m = +t.slice(4) === 12 ? String(+t.slice(0, 4) + 1) + '01' : String(+t + 1), now = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 7).replace('-', '');
+    if (m > now) return { y: m.slice(0, 4), rows: [] }; const T = k === 'indu' ? (d.ind || {}).tr || {} : d.tr || {}, L = [].concat(k === 'bldg' ? [] : T.c || [], k === 'comm' ? [] : T.g || []).slice(0, 4);
+    return { y: m.slice(0, 4), rows: L.map(x => { const z = x.slice(); z[0] = +(m + '02'); z[8] = (+z[8] || 0) + 1000; if (k === 'indu') z[11] = z[11] || 'c'; return z; }) }; };
+  await ctx.route(/\/jangdaejang-data\/data\/tx\/(comm|bldg|indu)\/\d{5}\.json/, async r => {
+    const m = /tx\/(\w+)\/(\d{5})\.json/.exec(r.request().url()), x = await soon(r, m[1], m[2]); if (!x) return r.fallback(); const q = await r.fetch(); if (!q.ok()) return r.fulfill({ response: q });
+    const ix = await q.json(), yr = +x.y; for (const y of Object.keys(ix.y || {})) if (+y >= yr) delete ix.y[y]; if (x.rows.length) { ix.y[x.y] = x.rows.length; SOON.set(`tx/${m[1]}/${m[2]}/${x.y}.json.gz`, Buffer.from(JSON.stringify({ k: m[1], g: m[2], y: yr, r: x.rows }))); } delete ix.yd;
+    return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(ix) });
+  });
   /* 연도 파일을 저장본으로 줄 때는 그 색인도 같은 날 저장본으로(건수·지문이 어긋나지 않게). 저장본이 없는 지역·종류는 공개 색인 그대로 */
-  await ctx.route(/\/jangdaejang-data\/data\/(tx\/[a-z]+\/\d{5}\.json|silv\/\d{5}\/index\.json)/, r => {
+  await ctx.route(/\/jangdaejang-data\/data\/(tx\/(?!comm|bldg|indu)[a-z]+\/\d{5}\.json|silv\/\d{5}\/index\.json)/, r => {
     const b = saved(decodeURIComponent(new URL(r.request().url()).pathname).replace(/^.*\/jangdaejang-data\/data\//, '')); return b ? r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: b }) : r.fallback();
   });
 }
