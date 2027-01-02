@@ -1,5 +1,5 @@
 /* 하단 탭 새 구조 시험(대표 결정 2026-12-07 18:35 'AI 비서 톡을 찾기 어렵다 → 홈페이지 안에 두되 어디서든 한 번에').
-   ① 하단 탭 = 홈 · 지도 · [내 비서](가운데, 보라 동그라미) · 내 집 · 전체 — 내 비서 공개 전(ASSISTANT_ENABLED=false)에는 가운데가 미래가치
+   ① 하단 탭 = 홈 · 지도 · [내 비서](가운데) · 내 집 · 전체 — 내 비서 공개 전(ASSISTANT_ENABLED=false)에는 가운데가 미래가치
    ② '내 비서' 새 소식 배지: 오늘 안 읽은 비서 톡 수(이 기기 안 기록만, 0이면 없음) — 실제 함수를 꺼내 계산
    ③ 홈 화면 아이콘 길게 누르기(manifest shortcuts): 내 비서 · 미래가치 · 지도
    ④ 미래가치로 가는 길 3곳 이상: 전체 메뉴 맨 위 큰 칸 · 홈 바로가기 첫 줄(지금 홈·새 홈) · 단지 상세·비교
@@ -22,8 +22,8 @@ check('가운데 칸: 내 비서(assistant/) — 켜짐·미리 보기일 때', 
 check('가운데 칸: 공개 전에는 미래가치(value/)', /var MID_VALUE = \['value\/', '미래가치', /.test(tb));
 check('ASSIST_LIVE 가 config.js ASSISTANT_ENABLED 와 같음', new RegExp('var ASSIST_LIVE = ' + /ASSISTANT_ENABLED:\s*true/.test(cfg) + ';').test(tb));
 check('켜짐 판단: 설정(JDJ_SITE) 또는 이 기기 미리 보기(jdj_assistant_preview)', /function aon\(\) \{ try \{ var S = window\.JDJ_SITE; return \(S \? S\.ASSISTANT_ENABLED === true : ASSIST_LIVE\) \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1';/.test(tb));
-check('가운데 강조: 보라 동그라미(.jt-o)가 탭 줄 위로 살짝 올라옴 + 선택 때 테두리', /\.jtab \.jt-o\{[^}]*border-radius:50%;background:#4338CA[^}]*\}/.test(tb) && /\.jtab \.jt-o\{[^}]*margin-top:-2\dpx/.test(tb) && /\.jtab a\.jt-c\.on \.jt-o\{/.test(tb));
-check('가운데 글자 줄도 다른 칸과 같은 높이(아래 맞춤)', /\.jtab a\.jt-c\{justify-content:flex-end;padding-bottom:8px\}/.test(tb));
+check('가운데 칸: 합격 디자인 v5 2단계(2027-01-02) — 떠 있는 동그라미 없이 다른 칸과 같은 그림, 배지 자리(.jt-o)는 유지', /\.jtab \.jt-o\{position:relative;display:flex;align-items:center;justify-content:center\}/.test(tb) && !/jt-o\{[^}]*(border-radius:50%|margin-top:-)/.test(tb));
+check('PC 왼쪽 메뉴: 통계 · 세금 · 대출이 실제 화면으로(휴대폰 아래 칸은 5개 그대로)', ['stats/', 'tax/', 'loan/'].every(u => tb.indexOf("['" + u + "', '") > 0 && fs.existsSync(path.join(ROOT, u, 'index.html'))) && /\.jtab a\.jt-pc\{display:none\}@media\(min-width:1024px\)/.test(tb));
 check('내 비서 화면에서는 가운데 칸 선택(aria-current)', /var on = t\[0\] === cur, c = t === MID_ASST,/.test(tb) && /aria-current="page"/.test(tb));
 check('미래가치 모음 화면(value·factors·track·rank 등)은 내 비서가 가운데면 \'전체\' 선택', /\/\^\(value\|factors\|track\|rank\|temp\|guide\\\/method\|guide\\\/terms\)\\\/\/\.test\(rel\)\) cur = ASST \? 'all\/' : 'value\/'/.test(tb));
 check('배지: 빨간 동그라미(.jt-b), 0이면 숨김', /\.jtab \.jt-b\{[^}]*background:#E5484D/.test(tb) && /b\.hidden = !n;/.test(tb));
