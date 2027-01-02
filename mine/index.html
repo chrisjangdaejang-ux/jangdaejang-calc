@@ -466,7 +466,7 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     var last = null, cur = '';
     function addr() { var q = new URLSearchParams(location.search), t = q.get('t') || 'a', g, d, j, x;
       if (t === 'v') { x = (q.get('vb') || '').split('|'); g = q.get('vg'); d = x[0]; j = x[1]; } else if (t === 'o') { x = (q.get('ob') || '').split('|'); g = q.get('og'); d = x[0]; j = x[1]; } else if (t === 'c') { x = (q.get('cb') || '').split('|'); g = q.get('cg'); d = x[0]; j = x[1]; } else { x = (q.get('d') || '').split('|'); g = x[0]; d = x[1]; j = x[2]; }
-      var nm = ''; try { nm = IX.sgg[g].name; } catch (e) {} return nm && d && /^(산\s*)?\d+(-\d+)?$/.test(j || '') ? nm + ' ' + d + ' ' + j : ''; }
+      var nm = ''; try { nm = window.JDJ_GU ? window.JDJ_GU(g) : ''; } catch (e) {} return nm && d && /^(산\s*)?\d+(-\d+)?$/.test(j || '') ? nm + ' ' + d + ' ' + j : ''; }
     setInterval(function () { if (location.search === last && cur) return; last = location.search; cur = addr(); document.getElementById('docGo').hidden = !cur; }, 700);
     document.getElementById('docGo').addEventListener('click', function () { try { sessionStorage.setItem('jdj_parcel_q', cur.slice(0, 100)); } catch (e) {} });
   })();</script>
@@ -1308,7 +1308,7 @@ function navSetup(){
 
 /* ---------- 시작 ---------- */
 async function init(){
-  try { const r = await fetch(DATA + 'index.json', {cache:'no-cache'}); if (!r.ok) throw 0; IX = await r.json(); }
+  try { const r = await fetch(DATA + 'index.json', {cache:'no-cache'}); if (!r.ok) throw 0; IX = await r.json(); window.JDJ_GU = c => ((IX.sgg || {})[c] || {}).name || ''; }
   catch (e) { $('loadMsg').textContent = '시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
   const j = u => fetch(DATA + u, {cache:'no-cache'}).then(r => r.ok ? r.json() : null).catch(() => null);
   const [mj, ej, sj, mh] = await Promise.all([j('model.json'), j('evidence.json'), j('supply.json'), NARON ? j('model_h.json') : null]);
