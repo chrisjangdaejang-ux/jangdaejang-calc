@@ -372,6 +372,7 @@
   const lastOk = o => o == null || isO(o) && ['s', 'j', 'w'].every(k => o[k] == null || Array.isArray(o[k]) && T.D(o[k][0]) && T.Z(o[k][1]) && (k !== 'w' || T.P(o[k][2])));
   const SEEN = typeof WeakMap === 'function' ? new WeakMap() : null;
   function docOk(k, j) { if (!isO(j)) return false; const m = SEEN && SEEN.get(j) || {}; if (m[k] === undefined) { try { m[k] = !!HEAD[k](j); } catch (e) { m[k] = false; } if (SEEN) SEEN.set(j, m); } return m[k]; }
+  /* 단독·다가구 rl(동별 전월세)은 엔진이 계약이 없는 동에서만 뺌 — 다른 칸(r12 · 구 최근 계약)에 그 동 계약이 있으면 빠진 것이 잘못. 구 최근 30건으로 대신하면 일부만 보이므로 쓰지 않음 */
   /** 이 건물(동)의 줄이 모두 약속대로면 {list, from} · 아니면 null. 한 줄이라도 깨졌으면 나머지만 골라 보이지 않음 */
   function pickRows(it, deal, k, j) {
     const inB = (d, p, n) => it.bld ? `${d}|${jbN(p)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : d === it.dong, rentRows = pick => { const U = j.units.filter(pick); return U.every(u => rowsOk('rent', u[10]) && paid(u[10])); };
@@ -381,9 +382,9 @@
     if (k === 'rent') return it.kind === 'o' ? rentRows(x => x[0] === it.dong && jbN(x[3]) === jbN(it.jibun)) && { list: offiDeals(it, null, j, deal) } : rentRows(u => inB(u[0], u[3], u[1])) && { list: villaDeals(it, null, null, j, deal) };
     if (k === 'vh') return Object.keys(j.ta).every(x => { const [d, p, n] = x.split('|'); return !inB(d, p, n) || rowsOk('vh', j.ta[x]); }) && { list: villaDeals(it, null, j, null, 's') };
     if (k === 'vb') return j.b.every(b => !inB(b.d, b.j, b.n) || rowsOk('vb', b.tr)) && { list: villaDeals(it, j, null, null, 's') };
-    const e = j.e[it.dong] || {};
-    if (deal === 's') return j.ta.every(x => x[1] !== it.dong || fits(ROW.hs, x)) && rowsOk('hs', e.sold || []) && { list: houseDeals(it, j, 's') };
-    return (e.rl ? rowsOk('rl', e.rl) : j.rr.every(x => x[1] !== it.dong || fits(ROW.rr, x))) && { list: houseDeals(it, j, deal) };
+    const e = j.e[it.dong]; if (!e) return it.e || j.ta.some(x => x[1] === it.dong) || j.rr.some(x => x[1] === it.dong) ? null : { list: [] };      // 지도나 이 파일의 다른 칸에는 있는 동인데 동 묶음이 빠짐
+    if (deal === 's') return j.ta.every(x => x[1] !== it.dong || fits(ROW.hs, x)) && rowsOk('hs', e.sold) && { list: houseDeals(it, j, 's') };
+    return (e.rl ? rowsOk('rl', e.rl) : !(e.r12 > 0) && !j.rr.some(x => x[1] === it.dong)) && { list: houseDeals(it, j, deal) };
   }
   /** 지도 자료가 아는 계약: 이 거래의 계약이 있다고 적혀 있으면 true — 이때 거래 파일이 0건이면 '빈 것이 맞음'이 아님 */
   function knows(it, deal, from) {

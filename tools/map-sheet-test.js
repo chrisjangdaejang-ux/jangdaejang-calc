@@ -42,7 +42,7 @@ check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그
   check('기준 달을 모르면 예전처럼 마지막 거래 달까지', KSR(L, 's', 'o').months.slice(-1)[0] === '202501'); }
 { /* 기간 단추가 빈 화면에서도 눌리는지: 실제 kindSeries·kindChart 를 모의 화면으로 실행(#1019) */
   const s1 = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], s2 = /function kindChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], M1 = require('../assets/mine-core.js'), PS = require('../assets/price-sheet.js'), bad = [];
-  const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span };
+  const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span, st: 'ok' };
     new Function('M', 'window', '$', 'KSEL', 'KG', 'IX', 'esc', 'ymdK', 'houseRentChart', s1 + s2 + ';kindChart();')(M1, { JDJ_PRICE: Object.assign({}, PS, { mount: (b, sp) => { b.innerHTML = PS.plot(sp, 390).html; b.sp = Object.assign({}, sp); } }) }, () => el, it, KG, { months: ['202612'] }, x => String(x), x => x, () => {});
     return { el, box, KG }; };
   const mk = (d, o) => Object.assign({ d, amt: 50000, dep: 30000, rent: 100, area: 30, land: 60 }, o), old = [mk('20250110'), mk('20240810')];
