@@ -33,10 +33,12 @@ check('새 단지 점수 평형 없음 표시 x', [!!d2.x, !!d1.x], [true, false
 check('두 번 더해도 그대로', [C.mergeGu(s, j, 's00', 36), d1.bands.length], [0, 2]);
 
 /* 시세: 최근 3개월 값 → 내 집 시세 bandSummary 와 같은 값 */
+d2.bands[0].q3 = { n: 6, med: 88000, ppy: 9400, from: '20260925', to: '20261224', m: 3, few: false };   // 구 파일의 평형 칸
 const b2 = C.bandInfo(d2.bands[0], months);
-check('새 단지 최근 시세 = 내 집 시세 계산', [b2.price, b2.at], [M.bandSummary(d2.bands[0], months).price, months[35]]);
-check('새 단지 시세 말풍선', C.mainText('price', b2), C.eokShort(M.bandSummary(d2.bands[0], months).price));
+check('새 단지 최근 시세 = 구 파일의 실거래 가운데값', [b2.price, b2.src], [88000, 'deal']);
+check('새 단지 시세 말풍선', C.mainText('price', b2), C.eokShort(88000));
 /* 최근 거래 없음 오표시 → 마지막 거래(날짜) 참고 */
+check('아직 못 받은 평형은 확인 중', [C.bandInfo(mu, months).pend, C.quietText(C.bandInfo(mu, months), months)], [true, '시세 확인 중']); mu.noRep = true;
 const b1 = C.bandInfo(mu, months);
 check('청담동삼성1차 84㎡대: 최근 3개월 시세 없음', b1.price, 0);
 const fullRow = mu.slice(0, 10).concat([[8991, 8951], [[20260220, 84.57, 14, 229000, 0, 0], [20240310, 84.57, 3, 205000, 0, 0]]]);   // 내 집 시세가 읽는 price/{구}.json 행

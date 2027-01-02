@@ -126,7 +126,7 @@
     /* 매매-전세 차이·월세 수익률(대표 2027-01-02): 지도 카드·내 집과 같은 함수(gapCalc) — 지번까지 같은 행의 계약만. 전월세 자료에 이 평형이 없으면 '신규 전세 없음'이 까닭. 기간이나 면적이 다른 값으로 대신 나누지 않음 */
     const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
     if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
-    const ux = same.filter(x => String(x[3]) === String((pu && pu[8]) || d.jibun || '')), gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], ux.length === 1 ? PS.rentList(ux[0]) : []); } catch (e) { return null; } })() : null;
+    const gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], PS.rentPick(R.units, d.dong, d.apt, band, pu[8])); } catch (e) { return null; } })() : null;
     const gapv = gv ? (q => ({ ok: gv.ok, gap: gv.gap, gapTxt: q.gap.v, gapHow: q.gap.s, yld: gv.yld != null ? Math.round(gv.yld * 1000) / 10 : null, yldHow: q.y.s, few: !!gv.few }))(PS.gapSay(gv)) : null;
     if (!u) return gapv ? { jeonse: null, at: '', rentTo: String(R.to || ''), ratio: null, gap: gapv } : null;
     const S = u[7], x11 = u[11] || {}, ymAt = i => { const y = Math.floor(R.m0 / 100), m = R.m0 % 100 - 1 + i; return String((y + Math.floor(m / 12)) * 100 + (m % 12) + 1); };
@@ -198,15 +198,15 @@
       if (!rows.length) return { ok: false, why: 'nodata' };
       const dj = DR.fixed ? Object.assign({}, a.danji, { dong: rows[0][1], jibun: String(rows[0][8] || '') }) : a.danji;
       let band = E.A.pickBand({ bands: rows }, a.area ? { area: a.area } : null), u = rows.find(x => x[3] === band) || rows[0];
-      let sm = E.M.bandSummary(u, E.months), moved = '';
+      let sm = E.M.bandSummary(u, E.months, units), moved = '';
       if ((!sm || !sm.price) && !a.area) {
-        const alt = rows.filter(x => x !== u).map(x => ({ x, s: E.M.bandSummary(x, E.months) })).filter(o => o.s && o.s.price > 0).sort((p, q) => (q.s.cnt12 || 0) - (p.s.cnt12 || 0))[0];
-        if (alt) { moved = `${u[3]}는 최근 3개월 거래가 없어 거래가 있는 ${alt.x[3]} 기준이에요`; u = alt.x; sm = alt.s; }
+        const alt = rows.filter(x => x !== u).map(x => ({ x, s: E.M.bandSummary(x, E.months, units) })).filter(o => o.s && o.s.price > 0).sort((p, q) => (q.s.cnt12 || 0) - (p.s.cnt12 || 0))[0];
+        if (alt) { moved = `${u[3]}는 최근 1년 거래가 없어 거래가 있는 ${alt.x[3]} 기준이에요`; u = alt.x; sm = alt.s; }
       }
       let lastOnly = false;
       if (sm && !sm.price && E.M.lastDeal) {
         const ld = E.M.lastDeal(u, E.months);
-        if (ld && ld.price > 0) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
+        if (ld && ld.price > 0 && ld.real) { sm = Object.assign({}, sm, { price: ld.price, at: String(ld.at), stale: true }); lastOnly = true; }
       }
       if (!sm || !sm.price) return { ok: false, why: 'nodata' };
       const TLr = root.JDJ_TLIST || req('./trade-list.js'), ur = TLr && TLr.tradesWithRecent ? Object.assign(u.slice(), { 11: TLr.tradesWithRecent(u) }) : u;   // 이번 달(신고 중) 계약까지(대표 12/20, price_recent)
@@ -217,17 +217,16 @@
       /* 시세 첫 줄(#654 A): 지도·내 집과 같은 최근 3개월 가운데값·건수·기간 + 가장 최근 계약(이번 달 신고 중 포함) */
       const m3 = (() => { const i = (E.months || []).indexOf(sm.at); return i >= 2 ? E.months[i - 2] : ''; })(), ymD = v => /^\d{6}$/.test(String(v || '')) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}` : String(v || '');
       let REP = null;
-      let head = lastOnly ? `${dj.apt} ${u[3]} 최근 3개월 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} 최근 3개월(${m3 ? ymD(m3) + '~' : ''}${ymD(sm.at)} 계약) ${sm.recent3}건 가운데값 ${won(sm.price)}`;
+      let head = lastOnly ? `${dj.apt} ${u[3]} 최근 1년 거래 없음 — 마지막 실거래 달(${ymD(sm.at)}) 가운데값 ${won(sm.price)}` : `${dj.apt} ${u[3]} ${sm.basis} ${won(sm.price)}`;
       /* 최근 3개월 = 공개 자료 마지막 계약일(이번 달 신고 중 포함)부터 거꾸로 3개월 실제 계약(메인 12/26 결정 — 거래 목록·내 집 화면과 같은 trade-list recent3) */
       { const TLq = root.JDJ_TLIST || req('./trade-list.js'), R3 = recent3Of(u, units, E), dD = v => `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.${String(v).slice(6, 8)}`;
         if (R3 && R3.n > 0) head = `${dj.apt} ${u[3]} 최근 3개월(${dD(R3.from)}~${dD(R3.to).slice(String(R3.from).slice(0, 4) === String(R3.to).slice(0, 4) ? 5 : 0)} 계약) ${R3.n}건 가운데값 ${won(R3.med)}`;
         else if (R3 && lastOnly) head = head.replace(`${dj.apt} ${u[3]} `, `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) `);
         else if (R3) head = `${dj.apt} ${u[3]}(${dD(R3.from)}~${dD(R3.to)} 계약 기준) 최근 3개월 거래 없음 — 마지막 계약 ${dD(R3.last.date)} ${won(R3.last.amt)}`;
         /* 기간 공통 규칙(SSOT — 최근 3개월 5건 미만이면 최근 1년, 5회차 c0-5 '초안2 3개월 2건 4억 7,500만'인데 표 맨 위는 최근 1년 9건 4억 5,000만): 대표값을 1년으로, 3개월 값은 참고로 */
-        if (R3 && R3.n > 0 && R3.n < 5 && root.JDJ_PRICE && typeof root.JDJ_PRICE.bandRecent === 'function') { let B12 = null; try { B12 = root.JDJ_PRICE.bandRecent(u, 12, units); } catch (e) { B12 = null; }
-          if (B12 && +B12.n > 0 && B12.med > 0) { const f12 = String(B12.from).replace(/\D/g, ''), t12 = String(B12.to).replace(/\D/g, '');
-            REP = { months: 12, from: f12, to: t12, n: +B12.n, med: B12.med, n3: R3.n, med3: R3.med };
-            head = `${dj.apt} ${u[3]} 최근 1년(${dD(f12)}~${dD(t12)} 계약) ${B12.n}건 가운데값 ${won(B12.med)} — 최근 3개월은 ${R3.n}건(가운데값 ${won(R3.med)})이라 기간 공통 규칙대로 1년 값을 대표로`; } }
+        if (sm.rep && sm.rep.m === 12 && !lastOnly) { const B12 = sm.rep, n3 = R3 ? R3.n : B12.n3;
+          REP = { months: 12, from: B12.from, to: B12.to, n: B12.n, med: B12.med, n3, med3: R3 && R3.n > 0 ? R3.med : null };
+          head = `${dj.apt} ${u[3]} 최근 1년(${dD(B12.from)}~${dD(B12.to)} 계약) ${B12.n}건 가운데값 ${won(B12.med)} — 최근 3개월은 ${R3 && R3.n > 0 ? `${R3.n}건(가운데값 ${won(R3.med)})이라` : '거래가 없어'} 기간 공통 규칙대로 1년 값을 대표로`; }
         if (!REP && R3 && R3.n > 0) REP = { months: 3, from: R3.from, to: R3.to, n: R3.n, med: R3.med }; }
       const headLast = tr.length ? `가장 최근 계약 ${tr[0].date} ${won(tr[0].amt)}${tr[0].floor != null ? `(${tr[0].floor}층)` : ''}` : '';
       const value = { head: head + (headLast ? ' · ' + headLast : ''), use: '답 첫 문장은 head 그대로(지도·내 집 화면과 같은 값·기간·건수) — 기간별 표 값은 기간을 붙여서만', band: u[3], area: u[4], price: sm.price, at: sm.at, stale: !!sm.stale, lastOnly, recent3: sm.recent3, cnt12: sm.cnt12, range: sm.range, ch1: sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt } : null,
@@ -263,7 +262,7 @@
       const R3t = recent3Of(u, units, E);   // 표 기간 끝 날도 첫 줄과 같은 공개 자료 마지막 계약일 · 맨 위 기간도 첫 줄과 같게(3개월 5건↑, 아니면 1년 — 4회차 c0-5 표 첫 칸 '최근 1개월')
       const tradeTables = trows.length ? TLX.groups('apt', trows, { to: R3t ? R3t.to : undefined, months: R3t && R3t.to ? (+R3t.n >= 5 ? 3 : 12) : undefined, g: String(u[0] || a.danji.code || ''), dong: dj.dong, name: dj.apt, amin: Math.min(...trows.map(x => x.area || 999)), amax: Math.max(...trows.map(x => x.area || 0)) }).map(x => Object.assign(x, { cap: x.cap.replace('아파트', `${u[3]} 아파트`) })) : undefined;
       return { ok: true, value, basis, tradeTables,
-        asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 3개월 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
+        asOf: `${ymKo(sm.at)} 실거래까지${tr.length ? `(가장 최근 계약 ${tr[0].date}, 이번 달 신고 중 계약 포함)` : ''}(자료 ${E.dataAt || ''})${JS && JS.rentTo ? ` · 전월세 ${ymKo(JS.rentTo)}까지` : ''}`, assume: [a.area ? '' : moved || `평형을 말씀하지 않아 ${u[3]} 기준이에요${rows.length > 1 ? `(다른 평형: ${rows.filter(x => x !== u).map(x => x[3]).join('·')})` : ''}`, lastOnly ? `최근 1년 거래가 없어 마지막 실거래 달(${ymKo(sm.at)}) 값이에요` : sm.stale ? '최근 달 거래가 없어 그 전 달 값이에요' : '', DR.fixed ? `${dj.dong} ${dj.apt} 자료로 찾았어요` : ''].filter(Boolean),
         src };
     } };
 

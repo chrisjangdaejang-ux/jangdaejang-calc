@@ -732,7 +732,7 @@ function render(d, map, units){
   const AT = M.areaTypes(u0), AP = M.areaPick(AT, S.ar || (mine && mine.ar)), u = AP ? M.areaUnit(u0, AP.a, IX.months) : u0, ALT = u !== u0;
   if (AT.length && AP && S.ar !== AP.a && (S.ar || (mine && mine.ar))) S.ar = AP.a;
   const few = M.isFew(u), last = M.lastDeal(u, IX.months);
-  const sm = M.bandSummary(u, IX.months), sgg = IX.sgg[d.code];
+  const sm = M.bandSummary(u, IX.months, units), sgg = IX.sgg[d.code];
   const r3 = P.bandRecent ? P.bandRecent(u0, 3, units) : null, rr = repRecent(u0, units, r3);   // rr = 대표값(기간 공통 규칙: 3개월 5건부터 3개월, 아니면 최근 1년 — 내 비서·지도와 같음) · 평형 전체(지도 카드·내 비서와 같은 행) · 최근 3개월 = 구 공개 자료 마지막 계약일부터(거래 목록과 같은 건수·날짜, 메인 12/26)
   /* 전체 기간 시세(price/h)·최고가(행 칸 12)가 있을 때만 — 없으면 예전 화면 그대로 */
   const G0 = CUR && CUR.d.key === d.key ? CUR : {}, HT = P.histOf(G0.g, G0.hf, u0), hist = G0.g && G0.g.hist;
@@ -750,8 +750,8 @@ function render(d, map, units){
   const meta = [f.by ? PL.ageText(f.by, null, '준공') : '', f.hh ? `${f.hh.toLocaleString()}세대` : ''].filter(Boolean).join(' · ');
   const chTxt = c => c ? `<span class="${updown(c.pct)}">${M.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';   /* 빈 숫자 칸 '-' 대신 이유(대표 지적 '빈 숫자 칸' — sweep empty-num 12/10) */
   const chBasis = c => c ? `${ym(c.fromAt)} ${M.manS(c.from)} → ${ym(c.toAt)} ${M.manS(c.to)}` : '비교할 달의 거래가 없어요';
-  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months), q3 = P.bandRecent ? P.bandRecent(x, 3, units) : null, q12 = P.bandRecent ? P.bandRecent(x, 12, units) : null, qq = repRecent(x, units, q3); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
-    <td class="num" data-l="최근 시세"><span class="sv">${qq ? `${M.won(qq.med)}<br><small>${qq.lab} ${qq.n.toLocaleString()}건 가운데</small>` : b.price && !M.isFew(x) ? `${M.won(b.price)}<br><small>월별 시세(${ym3(b.at)})</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
+  const sumRows = d.bands.map(x => { const b = M.bandSummary(x, IX.months, units), q3 = P.bandRecent ? P.bandRecent(x, 3, units) : null, q12 = P.bandRecent ? P.bandRecent(x, 12, units) : null, qq = repRecent(x, units, q3); return `<tr class="${x[3] === S.band ? 'on' : ''}"><td class="sh">${esc(BN(x[3]))}${x[3] === S.band ? ' <span class="nowb">지금 보는 평형</span>' : ''}<br><small>전용 ${x[4]}㎡</small></td>
+    <td class="num" data-l="최근 시세"><span class="sv">${qq ? `${M.won(qq.med)}<br><small>${qq.lab} ${qq.n.toLocaleString()}건 가운데</small>` : (() => { const l = M.lastDeal(x, IX.months); return l ? `${M.won(l.price)}<br><small>${ym(l.at)} ${M.isFew(x) ? '최근 거래' : '마지막 거래'}</small>` : '-'; })()}</span></td>
     <td class="num" data-l="${M.isFew(x) ? '거래 달·3.3㎡당 가격' : '최근 1년 실거래 범위'}"><span class="sv">${M.isFew(x) ? `<span class="fewl">${M.monthDeals(x, IX.months).map(m => `${ym(m.at)} ${M.manS(m.ppy)}`).join('<br>')}</span>`
       : q12 && q12.n > 0 ? (q12.lo === q12.hi ? M.won(q12.lo) : `${M.won(q12.lo)}<br>~ ${M.won(q12.hi)}`) : '-'}</span></td>
     <td class="num" data-l="1년 거래"><span class="sv">${q12 ? q12.n : b.cnt12}건</span></td></tr>`; }).join('');
@@ -769,11 +769,11 @@ function render(d, map, units){
   /* 결과 공통 틀(assets/result.js): 결론 카드 = 위 맨 앞 숫자 칸과 같은 값(새로 계산하지 않음) */
   const RF = window.JDJ_RF || null;
   /* 맨 위 '최근 시세' = 최근 3개월 실거래 가운데값(구 공개 자료 마지막 계약일부터 — 아래 '최근 3개월 거래' 칸·지도 카드·내 비서와 같은 숫자, 대표 원칙 '모든 화면 숫자 같게' 12/26).
-     월별 시세(sm.price, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 '월별 시세(실제 날짜 범위)'로 */
+     월별 시세(sm.est, 그 달까지 3개월 3.3㎡당 가격 중간값 × 전용)는 그래프와 그 설명에만 '월별 시세(실제 날짜 범위)'로 */
   const KS = rr ? [`최근 시세 (${esc(BN(S.band))})`, M.won(rr.med), `${ALT ? `${esc(BN(S.band))} 전체 · ` : ''}${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}`]
     : few && last ? [`최근 거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 ${last.n}건 · 최근 3년 ${u[5]}건`]
-    : !sm.price && last ? [`마지막 실거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 · 최근 3개월 거래 없음`]
-    : [sm.price ? `월별 시세${arTxt}` : `최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.at ? '월별 시세(' + ym3(sm.at) + ')' + (sm.stale ? ' · 이후 거래 없음' : '') : '최근 3개월 거래 없음'}`];
+    : !sm.price && last ? [`마지막 실거래${arTxt}`, M.won(last.price), `${arD}${M.monthDays(u, last.at)} 거래 · 최근 1년 거래 없음`]
+    : [`최근 시세${arTxt}`, sm.price ? M.won(sm.price) : '거래 없음', `${arD}${sm.price ? sm.basis : '최근 1년 거래 없음'}`];
   const CF = f.fv != null && window.JDJ_CONF ? JDJ_CONF.build(f, {MH, sido: sidoName(d.code), cnt: c}) : null;
   $('res').innerHTML = `
   <div class="djbar"><div class="dj-left"><span class="dj-ttl">${esc(d.apt)}</span></div><button type="button" id="djFind">다른 단지 찾기</button></div>
@@ -802,7 +802,7 @@ function render(d, map, units){
     ${HI ? P.highsHtml(HI, 'hib') : ''}
     ${!has ? `<p class="basis lowc">최근 3년 거래 <b>${u[5]}건</b> 기준이에요. 거래가 적어 한두 건 가격에 따라 시세가 크게 달라질 수 있으니 아래 실거래 목록을 함께 봐 주세요.</p>` : ''}
     ${RF ? '<details class="rf-src"><summary>계산 근거</summary>' : ''}
-    <p class="basis"><b>계산 근거</b> · ${(few || !sm.price) && last ? (last.real ? `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실제 거래 금액${last.n > 1 ? ' 중간값' : ''}(전용 ${u[4]}㎡, 직거래 포함) · ` : `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실거래 3.3㎡당 가격 ${last.own ? '' : '(3개월) '}중간값 ${M.manS(last.ppy)}원 × 전용 ${u[4]}㎡ ÷ 3.3058 · `) : ''}${rr ? `최근 시세 = ${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약 — ${esc(sggName(d.code))} 공개 자료 마지막 계약일부터, 3개월 거래가 5건보다 적으면 최근 1년) 실거래 ${rr.n.toLocaleString()}건 거래 금액 가운데값(직거래 포함, 해제 제외) · ` : ''}${sm.ppy ? `${sm.at ? ym(sm.at) + ' 기준 ' : ''}월별 시세(그래프) = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값 ${M.manS(sm.ppy)}원 × ` : '환산 금액 = 3.3㎡당 가격 × '}전용 ${u[4]}㎡ ÷ 3.3058 (100만 원 단위 반올림, ${ALT ? '고른 전용면적 기준' : '이 평형에서 가장 많이 거래된 전용면적 기준'} — 이 면적 거래를 먼저 쓰고, 최근 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요) · 1년 변동: ${chBasis(sm.ch1)} · 3년 변동: ${chBasis(sm.ch3)}.${HT ? '' : ' 5년 추이는 공개 자료 기간(최근 3년)을 넘어 아직 보여 드리지 못해요.'}${HI && HI.hi ? ` · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래(이 평형 안 모든 전용면적).` : ''}</p>
+    <p class="basis"><b>계산 근거</b> · ${(few || !sm.price) && last ? (last.real ? `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실제 거래 금액${last.n > 1 ? ' 중간값' : ''}(전용 ${u[4]}㎡, 직거래 포함) · ` : `${few ? '최근 거래' : '마지막 실거래'} = ${M.monthDays(u, last.at)} 실거래 3.3㎡당 가격 ${last.own ? '' : '(3개월) '}중간값 ${M.manS(last.ppy)}원 × 전용 ${u[4]}㎡ ÷ 3.3058 · `) : ''}${rr ? `최근 시세 = ${rr.lab}(${P.rangeTxt(rr.from, rr.to)} 계약 — ${esc(sggName(d.code))} 공개 자료 마지막 계약일부터, 3개월 거래가 5건보다 적으면 최근 1년) 실거래 ${rr.n.toLocaleString()}건 거래 금액 가운데값(직거래 포함, 해제 제외) · ` : ''}${sm.est.ppy ? `${sm.est.at ? ym(sm.est.at) + ' 기준 ' : ''}월별 시세(그래프, 추정) = 그 달까지 3개월 실거래 3.3㎡당 가격 중간값 ${M.manS(sm.est.ppy)}원 × ` : '환산 금액 = 3.3㎡당 가격 × '}전용 ${u[4]}㎡ ÷ 3.3058 (100만 원 단위 반올림, ${ALT ? '고른 전용면적 기준' : '이 평형에서 가장 많이 거래된 전용면적 기준'} — 이 면적 거래를 먼저 쓰고, 최근 거래가 모자라면 같은 단지 다른 면적 거래를 이 면적 값으로 맞춰 함께 써요) · 1년 변동: ${chBasis(sm.ch1)} · 3년 변동: ${chBasis(sm.ch3)}.${HT ? '' : ' 5년 추이는 공개 자료 기간(최근 3년)을 넘어 아직 보여 드리지 못해요.'}${HI && HI.hi ? ` · 최고가 = 수집한 실거래 중 직거래를 뺀 가장 높은 거래(이 평형 안 모든 전용면적).` : ''}</p>
     ${RF ? '</details>' : ''}
 
     <details class="save" id="saveBox">
@@ -1233,12 +1233,12 @@ function homeCard(h, u, u0, units){
       <div><label>매수 시기<input class="hbd" type="month" min="1980-01" max="${new Date().toISOString().slice(0, 7)}" value="${esc(h.bd)}"></label></div></div>
       <div class="acts"><button type="button" class="btn primary hsave">저장</button></div></div></div>`;
   if (!u) return head + `</div><p class="miss">최근 자료에서 이 단지·평형을 찾지 못했어요. 최근 3년 동안 거래가 없었거나 단지 정보가 바뀌었을 수 있어요.</p>` + acts;
-  const sm = M.bandSummary(u, IX.months), last = M.lastDeal(u, IX.months), alt = (!sm.price || M.isFew(u)) && last;
+  const sm = M.bandSummary(u, IX.months, units), last = M.lastDeal(u, IX.months), alt = (!sm.price || M.isFew(u)) && last;
   const r3 = (u0 || u) && P.bandRecent ? P.bandRecent(u0 || u, 3, units) : null;   // 평형 전체 행(지도·내 비서와 같음) · 구 공개 자료 마지막 계약일부터(거래 목록과 같은 기준)
   const rr = repRecent(u0 || u, units, r3), r3ok = !!rr;   // 내 집 카드 큰 숫자도 단지 화면 맨 위와 같은 값(기간 공통 규칙 — 3개월 5건 미만이면 최근 1년)
   const pr = r3ok ? rr.med : alt ? last.price : sm.price, vb = M.vsBuy(pr, h.bp), hm = M.heldMonths(h.bd, IX.dataTo);
   const sgg = IX.sgg[h.code], gp = M.sggPosition(sgg, u, IX.months);
-  return head + `<div class="p"><b>${pr ? M.won(pr) : '거래 없음'}</b><small style="display:block;font-size:13.5px;color:#4E5968">${r3ok ? `${rr.lab}(${esc(P.rangeTxt(rr.from, rr.to))} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}` : alt ? M.ymLabel(last.at) + (M.isFew(u) ? ` 거래 (3년 ${u[5]}건)` : ' 마지막 실거래') : sm.at ? M.ymLabel(sm.at) + ' 최근 시세' : '최근 3개월 거래 없음'}</small></div></div>
+  return head + `<div class="p"><b>${pr ? M.won(pr) : '거래 없음'}</b><small style="display:block;font-size:13.5px;color:#4E5968">${r3ok ? `${rr.lab}(${esc(P.rangeTxt(rr.from, rr.to))} 계약) ${rr.n.toLocaleString()}건 가운데값${rr.why}${rr.few ? ' · 거래가 적어 참고용' : ''}` : alt ? M.ymLabel(last.at) + (M.isFew(u) ? ` 거래 (3년 ${u[5]}건)` : ' 마지막 실거래') : sm.price ? esc(sm.basis) : '최근 1년 거래 없음'}</small></div></div>
     <div class="grid">
       <div class="st"><div class="k">매수가 대비</div><div class="v">${vb ? `<span class="${updown(vb.pct)}">${vb.diff >= 0 ? '+' : ''}${M.won(vb.diff)}</span>` : '-'}</div><div class="d">${vb ? M.pctTxt(vb.pct) + ` · 매수가 ${M.won(h.bp)}` : h.bp ? `매수가 ${M.won(h.bp)} · 최근 3개월 거래가 없어 비교하지 못했어요` : '매수가를 넣으면 보여 드려요'}${hm != null ? ` · 보유 ${Math.floor(hm / 12) ? Math.floor(hm / 12) + '년 ' : ''}${hm % 12}개월` : ''}</div></div>
       <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${r3 ? r3.n : sm.recent3}건</div><div class="d">${r3 ? `${esc(P.rangeTxt(r3.from, r3.to))} 계약${r3.ppy ? ` · 3.3㎡당 가운데 ${manK(r3.ppy)}` : ''}` : `3개월 중앙 3.3㎡당 가격 ${sm.ppy ? manK(sm.ppy) : '-'}`}</div></div>

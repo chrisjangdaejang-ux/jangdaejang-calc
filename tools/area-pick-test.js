@@ -34,12 +34,13 @@ check('고른 면적 행: 개별 거래는 그 타입만(직거래 포함, 목�
 const vc = M.counts(v[7]);
 check('고른 면적 행: 월별 건수는 그 타입 모든 거래(직거래 포함 — 대표 지시 12/21)', vc.length === 36 && vc.reduce((a, b) => a + b, 0) === v[11].filter(t => months.includes(String(Math.floor(t[0] / 100)))).length, vc);
 const sm = M.bandSummary(v, months);
-check('최근 시세 = 그 면적 월별 시세 마지막 값 × 그 면적 ÷ 3.3058', sm.price === M.toPrice(4731, 37.5) && sm.price === 53700 && sm.area === 37.5, sm.price);
+const md_ = a => { a = a.slice().sort((x, y) => x - y); const n = a.length; return n % 2 ? a[n >> 1] : Math.round((a[n / 2 - 1] + a[n / 2]) / 2); };
+check('최근 시세 = 그 면적 실거래 금액 가운데값(월별 시세는 est 로 따로)', sm.src === 'deal' && sm.price === 53000 && v[11].some(t => t[3] === 53000 || md_(v[11].map(x => x[3])) > 0) && sm.est.price === 53700 && sm.area === 37.5, [sm.price, sm.est]);
 check('대표 면적과 다른 값(32.4㎡ 기준 3억 9,500만 → 37.5㎡ 5억 3,700만)', M.bandSummary(u, months).price !== sm.price);
 check('1년 변동도 그 면적 시세로', sm.ch1 === null || sm.ch1.to === 4731);
 check('거래 달 값: 칸 10 없음 → 3개월 시세(own=false)로 보여 줌', M.lastDeal(v, months).own === false && M.lastDeal(v, months).ppy === 4731);
 const v41 = M.areaUnit(u, 41.3, months), sm41 = M.bandSummary(v41, months);
-check('마지막 달 시세가 0 이면 앞 달 값(3개월 안) — 기존 규칙 그대로', sm41.ppy === 4402 && sm41.stale === true, [sm41.ppy, sm41.at]);
+check('월별 시세(추정)는 마지막 달이 0 이면 앞 달 값', sm41.est.ppy === 4402 && sm41.est.stale === true, [sm41.est]);
 check('원래 행은 바뀌지 않음', u[4] === 32.4 && u[6] === s32 && u[11].length === 7);
 
 /* ---------- ② 내 집 저장 ---------- */

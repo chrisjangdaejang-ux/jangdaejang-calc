@@ -359,7 +359,7 @@
     if (RD) return;
     const g = S.g;
     try {
-      const [rd, rh] = await Promise.all([getJ('rent/v/' + g + '.json').catch(e => { if (e && e.status === 404) return { none: 1, units: [], to: '' }; throw e; }), getJ('rent/v/h/' + g + '.json').catch(() => null)]);
+      const [rd, rh] = await Promise.all([getJ('rent/v/' + g + '.json').catch(e => { if (!e || e.status !== 404 || !P() || !P().emptyIn) throw e; return getJ('rent/index.json').then(x => { if (!P().emptyIn(x, g, 'v')) throw e; return { none: 1, units: [], to: '' }; }); }), getJ('rent/v/h/' + g + '.json').catch(() => null)]);
       if (S.g !== g) return;
       RD = rd; RH = rh;
     } catch (e) { if (S.g === g) RD = false; }

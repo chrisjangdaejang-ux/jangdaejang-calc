@@ -29,7 +29,7 @@ check('이번 달 자료가 없으면 시세 파일 개별 거래 중 가장 늦
 const map = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), mine = fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8');
 check('지도 카드: 같은 함수(bandRecent · 구 파일 units)로 건수·날짜', /P\.bandRecent\(u, 3, g\.units \|\| \[\]\)/.test(map) && /최근 3개월\(\$\{P\.rangeTxt\(r3\.from, r3\.to\)\} 계약\)/.test(map) && !/s3\.recent3/.test(map), true);
 check('내 집: 단지 화면·내 집 카드 모두 같은 함수', (mine.match(/P\.bandRecent\((u0|u0 \|\| u|x), (3|12), units\)/g) || []).length, 5);
-check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세는 \'OO 기준 월별 시세\'로 구분)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && /월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
+check('내 집 맨 위 최근 시세 = 대표값(repRecent: 3개월 5건 미만이면 최근 1년 — 기간 공통 규칙, 월별 시세로 메우지 않음)', /const KS = rr \? \[`최근 시세 \(\$\{esc\(BN\(S\.band\)\)\}\)`, M\.won\(rr\.med\)/.test(mine) && /function repRecent\(u, units, r3\)\{ return u && P\.bandRep/.test(mine) && !/월별 시세\(\$\{ym3\(/.test(mine) && !/기준 월별 시세/.test(mine), true);
 check('내 집 카드 큰 숫자·평형별 표·대출·지도 연결도 같은 대표값', /const pr = r3ok \? rr\.med/.test(mine) && /qq = repRecent\(x, units, q3\)/.test(mine) && /loanHref\(\{src:'mine', price: \(rr \? rr\.med : 0\)/.test(mine), true);
 { const PS = require('../assets/price-sheet.js'), save = PS.bandRecent;
   const fake = u => (uu, m) => m === 3 ? { n: u.n3, med: u.n3 ? 100 : 0, from: '20260924', to: '20261223' } : { n: u.n12, med: u.n12 ? 200 : 0, from: '20251224', to: '20261223' };
@@ -59,8 +59,8 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이
   const v = P.jrCalc(uS, [uS], J);
   /* 2027-01-02: 계산은 rep-core gapOf 하나 — 대표값과 같은 5건 규칙, 신규 전세만. 3건뿐이면 둘 다 1년(참고) */
   check('3개월 5건이 안 되면 매매·신규 전세 모두 1년(참고)', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to, v.few, v.gap], [12, 4, 95000, 4, 52500, 55, '20251222', '20261221', true, 42500]);
-  const uM = uS.slice(); uM[11] = [[20261210, 84.5, 3, 100000], [20261205, 84.5, 3, 102000]].concat(uS[11]); const J5 = J.concat([[20261201, 84.5, 2, 57000, 0, 0], [20261202, 84.5, 2, 58000, 0, 2], [20261203, 84.5, 2, 20000, 0, 1]]), v5 = P.jrCalc(uM, [uM], J5);
-  check('둘 다 5건이면 3개월 · 갱신 전세(2억)는 빼고 구분 미기재는 넣음', [v5.months, v5.ns, v5.sale, v5.nj, v5.jeonse, v5.few], [3, 5, 100000, 5, 57000, false]);
+  const uM = uS.slice(); uM[11] = [[20261210, 84.5, 3, 100000], [20261205, 84.5, 3, 102000]].concat(uS[11]); const J5 = J.concat([[20261201, 84.5, 2, 57000, 0, 0], [20261202, 84.5, 2, 58000, 0, 0], [20261204, 84.5, 2, 90000, 0, 2], [20261203, 84.5, 2, 20000, 0, 1]]), v5 = P.jrCalc(uM, [uM], J5);
+  check('둘 다 5건이면 3개월 · 갱신 전세(2억)와 구분이 안 적힌 계약(9억)은 뺌', [v5.months, v5.ns, v5.sale, v5.nj, v5.jeonse, v5.few], [3, 5, 100000, 5, 57000, false]);
   check('3개월 매매 값 = 대표값(bandRep)', v5.sale, P.bandRep(uM, [uM]).med);
   check('둘 다 1년에도 없으면 계산 안 함', P.jrCalc(uS, [uS], []), null);
 check('근거 한 줄', P.jrSay(v5), '최근 3개월(2026.09.22~12.21 계약) 신규 전세 가운데값 ' + require('../assets/mine-core.js').won(57000) + '(5건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(100000) + '(5건)');

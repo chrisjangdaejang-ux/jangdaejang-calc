@@ -432,8 +432,8 @@ async function djSearch(){
 }
 function priceOf(u){
   const ms = S.IX && S.IX.months; if (!ms) return null;
-  const b = M.bandSummary(u, ms); if (b.price) return { price: b.price, at: M.ymLabel(b.at), area: u[4] };
-  const l = M.lastDeal(u, ms); return l ? { price: l.price, at: M.ymLabel(l.at) + ' 마지막 거래', area: u[4] } : null;
+  const b = M.bandSummary(u, ms, djList || undefined); if (b.price) return { price: b.price, at: b.basisS, area: u[4] };
+  const l = M.lastDeal(u, ms); return l && l.real ? { price: l.price, at: M.ymLabel(l.at) + ' 마지막 거래', area: u[4] } : null;   // 실제 거래 금액만(어림값은 넣지 않음)
 }
 $('djres').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b || !djList) return;
   const u = djList[+b.dataset.i], p = priceOf(u); if (!p) return;

@@ -27,8 +27,8 @@
       c = { u, IX(index.json), fx(점수 묶음, 없으면 null), vc(JDJ_RANK.vcheck 결과, 없으면 null), hist(price/{구}.json hist), ask(만원, 중개사 입력 호가) } */
   function sheet(c) {
     const m = M(), u = c.u, IX = c.IX; if (!u || !IX) return null;
-    const months = IX.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months);
-    const list = m.trades(u), alt = (!sm.price || m.isFew(u)) && last;
+    const months = IX.months, sm = m.bandSummary(u, months, c.units), last = m.lastDeal(u, months);
+    const list = m.trades(u), alt = !sm.price && last;
     const price = alt ? last.price : sm.price;
     const sgg = IX.sgg[u[0]] || null, gp = m.sggPosition(sgg, u, months);
     const hi = m.highs(u, c.hist || null, price);
@@ -38,7 +38,7 @@
     const fx = c.fx && typeof c.fx === 'object' ? c.fx : null;
     const out = {
       apt: u[2], dong: u[1], code: u[0], gu: sgg ? sgg.name : u[0], sido: sgg ? sgg.sido : '', band: u[3], area: u[4], to,
-      price, priceAt: alt ? last.at : sm.at, priceKind: alt ? 'last' : 'median', ppy: alt ? last.ppy : sm.ppy, recent3: sm.recent3, cnt12: sm.cnt12,
+      price, priceAt: alt ? last.at : sm.at, priceKind: alt ? 'last' : 'median', priceSrc: alt ? (last.real ? 'last' : 'est') : sm.src, priceBasis: alt ? '' : sm.basis, ppy: alt ? last.ppy : sm.ppy, recent3: sm.recent3, cnt12: sm.cnt12,
       range: sm.range, ch1: sm.ch1 ? pct1(sm.ch1.pct) : null, ch3: sm.ch3 ? pct1(sm.ch3.pct) : null, ch3From: sm.ch3 ? sm.ch3.fromAt : '',
       trades: list.slice(0, 12), y1n: y1.length, floors: floorBands(list, since),
       hasFloor: list.some(t => t.floor > 0),

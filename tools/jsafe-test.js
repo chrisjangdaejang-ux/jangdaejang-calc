@@ -23,7 +23,7 @@ const sale = p => ({ price: p, at: '202610', ch1: null });
 const jrAt = (dep, sen, p) => JS.itemJr({ kind: 'a', dep, senior: sen, sale: sale(p) });
 check('전세가율 79% 괜찮아요 · 80% 주의 · 89.9% 주의 · 90% 위험', [jrAt(7900, 0, 10000).lv, jrAt(8000, 0, 10000).lv, jrAt(8990, 0, 10000).lv, jrAt(9000, 0, 10000).lv].join() === 'g,y,y,r');
 check('전세가율: 선순위 채권을 더해 계산 · 값은 정수 %', jrAt(7000, 2000, 10000).v === '90%' && jrAt(7000, 2000, 10000).lv === 'r' && /9억원|9,000만원/.test(jrAt(7000, 2000, 10000).s));
-check('전세가율: 시세가 없으면 확인 필요 · 숫자 없음', (() => { const i = JS.itemJr({ kind: 'a', dep: 30000, sale: { none: true } }); return i.lv === 'n' && !/%/.test(i.v) && /최근 3개월 매매 거래가 없어/.test(i.s); })());
+check('전세가율: 시세가 없으면 확인 필요 · 숫자 없음', (() => { const i = JS.itemJr({ kind: 'a', dep: 30000, sale: { none: true } }); return i.lv === 'n' && !/%/.test(i.v) && /최근 1년 매매 거래가 없어/.test(i.s); })());
 check('전세가율: 단독·다가구는 계산하지 않음(건물 정보 없음)', JS.itemJr({ kind: 'd', dep: 10000 }).lv === 'n');
 check('전세가율: 선순위 채권을 모르면 0으로 본다고 적음', jrAt(5000, null, 10000).why.some(w => /0으로 계산/.test(w)) && !jrAt(5000, 0, 10000).why.some(w => /0으로 계산/.test(w)));
 const tr = p => JS.itemTrend({ kind: 'a', sale: { price: 1, ch1: { pct: p, fromAt: '202510', toAt: '202610' } } });

@@ -516,16 +516,19 @@
 
   /* ---------- 한 평형 요약 ---------- */
   /** months: index.json 의 months(YYYYMM 36개) */
-  function bandSummary(u, months) {
+  /** 최근 시세(price)는 대표값 하나 = rep-core repOf(3개월 5건부터 3개월, 아니면 최근 1년 실거래 금액 가운데값). 없으면 price 0 — 추정으로 메우지 않음.
+      est = 월별 시세로 어림한 값({price, ppy, at, stale} — 3.3㎡당 가격 × 전용). 그래프 설명처럼 '추정'이라고 밝히는 곳에서만 씀. units = 그 구의 모든 줄(있으면 기간 끝 날이 정확) */
+  const REPC = () => root.JDJ_REP || (typeof window === 'undefined' && typeof require === 'function' ? require('./rep-core.js') : null);
+  function bandSummary(u, months, units) {
     const s = u[6], c = counts(u[7]), area = u[4], n = s.length;
     const li = lastIdx(s), ppy = li >= 0 ? s[li] : 0;
     const r3 = c.slice(-3).reduce((a, b) => a + b, 0);
     const y1 = s.slice(-12).filter(v => v > 0);
     const lo = y1.length ? Math.min(...y1) : 0, hi = y1.length ? Math.max(...y1) : 0;
-    const cnt12 = c.slice(-12).reduce((a, b) => a + b, 0);
+    const cnt12 = c.slice(-12).reduce((a, b) => a + b, 0), R = REPC(), rp = R && R.repOf ? R.repOf(u, units, months) : null;
     return {
-      band: u[3], area, ppy, price: toPrice(ppy, area),
-      at: li >= 0 ? months[li] : '', stale: li >= 0 && li < n - 1,        // 마지막 달에 거래가 없어 앞 달 값을 쓴 경우
+      band: u[3], area, rep: rp, src: rp ? 'deal' : '', price: rp ? rp.med : 0, ppy: rp ? rp.ppy : 0, at: rp ? rp.to.slice(0, 6) : '', stale: false, basis: rp ? R.repText(rp) : '', basisS: rp ? R.repText(rp, 1) : '',
+      est: { price: toPrice(ppy, area), ppy, at: li >= 0 ? months[li] : '', stale: li >= 0 && li < n - 1 },        // stale: 마지막 달에 거래가 없어 앞 달 값을 쓴 경우
       recent3: r3, cnt12, total: u[5],
       range: { lo: toPrice(lo, area), hi: toPrice(hi, area), loPpy: lo, hiPpy: hi, months: y1.length },
       ch1: changeBack(s, months, 12), ch3: changeBack(s, months, n - 1)

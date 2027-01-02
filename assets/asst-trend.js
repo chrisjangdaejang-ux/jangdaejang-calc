@@ -125,7 +125,7 @@
     try { const M = E.M || root.JDJ_MINE || req('./mine-core.js'), sids = Array.from(new Set(gus.map(c => { const g = ix.sgg[c]; const sd = g && (ix.sido || []).find(x => x.name === g.sido); return sd ? sd.id : ''; }).filter(Boolean)));
       if (M && E.loadSido && sids.length === 1) { const units = await E.loadSido(sids[0]); ex = examplesOf(units, ix.months || [], gus, M, 5); } } catch (e) { ex = []; }
     if (ex.length) {
-      lines.push('실제 가격으로 보면(최근 거래 많은 단지, 같은 평형 직전 3개월 중간 거래가 → 최근 달 중간 거래가):');
+      lines.push('금액으로 바꿔 보면(추정 — 3.3㎡당 실거래 가운데값 × 전용면적, 거래 많은 단지, 직전 3개월 → 최근 달):');
       ex.forEach(x => lines.push(`- ${x.dong} ${x.apt} 전용 ${x.area}㎡: ${eok(x.before)} → ${eok(x.now)}(${sgn(x.chg)}, ${String(x.at).slice(0, 4)}년 ${+String(x.at).slice(4, 6)}월)`));
       const typ = ex.map(x => x.before).sort((a, b) => a - b)[Math.floor(ex.length / 2)];
       if (mChg != null && typ > 0) lines.push(`쉽게 말해: 최근 30일 변화 ${sgn(mChg)}는 ${eok(typ)}짜리 집이면 약 ${eok(Math.max(100, Math.round(Math.abs(typ * mChg / 100) / 100) * 100))} ${mChg < 0 ? '낮게' : '높게'} 거래된 정도예요.`);

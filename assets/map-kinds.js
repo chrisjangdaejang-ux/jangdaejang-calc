@@ -167,9 +167,18 @@
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
      (예전: 자료 끝에서 3년보다 오래된 값은 말풍선에서 뺐음 → 거래가 드문 오피스텔·빌라·단독 동이 지도에서 사라졌음) */
   /* src = 금액의 구분: 'deal' 실거래 금액 가운데값 · 'last' 마지막 실거래가 · 'est' 추정 · '' 값 없음(rep-core SRC_TXT) */
-  function valueOf(it, deal) {
-    const v = valueOf0(it, deal); if (v.src === undefined) v.src = v.main ? (v.last ? 'last' : 'deal') : !v.old ? '' : v.deal ? 'last' : 'est';
+  /* size('s'|'m'|'l')를 주면 그 평형의 값만: 오피스텔 매매 = 건물 대표 면적이 그 구간일 때, 전월세 = 그 구간 평형의 줄 · 빌라 건물 = 마지막 거래의 전용 · 빌라·단독 동 = 요약 파일의 평형 칸(box).
+     나눠 볼 수 없으면 값 없음 — 모든 평형을 합친 값을 그 평형 값처럼 보이지 않음(1/2) */
+  function valueOf(it, deal, size, box) {
+    const v = size ? sizedOf(it, deal, size, box) : valueOf0(it, deal); if (v.src === undefined) v.src = v.main ? (v.last ? 'last' : 'deal') : !v.old ? '' : v.deal ? 'last' : 'est';
     return v;
+  }
+  function sizedOf(it, deal, size, box) {
+    const C = root.JDJ_MAPC || (typeof require === 'function' ? require('./map-core.js') : null), none = { main: '', old: '', at: '', v: 0 };
+    if (it.kind === 'o') return deal === 's' ? (C.sizeOf(it.area) === size ? valueOf0(it, deal) : none) : valueOf0(Object.assign({}, it, { rent: (it.rent || []).filter(r => C.sizeOf(r.area) === size) }), deal);
+    if (it.kind === 'v' && it.bld) { const L = it.last && it.last[deal]; return L && C.sizeOf(+L.area) === size ? valueOf0(it, deal) : none; }
+    if (it.kind === 'v' || it.kind === 'd') { const x = C.sumValue(box, { kd: it.kind, dl: deal, size }); return x ? { main: x.v, old: '', at: '', v: x.num, m: x.m, n: x.n } : none; }
+    return none;
   }
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {

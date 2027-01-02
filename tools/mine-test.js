@@ -26,10 +26,11 @@ check('만원 표시(억 딱 떨어짐)', M.won(90000), '9억원', '');
 check('만원 표시(음수)', M.won(-1500), '-1,500만원', '');
 
 let b = M.bandSummary(u1, months);
-check('최근 시세: 마지막 달 거래 없으면 앞 달 값', b.ppy, 4340, 's[34] = 4000 + 34×10');
-check('  └ 기준 월', b.at, months[34], '');
-check('  └ 이후 거래 없음 표시', b.stale, true, '');
-check('  └ 환산 시세', b.price, M.r100(4340 * 84.9 / 3.3058), '4,340 × 84.9 ÷ 3.3058 → 100만 원 단위');
+check('개별 거래가 없는 줄은 값을 내지 않음(추정으로 메우지 않음)', [b.price, b.src], [0, ''], '');
+check('월별 시세(추정 칸 est): 마지막 달 거래 없으면 앞 달 값', b.est.ppy, 4340, 's[34] = 4000 + 34×10');
+check('  └ 기준 월', b.est.at, months[34], '');
+check('  └ 이후 거래 없음 표시', b.est.stale, true, '');
+check('  └ 환산 시세', b.est.price, M.r100(4340 * 84.9 / 3.3058), '4,340 × 84.9 ÷ 3.3058 → 100만 원 단위');
 check('최근 3개월 거래 합', b.recent3, c1[33] + c1[34] + c1[35], 'c[33]+c[34]+c[35] = 0+1+0');
 check('1년 거래 합', b.cnt12, c1.slice(24).reduce((a, x) => a + x, 0), '마지막 12개월 합');
 check('1년 범위 최저 평당가', b.range.loPpy, 4240, '최근 12개월 중 값 있는 달(24~34) 최저 = 4000+24×10');
@@ -184,7 +185,7 @@ check('시세 흐름 보기 단추: 시트가 받는 키 그대로', [bq, /data-
   check('근거 문구: 기준 건수·비율 숫자 없음', /\d/.test(basis), false, '엔진 SAME_MIN·ADJ_CLAMP 는 비공개');
   // 까치마을형 행: 엔진이 39.6㎡ 기준으로 맞춘 평당가 13,028 → 15억 6,100만(예전 섞인 14,638 × 39.6 = 17억 5,300만)
   const ku = ['11680', '수서동', '까치마을', '40㎡ 이하', 39.6, 188, months.map((_, i) => i === months.length - 1 ? 13028 : 0), cstr(months.map((_, i) => i === months.length - 1 ? 2 : 0)), '713', 1];
-  check('까치마을형: 최근 시세 = 맞춘 평당가 × 39.6㎡', M.bandSummary(ku, months).price, 156100, '13,028 × 39.6 ÷ 3.3058 = 156,062 → 15억 6,100만');
+  check('까치마을형: 월별 시세(추정) = 맞춘 평당가 × 39.6㎡', M.bandSummary(ku, months).est.price, 156100, '13,028 × 39.6 ÷ 3.3058 = 156,062 → 15억 6,100만');
   check('까치마을형: 리포트·갈아타기 환산도 같음', require('../assets/rec-core.js').unitPrice(ku), 156100, 'rec-core unitPrice');
 }
 check('공개 화면 문구에 내부 기준값 없음', /12건/.test(fs.readFileSync(path.join(__dirname, '../mine/index.html'), 'utf8')), false, '점수용 최소 거래 수는 노출하지 않음');
@@ -293,7 +294,7 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   check('[실자료] 헬리오시티 84㎡대 최근 시세 = rec-core unitPrice', bs.price, require('../assets/rec-core.js').unitPrice(hel), '리포트·갈아타기와 같은 환산');
   check('[실자료] 최근 3개월 거래 = rec-core recentCnt', bs.recent3, require('../assets/rec-core.js').recentCnt(hel[7]), '');
   check('[실자료] 월별 건수 합 = 자료 기간 거래수', M.counts(hel[7]).reduce((a, x) => a + x, 0), hel[5], 'u[5] 와 일치');
-  check('[실자료] 기준 월', bs.at, IX.months[li], '');
+  check('[실자료] 기준 월', bs.est.at, IX.months[li], '');
   const sp = M.sggPosition(IX.sgg[hel[0]], hel, IX.months);
   check('[실자료] 구 비교 같은 달 값', sp.sggPpy, IX.sgg[hel[0]].s[li], '');
   const grp = M.groupDanji(S);

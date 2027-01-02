@@ -30,6 +30,7 @@
 <script src="../../assets/config.js?v=17"></script>
 <script src="../../assets/auth.js?v=14"></script>
 <script src="../../assets/savefb.js?v=1"></script>
+<script src="../../assets/rep-core.js?v=2"></script>
 <script src="../../assets/mine-core.js?v=29"></script>
 <script src="../../assets/cal-core.js?v=7"></script>
 <script src="../../assets/join-nudge.js?v=1"></script>
@@ -481,16 +482,16 @@ async function buyRows(h, T, dep, today){
   const LN = window.JDJ_LOAN; if (!LN || T.ty === 'v' || T.ty === 'o') return null;
   const gs = [...new Set(T.areas.map(a => a.g))], out = [];
   for (const g of gs) {
-    const [P, TG] = await Promise.all([jget('price/' + g + '.json'), jget('today/g/' + g + '.json')]);
+    const [P, TG] = await Promise.all([JDJ_REP.withRec(g, jget('price/' + g + '.json'), JDJ_REP.webJ(DATA)), jget('today/g/' + g + '.json')]);
     if (!P || !P.units) continue;
     const c = LN.ctx({ g: LN.R.groupOf(g), own: 'none', income: ME.inc || 0, cash: dep + (ME.cash || 0) });
     P.units.forEach(u => {
       if (!T.areas.some(a => a.g === g && (!a.d || a.d === u[1]))) return;
       if ((T.band || h.band) && u[3] !== (T.band || h.band)) return;
-      const bs = M.bandSummary(u, P.months); if (!(bs.price > 0) || bs.stale) return;
+      const bs = M.bandSummary(u, P.months, P.units); if (!(bs.price > 0)) return;
       const nd = LN.need(bs.price, c); if (nd.need > c.cash) return;
       const sv = ((TG && TG.u) || {})[[u[1], u[8], u[2], u[3]].join('|')] || [];
-      out.push({ g, d: u[1], a: u[2], b: u[3], j: u[8], price: bs.price, at: bs.at, L: nd.loan.L, cashUse: nd.need, fv: sv[0] == null ? null : Math.min(99, sv[0]), c });
+      out.push({ g, d: u[1], a: u[2], b: u[3], j: u[8], price: bs.price, at: bs.at, basis: bs.basisS, L: nd.loan.L, cashUse: nd.need, fv: sv[0] == null ? null : Math.min(99, sv[0]), c });
     });
   }
   out.sort((a, b) => (b.fv == null ? -1 : b.fv) - (a.fv == null ? -1 : a.fv) || a.price - b.price);

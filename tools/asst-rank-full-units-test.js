@@ -52,7 +52,7 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
 
   /* 화면 연결: 규칙 순위 카드(guide.js)도 같은 함수 */
   const GJ = fs.readFileSync(path.join(__dirname, '..', 'assets', 'guide.js'), 'utf8');
-  check('guide.js 순위 카드도 unitsFor(price/구)', /RK\.unitsFor\(rg, IX, \{ gu: c => getJ\('pg' \+ c, DATA \+ 'price\/' \+ c \+ '\.json'\)/.test(GJ));
+  check('guide.js 순위 카드도 unitsFor(price/구)', /RK\.unitsFor\(rg, IX, \{ gu: c => priceOf\(c\)/.test(GJ) && /const priceOf = g => \{ const p = getJ\('pg' \+ g, DATA \+ 'price\/' \+ g/.test(GJ));
   check('비서 화면 자료 창구 허용 목록에 price/구', require('../assets/asst-data-tools.js').AUX_RE.test('price/27260'));
 
   console.log(`asst-rank-full-units(순위 전체 단지): ${ok} 통과 · ${bad} 실패`);

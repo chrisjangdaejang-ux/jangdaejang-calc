@@ -231,7 +231,7 @@ async function load(k, want){
   const [map, hf, rj, FC] = await Promise.all([bands.some(M.hasScore) ? scoreMap(k.sd).catch(() => null) : null, P.loadHist(sg).catch(() => null), rentOf(k.code),
     window.JDJ_FAC ? JDJ_FAC.load(DATA, k.sd).catch(() => null) : null]);   // 단지 시설(K-apt 관리사무소 등록 정보, 파일이 없으면 null)
   const f = M.scoreOf(u, map) || {};
-  const sm = M.bandSummary(u, IX.months), rr = P.bandRep ? P.bandRep(u, sg.units) : null, ht = P.histOf(sg, hf, u), gp = M.sggPosition(IX.sgg[k.code], u, IX.months);
+  const sm = M.bandSummary(u, IX.months, sg.units), rr = P.bandRep ? P.bandRep(u, sg.units) : null, ht = P.histOf(sg, hf, u), gp = M.sggPosition(IX.sgg[k.code], u, IX.months);
   const rent = rj ? (rj.units || []).find(r => r[0] === k.dong && r[1] === k.apt && r[2] === band && String(r[3]) === String(k.jibun)) || (rj.units || []).find(r => r[0] === k.dong && r[1] === k.apt && r[2] === band) : null;
   const sd = IX.sido.find(s => s.id === k.sd) || {};
   const hz = {}; for (const h of [1, 3, 5, 7]) hz[h] = !!(PL && MH && PL.VOK(MH[h])); hz[2] = true;

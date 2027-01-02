@@ -101,9 +101,16 @@ function gaps(d, W) {
   const I = ['매매-전세 차이', '전세가율', '월세 수익률'], out = [], all = (v, w) => I.forEach(k => out.push([k, v, w])); if (!d.gapBox) { all('확인 안 됨', '이 판 화면에 칸이 없음'); return out; } if (d.gapWait) { all('확인 안 됨', '칸이 채워지지 않음'); return out; }
   const S = d.gaps || []; if (S.length !== W.bands.length) { all('오류', `면적대 수 화면 ${S.length} ↔ 정답 ${W.bands.length}`); return out; } if (!S.length) { all('누락', W.why ? '지번이 가려져 계산하지 않음(화면도 까닭만)' : '최근 1년 매매·신규 전월세가 없음(화면도 숫자 없음)'); return out; }
   for (const b of W.bands) { const s = S.find(x => (x[I[0]] || [])[1] && x[I[0]][1].indexOf(b.band + ' ') === 0); if (!s) { I.forEach(k => out.push([k, '오류', '화면에 ' + b.band + ' 줄이 없음'])); continue; }
-    const t = k => (s[k] || ['', ''])[0], g = b.g, y = b.y, gt = t(I[0]), gv = /더 높음/.test(gt) ? -won(gt.replace('전세가 ', '')) : won(gt) || (/^0/.test(gt) ? 0 : null);
+    /* 값만이 아니라 부호·단위·기간·건수·면적·바탕 값까지 모두 같은지: 화면 글에서 읽은 것 ↔ 정답 */
+    const t = (k, i) => (s[k] || ['', ''])[i || 0], g = b.g, y = b.y, one = x => Math.round(x * 10) / 10, W3 = x => (/^(?:\d[\d,]*억(?: \d[\d,]*만)?|\d[\d,]*만)원$/.test(x) ? won(x) : x === '0원' ? 0 : null);
+    const gapV = x => { const m = /^전세가 (.+) 더 높음$/.exec(x), v = W3(m ? m[1] : x); return v == null ? null : m ? -v : v; }, pct = (x, rx) => { const m = rx.exec(x); return m ? +m[1] : null; };
+    const per = (x, a) => { const m = /(최근 3개월|최근 1년)\((\d{4})\.(\d\d)\.(\d\d)~(?:(\d{4})\.)?(\d\d)\.(\d\d) 계약\)/.exec(x); return !!m && m[1] === (a[0] === 3 ? '최근 3개월' : '최근 1년') && m[2] + m[3] + m[4] === a[a.length - 2] && (m[5] || m[2]) + m[6] + m[7] === a[a.length - 1]; };
+    const A1 = '(?:, 전용 ([\\d.]+)㎡)?', G = new RegExp('매매 가운데값 ([^(]+)\\((\\d+)건' + A1 + '\\) · 신규 전세 가운데값 ([^(]+)\\((\\d+)건' + A1 + '\\)').exec(t(I[0], 1)), Y = new RegExp('신규 월세 (\\d+)건\\(보증금 ([^·]+) · 월 ([\\d.,]+)만원' + A1 + '\\), 매매 (\\d+)건 가운데값 (.+?) 기준').exec(t(I[2], 1));
+    const bg = !!g && per(t(I[0], 1), g) && !!G && W3(G[1]) === g[5] && +G[2] === g[1] && +G[3] === one(g[7]) && W3(G[4]) === g[6] && +G[5] === g[2] && +G[6] === one(g[8]), dz = x => (x === '0만원' || x === '0원' ? 0 : W3(x));
+    const by = !!y && per(t(I[2], 1), y) && !!Y && +Y[1] === y[2] && dz(Y[2]) === y[5] && +Y[3].replace(/,/g, '') === y[6] && +Y[4] === one(y[7]) && +Y[5] === y[1] && W3(Y[6]) === y[4];
     const c = (k, no, ok, w) => out.push([k, no ? (t(k) ? '오류' : '누락') : ok ? '통과' : '오류', no ? (t(k) ? '낼 수 없는 값인데 숫자가 있음' : '같은 기간·면적의 거래가 없음(화면도 숫자 없음)') : ok ? '' : w]);
-    c(I[0], !g, g && gv === g[3], `${b.band} 화면 ${gt} ↔ 정답 ${g && g[3]}`); c(I[1], !g, g && t(I[1]) === Math.round(g[4] * 100) + '%', `${b.band} 화면 ${t(I[1])} ↔ 정답 ${g && g[4]}`); c(I[2], !y, y && Math.abs(parseFloat(t(I[2]).replace(/[^\d.]/g, '')) - y[3] * 100) < 0.051, `${b.band} 화면 ${t(I[2])} ↔ 정답 ${y && y[3]}`); }
+    c(I[0], !g, g && gapV(t(I[0])) === g[3] && bg, `${b.band} 화면 ${t(I[0])} · ${t(I[0], 1)} ↔ 정답 ${JSON.stringify(g)}`); c(I[1], !g, g && pct(t(I[1]), /^(\d+)%$/) === Math.round(g[4] * 100) && bg, `${b.band} 화면 ${t(I[1])} ↔ 정답 ${g && g[4]}`);
+    c(I[2], !y, y && (v => v != null && Math.abs(v - y[3] * 100) < 0.051)(pct(t(I[2]), /^연 (\d+(?:\.\d)?)%$/)) && by, `${b.band} 화면 ${t(I[2])} · ${t(I[2], 1)} ↔ 정답 ${JSON.stringify(y)}`); }
   return out;
 }
 /** 화면 글 ↔ 기대값 → [[항목, 통과|오류|누락|확인 안 됨, 까닭]] */

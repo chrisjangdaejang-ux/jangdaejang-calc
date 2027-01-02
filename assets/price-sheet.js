@@ -43,7 +43,7 @@
   const supLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? supHave(sgg).then(h => h ? get('sp' + sgg, DATA + 'supply/' + sgg + '.json', j => (SUPX[sgg] = j && j.u ? j : { u: {} })) : null).catch(() => null) : Promise.resolve(null);
   /* 이번 달(신고 중) 아파트 매매 계약 — 대표 반복 지시(12/20) '거래 목록은 실제 마지막 계약일까지'. 엔진 scripts/apt_recent.py 의 price_recent/{구}.json.
      시세(중간값)·점수에는 쓰지 않고 개별 거래 목록에만 더함. 규칙은 assets/trade-list.js recentOf 와 같음(시세 파일 끝 달 다음 날부터, 같은 평형 구간, 해제 제외) */
-  const RECX = {}, PTO = {};
+  const RECX = (root.JDJ_REP && root.JDJ_REP.RECS) || {}, PTO = {};   // 이번 달 신고분은 rep-core 와 같은 곳에
   const recLoad = sgg => /^\d{5}$/.test(String(sgg || '')) ? get('pr' + sgg, DATA + 'price_recent/' + sgg + '.json', j => (RECX[sgg] = j && j.u ? j : { u: {} })).catch(() => null) : Promise.resolve(null);
   const mEnd = ym => { ym = String(ym || ''); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
   function withRecent(u) {
@@ -92,38 +92,49 @@
       yld: b.ok ? b.v : null, ywhy: b.why, yfew: b.few, ym: b.m, yfrom: b.from, yto: b.to, ysale: b.sale, yns: b.ns, dep: b.dep, mon: b.mon, nw: b.nw, wa: b.wa };
   }
   /** 아파트 평형 행 u + 전월세 계약 행 → gapFlat(값이 없으면 ok:false 와 까닭). u = 단지·지번·평형 한 줄이라 같은 건물·같은 면적대 */
+  const openJ = j => /^(산\s*)?\d+(-\d+)?$/.test(jbn(j)), DOUBT = '전월세 자료에서 같은 건물·같은 면적의 계약인지 하나로 확인하지 못해 계산하지 않았어요';
+  /** 전월세 파일의 줄들에서 이 단지·평형의 계약 목록 → { list, why }. 같은 이름인데 지번이 다르거나 같은 줄이 둘 이상이면 '계약 없음'이 아니라 확인 못 함 */
+  function rentPick(rows, dong, name, band, jibun) {
+    if (!Array.isArray(rows)) return { list: null, why: '' }; const same = rows.filter(x => x && x[0] === dong && x[1] === name && x[2] === band), me = same.filter(x => jbn(x[3]) === jbn(jibun));
+    return me.length === 1 ? { list: rentList(me[0]), why: '' } : same.length ? { list: null, why: DOUBT } : { list: [], why: '' };
+  }
   function gapCalc(u, units, jrows) {
-    const R = REP(); if (!u || !R) return null;
-    return gapFlat(R.gapOf({ sale: withRecent(u)[11] || [], rent: rentOf(jrows), to: sggLast(u[0], units && units.length ? units : [u]), same: true }), u[3]);
+    const R = REP(); if (!u || !R) return null; const K = jrows && !Array.isArray(jrows) && typeof jrows === 'object' ? jrows : { list: jrows, why: '' };
+    const v = gapFlat(R.gapOf({ sale: withRecent(u)[11] || [], rent: rentOf(K.list === undefined ? null : K.list), to: sggLast(u[0], units && units.length ? units : [u]), same: openJ(u[8]) }), u[3]); if (K.why && openJ(u[8])) v.why = v.ywhy = K.why; return v;
   }
   const jrFrom = v => (v && v.ok ? Object.assign({}, v, { months: v.m }) : null);
   function jrCalc(u, units, jrows) { return jrFrom(gapCalc(u, units, jrows)); }
   /** 단지·평형(시세 파일 행 u) → gapCalc (Promise → 결과 | { lost: true } 전월세 자료를 못 받음 | null) */
   function gapRecent(u, units) {
     const id = rentIdentity(u); if (!id) return Promise.resolve(null);
-    return loadRentFor(id).then(d => { const ms = Array.isArray(d && d.units) ? d.units.filter(x => x[0] === id[1] && x[1] === id[2] && x[2] === id[3] && String(x[3]) === id[4]) : null; if (!ms) return { lost: true };
-      return gapCalc(u, units, ms.length === 1 ? rentList(ms[0]) : []); }).catch(() => ({ lost: true }));
+    return loadRentFor(id).then(d => (Array.isArray(d && d.units) ? gapCalc(u, units, rentPick(d.units, id[1], id[2], id[3], id[4])) : { lost: true })).catch(() => ({ lost: true }));
   }
   function jrRecent(u, units) { return gapRecent(u, units).then(v => jrFrom(v && !v.lost ? v : null)); }
   /* 오피스텔·빌라 건물: 지도 카드 '실거래 한 건씩'·내 집과 같은 공개 파일(offi/{구} · villa/h/{구}, 없으면 villa/{구} · rent/o·v/{구})의 그 건물 거래를 면적대로 나눠 같은 계산 */
   const jbn = x => String(x == null ? '' : x).trim().replace(/^0+(?=\d)/, '').replace(/-0*$/, '');
+  const bnz = n => String(n || '').replace(/\s+/g, '').replace(/\((산)?[\d-]+\)$/, '').replace(/(아파트|오피스텔)$/, '');   // 건물 이름 견주기: 띄어쓰기·뒤에 붙은 (지번)·'아파트/오피스텔'만 무시
   /** kind 'o'|'v' · docs { offi | villa, vh, rent } · id { dong, jibun, name } → { to, bands: [gapOf 결과 — 매매나 전월세가 1년 안에 있는 면적대만] } */
   function gapBands(kind, docs, id) {
-    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun);
-    if (kind === 'o') { for (const u of (docs.offi && docs.offi.units) || []) { for (const t of u.t || []) up(t[0]); if (u.d === id.dong && (jb ? jbn(u.j) === jb : !jbn(u.j) && u.n === id.name)) sale = sale.concat((u.t || []).map(t => [t[0], t[1], t[2], t[3]])); } }
+    const R = REP(); if (!R) return null; let sale = [], to = ''; const up = d => { const t = String(d || ''); if (/^\d{8}$/.test(t) && t > to) to = t; }, jb = jbn(id.jibun), lot = []; let bn = bnz(id.name), other = 0;   // lot = 그 지번의 매매 건물들 · bn = 이 건물 이름(한 지번에 건물이 여럿이면 이름이 같은 것만)
+    if (kind === 'o') { for (const u of (docs.offi && docs.offi.units) || []) { for (const t of u.t || []) up(t[0]); if (u.d === id.dong && jb && jbn(u.j) === jb) lot.push(u); } const nm = new Set(lot.map(u => bnz(u.n))); if (lot.length) { if (nm.size === 1) bn = bnz(lot[0].n); for (const u of lot) if (bnz(u.n) === bn) sale = sale.concat((u.t || []).map(t => [t[0], t[1], t[2], t[3]])); } }
     else { const ta = docs.vh && docs.vh.ta;
       if (ta && Object.keys(ta).length) { for (const k in ta) { const q = k.split('|'), L = ta[k] || []; for (const t of L) up(t[0]); if (q[0] === id.dong && jbn(q[1]) === jb && q.slice(2).join('|') === (id.name || '')) sale = sale.concat(L.map(t => [t[0], t[1], t[2], t[3]])); } }
       else for (const b of (docs.villa && docs.villa.b) || []) { for (const t of b.tr || []) up(t[0]); if (b.d === id.dong && jbn(b.j) === jb && (b.n || '') === (id.name || '')) sale = sale.concat((b.tr || []).map(t => [String(t[0]), t[2], t[4], t[1]])); } }
-    let rent = docs.rent && Array.isArray(docs.rent.units) ? [] : null; for (const u of (docs.rent && docs.rent.units) || []) if (Array.isArray(u) && u[0] === id.dong && (jb ? jbn(u[3]) === jb : !jbn(u[3]) && u[1] === id.name) && (kind === 'o' || (u[1] || '') === (id.name || ''))) { const q = rentOf(rentList(u)); rent = q && rent ? rent.concat(q) : null; }
+    let rent = docs.rent && Array.isArray(docs.rent.units) ? [] : null, hit = 0; for (const u of (docs.rent && docs.rent.units) || []) if (Array.isArray(u) && u[0] === id.dong && jb && jbn(u[3]) === jb && (kind === 'o' || (u[1] || '') === (id.name || ''))) { if (kind === 'o' && bnz(u[1]) !== bn) { other++; continue; } hit++; const q = rentOf(rentList(u)); rent = q && rent ? rent.concat(q) : null; }
+    const mix = other > 0 && !hit; if (mix) rent = null;   // 같은 지번의 전월세가 모두 다른 이름으로 적힘 → 같은 건물인지 모름('계약 없음'이라고 하지 않음)
     /* 지번이 가려진 줄은 이름이 같아도 같은 건물인지 알 수 없음 → gapOf 가 계산하지 않고 까닭만. 끝 날 = 그 시·군·구·종류의 마지막 계약일(석 달 넘게 오래됐으면 자료 마지막 달의 말일 — periodEnd 한 규칙) */
     const open1 = /^(산\s*)?\d+(-\d+)?$/.test(jb), E = mEnd(docs.rent && docs.rent.to), end = to ? R.periodEnd(to, E) : E, Z = b => R.gapOf({ sale, rent, to: end, band: b, same: open1 }); if (!open1) return { to: end, bands: [], why: Z([0, 1e9]).gap.why };
-    return { to: end, bands: GAP_BANDS.map(b => gapFlat(Z([b[0], b[1]]), b[2])).filter(v => v.ns || v.nj || v.nw), why: rent === null ? Z([0, 1e9]).gap.why : '' };
+    return { to: end, bands: GAP_BANDS.map(b => gapFlat(Z([b[0], b[1]]), b[2])).filter(v => v.ns || v.nj || v.nw), why: mix ? '같은 지번의 전월세가 다른 건물 이름으로 적혀 있어, 같은 건물인지 확인하지 못해 계산하지 않았어요' : rent === null ? Z([0, 1e9]).gap.why : '' };
   }
+  /** 공식 목록 x 에서 시·군·구 g 의 그 종류가 정말 0인지: z 'offi'(매매) | 'o'·'v'(전월세) */
+  function emptyIn(x, g, z) { const s = x && /^\d{6}$/.test(String(x.to || '')) && x.sgg && typeof x.sgg === 'object' ? x.sgg[g] : null; if (!s || typeof s !== 'object') return false; if (z === 'offi') return !(s.n > 0) && !(x.status && x.status.trade !== 'ok'); return !!s.k && typeof s.k === 'object' && !(s.k[z] > 0); }
   /** 건물 하나 → gapBands (Promise → 결과 | { lost: true }) */
   function gapBldg(kind, g, id) {
-    const J0 = p => get('gp' + p, DATA + p, j => j), J = p => J0(p).catch(e => { if (e && e.status === 404) return { units: [], b: [], to: '' }; throw e; }), soft = p => J0(p).catch(() => null);   // 404 = 그 시·군·구 자료가 없음(울릉군 등) → 거래 없음으로, 그 밖의 실패만 '못 받음'
-    return (kind === 'o' ? Promise.all([J('offi/' + g + '.json'), J('rent/o/' + g + '.json')]).then(a => ({ offi: a[0], rent: a[1] }))
-      : Promise.all([soft('villa/h/' + g + '.json'), J('rent/v/' + g + '.json')]).then(a => (a[0] && a[0].ta && Object.keys(a[0].ta).length ? { vh: a[0], rent: a[1] } : J('villa/' + g + '.json').then(v => ({ villa: v, rent: a[1] })))))
+    const J0 = p => get('gp' + p, DATA + p, j => j), soft = p => J0(p).catch(() => null);
+    /* 404 는 그 자체로 '거래 없음'이 아님: 공식 목록(offi/index · rent/index)에 그 시·군·구가 있고 그 종류의 수가 비어 있을 때만 0, 아니면 받지 못한 것 */
+    const J = (p, z) => J0(p).catch(e => { if (!e || e.status !== 404 || !z) throw e; return J0(z === 'offi' ? 'offi/index.json' : 'rent/index.json').then(x => { if (!emptyIn(x, g, z)) throw e; return { units: [], b: [], to: x.to || '' }; }); });
+    return (kind === 'o' ? Promise.all([J('offi/' + g + '.json', 'offi'), J('rent/o/' + g + '.json', 'o')]).then(a => ({ offi: a[0], rent: a[1] }))
+      : Promise.all([soft('villa/h/' + g + '.json'), J('rent/v/' + g + '.json', 'v')]).then(a => (a[0] && a[0].ta && Object.keys(a[0].ta).length ? { vh: a[0], rent: a[1] } : J('villa/' + g + '.json').then(v => ({ villa: v, rent: a[1] })))))
       .then(d => gapBands(kind, d, id)).catch(() => ({ lost: true }));
   }
   /** 면적대 여럿 가운데 먼저 보일 것: 값이 있는 것 → 계약 많은 것 */
@@ -180,7 +191,7 @@
   }
   /** 구 시세 자료 units: price/{구}.json, 없으면 점수용 sNN 에서 그 구만 */
   function loadSgg(sgg, sd) {
-    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
+    return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => { const R = root.JDJ_REP; if (R && R.ENDG) R.ENDG[sgg] = R.endOf(sgg, a[0].units); return a[0]; })
       .catch(() => {
         if (!sd) throw new Error('no data');
         return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
@@ -922,10 +933,11 @@
   }
   function body(u, ix, q, g) {
     const isPrice = !!(g && g.price);
-    const m = M(), months = ix.months, sm = m.bandSummary(u, months), last = m.lastDeal(u, months), few = m.isFew(u);
+    const m = M(), months = ix.months, sm = m.bandSummary(u, months, g && g.units), last = m.lastDeal(u, months), few = m.isFew(u);
     const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
-    let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.at ? m.ymLabel(sm.at) + ' 기준 (3개월 중간값)' : '';
-    if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래${last.n > 1 ? ` ${last.n}건` : ''} · 최근 3년 ${u[5]}건`; }
+    let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.basis;
+    if (sm.price) { /* 대표값(내 집·지도와 같은 값) — 거래가 적으면 basis 에 참고용이라고 적힘 */ }
+    else if (few && last) { k = '최근 거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래${last.n > 1 ? ` ${last.n}건` : ''} · 최근 3년 ${u[5]}건`; }
     else if (!sm.price && last) { k = '마지막 실거래'; v = m.won(last.price); d = `${m.monthDays(u, last.at)} 거래 · 그 뒤 거래 없음`; }
     const sgg = ix.sgg && ix.sgg[u[0]], link = `${MINE}?sd=${encodeURIComponent(q.sd || '')}&d=${encodeURIComponent([u[0], u[1], u[8], u[2]].join('|'))}&b=${encodeURIComponent(u[3])}`;
     return `<div class="jps-st"><div><div class="k">${k} · ${esc(u[3])}</div><div class="v">${v}</div><div class="d">${esc(d)}</div></div>
@@ -955,7 +967,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, bandRep, REP_MIN, rangeTxt, GAP_BANDS, gapBandOf, gapFlat, rentList, gapCalc, gapRecent, gapBands, gapBldg, gapPick, gapSay, gapRows, gapPanel, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, bandRep, REP_MIN, rangeTxt, GAP_BANDS, gapBandOf, gapFlat, rentList, rentPick, emptyIn, gapCalc, gapRecent, gapBands, gapBldg, gapPick, gapSay, gapRows, gapPanel, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);

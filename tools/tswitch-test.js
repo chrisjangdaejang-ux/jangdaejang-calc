@@ -122,7 +122,7 @@ check('갱신 안내: 지금 단지 시세 < 내 보증금', [T.renewHint(100000
 const LN = require('../assets/loan-core.js'), M = require('../assets/mine-core.js');
 check('매수 전환: 자료 없으면 빈 목록', T.buyFit(null, '11710', LN, M, [{ g: '11710', d: '' }], '', 60000, 0, 0, null), []);
 const months = []; for (let i = 0; i < 36; i++) { const y = 2023 + Math.floor((10 + i - 1) / 12), m = ((10 + i - 1) % 12) + 1; months.push(y + String(m).padStart(2, '0')); }
-const PF = { months, units: [['11710', '가락동', '시험단지', '84㎡대', 84, 30, new Array(36).fill(3000), '0'.repeat(33) + '111', '1']] };
+const PF = { months, units: [['11710', '가락동', '시험단지', '84㎡대', 84, 30, new Array(36).fill(3000), '0'.repeat(33) + '111', '1', 1, null, [[+(months[35] + '05'), 84, 3, 76200, 0, 0], [+(months[34] + '05'), 84, 3, 76000, 0, 0]]]] };   // 개별 거래 두 건(지어낸 값)
 const price = M.bandSummary(PF.units[0], months).price, ctx0 = LN.ctx({ g: LN.R.groupOf('11710'), own: 'none', income: 9000, cash: 60000 + 200000 });
 const bf = T.buyFit(PF, '11710', LN, M, [{ g: '11710', d: '가락동' }], '84㎡대', 60000, 200000, 9000, null);
 check('매수 전환: 필요 현금 = 내 집 마련 계산기 규칙(LN.need)', bf.length && bf[0].cashUse, LN.need(price, ctx0).need);

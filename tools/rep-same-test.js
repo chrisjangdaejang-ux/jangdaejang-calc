@@ -71,6 +71,12 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
   { R._reset(); const g = '99800', Z = fresh(g); Z.forEach(u => { u.rep = { med: 111111 }; }); const l = await R.attach(Z, [g], () => 's55', () => Promise.reject(new Error('net'))); t('못 받으면 전에 붙어 있던 값도 지움', [l.lost, Z.some(u => REC.hasPrice(u) || REC.unitPrice(u) > 0)], [[g], false]);
     R._reset(); let n = 0; const g5 = '99801', g6 = '99802', get = p => p === 'price_recent/index.json' ? Promise.resolve(n++ ? { v: 'x', to: '202612', fp: { [g6]: ED }, nk: { [g6]: NK } } : {}) : p === 'price/rep/s44.json' ? Promise.resolve({ ed: { [g6]: ED }, pr: { [g6]: [pr.to, pr.f3, pr.f12] }, r: { [g6]: r } }) : raw(g5)(p);
     await R.attach(fresh(g5), [g5], () => 's44', get); const Q6 = fresh(g6), l6 = await R.attach(Q6, [g6], () => 's44', get); t('빈 색인을 기억하지 않음', [l6.lost, pick(Q6[0].rep), n], [[], pick(A[0].rep), 2]); }
+  /* 지도: 첫 색인이 지문 없음·nk 없음·지문 다름이고 원래 파일도 실패 → 던짐. 다음에 색인이 정상이면(원래 파일은 계속 실패) 색인부터 다시 받아 회복(ChatGPT #1075 63a36e92 반례 3개) */
+  for (const [nm, first] of [['지문이 빈 색인', { v: 'x', fp: {} }], ['nk 없는 색인', g => ({ v: 'x', fp: { [g]: ED } })], ['지문이 다른 색인', g => ({ v: 'x', fp: { [g]: 'zzz' }, nk: { [g]: NK } })]]) {
+    R._reset(); const g = '99957'; let n = 0, thrown = false; const good = () => { const m = Object.assign(badMap(g), { ed: ED }); m.d.forEach((x, i) => { const q = r[R.unitKey(list[i])]; x.length = 6; if (q) x[6] = q; }); return m; };
+    const get = p => p === 'price_recent/index.json' ? Promise.resolve(n++ ? { v: 'y', fp: { [g]: ED }, nk: { [g]: NK } } : typeof first === 'function' ? first(g) : first) : Promise.reject(new Error('net'));
+    await R.freshMap(good(), g, get).catch(() => { thrown = true; }); const m = good(), d = await R.freshMap(m, g, get).catch(() => null);
+    t('지도 실패 뒤 회복: ' + nm, [thrown, n, !!d && d.d === m.d], [true, 2, true]); }
   { R._reset(); const g = '99803'; let up = false; const get = p => !up ? (p === 'price_recent/index.json' ? Promise.resolve({ v: 'x', to: '202612' }) : e404()) : p === 'price_recent/index.json' ? Promise.resolve({ v: 'x', to: '202612', fp: { [g]: ED }, nk: { [g]: NK } }) : p === 'price/rep/s33.json' ? Promise.resolve({ ed: { [g]: ED }, pr: { [g]: [pr.to, pr.f3, pr.f12] }, r: { [g]: r } }) : e404();
     const Q = fresh(g), a1 = await R.attach(Q, [g], () => 's33', get); up = true; const a2 = await R.attach(Q, [g], () => 's33', get); t('지문 없음·404 로 못 받았다가 회복되면 다시 받음', [a1.lost, a2.lost, pick(Q[0].rep)], [[g], [], pick(A[0].rep)]); }
   t('열쇠 지문 = 엔진과 같은 값', R.keySum(['가동|1|ㄱ|84㎡대', 'a']), [2, 3463627008]);
@@ -122,13 +128,13 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
     const w = o => { const z = R.gapOf(Object.assign({ sale, rent, to, band: [75, 95], same: true }, o)); return [z.gap.ok, z.gap.v, z.gap.why !== '', z.yld.ok, z.yld.v, z.yld.why !== '']; }, no = [false, null, true, false, null, true];
     t('같은 건물이 아니면·자료를 못 받으면·끝 날을 모르면 숫자 없이 까닭', [w({ same: false }), w({ rent: null }), w({ sale: null }), w({ to: '' }), w({ sale: [] }), w({ rent: [] })], [no, no, no, no, no, no]);
     t('같은 면적대라도 크기가 다르면(22㎡ 매매·44㎡ 전세) 안 견줌', (z => [z.gap.ok, z.gap.v, /크기가 달라/.test(z.gap.why), z.gap.sa, z.gap.ja])(R.gapOf({ sale: S(5, 20261201, 22, 10000), rent: Q(5, 20261201, 44, 15000, 0), to, same: true })), [false, null, true, 22, 44]);
-    t('갱신 전세만 있으면 그렇게 적음 · 구분 없는 계약은 신규로', [R.gapOf({ sale: S(5, 20261201, 84, 100), rent: Q(3, 20261201, 84, 50, 0, '갱신'), to, same: true }).gap.why, R.gapOf({ sale: [[20261201, 84, 1, 100]], rent: [[20261201, 84, 1, 50, 0, 2]], to, same: true }).gap.nj], ['최근 1년에 이 면적의 신규 전세 계약이 없어요(갱신 전세만 3건)', 1]);
+    t('갱신 전세만 있으면 그렇게 적음 · 구분이 안 적힌 계약은 신규로 세지 않음', [R.gapOf({ sale: S(5, 20261201, 84, 100), rent: Q(3, 20261201, 84, 50, 0, '갱신'), to, same: true }).gap.why, R.gapOf({ sale: [[20261201, 84, 1, 100]], rent: [[20261201, 84, 1, 50, 0, 2]], to, same: true }).gap.nj], ['최근 1년에 이 면적의 신규 전세 계약이 없어요(갱신 전세 3건은 빼요)', 0]);
     t('보증금이 매매가보다 크면 수익률을 내지 않음', (z => [z.ok, z.v, /보증금이/.test(z.why)])(R.gapOf({ sale: S(5, 20261201, 84, 1000), rent: Q(5, 20261201, 84, 2000, 10), to, same: true }).yld), [false, null, true]);
     t('전세가 매매보다 높으면 음수 갭 그대로', (z => [z.ok, z.v, z.r])(R.gapOf({ sale: S(5, 20261201, 84, 1000), rent: Q(5, 20261201, 84, 1200, 0), to, same: true }).gap), [true, -200, 1.2]); }
   /* ---------- 금액의 구분(실거래 · 마지막 실거래 · 추정) ---------- */
   { const K = globalThis.JDJ_MAPK, old = { hm: '202610', to: '202612' }, o1 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], [20261215, 5000, 30]], old, G), o2 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], null], old, G);
     t('예전 오피스텔 파일: 면적당 값 × 대표 면적은 대표값으로 안 씀 → 마지막 실거래, 그것도 없으면 추정임을 밝힌 참고', [o1, o2].map(i => { const v = K.valueOf(i, 's'); return [v.main, v.src]; }), [['', 'last'], ['', 'est']]);
-    t('대표값은 deal, 지도 아파트도 구분', [A[0].rep.src, C.bandInfo(Object.assign(U.many.slice(), { q3: A[0].rep }), []).src, C.bandInfo(U.many.slice(), ['202612']).src], ['deal', 'deal', 'est']);
+    t('대표값은 deal, 지도 아파트도 구분', [A[0].rep.src, C.bandInfo(Object.assign(U.many.slice(), { q3: A[0].rep }), []).src, C.bandInfo(U.many.slice(), ['202612']).src], ['deal', 'deal', '']);
     t('구분 글자', Object.keys(R.SRC_TXT), ['deal', 'last', 'est']); }
   console.log(`rep-same: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

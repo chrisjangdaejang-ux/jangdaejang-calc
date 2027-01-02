@@ -11,6 +11,8 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const T = require('../assets/assistant-tools.js'), M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
 const GW = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js');
 const FX = JSON.parse(read('tools/fixtures/danji-routing.json'));
+/* 이 시험 자료는 지번 칸이 비던 예전 모양 — 지금 공개 자료처럼 단지마다 지번을 넣음(지번이 없으면 갭은 계산하지 않는 것이 맞음) */
+{ const J = new Map(), jn = (d, n) => { const k = d + '|' + n; if (!J.has(k)) J.set(k, String(J.size + 1)); return J.get(k); }; FX.price.forEach(u => { if (!u[8]) u[8] = jn(u[1], u[2]); }); Object.values(FX.rent).forEach(r => (r.units || []).forEach(u => { if (!u[3]) u[3] = jn(u[0], u[1]); })); }
 let ok = 0, bad = 0;
 const check = (name, cond, got) => { if (cond) ok++; else { bad++; console.log('  실패: ' + name + (got !== undefined ? ' — ' + JSON.stringify(got).slice(0, 400) : '')); } };
 
@@ -56,15 +58,15 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   /* ③ 래미안대치팰리스 nodata */
   const RD = DJ('래미안대치팰리스');
   const u84 = FX.price.find(u => u[2] === '래미안대치팰리스' && u[3] === '84㎡대');
-  check('③ 자료 확인: 래미안대치팰리스 84㎡대는 최근 3개월 거래 없음(예전 nodata 원인)', !M.bandSummary(u84, FX.months).price);
+  check('③ 자료 확인: 래미안대치팰리스 84㎡대는 최근 3개월 거래가 없어 1년 값', M.bandSummary(u84, FX.months).rep.m === 12 && M.bandSummary(u84, FX.months).rep.n3 === 0);
   r = await T.TOOLS.recent_trades.run({ danji: RD }, env());
-  check('③ 평형을 말하지 않으면 최근 3개월 거래가 있는 평형으로(nodata 아님)', r.ok && r.value.band !== '84㎡대' && r.value.price > 0 && !r.value.lastOnly, r);
-  check('③ 평형을 바꾼 사실을 assume 으로', r.ok && r.assume.some(s => /84㎡대는 최근 3개월 거래가 없어 거래가 있는 .+ 기준/.test(s)), r.assume);
+  check('③ 평형을 말하지 않으면 84㎡대 1년 대표값(nodata 아님)', r.ok && r.value.band === '84㎡대' && r.value.price > 0 && !r.value.lastOnly, r);
+  check('③ 고른 평형을 assume 으로', r.ok && r.assume.some(s => /84㎡대 기준이에요/.test(s)), r.assume);
   check('③ 최고가(신고가) 질문용 high 도 함께', r.ok && r.value.high && r.value.high.amt > 0, r.value && r.value.high);
   r = await T.TOOLS.recent_trades.run({ danji: RD, area: 84 }, env());
   const ld = M.lastDeal(u84, FX.months);
-  check('③ 84㎡대를 말하면 마지막 실거래 달 값(단지 화면 M.lastDeal 과 같은 값) + lastOnly', r.ok && r.value.band === '84㎡대' && r.value.lastOnly && r.value.price === ld.price && r.value.at === String(ld.at), r.value);
-  check('③ 마지막 실거래 달 값이라고 근거·가정에 밝힘', r.ok && /최근 3개월 거래 없음 — 마지막 실거래 달/.test(r.basis[0]) && r.assume.some(s => /마지막 실거래 달/.test(s)), [r.basis, r.assume]);
+  check('③ 84㎡대를 말하면 단지 화면과 같은 대표값(1년)', r.ok && r.value.band === '84㎡대' && !r.value.lastOnly && ld.price > 0 && r.value.price === M.bandSummary(u84, FX.months, FX.price).price && r.value.rep.months === 12 && r.value.rep.med === r.value.price, r.value);
+  check('③ 1년 값인 까닭을 첫 줄에 밝힘', r.ok && /최근 1년\(.*최근 3개월은 거래가 없어/.test(r.basis[0]), [r.basis, r.assume]);
   check('③ 전월세 계약 목록을 못 받으면 전세가율을 만들지 않고 까닭(전세 중간값만)', r.ok && !r.value.jeonseRatio && r.value.jeonse > 0 && r.basis.some(b => /매매-전세 차이: .*받지 못해/.test(b)), r.value);
   r = await T.TOOLS.recent_trades.run({ danji: Object.assign({}, RD, { jibun: '9999', dong: '대치1동' }) }, env());
   check('③ AI 가 지번·동을 다르게 옮겨도 같은 구·같은 이름 단지 행으로(nodata 아님)', r.ok && r.value.price > 0 && r.assume.some(s => /대치동 래미안대치팰리스 자료로 찾았어요/.test(s)), r);

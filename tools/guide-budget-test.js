@@ -14,6 +14,8 @@ const SC = JSON.parse(read('assets/guide/scenarios.json')), LEX = JSON.parse(rea
 const FX = JSON.parse(read('tools/guide-budget-fixture.json'));
 const IX = { months: FX.months, sgg: FX.sgg, updated: FX.updated };
 const X = { units: FX.units, IX, MH: FX.mh, pol: FX.policy, MODEL: { fixture: 1 } };   // MODEL: 2년 기본 모델이 있는 보통 때(내용은 보유 기간 섞기에서 '있음'만 봐요)
+/* 대표값을 붙임(운영 화면은 rep-core attach 가 함) — 시험 자료에는 개별 거래가 없어 값은 지어낸 것이고, 화면이 이 값을 그대로 쓰는지만 봄 */
+X.units.forEach(u => { const e = MC.bandSummary(u, IX.months).est; u.rep = e.price > 0 ? { med: e.price, ppy: e.ppy, n: 6, m: 3, from: '20260901', to: '20261130', lab: '최근 3개월', why: '', few: false, n3: 6, src: 'deal' } : null; });
 const REC = require('../assets/rec-core.js');
 let pass = 0, fail = 0;
 function check(name, cond, extra) { if (cond) pass++; else { fail++; console.log('  실패:', name, extra !== undefined ? JSON.stringify(extra).slice(0, 500) : ''); } }
@@ -104,9 +106,9 @@ check('목록: 첫 10곳은 묶음마다 한 구에서 3곳까지(검색 화면�
 check('목록: 추천 순 = 예산에 맞는 단지(최대 집값의 85% 이상) 먼저 → 예산보다 싼 단지', R.sort === 'rec' && R.rows.every((r, i, a) => !i || !(a[i - 1].grp === 'b' && r.grp === 'a')) && R.rows.every(r => r.grp === (r.price >= REC.FIT_A * C10.P ? 'a' : 'b')) && R.nA + R.nB === R.n, [R.nA, R.nB]);
 check('목록: 예산에 비해 너무 싼 단지(최대 집값의 55% 미만)는 빠짐', R.rows.every(r => r.price >= 0.55 * C10.P));
 check('목록: 서울·84㎡대/59㎡대만 · 한 단지 한 줄', R.rows.every(r => /^11/.test(r.code) && (r.band === '84㎡대' || r.band === '59㎡대')) && new Set(R.rows.map(r => r.key)).size === R.n);
-check('목록: 시세 = mine-core bandSummary(내 집 시세와 같은 계산)', R.rows.every(r => r.price === MC.bandSummary(r.u, IX.months).price));
+check('목록: 시세 = 붙인 대표값 = mine-core bandSummary', R.rows.every(r => r.price === MC.bandSummary(r.u, IX.months).price));
 check('목록: 내 돈으로 살 수 있는 단지만(need ≤ 현금) · 대출·월 상환 = loan-core', R.rows.every(r => { const n = L.need(r.price, K.c, K.dsr); return n.need <= 100000 && r.loan === Math.floor(n.loan.L) && Math.abs(r.pay - L.monthly(n.loan.L, 4, 30)) < 1e-6; }));
-check('목록: 건수·기간 = 시세가 쓴 3개월의 거래 수(자료 그대로)', R.rows.every(r => { const c = MC.counts(r.u[7]), i = IX.months.indexOf(r.at); return r.p3 && r.p3.to === r.at && r.p3.from === IX.months[i - 2] && r.n3 === c[i - 2] + c[i - 1] + c[i]; }));
+check('목록: 건수·기간 = 대표값이 쓴 거래 수와 날짜', R.rows.every(r => r.p3 && r.p3.to === r.u.rep.to && r.p3.from === r.u.rep.from && r.n3 === r.u.rep.n && r.at === r.u.rep.to.slice(0, 6)));
 check('목록: 준공·세대수·역 = 자료 값', R.rows.every(r => r.by === (r.u[9].by || null) && r.hh === (r.u[9].hh || null) && r.sub === (r.u[9].sub != null ? r.u[9].sub : null)));
 check('목록: 15억 넘는 단지는 없음(10억 현금 기준)', R.rows.every(r => r.price <= 150000));
 check('점수: 서울 과거 성적(vcheck)이 기준을 넘어 점수 표시 · 순서는 미래가치 점수 순(검색 화면과 같음)', R.fvOk && R.track.ok && R.track.n === RK.vcheck(FX.mh, '서울특별시').n && R.rows.some(r => r.fv != null) && ['a', 'b'].every(g => { const rs = R.rows.filter(r => r.grp === g && r.fv != null); return !rs.length || rs[0].fv === Math.max(...rs.map(r => r.fv)); }));
