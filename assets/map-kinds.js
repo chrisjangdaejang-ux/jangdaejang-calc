@@ -80,17 +80,22 @@
   }
 
   /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
-     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 그중 하나에 찍은 곳, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치 */
-  const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0 } : null;
+     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 그중 하나에 찍은 곳, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치.
+     exd = 그 건물 자료의 기준일, late 1 = 새 자리 표를 못 받아 예전에 검증한 자리를 쓰거나(ex 1 과 함께) 핀 없이 나온 문서(ex 없음) */
+  const fixed = doc => !!doc && (doc.ex === 1 || doc.late === 1);      // 자리를 공공 자료로만 정한 문서 — 못 찾은 곳을 지도 서비스에 하나씩 묻지 않음
+  /** 기준일과 늦어짐 한 줄 | '' */
+  const posDay = p => { const d = /^20\d\d-\d\d-\d\d$/.test(String((p && p.day) || '')) ? p.day.replace(/-/g, '.') : ''; return p && p.late ? ` 위치 자료 갱신이 늦어져 ${d ? d + ' 기준' : '예전에 확인한'} 자리로 보여 드려요.` : d ? ` ${d} 기준 자료예요.` : ''; };
+  const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0, ...(doc.exd ? { day: String(doc.exd) } : {}), ...(doc.late === 1 ? { late: true } : {}) } : null;
   /** 실제 건물 자리로 만든 문서(ex 1)가 이 단지에 준 자리와 안내를 단지에 적음. by 's' 매매 · 'r' 전월세.
       지번 하나에 자리 하나뿐인 예전 자료(sNN_xy)보다 먼저이고, 둘 다 있으면 매매 쪽 — 파일이 오는 차례와 상관없이 같음. 같은 자리인데 안내가 다르면 덜 확실한 쪽(여러 동 > 지번 위치 > 확실) */
   const sure = q => q.many > 1 ? 2 : q.many < 0 ? 1 : 0;
   const putPos = (d, doc, lng, lat, by) => { const p = lng != null && lat != null ? posOf(doc, d.dong, d.jibun, d.apt) : null; if (!p) return d;
     const same = d.pos && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6;
-    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = { ex: true, many: Math.max(p.many, d.pos.many), differ: true };      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
+    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = Object.assign({}, p, { many: Math.max(p.many, d.pos.many), differ: true });      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
       if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
-  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
+  const posNote = (p, was) => !p ? was || '' : posSay(p) + posDay(p);
+  const posSay = p => p.many > 1 ? `이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
@@ -366,7 +371,7 @@
     return '';
   }
 
-  const API = { rentOnly, posOf, putPos, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { rentOnly, fixed, posOf, putPos, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;

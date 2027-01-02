@@ -998,7 +998,7 @@ function ensureGu(codes){
 function guApply(g){
   const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  G.done = true; G.pos = { ex: G.j.ex }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  G.done = true; G.pos = { ex: G.j.ex, late: G.j.late }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
   return true;
 }
 /** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
@@ -1032,7 +1032,7 @@ function ensureK(k, codes){
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], ex: j.ex === 1, meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], ex: K.fixed(j), meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -1057,7 +1057,7 @@ const MLIVE = window.JDJ_MAPLIVE; let LGEO = null, LGTM = null;
 function lgRows(k, gus){
   const out = [], put = (code, dong, jibun, d, src, add) => { const key = MLIVE.keyOf(code, dong, jibun); if (key && !src._lg) out.push({ key, code, dong, jibun, d: +d || 0, src, add }); };
   for (const g of gus) {
-    if (k === 'a' ? GU[g] && GU[g].pos && GU[g].pos.ex === 1 : k === 'c' ? CF[g] && CF[g].doc && CF[g].doc.ex === 1 : KX[k] && KX[k][g] && KX[k][g].ex) continue;   // 공공 자리로 만든 문서에서 못 찾은 곳은 핀 없이 둠 — 지도 서비스 자리로 대신하지 않음
+    if (k === 'a' ? GU[g] && K.fixed(GU[g].pos) : k === 'c' ? CF[g] && K.fixed(CF[g].doc) : KX[k] && KX[k][g] && KX[k][g].ex) continue;   // 공공 자리로 만든 문서에서 못 찾은 곳은 핀 없이 둠 — 지도 서비스 자리로 대신하지 않음
     if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; X.items.push(Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
     if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; X.items.push(Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
     if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; if (SD[id] && SD[id].st === 'ok') C.mergeGu(SD[id], { g, d: [q], pr: GU[g].pr }, id, IX.months.length); }); }
@@ -2568,7 +2568,7 @@ function openCommBldgCard(b){
     ['건물', esc([b.use ? '주로 ' + b.use : '', b.zone_t, b.by ? b.by + '년 준공' : ''].filter(Boolean).join(' · '))]];
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${KTAG('bld').c}">${esc(KTAG('bld').tag)}</i> ${esc(CB.title(b))}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc([sdn, sggName(b.code), b.dong, b.jibun + '번지'].filter(Boolean).join(' '))} · 구분상가(집합건물) 매매</p>
-    <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.ex ? ' ' + esc(K.posNote({ ex: true, many: b.many })) : b.xySrc === 'p' ? '' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
+    <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.ex ? ' ' + esc(K.posNote({ ex: true, many: b.many, day: b.day, late: b.late })) : b.xySrc === 'p' ? '' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
     <dl class="kv">${kvRows(rows)}</dl>
     <p class="cb-go"><button type="button" class="cb-detail" data-track="map_comm_bldg_detail">건물 상세 보기 — 건축물대장·공시지가·전체 거래 ›</button></p>
     <div class="mc" id="cbChart"></div>

@@ -89,6 +89,10 @@ check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 �
 { const D = { to: '202612', rto: '202612', ex: 1, pn: { '마동|999-8|': -1 } }, q = K.villaBld(['마동', '999-8', '', 127.1, 37.5, null, 0, [20261201, 20000, 40], null], D, '11111'), s0 = K.valueOf(q, 's'), n = K.villaBld(['마동', '999-7', '', 127.1, 37.5, null, 0, null, null], D, '11111');
   check('전월세만 거래된 빌라: 매매는 거래 없음(값을 만들지 않음) · 전세는 실제 계약', [s0.main, s0.old, s0.v, K.valueOf(q, 'j').main, K.valueOf(q, 'w').old, K.valueOf(n, 's').old], ['', '매매 거래 없음', 0, '전세 2억', '', '']);
   check('건물 모양이 없는 곳은 건물 자리라고 하지 않음', [/지번 위치예요/.test(K.posNote(q.pos)), /실제로 서 있는/.test(K.posNote(q.pos))], [true, false]); }
+{ /* 구판 자리를 쓸 때 날짜와 늦어짐(ChatGPT 2027-01-02 12:24Z). 날짜를 모르면 지어내지 않음 */
+  const say = o => K.posNote(K.posOf({ ex: 1, ...o }, '가동', '1', '')), mp = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
+  check('핀 안내: 기준일 · 늦어짐 · 날짜 모름 · 예전 자료', [/2026\.12\.09 기준 자료예요/.test(say({ exd: '2026-12-09' })), /갱신이 늦어져 2026\.10\.01 기준 자리로/.test(say({ exd: '2026-10-01', late: 1 })), /늦어져 예전에 확인한 자리로/.test(say({ exd: '', late: 1 })), /기준|늦어/.test(say({})), K.posNote(null, '예전')], [true, true, true, false, '예전']);
+  check('핀 없이 나온 문서(late 만)도 자리를 지도 서비스에 묻지 않음, 예전 문서는 그대로', [K.fixed({ late: 1 }), K.fixed({ ex: 1 }), K.fixed({}), K.fixed(null), K.posOf({ late: 1 }, '가동', '1', ''), (mp.match(/K\.fixed\(/g) || []).length], [true, true, false, false, null, 3]); }
 { /* 매매·전월세 파일이 어느 차례로 와도, 예전 자료와 섞여도 핀의 안내는 그 좌표를 준 문서 것(ChatGPT #1081) */
   const C = require('../assets/map-core.js'), key = '11111|마동|999-9|가짜아파트', bd = [['84㎡대', 84.9, 3, [0, 1000], 1, 0, 1, 1000, [[20261116, 84.9, 90000]]]], rb = [['84㎡대', 84.9, 1, 0, [35, 30000], null, null, [20261116, 0]]];
   const sale = (ex, lng, pn) => ({ g: '11111', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, bd]] }), rent = (ex, lng, pn) => ({ m0: '202401', to: '202612', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, rb]] });
