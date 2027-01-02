@@ -48,7 +48,7 @@
     function pump() {
       while (!off && run < conc && Q.length && used < cap) {
         const w = Q.shift(); run++; used++;
-        Promise.resolve().then(() => ask(query(w))).then(r => {
+        Promise.resolve().then(() => ask(query(w), w)).then(r => {
           const st = r && r.st; if (st !== 'OK' && st !== 'ZERO_RESULT') throw new Error(String(st || 'ERROR'));
           err = 0; const p = st === 'OK' ? pick(r.docs, w) : null; XY.set(w.key, p || 0); if (p) { fresh.push(w); later(); }
         }).catch(() => { XY.delete(w.key); if (++err >= ERR_MAX) { off = true; Q.length = 0; } })
@@ -65,13 +65,22 @@
       stat: () => ({ used, wait: Q.length + run, off: off || used >= cap, n: [...XY.values()].filter(v => v && v !== 'wait').length })
     };
   }
+  /** 우리 전국 건물 자리 자료로 찾기 — 배경지도가 무엇이든 됨(대표 2027-01-02 '카카오 좌표에 의존하지 않는 자체 위치 자료').
+      at({code, dong, jibun}) → Promise<[{lat, lng}…] | null>: 공식 필지번호가 똑같은 건물들의 자리. [] = 그 지번에 건물 자리가 없음, null = 자료를 못 받음(없음으로 치지 않고 오류).
+      한 지번의 건물들이 서로 떨어져 있으면 pick 이 null — 어느 건물인지 고르지 않음. 동·지번·가까움 검사는 카카오 답과 똑같이 pick 이 함 */
+  function lotAsk(at) {
+    return (q, w) => Promise.resolve(at({ code: w.code, dong: w.dong, jibun: w.jibun })).then(L => {
+      if (!Array.isArray(L)) throw new Error('건물 자리 자료를 못 받음'); const l = lot(w.jibun);
+      return { st: L.length ? 'OK' : 'ZERO_RESULT', docs: L.map(p => ({ address: { mountain_yn: l.san ? 'Y' : 'N', main_address_no: l.m, sub_address_no: l.s || '', region_3depth_name: w.dong, b_code: w.code, x: p.lng, y: p.lat } })) };
+    });
+  }
   /** 카카오 지도 주소 찾기(지도와 같은 SDK 의 services) → ask 함수 | null(기본 지도로 바뀐 때 등) */
   function kakaoAsk() {
     const M = root.kakao && root.kakao.maps, sv = M && M.services; if (!sv || !sv.Geocoder) return null;
     const g = new sv.Geocoder(), opt = { size: 5 }; if (sv.AnalyzeType && sv.AnalyzeType.EXACT) opt.analyze_type = sv.AnalyzeType.EXACT;
     return q => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('timeout')), 8000); try { g.addressSearch(q, (docs, st) => { clearTimeout(t); ok({ st, docs }); }, opt); } catch (e) { clearTimeout(t); no(e); } });
   }
-  const API = { CAP, lot, lotTxt, keyOf, query, pick, dongsIn, make, kakaoAsk };
+  const API = { CAP, lot, lotTxt, keyOf, query, pick, dongsIn, make, lotAsk, kakaoAsk };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPLIVE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

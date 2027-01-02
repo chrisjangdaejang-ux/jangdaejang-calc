@@ -1065,13 +1065,16 @@ function lgRows(k, gus){
   return out;
 }
 let LGMOVE = false;   // 지도를 끌거나 확대하는 중 — 멈출 때(idle)까지 새 물음 없음(12/28 독립 QA #940)
-const liveOn = () => !!(!LGMOVE && MLIVE && K && MAP && MAP.kind === 'kakao' && S.mode === 'price' && !HQQ && MAP.zoom() >= 16);
+/* 위치를 찾는 길: 전국 건물 자리 자료(전국 건물 층이 window.JDJ_LOTXY 로 내줌 — 약속은 assets/map-live.js lotAsk)가 있으면 배경지도와 상관없이 그것만, 없으면 예전처럼 카카오 지도일 때만 카카오 주소 찾기 */
+const liveSrc = () => typeof window.JDJ_LOTXY === 'function' ? window.JDJ_LOTXY : MAP && MAP.kind === 'kakao' ? 'kakao' : null; let LGSRC = null;
+const liveOn = () => !!(!LGMOVE && MLIVE && K && MAP && liveSrc() && S.mode === 'price' && !HQQ && MAP.zoom() >= 16);
 /** 조건을 벗어나면(확대 15 이하·지역 분석·조건 검색) 예약과 남은 물음을 바로 멈춤 */
 let LGSIG = '';
 function liveStop(){ clearTimeout(LGTM); LGTM = null; LGSIG = ''; if (LGEO) LGEO.stop(); }
 function liveGeo(bb){
   if (!liveOn()) { liveStop(); return; }
-  if (!LGEO) { const ask = MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make({ ask, found: () => render() }); }
+  const src = liveSrc(); if (src !== LGSRC) { liveStop(); LGEO = null; LGSRC = src; }   // 건물 자리 자료가 나중에 켜지면 그때부터 그 길로
+  if (!LGEO) { const own = src !== 'kakao', ask = own ? MLIVE.lotAsk(src) : MLIVE.kakaoAsk(); if (!ask) return; LGEO = MLIVE.make(Object.assign({ ask, found: () => render() }, own ? { cap: 5000 } : {})); }   // 우리 자료는 한 방문 500곳 제한을 둘 까닭이 없음
   const ks = ['v', 'o'].filter(k => K.shows(S.kd, k)); if (K.shows(S.kd, 'a')) ks.push('a'); if (bShow() && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c')) ks.push('c');
   const gus = [...new Set([...Object.keys(KX.v), ...Object.keys(KX.o), ...Object.keys(GU), ...Object.keys(CF)])].filter(g => { const c = GEO && GEO.sgg && GEO.sgg[g]; return !c || (Math.abs(c[1] - bb.n) < 0.4 && Math.abs(c[0] - bb.e) < 0.5); });   // 시·군·구 가운데가 약 40km 안인 곳만
   /* 보는 자리·종류가 바뀌면 앞 자리의 남은 물음은 그 자리에서 버림(0.5초 뒤 새 목록 — 그사이 옛 동네를 계속 묻던 것, 12/28 독립 QA #938). 같은 화면을 다시 그릴 때는 그대로 이어 감 */
