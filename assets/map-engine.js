@@ -6,6 +6,11 @@
      2) Leaflet(assets/leaflet, 사이트 안에 있는 1.9.4) + 배경 타일
         · VWORLD_KEY 가 있으면 브이월드 배경지도(국토교통부 공간정보 오픈플랫폼, 서비스 URL 로 제한된 공개 키)
         · 없으면 OpenStreetMap 공식 타일 — 정식 오픈 전 미리 보기용(공식 타일은 대량·상업 서비스용이 아님)
+   배경지도 교체 준비(대표 2027-01-02 13:59) — 기본은 지금 그대로(카카오). 대표 운영자만 주소 끝 ?bg=v 로 브이월드 배경지도를 미리 봄.
+     운영자인지는 서버가 로그인 세션으로 확인(bIsAdmin) — 화면에 적힌 표시나 기기 저장소 값으로는 켜지지 않음. 로그인하지 않은 사람은 ?bg=v 를 붙여도 아무 요청도 나가지 않음.
+     주소에 bg=v 가 있는 동안만 켜짐(탭에 기억하지 않음). 로그아웃하거나 주소에서 빼면 바로 꺼짐(ChatGPT engine #632).
+     키는 저장소에 적지 않고 구글 서버 action=vwKey 로 받아 이 탭 메모리에서만 써요(assets/asst-parcel.js 와 같은 길). 등록한 주소에서만 통하는 키라 다른 주소·해외에서는 안 될 수 있어요.
+     그리기 전에 타일 한 장을 먼저 받아 보고, 안 되면 지금 지도로 돌아가 이유를 알려 줘요 — 빈 지도를 보여 주지 않게.
    타일·SDK 는 다른 주소(외부)라 sw.js 가 캐시하지 않는다.
    window.JDJ_MAPE.create(el, {lat, lng, zoom}) → Promise<지도>
      지도 = { kind, zoom(), bounds() {w,s,e,n}, center() {lat,lng}, project(lat,lng) {x,y}, size() {w,h},
@@ -38,15 +43,73 @@
       attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> 기여자' } })
   };
 
+  /* ---------- 배경지도 미리 보기(?bg=v — 대표 운영자만) ---------- */
+  /** 지금 주소에 bg=v 가 있나. 기억하지 않음 */
+  const bgWant = search => /[?&]bg=v(?:&|$)/.test(String(search || ''));
+  /** 이 기기의 로그인 세션(assets/auth.js 가 저장한 것과 같은 규칙) → 토큰 | '' */
+  function sess() {
+    try { const j = JSON.parse(root.localStorage.getItem('jdj_auth') || 'null'); return j && /^[0-9a-f]{64}$/.test(String(j.s || '')) && !(j.exp && j.exp < new Date().toISOString().slice(0, 10)) ? String(j.s) : ''; } catch (e) { return ''; }
+  }
+  const api = () => (root.JDJ_AGENTS && root.JDJ_AGENTS.api) || CFG.API || '';
+  /** 서버가 이 세션을 대표 운영자로 확인했나(dpConfig 의 admin = 서버 bIsAdmin). 세션이 없으면 묻지 않음. 못 물으면 아님 */
+  function isOwner(s) {
+    if (!s || !api()) return Promise.resolve(false);
+    return later(fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'dpConfig', s }) }).then(r => r.ok ? r.json() : null).then(j => !!j && j.ok === true && j.admin === true).catch(() => false), 10000).then(x => x === true);
+  }
+  /** 켜도 되는가 → 세션 토큰 | ''. 묻는 사이에 로그아웃했거나 주소가 바뀌었으면 끔 */
+  async function bgAllowed() { const s = bgWant(location.search) ? sess() : ''; return s && await isOwner(s) && bgStill(s) ? s : ''; }
+  const bgStill = s => !!s && sess() === s && bgWant(location.search);
+  /** 켜진 동안 지켜봄: 로그아웃(이 탭·다른 탭)·주소에서 뺌·운영자 해제 → 그림 받기를 바로 멈추고 지금 지도로 다시 엶 */
+  function bgGuard(el, s) {
+    let done = false, at = Date.now(), asking = false;
+    const off = () => { if (done) return; done = true; clearInterval(t); bgClean(el); const n = document.getElementById('jmBg'); if (n) n.remove(); const u = new URL(location.href); u.searchParams.delete('bg'); location.replace(u); };
+    const look = () => { if (done) return; if (!bgStill(s)) return off(); if (!asking && Date.now() - at > 300000) { asking = true; isOwner(s).then(ok => { asking = false; at = Date.now(); if (!ok) off(); }); } };
+    const t = setInterval(look, 1000); ['storage', 'pageshow', 'popstate', 'hashchange', 'focus'].forEach(k => root.addEventListener(k, look)); document.addEventListener('visibilitychange', look);
+  }
+  const later = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
+  function vwKey() {
+    if (!api()) return Promise.resolve(null);
+    return later(fetch(api() + '?action=vwKey').then(r => r.ok ? r.json() : null).then(j => j && j.ok && /^[0-9A-F-]{20,60}$/i.test(String(j.key || '')) ? String(j.key) : null).catch(() => null), 10000);
+  }
+  /** 타일 한 장이 실제로 그림으로 오는지(서울 시청 근처, 확대 12) */
+  function probe(url) {
+    return later(new Promise(ok => { const i = new Image(); i.onload = () => ok(i.naturalWidth >= 128); i.onerror = () => ok(false); i.src = url.replace('{z}', 12).replace('{y}', 1586).replace('{x}', 3492); }), 8000).then(x => x === true);
+  }
+  function bgNote(t) {
+    let n = document.getElementById('jmBg'); if (!n) { n = document.createElement('div'); n.id = 'jmBg'; n.setAttribute('role', 'status'); n.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:calc(66px + env(safe-area-inset-bottom));z-index:70;max-width:calc(100vw - 24px);padding:6px 12px;border-radius:10px;background:#192D32;color:#fff;font-size:12.5px;line-height:1.4;pointer-events:none'; document.body.appendChild(n); }
+    n.textContent = t;
+  }
+  function bgClean(el) {
+    try { if (el.__jmLeaf) el.__jmLeaf.remove(); } catch (e) {} el.__jmLeaf = null;
+    el.innerHTML = ''; try { delete el._leaflet_id; } catch (e) {} if (el.classList) [...el.classList].filter(c => /^leaflet-/.test(c)).forEach(c => el.classList.remove(c)); if (el.style) el.style.position = '';
+  }
+  /** 미리 보기의 모든 기다림은 step 을 지남 — 기다리는 사이 로그아웃·계정 바뀜·주소에서 빠짐이면 그 자리에서 멈춤(ChatGPT #1085: 지도 파일을 기다리는 사이가 빠져 있었음).
+      그림 주소를 만드는 곳(leaflet 의 live)에서도 다시 봐서, 권한이 없으면 브이월드 주소가 아예 만들어지지 않음 */
+  async function preview(el, v, s) {
+    const GONE = {}, live = () => bgStill(s), step = async p => { const x = await p; if (!live()) throw GONE; return x; };
+    try {
+      const key = await step(vwKey()); if (!key) return { why: '지도 키를 받지 못했어요' };
+      if (!await step(probe(TILES.vworld(key).url))) return { why: '지도 그림을 받지 못했어요' };
+      try { await step(leafletLib()); const map = await step(leaflet(el, v, 'vworld', key, live)); bgGuard(el, s); return { map }; }
+      catch (e) { bgClean(el); if (e === GONE) throw e; return live() ? { why: '지도를 그리지 못했어요' } : {}; }      // 지도 파일을 못 받거나 그리다 멈추면 반쯤 그린 것을 걷어 냄
+    } catch (e) { const n = document.getElementById('jmBg'); if (n) n.remove(); return {}; }
+  }
+
   /* ---------- Leaflet ---------- */
-  async function leaflet(el, v, tiles) {
-    if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); }
+  const leafletLib = async () => { if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); } };
+  async function leaflet(el, v, tiles, key, live) {
+    await leafletLib(); if (live && !live()) throw new Error('권한 없음');
     const L = root.L;
     const map = L.map(el, { zoomControl: false, minZoom: 6, maxZoom: 19, tap: false, preferCanvas: true, zoomSnap: 1, wheelPxPerZoomLevel: 120,
-      maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }).setView([v.lat, v.lng], v.zoom);
-    const t = tiles === 'vworld' ? TILES.vworld(CFG.VWORLD_KEY) : TILES.osm();
-    const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o)).addTo(map);
-    if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
+      maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }); if (key) el.__jmLeaf = map; map.setView([v.lat, v.lng], v.zoom);
+    const t = tiles === 'vworld' ? TILES.vworld(key || CFG.VWORLD_KEY) : TILES.osm();
+    const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o));
+    if (live) { const url = layer.getTileUrl; layer.getTileUrl = function (c) { return live() ? url.call(this, c) : L.Util.emptyImageUrl; }; }
+    layer.addTo(map);
+    if (key) {                      // 미리 보기: 다른 지도로 몰래 바꾸지 않고 몇 장을 못 받았는지 그대로 보여 줌(비교하려고 여는 화면)
+      let ok = 0, no = 0; const say = () => live() && bgNote('배경지도 시험 중 · 브이월드(국토교통부) · 받은 그림 ' + ok + '장' + (no ? ' · 못 받음 ' + no + '장' : ''));
+      layer.on('tileload', () => { ok++; say(); }); layer.on('tileerror', () => { no++; say(); }); say();
+    } else if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
       let bad = 0; layer.on('tileerror', () => { if (++bad === 6) { map.removeLayer(layer); const o = TILES.osm(); L.tileLayer(o.url, o.o).addTo(map); } });
     }
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
@@ -130,6 +193,11 @@
   }
 
   async function create(el, v) {
+    const s = typeof location !== 'undefined' ? await bgAllowed() : '';
+    if (s) {
+      const t = await preview(el, v, s); if (t.map) return t.map;
+      if (t.why) bgNote('배경지도 시험: 브이월드 ' + t.why + '. 지금 지도로 보여 드려요.');
+    }
     const p = plan();
     if (p.kind === 'kakao') {
       try { return await kakao(el, v); } catch (e) { el.innerHTML = ''; }
@@ -137,7 +205,7 @@
     }
     return leaflet(el, v, p.tiles);
   }
-  const API = { create, plan, TILES, KZ, ZK };
+  const API = { create, plan, TILES, KZ, ZK, bgWant };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);
