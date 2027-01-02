@@ -37,7 +37,7 @@
   /** 지역 카드: today/index.json by[sid] (없으면 전국 all) → {where:'all'|sid, n, nhi, ndrop, nsus, new, hi, drop} */
   function scope(T, sid, Q) {
     const by = (T && T.by) || {}, w = sid && by[sid] ? sid : 'all', c = by[w];
-    if (!c) return null;
+    if (!c || !Number.isInteger(c.n) || c.n < 0) return null;   // 건수가 없거나 이상한 자료는 0건이 아니라 못 읽은 것(ChatGPT #1078)
     return { where: w, n: c.n || 0, nhi: c.nhi || 0, ndrop: c.ndrop || 0, nsus: c.nsus || 0, new: noQuiz(c.new, Q), hi: noQuiz(c.hi, Q), drop: noQuiz(c.drop, Q) };
   }
   /** 보여 줄 카드 고르기. M = market.json, T = today/index.json, now = Date, sid = 고른 시·도
