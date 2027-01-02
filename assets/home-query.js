@@ -95,7 +95,9 @@
   /** 시·군·구 + 읍·면·동(리)을 이어 말한 곳은 공식 이름 읽기 한 곳(place-read)에서 먼저 정하고, 남은 글만 아래 규칙으로 읽어 합침 */
   function region(text, D, hint) {
     D = D || DICT; const raw = String(text || ''), PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = D && PR ? PR.one(raw) : null;
-    if (!O || !O.emd || !D.g[O.code]) return region0(text, D, hint);
+    if (!O || !O.emd || !D.g[O.code]) { const R0 = region0(text, D, hint), W = D && PR && PR.where && !(hint && (hint.sido || (hint.gus || []).length)) ? PR.where(raw) : null; if (!W || !W.amb || !W.stem.length) return R0;
+      /* '영동'처럼 꼬리 뗀 시·군·구와도 같은 동 이름: 정하지 않고 그 시·군·구를 첫 후보로 물음(1/2) */
+      R0.gus = R0.gus.filter(x => W.amb.indexOf(x.code) < 0); R0.dongs = R0.dongs.filter(x => x.name !== W.name); R0.amb = [{ w: W.name, cands: W.amb.filter(c => D.g[c]).map(c => (W.stem.indexOf(c) >= 0 ? { t: 'g', code: c, name: D.g[c].name, sido: D.g[c].sido } : { t: 'd', code: c, gu: D.g[c].name, sido: D.g[c].sido, name: W.name, names: [W.name] })) }].concat(R0.amb.filter(x => x.w !== W.name)); return R0; }
     const g = D.g[O.code], R = region0(raw.slice(0, O.a) + ' ' + raw.slice(O.b), D, Object.assign({}, hint, { gus: [O.code].concat((hint && hint.gus) || []) })), d = { code: O.code, gu: g.name, sido: g.sido, name: O.emd, names: [O.emd] };
     R.dongs = [d].concat(R.dongs.filter(x => !(x.code === d.code && x.name === d.name))); R.gus = R.gus.filter(x => x.code !== O.code); if (O.sido) R.sido = [...new Set([O.sido].concat(R.sido))]; R.words = O.words.concat(R.words); return R;
   }
@@ -107,7 +109,7 @@
     for (let i = 0; i < toks.length; i++) {
       let tk = toks[i];
       // '다가구'의 다가를 전주·천안 다가동으로 읽지 않는다. 명시한 다가동은 유지한다.
-      if (/^다가구/.test(tk)) continue;
+      if (/^다가구/.test(tk) || /^토지(?!면|동|리)/.test(tk)) continue;   // '토지 시세'를 구례군 토지면으로 읽지 않음
       // '1년 동안 몇 건'의 동안을 안양시 동안구로 읽지 않는다(calc #463). '동안구'·'안양 동안'은 그대로.
       if (/^동안(에|만|은|쭉)?$/.test(tk) && (/^(\d+\s*(년|개월|달|주|일|시간)|그|한|오랫|이|저)$/.test(toks[i - 1] || '') || /^(몇|얼마|거래|쭉)/.test(toks[i + 1] || ''))) continue;
       tk = tk.replace(/^세종시(?=$|에서|에|의|는|도|만)/, '세종특별자치시');

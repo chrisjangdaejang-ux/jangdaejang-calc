@@ -2,14 +2,15 @@
    ① 공식 행정구역(시·도 → 시·군·구 → 읍·면·동 → 리)을 글 전체에서 가장 길게 이어지는 이름으로 먼저 맞춤. 앞에 말한 시·군·구가 있으면 그 안에서만 찾음
    ② 공식 이름으로 맞은 글자는 별칭(생활권 이름)이 다시 쓰지 못함  ③ 별칭은 남은 낱말이 통째로 같을 때만  ④ 그래도 둘 이상이면 부르는 쪽이 되물음
    부르는 곳: guide-core(placeOf·extract) · asst-rank regionOf · asst-market regionFind · ask-core regionOf · asst-req. 이름표는 assets/bjd.json·ri.json(행정안전부 법정동코드)
-   window.JDJ_PLACE = { official, one, alias } */
+   시·군·구를 말하지 않은 글은 scan 으로(낱말 통째로, 여러 곳이면 모두)
+   window.JDJ_PLACE = { official, one, areas, bare, scan, alias } */
 (function (root) {
   'use strict';
   const N = s => String(s == null ? '' : s).replace(/\s+/g, ''), nodeReq = p => (typeof window === 'undefined' && typeof require === 'function' ? (() => { try { return require(p); } catch (e) { return null; } })() : null);
   const SEP = /[\s,，、·/|()[\]{}<>"'“”‘’!?？！.:;~]/;
   /* 이름 바로 뒤에 붙어도 이름이 끝난 것으로 보는 말: 조사 · 자리 말 · 부동산 말 */
   const JO = '(?:에서는|에서|에는|에게|에|의|은|는|이랑|이나|이고|이야|이에요|예요|이|가|도|만|을|를|과|와|랑|나|으로|로|부터|까지|쪽|요)';
-  const LAND = '(?:역|근처|주변|인근|부근|일대|동네|역세권|상권|지역|안|내|아파트|오피스텔|빌라|연립|다세대|단독|다가구|주택|상가|사무실|원룸|투룸|전세|월세|전월세|매매|시세|집값|땅|토지|대지|건물|통건물|꼬마빌딩|공장|창고|분양권|입주권|분양|청약|재개발|재건축|투자|매물|집|거래|실거래)';
+  const LAND = '(?:역|근처|주변|인근|부근|일대|동네|역세권|상권|지역|안|내|아파트|오피스텔|빌라|연립|다세대|단독|다가구|주택|상가|사무실|원룸|투룸|전세|월세|전월세|매매|시세|집값|땅|토지|대지|건물|통건물|꼬마빌딩|공장|창고|분양권|입주권|분양|청약|재개발|재건축|투자|매물|집|거래|실거래|말고|빼고|빼|제외|아니고|아닌)';
   const TAIL = new RegExp(`^(?:$|${JO}(?![가-힣])|${LAND})`);
   let BC = null, IXC = new Map();
   function dict(o) {
@@ -42,7 +43,7 @@
     return out.map(h => Object.assign(h, { a: P[h.a], b: P[h.b - 1] + 1 }));
   }
   /** 시·군·구와 읍·면·동(리)까지 이어 말했고 한 곳으로 정해지면 { code, emd, ri } — 지역을 읽는 함수들이 맨 먼저 봄. 아니면 null(시·군·구까지만 말한 것·여러 곳은 부르는 쪽 규칙대로) */
-  function one(text, o) { const H = official(text, o).filter(h => h.emd), cs = [...new Set(H.map(h => h.codes.join()))]; if (!H.length || cs.length !== 1 || H[0].codes.length !== 1) return null;
+  function one(text, o) { const H = official(text, o).filter(h => h.emd), cs = [...new Set(H.map(h => h.codes.join()))]; if (!H.length) { const w = where(text, o); return w && w.code ? w : null; } if ( cs.length !== 1 || H[0].codes.length !== 1) return null;
     const others = official(text, o).filter(h => !h.emd && h.gu && h.codes.indexOf(H[0].codes[0]) < 0); return others.length ? null : { words: H.map(h => String(text).slice(h.a, h.b)).join(' ').split(/\s+/), code: H[0].codes[0], a: H[0].a, b: H[0].b, sido: H[0].sido, emd: H.length === 1 ? H[0].emd : '', ri: H.length === 1 ? H[0].ri : '' }; }
   /** 여러 곳을 한 번에 말한 글('제주시 애월읍 하귀1리와 하귀2리'·'제주시 애월읍 하귀1리, 서귀포시 대정읍 신도리') → [{ codes, emd, ri }] 말한 차례대로. 뒤에 시·군·구나 읍·면을 빼고 이어 말한 것은 앞 것을 이어받음 */
   function areas(text, o) {
@@ -64,6 +65,48 @@
     for (const [c, L] of D.sd) for (const n of L) if (t0.startsWith(n) && t0.length > n.length) { const r = find(t0.slice(n.length), c); if (r) return r; }
     return null;
   }
+  /* 동 이름이면서 보통 말이기도 한 것('가격 변동'·'서면 계약') — 바로 뒤가 부동산 말이거나 글이 거기서 끝날 때만. 앞 것은 글 맨 앞이거나 시·도 바로 뒤(또는 시·군·구가 정해진 때)일 때만 지역으로 봄 */
+  const WORD1 = /^(이동|수동|작동|전동|합동|행동|변동|연동|유동|부동|구동|시동|파동|능동|화동|추동|선동|항동|대동|원동)$/, WORD2 = /^(서면|내면|전면|상면|상동)$/;
+  const LAND2 = /^(?:에서|의|에)?(?:근처|주변|일대|아파트|오피스텔|빌라|연립|다세대|단독|다가구|주택|상가|사무실|원룸|투룸|전월세|(?:전세|월세|매매)(?!계약)|시세|집값|땅|토지|건물|통건물|꼬마빌딩|공장|창고|분양|재개발|재건축|매물|실거래)/;
+  const NEG = /^\s*(?:은|는|을|를)?\s*(?:말고|빼고|빼|제외|아니고|아닌)/;
+  /** 시·군·구를 말하지 않아도 글 속 공식 이름을 모두 읽음 → 말한 차례대로 [{ codes, emd, ri, gu, sido, a, b, stem, neg }]
+      시·군·구부터 이어 말한 것은 official 그대로. 나머지 낱말은 읍·면+리, 읍·면·동을 낱말 통째로 맞춤(긴 것 먼저). 후보가 여럿이면 codes 에 모두 — 앞에 말한 시·도, 시·군·구가 있으면 그 안으로 좁힘
+      stem = 꼬리 뗀 시·군·구와도 같은 이름('영동' = 영동군)일 때 그 코드. 정하지 말고 그곳을 첫 후보로 물을 것 · neg = 1 '말고·빼고'가 붙음
+      o.codes = 이미 정해진 시·군·구: 그 안의 이름만 찾고, 리만 말한 것도 읽음('하귀리' → ri '하귀리', 읍·면이 하나면 emd) */
+  function scan(text, o) {
+    const D = dict(o), raw = String(text || ''); if (!D || !/[가-힣]/.test(raw)) return [];
+    if (!D.E) { const E = D.E = new Map(), put = (k, e, c, r) => { const L = E.get(k) || []; if (!L.length) E.set(k, L); if (!L.some(x => x.c === c)) L.push({ c, e, r }); }; for (const g of D.gu) for (const x of emds(D, g.c)) { put(x.e, x.e, g.c, ''); const m = /^(.+동)\d+가$/.exec(x.e); if (m) put(m[1], m[1], g.c, ''); x.ri.forEach(r => put(x.e + r, x.e, g.c, r)); }
+      D.len = Math.max(...[...E.keys()].map(k => k.length)); D.stem = new Map(); for (const g of D.gu) for (const w of g.bare) if (E.has(w)) D.stem.set(w, [...new Set((D.stem.get(w) || []).concat(g.c))]); }
+    const IN = o && Array.isArray(o.codes) && o.codes.length ? o.codes.map(String) : null, RL = new Map();
+    if (IN) for (const c of IN) for (const x of emds(D, c)) for (const r of x.ri) for (const k of new Set([r, r.replace(/\d+리$/, '리')])) { const L = RL.get(k) || []; RL.set(k, L); if (!L.some(y => y.c === c && y.e === x.e)) L.push({ c, e: x.e, r: k }); }
+    const H = official(raw, o).map(h => ({ codes: h.codes, emd: h.emd, ri: h.ri, gu: h.gu, sido: h.sido, a: h.a, b: h.b, stem: [] })), S = [], P = [], st = []; let sep = true;
+    for (let i = 0; i < raw.length; i++) { if (SEP.test(raw[i])) { sep = true; continue; } S.push(raw[i]); P.push(i); st.push(sep); sep = false; }
+    const s = S.join(''), tok = e => { let k = e; while (k < s.length && (k === e || !st[k])) k++; return s.slice(e, k); }, ok = e => e >= s.length || st[e] || TAIL.test(tok(e));
+    for (let p = 0; p < s.length; p++) {
+      const sd = H.find(h => h.sido && !h.gu && !h.emd && h.b === P[p - 1] + 1), at = P[p], own = st[p] && H.find(h => h.a === at && !h.emd); if (!(st[p] || sd) || (!own && H.some(h => at >= h.a && at < h.b))) continue;   // own: '세종로'(종로구)를 '세종' + '로'로 읽은 것 — 더 긴 공식 이름이 이김
+      for (let n = Math.min(D.len, s.length - p); n >= 2; n--) { const w = s.slice(p, p + n); let L = D.E.get(w); if (IN) { L = (L || []).filter(x => IN.indexOf(x.c) >= 0); if (!L.length) L = RL.get(w); } if (!L || !L.length || !ok(p + n)) continue; if (own && P[p + n - 1] + 1 <= own.b) break; if (own) H.splice(H.indexOf(own), 1);
+        if (!L[0].r && p + n < s.length && (WORD1.test(w) || WORD2.test(w)) && !LAND2.test(s.slice(p + n)) && !NEG.test(s.slice(p + n))) break; if (WORD1.test(w) && p > 0 && !sd && !(IN && p + n < s.length)) break;
+        const b = P[p + n - 1] + 1, pre = H.filter(h => h.b <= at), inn = [...new Set(L.map(x => x.c))], G = pre.filter(h => h.gu && h.codes.length), z = sd ? sd.sido : ''; let codes = inn, stem = IN ? [] : (D.stem.get(w) || []).slice(), gu = '';
+        for (const h of G.slice().reverse()) { const c = inn.filter(x => h.codes.indexOf(x) >= 0); if (c.length) { codes = c; stem = []; gu = h.gu; break; } }
+        if (!gu && z) { const c = inn.filter(x => x.slice(0, 2) === z), t = stem.filter(x => x.slice(0, 2) === z); if (c.length || t.length) { codes = c; stem = t; } }
+        const a = sd && !gu ? sd.a : at, es = [...new Set(L.map(x => x.e))]; if (sd && !gu) H.splice(H.indexOf(sd), 1);
+        H.push(codes.length ? { codes, emd: es.length === 1 ? es[0] : '', ri: L[0].r, gu, sido: z, a, b, stem } : { codes: stem, emd: '', ri: '', gu: w, sido: z, a, b, stem: [] }); break; } }
+    return H.sort((x, y) => x.a - y.a).map(h => Object.assign(h, { neg: NEG.test(raw.slice(h.b)) ? 1 : 0 }));
+  }
+  /* 여러 곳에 있는 이름: SEOUL 은 서울로 보고 그렇다고 밝힘(총괄 1/2), FIRST 는 되물을 때 첫 후보(서면 = 부산 부전동·전포동) */
+  const SEOUL = { 목동: '11470', 창동: '11320' }, FIRST = { 금호동: '11200', 서면: '26230' };
+  /** 시·군·구를 말하지 않은 글의 읍·면·동(리)이 가리키는 곳 — 한 곳이면 { code, words, a, b, sido, emd, ri }(one 과 같은 모양), 여러 곳이면 { amb: [코드…], name, a, b }, 해당 없으면 null.
+      시·군·구를 어디든 말했으면(꼬리 뗀 이름도) null — 그쪽 규칙이 정함. '평창동 시세'를 평창군으로, '개포면 황산리'를 강남구로 읽던 것(1/2) */
+  function where(text, o) {
+    const H = scan(text, o), D = dict(o), raw = String(text || ''); if (!D || !H.some(h => h.emd)) return null; if (H.some(h => h.gu)) return null;
+    const F = H.filter(h => h.emd && !h.neg); if (!F.length) return null;
+    const rest = raw.split('').map((c, i) => (H.some(h => i >= h.a && i < h.b) ? ' ' : c)).join('').split(SEP).filter(Boolean);
+    if (!D.B2) { D.B2 = [...new Set([].concat(...D.gu.map(g => g.bare)))]; } if (rest.some(w => D.B2.some(n => w.startsWith(n) && TAIL.test(w.slice(n.length)) && !(D.E.get(n) && WORD1.test(n))))) return null;
+    let cs = F[0].codes; F.slice(1).forEach(h => { cs = cs.filter(c => h.codes.indexOf(c) >= 0); }); if (!cs.length) return null;
+    const f = F[0], sd = F.map(h => h.sido).find(Boolean) || '', name = f.ri ? `${f.emd} ${f.ri}` : f.emd, stem = F.length === 1 ? f.stem : [], hit = c => ({ words: F.map(h => raw.slice(h.a, h.b)).join(' ').split(/\s+/), code: c, a: f.a, b: f.b, sido: sd, emd: F.length === 1 ? f.emd : '', ri: F.length === 1 ? f.ri : '' });
+    if (!stem.length && cs.length === 1) return hit(cs[0]); if (!sd && F.length === 1 && cs.indexOf(SEOUL[name]) >= 0) return hit(SEOUL[name]);
+    const f1 = sd || F.length > 1 ? '' : FIRST[name] || ''; return { amb: [...new Set([].concat(stem, f1 ? [f1] : [], cs))], stem, name, a: f.a, b: f.b };
+  }
   /** 별칭 표 T([{ w:[…], o:[{code}], no, old, map }])에서 글에 있는 것 하나 → { P, w } | null. ctx: map 별칭은 뒤 글이 이 꼴일 때만 */
   function alias(text, T, o, ctx) {
     const raw = String(text || ''), whole = (w, i) => { const pre = raw.slice(0, i), post = raw.slice(i + w.length); return (!pre || SEP.test(pre[pre.length - 1]) || /(^|[^가-힣])(광주|성남|분당|수원|용인|하남|송파|인천|화성|서구|서해구)$/.test(pre)) && (!post || SEP.test(post[0]) || TAIL.test((/^[가-힣A-Za-z0-9]+/.exec(post) || [''])[0])); };
@@ -76,6 +119,6 @@
       return { P, w }; }
     return null;
   }
-  const API = { official, one, areas, bare, alias }; root.JDJ_PLACE = API;
+  const API = { official, one, areas, bare, scan, where, SEOUL, FIRST, alias }; root.JDJ_PLACE = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);

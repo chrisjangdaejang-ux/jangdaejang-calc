@@ -1646,16 +1646,15 @@
       ask: { key: 'dong', t, why: '이걸 여쭤보는 이유: 실거래 신고는 법정동 기준이라, 생활권 이름만으로는 어느 동 거래인지 정할 수 없어요', opts: options } } };
   }
   /** 시·군·구 없이 동·읍·면 이름만 옴(1/2): 같은 공식 이름이 여러 시·군·구에 있으면 되묻기(널리 쓰는 곳을 첫 후보로). 목동·창동은 서울로 보고 그렇다고 밝힘. 한 곳뿐이면 그 시·군·구 */
-  const SEOUL_EMD = { 목동: '11470', 창동: '11320' }, FIRST_EMD = { 금호동: '11200' };
   function bareFix(name, a, E) {
     const sp = (TOOLS[name] || {}).args || {}, PR = root.JDJ_PLACE || req('./place-read.js'); if (!sp.region || !a || a.code || !PR || !PR.bare || (!a.region && !a.dong) || /,/.test(String(a.dong || '') + String(a.region || ''))) return null;
-    const txt = [a.region, a.dong].filter(Boolean).join(' '), b = PR.bare(txt, E); if (!b || (b.gu && !a.dong)) return null;   // 지역 칸의 '영동·하동'은 시·군·구가 먼저, 동 칸에 적은 것은 동
+    const txt = [a.region, a.dong].filter(Boolean).join(' '), b = PR.bare(txt, E); W = b && b.gu && PR.scan ? PR.scan(txt, E).find(h => h.stem.length) : null; if (!b) return null;   // '영동·하동'처럼 꼬리 뗀 시·군·구와도 같은 이름이면 정하지 않고 물음(그 시·군·구가 첫 후보 — 총괄 1/2)
     const sl = (E && E.sggList) || [], ix = (E && E.ix) || {}, SS = c => { const g = sl.find(x => x.code === c), q = (ix.sgg || {})[c], s = g || (q && Object.assign({ short: ((ix.sido || []).find(z => z.name === q.sido) || {}).short }, q)); return s ? (/^세종/.test(s.name) ? '세종특별자치시' : `${s.short || s.sido} ${s.name}`) : ''; };
     const L = b.codes.map(c => [c, SS(c)]).filter(x => x[1]), put = c => ({ region: SS(c), dong: b.name }), G = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), al = b.sido || !G || !G.PLACE_ALIAS ? null : G.PLACE_ALIAS.find(P => P.w.indexOf(b.name) >= 0), ao = al ? al.o.filter(o => SS(o.code)).map(o => `${SS(o.code)} ${o.dongs.join('·')}(흔히 '${b.name}'이라고 부르는 곳)`) : [];
-    if (!L.length || !sp.dong) return null;
-    if (L.length === 1 && !ao.length) return { args: Object.assign({}, a, put(L[0][0])), note: '' };
-    const se = SEOUL_EMD[b.name]; if (se && !b.sido && SS(se)) return { args: Object.assign({}, a, put(se)), note: `'${b.name}'은 전국 ${L.length}곳에 있어요 — ${SS(se)} ${b.name}으로 봤어요. 다른 곳이면 시·군·구를 함께 말해 주세요` };
-    const f = FIRST_EMD[b.name], opts = ao.concat(L.sort((x, y) => (y[0] === f) - (x[0] === f)).map(x => `${x[1]} ${b.name}`)).slice(0, 10), t = `'${b.name}'은 전국 여러 곳에 있어요. 어느 곳인가요? (${opts.join(' / ')})`;
+    const st = W ? W.stem.map(SS).filter(Boolean) : []; if (!L.length || (!sp.dong && !st.length)) return null;
+    if (L.length === 1 && !ao.length && !st.length) return { args: Object.assign({}, a, put(L[0][0])), note: '' };
+    const se = (PR.SEOUL || {})[b.name]; if (se && !b.sido && SS(se)) return { args: Object.assign({}, a, put(se)), note: `'${b.name}'은 전국 ${L.length}곳에 있어요 — ${SS(se)} ${b.name}으로 봤어요. 다른 곳이면 시·군·구를 함께 말해 주세요` };
+    const f = (PR.FIRST || {})[b.name], opts = st.concat(ao, L.sort((x, y) => (y[0] === f) - (x[0] === f)).map(x => `${x[1]} ${b.name}`)).slice(0, 10), t = `'${b.name}'은 전국 여러 곳에 있어요. 어느 곳인가요? (${opts.join(' / ')})`;
     return { ask: { ok: false, why: 'need', need: ['region'], value: { place: b.name, options: opts, msg: '같은 이름이 여러 시·군·구에 있어요 — 숫자를 내지 말고 후보를 그대로 보여 주고 고르게 하세요. 고르면 region 에 시·군·구, dong 에 그 이름을 넣어 다시 부르세요' }, ask: { key: 'region', t, why: '이걸 여쭤보는 이유: 이름이 같아도 시·군·구마다 거래가 달라, 어느 곳인지 알아야 맞는 값을 보여 드려요', opts } } };
   }
   /** 한 번에 여러 곳을 말함(1/2 #1069 — 뒤의 한 곳만 답하던 것): 같은 시·군·구면 모두 넣어 찾고, 시·군·구가 다르거나 여러 동을 못 받는 도구면 어느 곳부터 볼지 물음 */

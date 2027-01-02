@@ -38,7 +38,8 @@
      경기 말·경기 광주 읍·면 없이 '광주시'만 → 경기 광주시와 광주광역시 중 고르기(amb) */
   function regionOf(t, IX) {
     /* 시·군·구 + 읍·면·동(리)을 이어 말한 것은 공식 이름 읽기 한 곳(place-read one)에서 먼저 정함 */
-    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(t), G = O && IX && IX.sgg && IX.sgg[O.code], sd = G && (IX.sido || []).find(s => s.name === G.sido); if (sd && !/^세종/.test(sd.name)) return { kind: 'sgg', id: sd.id, name: `${sd.short} ${G.name}`, codes: [O.code] }; }
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(t), G = O && IX && IX.sgg && IX.sgg[O.code], sd = G && (IX.sido || []).find(s => s.name === G.sido); if (sd && !/^세종/.test(sd.name)) return { kind: 'sgg', id: sd.id, name: `${sd.short} ${G.name}`, codes: [O.code] };
+      const W = !O && PR && PR.where ? PR.where(t) : null; if (W && W.amb) { const cands = W.amb.filter(c => IX && IX.sgg && IX.sgg[c]).map(c => ({ code: c, name: `${IX.sgg[c].name}${W.stem.indexOf(c) >= 0 ? '' : ' ' + W.name}`, sido: IX.sgg[c].sido })); if (cands.length > 1) return { kind: 'amb', cands }; } }   // 여러 곳에 있는 동 이름
     const r = regionOf0(t, IX), s = String(t || ''), sgg = (IX && IX.sgg) || {};
     const metro = () => Object.keys(sgg).filter(c => /광주/.test(String(sgg[c].sido || '')) && /^(동구|서구|남구|북구|광산구)$/.test(String(sgg[c].name || ''))).sort();
     if (r && r.kind === 'sido' && r.id === 's04' && /광주/.test(s) && !/(전남|전라\s*남도|전남\s*광주)/.test(s)) { const m = metro(); if (m.length) return { kind: 'sgg', id: 's04', name: '광주광역시', codes: m }; }

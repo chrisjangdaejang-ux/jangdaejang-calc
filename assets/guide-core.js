@@ -433,8 +433,10 @@
     }
     if (/장기일반/.test(flat)) out.rtype = 'l'; else if (/단기/.test(flat) && /임대/.test(flat)) out.rtype = 's';
     const sgg = (ctx && ctx.sgg) || [], PRD = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), OFC = PRD && PRD.one ? PRD.one(raw, ctx) : null, ofG = OFC && sgg.find(x => String(x.code) === OFC.code);
+    /* 시·군·구 없이 읍·면·동(리)만 말한 글 — 낱말 통째로 맞은 공식 이름을 먼저('평창동'을 평창군, '개포면'을 강남구로 읽지 않게, 1/2). 여러 곳이면 고르게 */
+    const AMBP = !ofG && PRD && PRD.where ? PRD.where(raw, ctx) : null, AMBL = AMBP && AMBP.amb ? AMBP.amb.map(c => sgg.find(x => String(x.code) === c)).filter(Boolean) : [];
     let best = ofG ? { code: ofG.code, name: ofG.name, sido: ofG.sido, short: ofG.short } : null;   // 시·군·구 + 읍·면·동(리)을 이어 말했으면 그곳으로 정해짐(place-read one)
-    if (!ofG) for (const g of sgg) {
+    if (!ofG && !AMBL.length) for (const g of sgg) {
       const nm = String(g.name || ''), cand = [nm.replace(/\s/g, '')];
       const last = nm.split(' ').pop(); if (last !== nm) cand.push(last);
       const bare = last.replace(/(구|시|군)$/, ''); if (bare.length >= 2) cand.push(bare);
@@ -455,10 +457,8 @@
     /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
     /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
     /* 공식 이름이 여러 곳인데 한 곳으로만 읽던 말('서면'·'금호동'): 널리 쓰는 곳을 첫 후보로 고르게(1/2) */
-    let AMB2 = false; if (!best && PRD && PRD.bare && !((ctx && ctx.sido) || []).some(s => sdIn(flat, s.name, s.short))) for (const [w, first] of [['서면', '26230'], ['금호동', '11200']]) {
-      const m = new RegExp(`(?:^|[^가-힣A-Za-z0-9])${w}(?![가-힣]*[읍면동리가](?:\\s|$))([\\s\\S]*)$`).exec(raw); if (!m || (w === '서면' && !PLACE_CTX.test(m[1]))) continue;
-      const cs = [first].concat(((PRD.bare(w, ctx) || {}).codes || []).filter(c => c !== first)).map(c => sgg.find(x => String(x.code) === c)).filter(Boolean); if (cs.length < 2) continue;
-      AMB2 = true; out.cityChoice = { name: w, amb: 1, place: 1, districts: cs.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: cs.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`}${g.code === first && w === '서면' ? ' 부전동·전포동' : ' ' + w}`) }; break; }
+    let AMB2 = false; if (!best && AMBL.length === 1) best = { code: AMBL[0].code, name: AMBL[0].name, sido: AMBL[0].sido, short: AMBL[0].short };
+    else if (!best && AMBL.length) { AMB2 = true; out.cityChoice = { name: AMBP.name, amb: 1, place: 1, districts: AMBL.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: AMBL.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`}${AMBP.stem.indexOf(String(g.code)) >= 0 ? '' : ' ' + (AMBP.name === '서면' && String(g.code) === '26230' ? '부전동·전포동' : AMBP.name)}`) }; }
     if (!best && !AMB2) {
       const said = ((ctx && ctx.sido) || []).filter(s => sdIn(flat, s.name, s.short)).map(s => s.name);
       const cities = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
