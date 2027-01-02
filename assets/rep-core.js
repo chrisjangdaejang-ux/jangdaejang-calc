@@ -96,7 +96,54 @@
   }
   /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
   function basisText(r) { if (!r) return ''; if (r.basis === '신규 계약') return '신규 계약 기준'; return r.basis ? `${r.basis} 3.3㎡당` : ''; }
-  const API = { PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  /* ---------- 아파트 단지·평형 대표값(지도 말풍선·카드 · 내 집 · 매물 확인 · 예산 리포트 · 갈아타기 · 길잡이가 모두 이 세 함수) ---------- */
+  /** 개별 거래 [[계약일, 전용, 층, 금액, …]…] 의 최근 months 개월(끝 날 to = 시·군·구 마지막 계약일, 양 끝 포함) → { n, from, to, med, ppy, lo, hi } | null(끝 날을 모름) */
+  function dealWin(deals, to, months) {
+    const t = ymd(to); if (!t) return null;
+    const from = periodFrom(t, months), R = (deals || []).filter(x => Array.isArray(x) && String(x[0]) >= from && String(x[0]) <= t && +x[3] > 0), amts = R.map(x => +x[3]), P = R.filter(x => +x[1] > 0);
+    return { n: R.length, from, to: t, med: R.length ? Math.round(median(amts)) : 0, ppy: P.length ? Math.round(median(P.map(x => +x[3] / +x[1] * PY))) : 0, lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };
+  }
+  /** 3개월 창 r3 과 1년 창 → 대표값 { …창, m(3|12), lab, why, few, n3 } | null. 3개월 5건부터 3개월, 아니면 1년(이름·까닭을 붙여), 1년에도 없으면 null. y 는 값이나 함수(필요할 때만 셈) */
+  function choose(r3, y) {
+    if (!r3) return null;
+    if (r3.n >= MIN && r3.med > 0) return Object.assign({}, r3, { m: 3, lab: label(3), why: '', few: false, n3: r3.n });
+    const r12 = typeof y === 'function' ? y() : y;
+    if (r12 && r12.n > 0 && r12.med > 0) return Object.assign({}, r12, { m: 12, lab: label(12), why: ` — 최근 3개월 거래가 ${r3.n ? r3.n + '건뿐이라' : '없어'} 1년 값`, few: r12.n < MIN, n3: r3.n });
+    return r3.n > 0 && r3.med > 0 ? Object.assign({}, r3, { m: 3, lab: label(3), why: '', few: true, n3: r3.n }) : null;
+  }
+  /** 엔진이 미리 센 평형 칸 q = [3개월 수, 1년 수, 3개월 3.3㎡당, 3개월 금액, 1년 3.3㎡당, 1년 금액](pmap/{구} 7번째 칸 · price/rep/{시·도}) + 기간 pr{to, f3, f12} → choose 와 같은 대표값 */
+  function fromBand(q, pr) {
+    if (!Array.isArray(q) || !pr || !ymd(pr.to) || !ymd(pr.f3)) return null;
+    const w = (n, p, m, f) => ({ n: +n || 0, med: +m || 0, ppy: +p || 0, from: String(f || ''), to: String(pr.to) });
+    return choose(w(q[0], q[2], q[3], pr.f3), q.length >= 6 && ymd(pr.f12) ? w(q[1], q[4], q[5], pr.f12) : null);
+  }
+  /* 시·도 단위 대표값 읽기: price/rep/{시·도}.json → 없으면(엔진 반영 전) 지도 파일 pmap/{구}.json. 구마다 { pr, get(동, 지번, 이름, 평형) → 대표값|null }.
+     못 받은 구는 st 'lost' — 부르는 쪽은 예전 값으로 메우지 말고 못 받았다고 알려요 */
+  const GU = {}, SDF = {};
+  const unitKey = u => [u[1], u[8] == null ? '' : u[8], u[2]].join('|');
+  function guOf(pr, r) { return { st: 'ok', pr, get: u => { const b = r[unitKey(u)]; return fromBand(b && b[u[3]], pr); } }; }
+  function loadGu(g, sd, getJ) {
+    if (GU[g]) return GU[g];
+    const miss = e => { if (e && e.status === 404) return null; throw e; };
+    const viaSd = sd ? (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(miss).catch(e => { delete SDF[sd]; throw e; }))) : Promise.resolve(null);
+    const p = viaSd.then(j => { const q = j && j.pr && j.pr[g]; if (Array.isArray(q) && j.r && j.r[g]) return guOf({ to: q[0], f3: q[1], f12: q[2] }, j.r[g]);
+      return getJ('pmap/' + g + '.json').then(k => { if (!k || !Array.isArray(k.d) || !k.pr) return { st: 'lost' }; const r = {}; for (const d of k.d.concat(k.nx || [])) if (d[6] && typeof d[6] === 'object') r[[d[0], d[2], d[1]].join('|')] = d[6]; return guOf(k.pr, r); }); })
+      .catch(() => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') delete GU[g]; return v; });
+    return (GU[g] = p);
+  }
+  /** 대표값 근거 한 줄: '최근 3개월(2026.09.30~12.29 계약) 10건 가운데값' · 1년이면 까닭, 5건보다 적으면 '거래가 적어 참고용' */
+  const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}` : '';
+  /** 공개 자료 주소에서 JSON 받기(attach·loadGu 에 넘길 것) — 404 는 status 404 로 던짐 */
+  const webJ = base => p => fetch(base + p, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(p), { status: r.status }); return r.json(); });
+  /** 단지 행들(units: 시세·점수 파일 행)에 대표값을 붙임 u.rep = 대표값 | null(1년 안 거래 없음). codes 의 구만. getJ(경로) → Promise(JSON, 404 는 status 404 로 던짐). 한 번에 6곳씩
+      → { lost: [못 받은 구] } — 못 받은 구의 행은 rep = null · repLost = true(다음에 부르면 다시 받음) */
+  async function attach(units, codes, sdOf, getJ) {
+    const L = Array.from(new Set(codes)), R = {}, lost = []; let i = 0;
+    await Promise.all(Array.from({ length: Math.min(6, L.length) }, async () => { while (i < L.length) { const g = L[i++]; R[g] = await loadGu(g, sdOf ? sdOf(g) : '', getJ); if (R[g].st !== 'ok') lost.push(g); } }));
+    for (const u of units || []) { const G = R[u[0]]; if (G && (u.rep === undefined || u.repLost)) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음(예전 계산 값으로 메우지 않음)
+    return { lost };
+  }
+  const API = { dealWin, choose, fromBand, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);

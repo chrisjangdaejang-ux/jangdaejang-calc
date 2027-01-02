@@ -46,6 +46,7 @@
 <script src="../tax/tax-engine.js?v=5"></script>
 <script src="../assets/loan-rules.js?v=4"></script>
 <script src="../assets/loan-core.js?v=7"></script>
+<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/rec-core.js?v=9"></script>
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
@@ -698,7 +699,7 @@ body.rtop .grid{grid-template-columns:minmax(0,1fr)}
       <li>지금 옮길까, 2년 뒤 다시 볼까: 두 집의 2년 점수를 다섯 대(20%씩)로 나눠 비교하고, 과거에 같은 점수 대 단지들이 평균보다 더 오른 횟수(2년 점수 대별 과거 성적)를 근거로 보여 드려요. 2년 성적이 기준에 못 미치면 '참고'로 표시해요. 단계 사이 집값은 오늘 시세 그대로 두고, 대출 원금 상환과 한 해 모을 돈만 더해요.</li>
       <li>미래가치 전망: 단지 점수(2년·1·3·5·7년)를 과거 여러 때에 그때까지 자료만으로 매긴 뒤 실제 시세와 맞춰 봤어요. 상위 20% 단지가 평균보다 더 오른 횟수가 절반 이상이고 평균으로도 더 오른 기간만 '더 오를 가능성'으로 말하고, 나머지는 '참고'로 보여 드려요.</li>
       <li>새 집 취득세: 세금 계산기와 같은 계산 방식(지방세법 기준). 1주택자는 일시적 2주택 일반세율 1~3% + 지방교육세, 85㎡ 초과 농특세. 2주택 이상은 이 집을 판 뒤 새 집을 사는 것으로 보고 취득 후 주택 수로 중과 여부를 판정. 중개보수는 법정 상한요율 + 부가세</li>
-      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 추정 시세는 최근 3개월 실거래 3.3㎡당 가격 중간값 × 전용면적(최근 3개월 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
+      <li>추천 단지: 내 집 마련 리포트와 같은 자료·점수 기준. 추정 시세는 최근 3개월 실거래 금액 가운데값(5건이 안 되면 최근 1년, 내 집 시세·지도와 같은 값. 1년 안에 거래가 없으면 마지막 거래 기준)이며, 실제 호가·매물과 다를 수 있어요.</li>
       <li>중개보수는 법정 상한 요율에 부가세 10%를 더한 최대 금액이에요. 간이과세 중개사무소는 더 적을 수 있어요.</li>
       <li>기존 주담대는 매도 대금으로 상환하고, 매도 대금이 새 집 잔금에 쓰인다고 가정했어요. 실제 세액·한도는 세무사·은행 확인이 필요해요.</li>
       <li>이용 통계: 서비스 개선을 위해 방문 횟수·유입 경로·사용한 기능을 익명으로 집계해요(Google 애널리틱스). 이름·연락처는 수집하지 않으며, 입력한 금액은 저장하지 않고 구간(예: 12~15억)으로만 집계해요.</li>
@@ -1018,7 +1019,7 @@ $('sSgg').addEventListener('change', async ()=>{
 document.addEventListener('jdj:kchat', e=>{ const d=e.detail||{}; JDJ.track('agent_kakao',{agent:d.a, sgg:d.g, from:'switch', via:d.mobile?'link':'qr'}); });
 
 /* ---------- ⑤ 갭 알림: 지금 집 ↔ 갈아탈 집 ---------- */
-const GAP={mine:null,target:null};
+const GAP={mine:null,target:null}; let REP_LOST=[];
 const GPY=3.3058, UNIT_CACHE={};
 async function gapIndex(){ if(!AG_IX){ try{ AG_IX = await (await fetch(AG_DATA+'index.json',{cache:'no-cache'})).json(); }catch(e){} } return AG_IX; }
 async function gapUnitsById(id){
@@ -1046,15 +1047,16 @@ async function withScore(u, sidoName){
   if(u[9]===1||u[9]===0){ const c=u.slice(0,9); c.push(null); return c; }
   return u;
 }
-/** 최근 3개월에 거래가 없으면 3년 안 마지막 거래 달 값으로: {price, at(YYYYMM), last(bool)} */
+/** 대표값(내 집·지도와 같은 값 — assets/rep-core.js)을 붙인 뒤 부름. 1년 안에 거래가 없으면 3년 안 마지막 거래 달 값으로: {price, at(YYYYMM), last(bool)} */
 function priceInfo(u){
-  const p=unitPrice(u); if(p) return {price:p, last:false};
+  const p=unitPrice(u); if(p) return {price:p, last:false, rep:u.rep||null};
   const s=u[6]||[], m=(AG_IX&&AG_IX.months)||[];
   const c=String(u[7]||'');
   for(let i=s.length-1;i>=0;i--) if(s[i]>0&&(!c||c.charCodeAt(i)>48)) return {price:REC.r100(s[i]*u[4]/GPY), at:m[i]||'', last:true};   // 실제 거래가 있었던 달
   return {price:0, last:false};
 }
-const piTxt=pi=>pi.last&&pi.at?`${pi.at.slice(0,4)}.${pi.at.slice(4)} 마지막 거래 기준 · 최근 3개월 거래 없음`:'최근 3개월 실거래 중간값';
+const piTxt=pi=>pi.last&&pi.at?`${pi.at.slice(0,4)}.${pi.at.slice(4)} 마지막 거래 기준 · 최근 1년 거래 없음`:JDJ_REP.repText(pi.rep)||'최근 3개월 실거래 중간값';
+const repOn=(units,codes)=>JDJ_REP.attach(units,codes,sdIdOf,JDJ_REP.webJ(AG_DATA));   // → {lost:[못 받은 구]}
 function lastNZ(a){ for(let i=a.length-1;i>=Math.max(0,a.length-3);i--) if(a[i]>0) return a[i]; return 0; }
 function unitPrice(u){ return REC.unitPrice(u); }
 function makePicker(el, which, onLoc){
@@ -1086,7 +1088,8 @@ function makePicker(el, which, onLoc){
       $s('.bands').innerHTML=bands.map((u,i)=>`<button data-i="${i}">${escH(u[3])} · 전용 ${u[4]}㎡</button>`).join('');
       $s('.bands').querySelectorAll('button').forEach(b=>b.onclick=async()=>{
         $s('.bands').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));
-        const u=await withScore(bands[+b.dataset.i], sd);
+        const u=await withScore(bands[+b.dataset.i], sd), ra=await repOn([u],[u[0]]);
+        if(ra.lost.length){ $s('.sel').innerHTML='시세를 받지 못했어요. 거래가 없다는 뜻이 아니에요. 평형을 다시 눌러 주세요.'; return; }
         if(which==='home'){ pickHome(u, sd, g); return; }
         const pi=priceInfo(u);
         GAP[which]={u, sido:sd, key:[u[0],u[1],u[2],u[3]].join('|'), name:`${u[2]} ${u[3]}`, area:u[4], price:pi.price};
@@ -1272,7 +1275,7 @@ function recCard(x, i){
   return `<div class="rc ${on?'on':''}">
       <div class="hd"><div><div class="rk">${i+1}</div><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''} · ${GROUP_NAME[x.g]}</div></div>
         ${FVON()?`<div class="fv"><b>${x.fv!=null?x.fv:'–'}</b><small>${x.fv!=null?'미래가치':'점수 준비 중'}</small></div>`:''}</div>
-      <div class="nums n4"><div><div class="k">추정 시세</div><div class="v">${fmtShort(x.P)}</div></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
+      <div class="nums n4"><div><div class="k">추정 시세</div><div class="v">${fmtShort(x.P)}</div><small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
       ${fvBlock(x)}
       <ul><li>살 때 드는 돈: 취득세 등 ${fmt(cd.tax)}원 · 중개보수 ${fmt(cd.broker)}원 · 기타 ${fmt(last.etc)}원 · 매수 뒤 남는 현금 ${fmt(x.left)}원</li>${rs.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')}</ul>
       <div class="acts">${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_top')}<button type="button" data-cmp="${escH(k)}" class="${on?'cmpOn':''}">${on?'④에서 비교 중':'지금 집과 비교하기'}</button>${window.JDJ_PRICE?`<a href="${escH(JDJ_PRICE.loanHref({src:'switch', price:x.P, code:x.code, apt:x.apt, band:x.band, area:x.area, own:houses>=2?'multi':'one'}))}" data-track="switch_to_loan">이 집 대출 한도</a>`:''}<a href="../buy/report/?${q}" target="_blank" rel="noopener" data-track="switch_rec_report" data-fin="1">이 지역 리포트</a></div>
@@ -1366,7 +1369,7 @@ function drawRoute(){
       body=`<div class="card"><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''}${x.f&&x.f.sc&&SW.schoolGood(x.f)?' · 학군 좋은 편':''}</div>
         <table><tbody>${saleRows}
         ${routeRow(`이 단계에 쓸 수 있는 자기자본${i>0&&F.save?` <small>한 해 ${fmt(F.save)}원씩 모은 돈 포함</small>`:''}`, fmtW(r.pool), 'sub')}
-        ${routeRow('추정 시세 <small>최근 3개월 실거래 기준</small>', fmtW(x.P))}
+        ${routeRow(`추정 시세 <small>${escH(JDJ_REP.repText(x.u&&x.u.rep,1))}</small>`, fmtW(x.P))}
         ${routeRow(`새 대출 <small>${st.key==='after'?'대출 없이 사는 것으로 계산':`${x.nd.loan.full!=null?`규제 한도 ${fmt(x.nd.loan.full)} 중 월 상환 소득의 ${BURDEN}%까지 · `:''}${x.c.rate}% · ${x.c.term}년${ageAt!=null&&x.nd.loan.L>0?` · 만 ${ageAt+x.c.term}세에 상환 끝`:''}`}</small>`, fmtW(x.nd.loan.L))}
         ${routeRow('매달 상환', Math.round(x.mon).toLocaleString()+'만원')}
         ${routeRow(`취득세 등 <small>${(cd.rate*100).toFixed(2).replace(/\.?0+$/,'')}% · 지방교육세${cd.farm?'·농특세':''} 포함</small>`, fmtW(cd.tax))}
@@ -1408,6 +1411,9 @@ async function runRec(){
   const o=Object.assign({}, last.o, {burden: BURDEN/100});
   const bands = area==='small' ? new Set(SMALL_B) : area==='large' ? new Set(LARGE_B) : null;
   const inArea = RG.any ? ()=>true : code=>{ const s=AG_IX.sgg[code]; return !!s && s.sido===RG.sido && (!RG.sgg || code===RG.sgg); };
+  /* 시세 = 내 집·지도와 같은 대표값. 못 받은 구는 예전 값으로 메우지 않고 빼고 알림 */
+  const RA=await repOn(units, Object.keys(AG_IX.sgg).filter(inArea)); if(seq!==recSeq) return;
+  REP_LOST=RA.lost;
   const base=scanOpt(units, inArea, bands, o);
   const all=SW.scan(Object.assign({}, base, {cap:FLT.cap}));
   const res=FLT.hh ? SW.scan(Object.assign({}, base, {cap:FLT.cap, hhMin:FLT.hh})) : all;
@@ -1415,7 +1421,8 @@ async function runRec(){
   REC_LAST_O={i:o.income, c:Math.round(o.cash), d:o.debt, e:o.etc};
   const multiG = new Set(res.can.map(x=>x.g)).size>1;
   $('recLead').innerHTML = `${escH(RG.label||RG.sido)} · ${area==='small'?'전용 85㎡ 이하':area==='large'?'전용 85㎡ 초과':'모든 평형'} · 새 집에 쓸 수 있는 자기자본 <b>${fmt(o.cash)}원</b> · 월 상환 소득의 ${BURDEN}%까지 기준으로, 대출·취득세·중개보수·기타 비용을 모두 내고도 살 수 있는 단지 <b>${res.can.length.toLocaleString()}곳</b>이에요.`
-    + (multiG?' 단지 위치(규제지역·비규제)마다 대출 기준이 달라 단지별로 다시 계산했어요.':'');
+    + (multiG?' 단지 위치(규제지역·비규제)마다 대출 기준이 달라 단지별로 다시 계산했어요.':'')
+    + (REP_LOST.length?` <b>${REP_LOST.length}개 시·군·구는 시세를 받지 못해 빠져 있어요. 거래가 없다는 뜻이 아니에요.</b>`:'');
   drawRecList();
   /* 루트: 자산·가족·안심 세 갈래 (세대수·대출 구간 필터·월 상환 비율은 루트에도 그대로) */
   const F=famInputs(), Y=new Date().getFullYear(), stg=SW.stages(F.kids, Y);

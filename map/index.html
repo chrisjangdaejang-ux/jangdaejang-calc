@@ -44,6 +44,7 @@
 <script src="../assets/villa-core.js?v=3"></script>
 <script src="../assets/asst-lot.js?v=3"></script>
 <script src="../assets/map-kinds.js?v=4"></script>
+<script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=11"></script>
 <script src="../assets/guide-core.js?v=82"></script>
@@ -59,7 +60,6 @@
 <script src="../assets/temp-core.js?v=1"></script>
 <script src="../assets/temp-view.js?v=3"></script>
 <script src="../assets/map-engine.js?v=4"></script>
-<script src="../assets/rep-core.js"></script>
 <script src="../assets/bldmap-core.js?v=6"></script>
 <script src="../assets/bldmap.js?v=10"></script>
 <script src="../assets/map-bld.js?v=6"></script>
@@ -2768,8 +2768,7 @@ function cardTrades(d, b, then){
     /* 큰 숫자 = 최근 3개월 거래 금액 가운데값(내 집 맨 위·내 비서와 같은 값, 대표 원칙 '모든 화면 숫자 같게' 12/26) · 월별 시세는 작은 글씨로 구분 */
     /* 기간 공통 규칙(SSOT): 3개월 거래 5건부터 3개월, 아니면 최근 1년(이름 붙여) — 말풍선(map-core periodPick)과 같은 규칙. 1년에도 없으면 3개월 건수만 */
     { const r3 = P.bandRecent && P.bandRecent(u, 3, g.units || []), el = $('r3V'), sb = $('r3S');
-      const r12 = r3 && r3.n < C.PERIOD_MIN && P.bandRecent ? P.bandRecent(u, 12, g.units || []) : null, rr = r3 && r3.n >= C.PERIOD_MIN ? r3 : r12 && r12.n > 0 && r12.med > 0 ? r12 : null;
-      const lab = rr === r12 ? '최근 1년' : '최근 3개월', why = rr === r12 ? ` — 최근 3개월 거래가 ${r3.n ? r3.n + '건뿐이라' : '없어'} 1년 값` : '';
+      const rr = P.bandRep ? P.bandRep(u, g.units || [], r3) : null, lab = rr ? rr.lab : '', why = rr ? rr.why : '';
       if (rr && rr.med > 0 && sb && $('r3B')) { $('r3B').textContent = M.won(rr.med); if ($('r3Y')) $('r3Y').textContent = rr.ppy ? C.ppyText(rr.ppy) : '';
         sb.textContent = `${lab}(${P.rangeTxt(rr.from, rr.to)} 계약) ${rr.n.toLocaleString()}건 가운데값${why}${rr.n < C.PERIOD_MIN ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${atText(sb.dataset.at, rr.to)}) ${sb.dataset.mp}`; }   // 'YYYY.MM 기준' → 마지막 계약일(시세 달의 3개월 안이면, 12/26)
       else if (el && r3) el.textContent = ` · 최근 3개월(${P.rangeTxt(r3.from, r3.to)} 계약) ${r3.n.toLocaleString()}건`; }

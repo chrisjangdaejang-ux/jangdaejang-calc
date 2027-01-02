@@ -28,7 +28,7 @@
 
   /* ---------- 자료 ---------- */
   const cache = {};
-  const getJ = (k, url) => cache[k] || (cache[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); }).catch(e => { delete cache[k]; throw e; }));
+  const getJ = (k, url) => cache[k] || (cache[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(url), { status: r.status }); return r.json(); }).catch(e => { delete cache[k]; throw e; }));
   /* 단지 하나의 전월세: 구 파일(최대 3MB) 대신 단지 조각 rent/q/{구}/{(동|이름) 해시 % 8}.json 먼저(엔진 rent_site.py q_bucket·asst-card.js rentQ 와 같은 식 — 2026-12-09 속도).
      조각이 아직 없거나 실패하면 구 파일, 구 파일을 이미 받았으면 그대로 — 고른 단지 행은 어느 쪽이든 같음 */
   let RQ_OFF = false;

@@ -21,8 +21,11 @@
   function change6(arr) { const n = arr.length, a = arr[n - 1] || arr[n - 2], b = arr[n - 7] || arr[n - 8]; return (a > 0 && b > 0) ? (a - b) / b : null; }
   /** 자료 기간(약 3년) 처음과 끝 평당가 변동률 — 과거 실거래 기록 */
   function change3y(arr) { const a = lastNZ(arr), b = firstNZ(arr); return (a > 0 && b > 0) ? (a - b) / b : null; }
-  /** 단지·평형 추정 시세(만원): 최근 3개월 실거래 평당가 중간값(월별 값이 3개월 중간값) × 전용면적 */
-  function unitPrice(u) { const p = lastNZ(u[6]); return p ? r100(p * u[4] / PY) : 0; }
+  /** 단지·평형 시세(만원) = 내 집·지도와 같은 대표값(assets/rep-core.js attach 가 붙인 u.rep: 시·군·구 마지막 계약일부터 3개월 5건, 아니면 최근 1년 거래 금액 가운데값).
+      예전에는 점수 파일(sNN)의 월별 평당가 × 전용면적이었는데, 점수 파일은 직거래를 빼고 세어 내 집과 값이 다르고 직거래만 있던 단지는 값이 아예 없었음(1/2 대표 지시). rep 을 안 붙인 곳(undefined)만 월별 값 */
+  function unitPrice(u) { if (u.rep !== undefined) return u.rep ? u.rep.med : 0; const p = lastNZ(u[6]); return p ? r100(p * u[4] / PY) : 0; }
+  /** 시세를 말할 수 있는 단지인지: 대표값이 있거나(rep), 아직 안 붙인 곳은 최근 3개월 시세·거래가 있거나 */
+  const hasPrice = u => u.rep !== undefined ? !!u.rep : !!lastNZ(u[6] || []) && recentCnt(u[7] || '') >= 1;
   const MIN_FIT = 0.55;   // 매수 가능액 대비 너무 낮은 단지는 추천에서 뺀다
   /** '너무 싼 단지' 제외를 지역 시세 기준으로 완화: 예산 대비 낮아도 그 시·군·구 같은 면적 시세(구 평당가 × 전용) 이상이면 남긴다.
       예산이 큰 사람이 시세가 낮은 지방을 고르면 결과가 0곳이 되던 문제(갈아타기) 해결용. refP 없으면 기존 기준 그대로 */
@@ -187,8 +190,7 @@
     const f = u[9] && typeof u[9] === 'object' ? u[9] : {};
     if (!sggs.has(u[0])) return false;
     if (areas.size && !areas.has(u[3])) return false;
-    if (!lastNZ(u[6] || [])) return false;
-    if (recentCnt(u[7] || '') < 1) return false;
+    if (!hasPrice(u)) return false;
     if (q.newb > 0 && !(f.by && (q.year || 0) - f.by <= q.newb)) return false;
     if (q.pmax > 0 && unitPrice(u) > q.pmax) return false;
     if (q.rebuild && !rebuildOf(u, q.year || 0).ok) return false;
@@ -218,14 +220,14 @@
       if (!passBase(u, q, sggs, areas) || u[5] < 20) continue;
       const g = gOf(u[0]), P = unitPrice(u), nd = q.need(P, q.ctxBy[g], q.dsrBy[g], u[4] > 85);
       if (nd.need <= q.cash) continue;
-      out.push({ code: u[0], dong: u[1], apt: u[2], band: u[3], P, nd, jb: u[8] });
+      out.push({ code: u[0], dong: u[1], apt: u[2], band: u[3], P, nd, jb: u[8], rep: u.rep || null });
     }
     out.sort((a, b) => a.nd.need - b.nd.need || (b.P - a.P) || ko(a.apt, b.apt) || ko(a.dong, b.dong) || ko(a.band, b.band) || ko(a.code, b.code));
     for (const x of out) { const k = x.code + x.apt; if (seen.has(k)) continue; seen.add(k); res.push(x); if (res.length >= 10) break; }
     return res;
   }
 
-  const API = { PY, REG_GG, isReg, isCap, groupOf, LTV, r100, lastNZ, firstNZ, recentCnt, change6, change3y, unitPrice, MIN_FIT, tooCheap, scoreOf, scoreUnit, rankCmp, diversify,
+  const API = { PY, REG_GG, isReg, isCap, groupOf, LTV, r100, lastNZ, firstNZ, recentCnt, change6, change3y, unitPrice, hasPrice, MIN_FIT, tooCheap, scoreOf, scoreUnit, rankCmp, diversify,
     VOK, hzList, hzMix, applyHz, noteKey, search, nearMiss, REBUILD_AGE, rebuildOf, FIT_A, PAGE, SORTS, RB_SORT, sortsFor, sortId, sortEff, sortCmp, tieCmp, cnt12, arrange, pageDiversify };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REC = API;

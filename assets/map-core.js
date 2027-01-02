@@ -79,14 +79,8 @@
       → 3개월 거래 5건부터 3개월 값 · 아니면 1년 값('최근 1년') · 1년 칸이 없는 예전 파일이면 3개월 값에 few(거래 적음) · 둘 다 없으면 null
       {n, med, ppy, from, to, m(3|12), few} — 말풍선·카드 큰 숫자가 같은 값 */
   const PERIOD_MIN = 5;
-  function periodPick(q, pr) {
-    if (!Array.isArray(q) || !prOk(pr)) return null;
-    const n3 = +q[0] || 0, n12 = +q[1] || 0, has12 = q.length >= 6;
-    if (n3 >= PERIOD_MIN && +q[3] > 0) return { n: n3, med: +q[3], ppy: +q[2] || 0, from: pr.f3, to: pr.to, m: 3, few: false };
-    if (has12 && n12 > 0 && +q[5] > 0 && /^\d{8}$/.test(String(pr.f12 || ''))) return { n: n12, med: +q[5], ppy: +q[4] || 0, from: pr.f12, to: pr.to, m: 12, few: n12 < PERIOD_MIN };
-    if (n3 > 0 && +q[3] > 0) return { n: n3, med: +q[3], ppy: +q[2] || 0, from: pr.f3, to: pr.to, m: 3, few: true };
-    return null;
-  }
+  const REP = () => root.JDJ_REP || (typeof require === 'function' ? require('./rep-core.js') : null);
+  function periodPick(q, pr) { return prOk(pr) ? REP().fromBand(q, pr) : null; }   // 계산은 공용 파일 하나(rep-core)
   /** 엔진 문서 pr = {to, f3, f12}(YYYYMMDD) 모양 확인 */
   function prOk(p) { return !!(p && /^\d{8}$/.test(p.to) && /^\d{8}$/.test(p.f3)); }
   function bandInfo(u, months) {

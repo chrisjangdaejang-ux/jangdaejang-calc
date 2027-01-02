@@ -282,7 +282,7 @@
       const u = x.u, f = u[9] && typeof u[9] === 'object' ? u[9] : {}, rb = RC.rebuildOf(u, Y), zz = rb.zone ? zoneOf(IXZ, u, PL) : null;
       const sm = MC ? MC.bandSummary(u, months) : {}, age = rb.age;
       const lf = zz ? left(zz, ZD) : rb.zone ? { t: '착공 예상 없음', s: `준공 ${age != null ? age + '년' : '정보 없음'}`, y: null } : { t: '추진 단계 정보 없음', s: `준공 ${age}년`, y: null };
-      return { key: x.code + '|' + x.dong + '|' + x.apt, u, code: x.code, gu: (sgg[x.code] || {}).name || '', dong: x.dong, apt: x.apt, band: x.band, area: +x.area || 0, price: x.P, at: sm.at, n12: sm.cnt12,
+      return { key: x.code + '|' + x.dong + '|' + x.apt, u, code: x.code, gu: (sgg[x.code] || {}).name || '', dong: x.dong, apt: x.apt, band: x.band, area: +x.area || 0, price: x.P, rep: u.rep || null, at: u.rep ? u.rep.to.slice(0, 6) : sm.at, n12: sm.cnt12,
         by: f.by || null, age, z: zz, rzOnly: rb.zone && !zz, st: rb.zone ? rb.lv : 0, stn: rb.zone ? stName(rb.lv) : '추진 단계 정보 없음', lf, grp: x.grp,
         loan: x.nd ? Math.floor(x.nd.loan.L) : null, need: x.nd ? Math.round(x.nd.need) : null, th: toh(pol, u[0], u[1], 'apt'),
         lim: rb.zone ? limit(pol, { t: 'rb', g: u[0], st: rb.lv }) : (overheat(pol, u[0]) ? { v: 'pre', t: '단계 모름 · 조합설립 뒤 제한' } : { v: 'none', t: '투기과열지구 아님' }) };
@@ -346,7 +346,7 @@
     if (id === 'redev_budget') return { title: '예산 안 실거래가 있는 구역', head: ['구역', '구', '단계(10단계 중)', '착공까지(과거 통계)', '구역 안 빌라 실거래(예산 안)', '토지거래허가', '조합원 지위 양도'],
       rows: rows.map(r => [{ t: r.n, href: BASE + 'villa/zone/?z=' + encodeURIComponent(r.id) }, `${r.gu}${r.dong ? ' ' + r.dong : ''}`, `${r.st}단계 ${r.stn}`, r.lf.t + (r.lf.s && r.lf.y != null ? ` · ${r.lf.s}` : ''), `${r.lo === r.hi ? wonS(r.lo) : wonS(r.lo) + '~' + wonS(r.hi)} · ${r.n1}건(전체 ${r.nAll}건 · 최근 ${ymK(r.at)}) · ${r.how}`, { t: r.th.t, g: r.th.v === 'dong' ? 'lo' : 'mid' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
     return { title: '살 수 있는 재건축 단계·노후 단지', head: ['단지', '구·동', '준공', '평형', '최근 실거래 시세', '재건축 단계', '착공까지(과거 통계)', '토지거래허가', '조합원 지위 양도'],
-      rows: rows.map(r => [{ t: r.apt, href: H && H.mineUrl ? H.mineUrl(r) : BASE + 'mine/' }, `${r.gu} ${r.dong}`, r.by ? `${r.by}년(${r.age}년)` : '-', r.band, `${wonS(r.price)}${r.at ? ` · ${ymK(r.at)}` : ''}`, (r.z || r.rzOnly) ? `${r.st}단계 ${r.stn}` : '추진 단계 정보 없음', r.lf.t, { t: r.th.t, g: r.th.v === 'apt' ? 'mid' : 'hi' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
+      rows: rows.map(r => [{ t: r.apt, href: H && H.mineUrl ? H.mineUrl(r) : BASE + 'mine/' }, `${r.gu} ${r.dong}`, r.by ? `${r.by}년(${r.age}년)` : '-', r.band, `${wonS(r.price)}${r.rep ? ` · ${r.rep.lab} ${r.rep.n}건` : r.at ? ` · ${ymK(r.at)}` : ''}`, (r.z || r.rzOnly) ? `${r.st}단계 ${r.stn}` : '추진 단계 정보 없음', r.lf.t, { t: r.th.t, g: r.th.v === 'apt' ? 'mid' : 'hi' }, { t: r.lim.t, g: r.lim.v === 'on' ? 'lo' : r.lim.v === 'pre' ? 'mid' : 'hi' }]) };
   }
   /** 화면용 목록(표 대신 카드 줄 — 휴대폰·PC 모두 칸이 잘리지 않게) */
   function rowsHtml(id, R, H, lim) {
