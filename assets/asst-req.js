@@ -258,7 +258,9 @@
     if (dir.length) return { kept, stop: { ok: false, why: 'cond_dir', value: { msg: `이번 질문의 ${dir.map(([k, v, d]) => `'${W(+v)} ${d === 'lo' ? '이상' : '이하'}'을 ${k}(${PRICE[k] === 'lo' ? '하한' : '상한'})에 넣었어요`).join(' · ')} — ${again}` } } };
     if (bad.length) return { kept, stop: { ok: false, why: 'cond_src', value: { fields: bad, msg: `${bad.map(k => `${k}(${KL[k] || '조건'}) '${say(k, args[k])}'`).join(' · ')}은(는) 이번 질문에서 나온 곳을 찾지 못했어요. ${full ? `이번 질문에는 대상·종류·물음이 다 있어 혼자서 뜻이 완전해요(alone y)${AL === 'n' || cr ? ' — 이어받았다는 답과 어긋나요' : ''}. 앞 대화의 조건을 모두 빼고 다시 부르세요` : LF ? '이번 질문은 앞을 봐야 뜻이 되는 말이에요(alone n) — 직전 조회에 있던 값 그대로만 이어받고, 이번에 풀거나 바꾼 칸은 빼서 다시 부르세요' : '앞 대화에서 이어받은 것이면 carry_said 에 이번 질문의 글자를, 아니면 빼고 다시 부르세요'}. 이번 질문에 다른 말로 적혀 있으면 cond_said 에 그 글자 그대로${(o.tries || 0) >= 2 ? '. 정할 수 없으면 조회하지 말고 조건을 이어 쓸지 한 문장으로 물어보세요' : ''}` } } };
     return { kept: [...new Set(kept)] }; }
-  const API = { condSource, carryMiss, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
+  /** 금액·면적·기간·신규 같은 거르는 조건이 있는 조회인지(동·단지 이름은 아님) */
+  const narrowed = a => Object.keys(filters(a)).some(k => k !== 'dong' && k !== 'name');
+  const API = { condSource, carryMiss, narrowed, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
