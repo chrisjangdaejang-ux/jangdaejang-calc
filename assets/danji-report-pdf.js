@@ -298,7 +298,7 @@
     w.h2(1, '한눈에 요약', { newPage: true });
     w.stats([
       { k: '최근 1년 거래 중간값', v: s.n ? won(s.med) : '거래 없음', d: s.n ? `${s.n}건${s.nDirect ? `(직거래 ${s.nDirect}건 포함)` : ''} · 3.3㎡당 가격 ${s.nSup ? `평형 기준 ${man(s.medPpaSup)} · ` : ''}전용 기준 ${man(s.medPpa)}` : '최근 1년(아래 기간) 이 평형 매매가 없어요', key: true },
-      { k: '전세가율(매매 대비 전세)', v: R.jr ? R.jr.pct + '%' : '자료 없음', d: R.jr ? `${R.jr.atKo} 기준 3개월 중간값 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` : '같은 달 매매·전세 계약이 함께 있어야 계산돼요' },
+      { k: '전세가율(매매 대비 전세)', v: R.jr ? R.jr.pct + '%' : R.miss && R.miss.rent ? '확인 못 함' : '자료 없음', d: R.jr ? `${R.jr.atKo} 기준 3개월 중간값 · 매매 ${won(R.jr.s)} · 전세 ${won(R.jr.j)}` : R.miss && R.miss.rent ? '전월세 자료를 불러오지 못했어요' : '같은 달 매매·전세 계약이 함께 있어야 계산돼요' },
       { k: '최근 1년 최고가', v: s.hi ? won(s.hi.amt) : '-', d: s.hi ? `${s.hi.date} 계약${s.hi.direct ? '(직거래)' : ''} · ${fl(s.hi.floor)}${s.hi.pyeong ? ` · ${s.hi.pyeong}평형` : ''} · 3.3㎡당 가격 ${s.hi.ppaSup ? `평형 ${man(s.hi.ppaSup)} · ` : ''}전용 ${man(s.hi.ppa)}` : '' },
       { k: '최근 1년 최저가', v: s.lo ? won(s.lo.amt) : '-', d: s.lo ? `${s.lo.date} 계약${s.lo.direct ? '(직거래)' : ''} · ${fl(s.lo.floor)}${s.lo.pyeong ? ` · ${s.lo.pyeong}평형` : ''} · 3.3㎡당 가격 ${s.lo.ppaSup ? `평형 ${man(s.lo.ppaSup)} · ` : ''}전용 ${man(s.lo.ppa)}` : '' }
     ]);
@@ -320,7 +320,8 @@
       w.table([{ h: '계약일', w: 1.1 }, { h: '구분', w: 0.75, al: 'c' }, { h: '층', w: 0.55, al: 'r' }, { h: '보증금 · 월세', w: 1.75, al: 'r' }, { h: '갱신 전(종전)', w: 1.55, al: 'r' }],
         R.rent.recent.slice(0, 5).map(t => [t.date, `${t.kind}${t.type ? '·' + t.type : ''}`, fl(t.floor), { t: t.kind === '전세' ? won(t.dep) : `${won(t.dep)} / 월 ${t.mon.toLocaleString('ko-KR')}만 원`, bold: true }, t.type === '갱신' && (t.prevDep || t.prevMon) ? `${t.prevDep ? won(t.prevDep) : ''}${t.prevMon ? ' / 월 ' + t.prevMon + '만 원' : ''}` : '-']), { cont: '최근 전월세 계약' });
       w.para(`${R.rent.label} · 전세 ${R.rent.nJ}건(보증금 중간값 ${R.rent.nJ ? won(R.rent.medJ) : '-'}) · 월세 ${R.rent.nM}건(보증금 중간값 ${R.rent.nM ? won(R.rent.medMd) : '-'}, 월세 중간값 ${R.rent.nM ? R.rent.medMm.toLocaleString('ko-KR') + '만 원' : '-'}) · 신규 ${R.rent.newN}건 · 갱신 ${R.rent.renewN}건. 신규와 갱신은 가격 수준이 달라 섞어서 판단하지 마세요(갱신은 인상 상한이 있어요).`, { size: 8.6, color: C.muted });
-    } else w.para('확보한 자료에서 이 평형의 전월세 계약을 찾지 못했어요. 계약이 없었다는 뜻은 아니에요(신고 대상이 아닌 계약도 있어요).', { size: 9.5, color: C.muted });
+    } else if (R.miss && R.miss.rent) w.para('전월세 자료를 불러오지 못해 이 칸을 채우지 못했어요. 계약이 없다는 뜻이 아니에요. 리포트를 다시 열어 만들면 들어갈 수 있어요.', { size: 9.5, color: C.muted });
+    else w.para('확보한 자료에서 이 평형의 전월세 계약을 찾지 못했어요. 계약이 없었다는 뜻은 아니에요(신고 대상이 아닌 계약도 있어요).', { size: 9.5, color: C.muted });
     w.para('전세를 끼고 사거나 전세를 줄 때는 등기부의 선순위 채권과 보증보험 가입 가능 여부를 함께 확인해요.', { size: 8.6, color: C.muted });
 
     /* 3. 흐름 */
@@ -383,6 +384,7 @@
       if (Z.zone.hist.length) w.table([{ h: '단계', w: 2.2 }, { h: '날짜', w: 1 }], Z.zone.hist.map(h => [h.name, h.ko]), { cont: '정비 단계 기록' });
       w.para(`출처: ${Z.src}(${Z.asofKo} 기준). 단계 이름과 날짜는 자료 그대로예요. 조합원 지위 양도 제한·분담금·이주 시기는 조합·구청에 확인해 주세요.`, { size: 8.6, color: C.muted });
     } else if (Z.covered) w.para(`서울시 정비사업 추진현황(${Z.asofKo} 기준)에 이 단지 이름이나 구역 경계가 없어요. 이 자료로는 진행 중인 재건축·재개발이 확인되지 않아요.`, { size: 9.6 });
+    else if (Z.miss) w.para('미확인 — 정비사업 단계 자료를 불러오지 못했어요. 진행 중인 사업이 없다는 뜻이 아니에요.', { size: 9.6 });
     else w.para('미확인 — 정비사업 단계 자료는 지금 서울시 자료만 갖고 있어요. 이 지역은 시·군·구청 정비사업 안내에서 확인해 주세요.', { size: 9.6 });
     w.h3(`입주 예정 물량(${d.sgg} · 청약홈 공고)`, 60);
     if (R.supply && R.supply.rows.length) {
