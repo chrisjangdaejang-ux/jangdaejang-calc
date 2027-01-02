@@ -55,7 +55,7 @@ check('서버: 초대받은 사람이 유료 결제하면 두 사람 모두 1개
 check('첫 화면 혜택 문구 = 이용권 결제 조건', /초대 링크로 온 친구가 이용권을 결제하면 두 분 모두 1개월 무료예요/.test(sec), true);
 check('첫 화면 혜택 문구: 구독만으로 무료라고 하지 않음', /구독하면/.test(sec), false);
 check('혜택 링크 = 브리핑 관리의 친구 초대 칸(#inv)', /href="brief\/manage\/#inv"/.test(sec) && /id="inv"/.test(bm), true);
-check('혜택 줄은 유료 이용권이 열린 뒤에만(PAID_OPEN)', /id="hshareRef" hidden/.test(sec) && /S\.PAID_OPEN\) document\.getElementById\('hshareRef'\)\.hidden = false/.test(idx), true);
+check('혜택 줄은 유료 이용권이 열린 뒤에만(PAID_OPEN)', /id="hshareRef"( data-paid)? hidden/.test(sec) && /S\.PAID_OPEN\) document\.getElementById\('hshareRef'\)\.hidden = false/.test(idx), true);
 
 /* 5) share.js 와 하나로 */
 const shs = rd('assets/share.js');
