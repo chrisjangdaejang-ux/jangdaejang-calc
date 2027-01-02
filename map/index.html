@@ -70,6 +70,7 @@
 <script src="../assets/stats-catalog.js?v=10"></script>
 <script src="../assets/stats-index.js?v=3"></script>
 <script src="../assets/sale-status.js?v=1"></script>
+<script src="../assets/load-state.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
@@ -1017,7 +1018,7 @@ function kIndex(k){
 const kFile = (k, g) => KXP[k + g] || (KXP[k + g] = J(DATA + 'pmap/' + k + '/' + g + '.json'));
 function kItems(k, j, g){
   try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)).concat((j.b || []).map(r => K.villaBld(r, j, g))) : (j.dn || []).map(r => K.houseDong(r, j, g)); }   // 빌라 b = 공공 좌표가 공개된 건물(엔진 pmap.py)
-  catch (e) { return []; }
+  catch (e) { const a = []; a.bad = true; return a; }   // 받았지만 풀지 못함 — '자료 없음'으로 보이지 않게
 }
 /** 동 요약이 화면과 겹치는지: 동 경계 자료가 없어 '이웃 동 가운데까지 거리'로 어림한 동 반경(it.zr, 위도 도)만큼 화면을 넓혀 봄 */
 function zoneHits(bb, it){ const r = it.zr || 0.012, rx = r / Math.max(0.5, Math.cos(it.lat * Math.PI / 180)); return it.lat >= bb.s - r && it.lat <= bb.n + r && it.lng >= bb.w - rx && it.lng <= bb.e + rx; }
@@ -1033,7 +1034,7 @@ function ensureK(k, codes){
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), calc: false, nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else { X[g].calc = !!(X[g].items && X[g].items.bad); delete X[g].j; } render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -1287,6 +1288,30 @@ let LROWS = [], LSORT = 'p';
 /* 목록 날짜는 연도까지(사용자 점검 R7 — '25.5월 거래'는 2025년인지 알기 어렵고 값과 붙어 세 줄로 깨짐): 'YY.M월 …' → 'YYYY년 M월 …', 값 아래 작은 줄로 */
 const fullAt = t => String(t || '').replace(/^(\d{2})\.(\d{2})\.(\d{2})(?!\d)/, (m, y, mo, d) => `20${y}.${mo}.${d}`).replace(/^(\d{2})\.(\d{1,2})월/, (m, y, mo) => `20${y}년 ${+mo}월`);   // 실제 계약일 'YY.MM.DD' → 'YYYY.MM.DD'
 const LV_T = { sido: '시·도', sgg: '시·군·구', dong: '동', danji: '단지' };
+/** 지금 보이는 곳에 필요한 자료의 상태(목록이 비었을 때 '없음'과 '못 받음'을 가르는 데만 씀 — 새로 받지 않음) */
+function listSt(lv){
+  const bb = MAP.bounds(), out = [], a = !K || K.shows(S.kd, 'a'), add = x => out.push({ st: !x || x === 'wait' ? 'wait' : x === 'err' ? 'err' : x.calc ? 'bad' : x.st || 'ok' });
+  if (lv === 'sido' || (lv === 'sgg' && S.mode !== 'fv')) return out;      // 시·도·구 말풍선은 이미 받은 색인으로 그림
+  if (a || lv === 'sgg') viewIds(bb).forEach(id => add(SD[id]));
+  if (lv === 'sgg') return out;
+  const part = (ix, X) => { add(ix); if (ix && typeof ix === 'object') C.gusIn(ix, bb, 0.1).forEach(g => add(X[g])); };
+  if (a && S.mode !== 'fv') part(PMI, GU);
+  if (K && S.mode === 'price') { ['o', 'v', 'd'].filter(k => K.shows(S.kd, k)).forEach(k => part(KXI[k], KX[k])); if (a && S.dl !== 's') part(KXI.r, KX.r); }
+  if (bShow()) { add(BIX); if (BIX && typeof BIX === 'object') bGusIn(bb, 0.3, 0.09).slice(0, 40).forEach(g => add(BF[g])); }
+  return out;
+}
+/** 못 받은 것만 비우고 다시 받기 */
+function listRetry(){
+  for (const [X, drop] of [[SD, () => {}], [GU, g => { delete GUP[g]; }], [BF, () => {}]].concat(['o', 'v', 'd', 'r'].map(t => [KX[t], g => { delete KXP[t + g]; }])))
+    for (const g in X) if (X[g] && (X[g].st === 'err' || X[g].calc)) { delete X[g]; drop(g); }
+  if (PMI === 'err') PMI = null; if (BIX === 'err') BIX = null; for (const k in KXI) if (KXI[k] === 'err') delete KXI[k];
+  render();
+}
+/** 목록이 빈 까닭: 불러오는 중 · 못 불러옴 · 계산 못 함 · 정말 없음(필요한 자료를 모두 받았을 때만) */
+function listEmpty(lv, msg){
+  const ST = window.JDJ_STATE, st = listSt(lv), k = st.length ? ST.judge(st, 0) : 'none';
+  return `<div class="empty">${ST.html(k, k === 'none' ? { t: '이 화면에는 보여 줄 곳이 없어요', p: msg || '지도를 움직이거나 확대해 보세요.' } : k === 'load' ? { t: '이 화면의 자료를 불러오는 중이에요…' } : {})}</div>`;
+}
 function drawList(lv, msg){
   const el = $('mlist'); if (!el || innerWidth < 1024) return;
   const danji = lv === 'danji';
@@ -1304,7 +1329,8 @@ function drawList(lv, msg){
   el.innerHTML = `<div class="mlist-hd"><div class="mlist-top"><b>지도에 보이는 ${lv === 'danji' && K && ['v', 'd', 'bld', 'land'].includes(S.kd) ? '동' : (LV_T[lv] || '')} ${rows.length ? rows.length.toLocaleString() + (LROWS.length > rows.length ? '+' : '') + '곳' : ''}</b><button type="button" class="mlist-col" id="mlistCol" aria-label="목록 접기">◀ 접기</button></div><small>${danji ? '줄을 누르면 단지 카드가 열려요' : '줄을 누르면 지도가 그곳으로 가까이 가요'} · 지도를 움직이면 목록도 바뀌어요</small>
     <div class="mlist-sort" role="group" aria-label="목록 순서">${sorts.map(([k, t]) => `<button type="button" data-ls="${k}" aria-pressed="${LSORT === k}">${esc(t)}</button>`).join('')}</div></div>`
     + (rows.length ? `<ol>${rows.map((r, i) => `<li><button type="button" data-li="${i}"${SEL && SEL.d && SEL.d.key === r.k ? ' class="sel"' : ''}><span class="nm"><b>${esc(r.name)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(r.v || '')}${r.at ? `<small>${esc(r.at)}</small>` : ''}</span></button></li>`).join('')}</ol>`
-      : `<p class="empty">${esc(msg || '지도를 움직이거나 확대해 보세요.')}</p>`);
+      : listEmpty(lv, msg));
+  window.JDJ_STATE.onRetry(el, listRetry);
   el._rows = rows;
 }
 $('mlist').addEventListener('click', e => {
