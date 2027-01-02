@@ -4,9 +4,12 @@
 'use strict';
 const fs = require('fs'), path = require('path'), cp = require('child_process'), ROOT = path.join(__dirname, '..');
 const LINK = /<link\b[^>]*>/gi, isOut = s => /\bhref\s*=\s*["']?(https?:)?\/\//i.test(s), isCss = s => /\brel\s*=\s*["']?[^"'>]*stylesheet/i.test(s);
-/** 그리기·프로그램을 붙잡지 않는 모양인지: 인쇄용으로 받은 뒤 다 받으면 켬 */
-const free = s => /\bmedia\s*=\s*["']?print\b/i.test(s) && /\bonload\s*=\s*"this\.media='all'"/i.test(s);
-const fix = html => html.replace(LINK, s => (isOut(s) && isCss(s) && !free(s) && !/\bmedia=|\bonload=/i.test(s) ? s.replace(/\s*\/?>$/, ` media="print" onload="this.media='all'">`) : s));
+/* 기다리지 않는 모양: 인쇄용으로 받고(그리기를 붙잡지 않음), 2.5초 안에 다 받으면 켬. 더 늦으면 이번 화면에서는 기기 글꼴 그대로 둠 — 읽는 중에 글자가 밀리지 않게. 받아 둔 것은 다음 화면부터 바로 쓰임 */
+const LATE = 2500, ON = `onload="if(performance.now()<${LATE})this.media='all'"`, PRE = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css';
+const free = s => /\bmedia\s*=\s*["']?print\b/i.test(s) && s.indexOf(ON) > 0;
+const P2 = `<link id="jdjFont" href="${PRE}" rel="stylesheet" media="print" ${ON}>`;
+const fix = html => { let z = html.replace(/ media="print" onload="this\.media='all'"/g, '').replace(LINK, s => (isOut(s) && isCss(s) && !free(s) && !/\bmedia=|\bonload=/i.test(s) ? s.replace(/\s*\/?>$/, ` media="print" ${ON}>`) : s));
+  if (/fonts\.googleapis\.com\/css2/.test(z) && /aplus\.css/.test(z) && !/id="jdjFont"/.test(z)) z = z.replace(/(<link href="https:\/\/fonts\.googleapis\.com\/css2[^>]*>)/, '$1\n' + P2); return z; };
 /** 한 파일에서 기다리게 만드는 줄들: 바깥 모양 링크 · 바깥 @import · defer/async 없는 바깥 프로그램 */
 function waits(name, src) {
   const t = /\.css$/.test(name) ? '' : src.replace(/<!--[\s\S]*?-->/g, ''), out = [];
@@ -16,7 +19,7 @@ function waits(name, src) {
   (css.replace(/\/\*[\s\S]*?\*\//g, '').match(/@import[^;]*(https?:)?\/\/[^;]*;?/gi) || []).forEach(s => out.push(s)); return out;
 }
 const files = () => cp.execFileSync('git', ['-C', ROOT, 'ls-files', '-z', '--cached', '--others', '--exclude-standard', '*.html', '*.css'], { maxBuffer: 1 << 28 }).toString().split('\0').filter(f => f && fs.existsSync(path.join(ROOT, f)));
-module.exports = { fix, waits, free, files, ROOT };
+module.exports = { LATE, PRE, fix, waits, free, files, ROOT };
 if (require.main === module) {
   const chk = process.argv.includes('--check'); let n = 0, all = 0; const bad = [];
   for (const f of files()) { const p = path.join(ROOT, f); let s = fs.readFileSync(p, 'utf8'); all++; if (!chk && /\.html$/.test(f)) { const z = fix(s); if (z !== s) { fs.writeFileSync(p, z); s = z; n++; } } const w = waits(f, s); if (w.length) bad.push(f + ' — ' + w[0].slice(0, 140)); }
