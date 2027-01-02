@@ -18,9 +18,8 @@ const OM = { v: '2', id: 'owner-20261229-v1', date: DAY, from: DAY, to: DAY, sen
 const DT = '시험용 아침 소식\n단추가 그대로 있는지 확인해요.\n\n{name}, 좋은 아침이에요. 화면 시험에만 쓰는 글이며 고객에게 보내지 않아요.', DM = { id: 'daily-20261229-v1', day: DAY, text: DT, sha256: require('crypto').createHash('sha256').update(DT).digest('hex'), choices: [['시험 단추', '시험 질문']] };
 const collect = async () => {
   const frame = () => new Promise(r => { let d = 0; const f = () => { if (!d) { d = 1; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
-  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠.
-     jrp-hint = 처음 방문 때 2.5초 뒤 떠서 9초 뒤 사라지는 의견 안내 말풍선 — 재는 순간에 떠 있으면 그 밑 단추가 없어진 것으로 세어, 컴퓨터가 느릴 때만 실패했음(1/2) */
-  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#jrp-hint,#toEnd{display:none!important}'; document.head.appendChild(fx);
+  /* 스크롤 위치에 따라 비켜 숨는 떠 있는 단추(각각 전용 시험)는 재는 동안 빼 둠. 의견 안내 말풍선(jrp-hint)은 숨기지 않음 — 아래 settle 에서 사람처럼 닫음 */
+  const fx = document.createElement('style'); fx.textContent = '#jrp-tab,#toEnd{display:none!important}'; document.head.appendChild(fx);
   /* 이름: id → data-pan → 글자(+링크 목적지). 같은 이름이 여럿이면 #2, #3 으로 개수까지 셈. 못 누르는(disabled) 것은 '(꺼짐)' */
   const out = {}, seen = {}, dest = e => { if (e.tagName !== 'A') return ''; try { return ' → ' + new URL(e.href).pathname.replace(/\d+/g, '0'); } catch (x) { return ''; } };
   const name = e => { const k = e.id ? '#' + e.id : e.getAttribute('data-pan') ? 'pan:' + e.getAttribute('data-pan') : e.tagName.toLowerCase() + ':' + String(e.getAttribute('aria-label') || e.textContent || e.placeholder || '').replace(/\s+/g, ' ').replace(/\d+/g, '0').trim().slice(0, 28) + dest(e); return k; };
@@ -50,13 +49,15 @@ const collect = async () => {
 (async () => {
   await new Promise(r => srv.listen(0, r)); const U = 'http://localhost:' + srv.address().port + '/', b = await PW.chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), got = {};
   const WHY = {}, keep = async (p, k) => { WHY[k] = await p.evaluate(() => window.__vcBlock || {}); };   // 못 누른 단추마다 무엇이 막았는지
+  /* 처음 온 사람에게 2.5초 뒤 뜨는 의견 안내 말풍선: 뜰 때까지 기다렸다가, 지도에서는 없어야 하고(핀을 덮음) 다른 화면에서는 닫기(×)를 눌러 정말 닫히는지 본 뒤에 잼 */
+  const settle = async (p, pg) => { await p.waitForTimeout(pg === 'assistant/' ? 3500 : 3200); const h = p.locator('#jrp-hint'); if (!await h.count()) return; if (pg === 'map/') throw new Error('지도에 의견 안내 말풍선이 떠서 핀을 덮음'); if (!await h.isVisible()) return; await h.locator('button').click({ timeout: 3000 }); if (await h.count()) throw new Error('의견 안내 말풍선이 × 로 닫히지 않음'); };
   const one = async (pg, w, mut) => {
     if (!fs.existsSync(path.join(ROOT, pg, 'index.html'))) return;
     const c = await b.newContext({ viewport: { width: w, height: 844 }, serviceWorkers: 'block', reducedMotion: 'reduce', isMobile: w < 1000, hasTouch: w < 1000 }), p = await c.newPage();
     await c.route(u => !/^http:\/\/localhost/.test(u.href), r => r.abort());
     await c.route(/jangdaejang-data\/data\/brief\/(index|qa|market)\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(BRIEF[/brief\/(\w+)\.json/.exec(r.request().url())[1]]) })); await c.route(/owner-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(OM) })); await c.route(/daily-msg\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DM) })); await p.clock.install({ time: new Date(DAY + 'T10:00:00+09:00') });   // 날짜·그날 원고와 무관하게
     try {
-      await p.goto(U + pg, { waitUntil: 'load', timeout: 30000 }); await p.waitForTimeout(pg === 'assistant/' ? 3500 : 1800); if (mut) { await p.evaluate(mut[0], mut[1]); return await p.evaluate(collect); } got[(pg || '홈') + ' ' + w] = await p.evaluate(collect); await keep(p, (pg || '홈') + ' ' + w);
+      await p.goto(U + pg, { waitUntil: 'load', timeout: 30000 }); await settle(p, pg); if (mut) { await p.evaluate(mut[0], mut[1]); return await p.evaluate(collect); } got[(pg || '홈') + ' ' + w] = await p.evaluate(collect); await keep(p, (pg || '홈') + ' ' + w);
       if (pg === 'map/' && w < 1000 && await p.$('#mFil')) { await p.click('#mFil', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(500); got['지도 필터 펼침 ' + w] = await p.evaluate(collect); await keep(p, '지도 필터 펼침 ' + w); }   // 휴대폰 지도: 시세·전세가율·평형·필터는 [필터] 안(대표 12/30 '지도가 작네')
       if (pg === 'assistant/') {   // 설정 안쪽까지: 보이는 단추를 사람처럼 눌러서
         if (w < 1000) { await p.click('#setJump', { timeout: 5000 }).catch(() => {}); await p.waitForTimeout(700); }
