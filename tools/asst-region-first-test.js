@@ -2,8 +2,8 @@
    공식 시·군·구 256곳 × 말투 4가지에서 동으로 좁히거나 다른 지역으로 가지 않는지 — node tools/asst-region-first-test.js */
 'use strict';
 const B = require('../assets/asst-budget-search.js'), RK = require('../assets/asst-rank.js'), M = require('../assets/mine-core.js');
-const S = { 강원특별자치도: '강원', 경기도: '경기', 경상남도: '경남', 경상북도: '경북', 대구광역시: '대구', 대전광역시: '대전', 부산광역시: '부산', 서울특별시: '서울', 세종특별자치시: '세종', 울산광역시: '울산', 인천광역시: '인천', 전북특별자치도: '전북', 제주특별자치도: '제주', 충청남도: '충남', 충청북도: '충북', 전라북도: '전북' };
-const N = require('./fixtures/sgg-names.json'), short = n => S[n] || (/광주/.test(n) ? '전남광주' : n.slice(0, 2)), ix = { sgg: {}, sido: [] }; N.forEach(x => { ix.sgg[x[0]] = { sido: x[1], name: x[2] }; if (!ix.sido.some(s => s.name === x[1])) ix.sido.push({ id: 's' + ix.sido.length, name: x[1], short: short(x[1]) }); });
+const SD = [['s00','서울특별시','서울'],['s01','부산광역시','부산'],['s02','대구광역시','대구'],['s03','인천광역시','인천'],['s04','전남광주통합특별시','전남광주'],['s05','대전광역시','대전'],['s06','울산광역시','울산'],['s07','세종특별자치시','세종'],['s08','경기도','경기'],['s09','강원특별자치도','강원'],['s10','충청북도','충북'],['s11','충청남도','충남'],['s12','전북특별자치도','전북'],['s13','경상북도','경북'],['s14','경상남도','경남'],['s15','제주특별자치도','제주']];   // 공개 index.json 의 시·도 번호·이름·줄임말(번호가 지역 찾기에 쓰임)
+const N = require('./fixtures/sgg-names.json'), short = n => SD.find(x => x[1] === n)[2], ix = { sgg: {}, sido: SD.map(x => ({ id: x[0], name: x[1], short: x[2] })) }; N.forEach(x => { ix.sgg[x[0]] = { sido: x[1], name: x[2] }; });
 const stem = n => { const w = n.split(' ').pop(), s = w.replace(/(시|군|구)$/, ''); return s.length > 1 ? s : w; }, E = { M, ix };
 (async () => {
   let n = 0, bad = []; const C = { 맞음: 0, '여러 곳이라 되물음': 0 };
