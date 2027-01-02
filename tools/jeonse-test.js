@@ -1,5 +1,6 @@
 /* '전월세 시세 & 전망' 로직 자동 검증 — 실행: node tools/jeonse-test.js [자료 폴더(선택, 예: /tmp/dchk/data)]
    assets/rent-core.js 의 시계열 해독·변동률·전환율·전세 vs 월세 비교·HUG 기준 산수, 화면 문구 규칙, (자료 폴더를 주면) 공개 자료 모양. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 const R = require('../assets/rent-core.js');
@@ -105,7 +106,7 @@ const jeHtml = fs.readFileSync(path.join(__dirname, '..', 'jeonse', 'index.html'
 check('전월세 빌라 화면: 근거·주의 칩·동 추이·이유', ['R.vjBasis(', 'R.vjNote(', 'vDongBox(c)', 'R.VJ_WHY'].every(x => jeHtml.includes(x)), true);
 
 /* ---------- 공개 자료(선택) ---------- */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['rent/index.json'], rd => Object.keys((rd('rent/index.json') || { sgg: {} }).sgg).slice(0, 1).map(g => `rent/${g}.json`));
 if (dir && fs.existsSync(path.join(dir, 'rent', 'index.json'))) {
   const RX = JSON.parse(fs.readFileSync(path.join(dir, 'rent', 'index.json'), 'utf8'));
   check('자료: index 칸', ['v', 'to', 'm0', 'kinds', 'sgg'].every(k => k in RX), true);

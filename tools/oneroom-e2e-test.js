@@ -16,7 +16,8 @@
    틀린 계산(갱신 포함·투룸 크기·전체 기간·예전 '신고 끝난 달까지(달 단위)')으로 나온 값과 화면 값이 같으면 실패(그 값들이 정답과 다를 때만). */
 'use strict';
 /* 합치기 전 전체 시험(CI)에서는 건너뜀 — 브라우저 16번·바깥 자료를 받는 긴 시험이라 직접 실행(또는 OR_E2E=1)으로만 */
-if (process.env.CI && process.env.OR_E2E !== '1') { console.log('원룸·투룸 끝까지 시험: CI 에서는 건너뜀(직접 실행: node tools/oneroom-e2e-test.js)'); process.exit(0); }
+if (process.env.CI && process.env.OR_E2E !== '1') { require('./verdict.js').unknown('browser', 'CI 에서는 안 돌림 — 직접: node tools/oneroom-e2e-test.js'); process.exit(0); }
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }

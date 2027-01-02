@@ -1,4 +1,5 @@
 /* Permanent regression: no network or additional cost. Optional public fixtures directory (not committed). */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const A=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const S=require('../assets/stats-page.js'), V=require('../assets/volume-core.js');
 let passed=0;(async()=>{

@@ -6,6 +6,7 @@
       실시간 3D 켬(이 기기 jdj_bot3d=on) = 화면 다 그린 뒤 1초 넘어서만 three.js · 30장 상한 · 배율 ≤2 · 화면 밖·백그라운드 멈춤 · 대화 시작하면 dispose
       켬이어도 동작 줄이기·WebGL 없음·데이터 절약 → 정지 그림(three.js 안 받음) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8'), ex = p => fs.existsSync(path.join(ROOT, p));
 let pass = 0, fail = 0;

@@ -1,6 +1,7 @@
 /* 대표 비서톡 보내기 전 검증 관문(대표 12/13 08:55) 회귀 — node tools/owner-gate-test.js
    ① 글 검사(소식 3건·중복·어제 겹침·날짜·요일·차액·금지 문구) ② 발송 시각 계획(06:35 1차·07:45 최종·push·21시 이후) ③ 화면 검사(로컬 사이트·412px·PC·탭·앱, 서버 접수 흉내·ACK 안 보냄) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const G = require('./owner-gate.js'), P = require('./push-owner-test.js'), OM = require('../assets/owner-msg.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 300) : ''); } };

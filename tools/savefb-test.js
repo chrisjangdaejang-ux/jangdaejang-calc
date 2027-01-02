@@ -4,6 +4,7 @@
    - 모닝 브리핑 내 구독 관리(brief/manage): [저장하기]를 아래쪽에서 눌러도 맨 위로 가지 않고 버튼 바로 아래에 '내일 아침 브리핑부터…' 가 보임, 실패도 버튼 아래 빨간 안내
    - 서버(Apps Script)·공개 자료는 가짜 응답(실제 서버에 접속하지 않음). 화면 사진: SAVEFB_SHOTS 폴더(주면 그때만 저장)
    playwright 가 없으면 건너뜀(0으로 끝남). */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 let pw; try { pw = require('playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 const ROOT = process.env.SAVEFB_ROOT || path.join(__dirname, '..'), SHOTS = process.env.SAVEFB_SHOTS || '', TAG = process.env.SAVEFB_TAG || 'after';

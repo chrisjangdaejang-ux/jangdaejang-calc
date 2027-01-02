@@ -402,7 +402,7 @@ function moneyAudit(msgs, trace, userVals) {
     console.log(`  #143 독립 문항 ${R.n}개: 자체 경로 처리 ${R.handled}/${R.n} (학습에 쓴 문항 ${[...LEARNED].filter(id => R.rows.some(r => r.id === id && r.handled)).length}개 포함 — 독립 개선으로 세지 않음)`);
     console.log(`  혼합 경로로 넘길 문항 ${toHy.length}개 · 그중 자체 경로가 못 맞힌 문항 ${missHy.length}/${R.misses.length}개(실제 언어모델 연결 뒤 다시 잼)`);
     check('#143: u4-09(집값 9억·연봉 6천) 값 읽기 고침', R.rows.find(r => r.id === 'u4-09') && R.rows.find(r => r.id === 'u4-09').slotsOk);
-  } else console.log('  #143 독립 문항 파일(tools/guide-eval/set-chatgpt-*.json)이 아직 없어 측정을 건너뛰어요');
+  } else require('./verdict.js').unknown('data', '#143 독립 문항 파일 없음');
   const probes = [['집값 9억 연봉 6천만 원', 90000, 6000], ['집값은 12억 연봉은 9천만 원', 120000, 9000], ['매매가 8억 연봉 7천만원', 80000, 7000], ['연봉 8천만원 집값 9억원', 90000, 8000]];
   for (const [q, p, i] of probes) { const m = G.extract(q, { today: TODAY }).money; check(`금액 역할(자체 경로): ${q}`, m.price === p && m.income === i, m); }
 

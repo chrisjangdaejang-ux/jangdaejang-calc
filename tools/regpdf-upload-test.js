@@ -3,6 +3,7 @@
 //       "is not async iterable" 오류 → 모든 실패를 한 문장으로 뭉쳐 보여 줌. 고침: 불러오기 전에 ReadableStream async iterator 를 채워 넣음(polyRS) + 실패 종류별 안내·익명 집계.
 // ① 코드 확인 ② Node 에서 오래된 브라우저 흉내(ReadableStream async iterator 지움)로 암호(소유자 비밀번호만) 걸린 한글 등기부 PDF 실제 읽기
 // ③ (playwright 가 있으면) 휴대폰 화면에서 파일 종류가 빈 값으로 오는 경우·사진 2장·스캔 PDF·HEIC·섞음까지 올려 보기(engine #279 · calc #215 통합)
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');

@@ -1,6 +1,7 @@
 /* 지도 검색 칸에 지역 이름(시·도·시·군·구)만 넣어도 '지도에서 이 지역 보기' 줄 — 실행: node tools/map-region-search-test.js </dev/null
    화면 실사용 시험 12/19(tools/page-sweep/map-sweep.js): '삼척시'·'효행구'를 넣으면 '단지를 찾지 못했어요'만 나왔음.
    ① 코드 확인  ② 화면 확인(Playwright, 시험용 작은 자료 tools/fixtures/map-sheet — 서울 중구만): '중구'·'서울' → 지역 보기 줄 맨 위 → 누르면 지도가 그 지역으로 움직임 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), FIX = path.join(__dirname, 'fixtures', 'map-sheet');
 let pass = 0, fail = 0;

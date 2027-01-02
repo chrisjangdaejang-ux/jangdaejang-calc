@@ -92,7 +92,8 @@
   function bandInfo(u, months) {
     /* 말풍선·카드 큰 숫자 = 최근 3개월 거래 금액 가운데값(엔진 q3 — 내 집 맨 위·AI·price-sheet bandRecent 와 같은 숫자, 대표 원칙 12/26). 없으면 월별 시세 */
     if (u.q3 && u.q3.med > 0) { const b0 = bandInfo(Object.assign(u.slice(), { q3: null, lx: u.lx }), months); return Object.assign(b0, { u, price: u.q3.med, ppy: u.q3.ppy || b0.ppy, mprice: b0.price, mppy: b0.ppy, q3: u.q3, last: null }); }
-    const s = u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
+    /* 시세 줄은 구 파일(u.lx — 내 집 시세와 같은 거래 묶음) 먼저. 점수 파일(sNN)은 직거래를 빼고 셈해 같은 단지가 지도와 내 집에서 다른 값으로 보였음(1/2) */
+    const s = (u.lx && u.lx[6]) || u[6] || [], li = M().lastIdx(s), ppy = li >= 0 ? s[li] : 0, f = (u[9] && typeof u[9] === 'object') ? u[9] : {};
     const ld = !(ppy > 0) && u[7] && months ? M().lastDeal(u.lx || u, months) : null;   // u.lx = 구 파일의 마지막 거래 달 칸(점수 단지 행에 붙임)
     return { u, band: u[3], area: u[4], ppy, price: M().toPrice(ppy, u[4]), at: li >= 0 && months ? months[li] : '',
       fv: f.fv != null ? f.fv : null, jr: f.jr != null ? f.jr : null, n: u[5] || 0, last: ld && ld.price > 0 ? lastReal(u.lx || u, ld) : null };

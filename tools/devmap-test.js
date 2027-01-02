@@ -2,6 +2,7 @@
    ① 공식 출처·날짜 없는 예정 연도는 화면에 안 나옴 ② 공식 경계 자료 없는 면은 안 그림 ③ 공개 좌표는 소수 셋째 자리
    ④ 개통 전 역 위치는 공개 파일에 없음(선은 이미 운행 중인 역 점만 — 엔진 tests/test_devmap.py 가 비공개 표와 직접 대조)
    + 카드에 늘 '예정 시기는 사업 진행에 따라 바뀔 수 있어요.', 경계 없는 사업은 '공식 고시 도면에서 확인' 안내·공식 링크 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs');
 const F = require('../assets/devmap-view.js');
 const rows = [];
@@ -48,7 +49,7 @@ check('정비구역(작은 구역): 자료의 zoom(15)부터', [F.show({ type: '
 check('선 위 글자 기준점: 가운데부터', F.linePoints([[0, 0], [2, 0], [4, 0]])[0], [2, 0]);
 
 /* 실제 공개 파일(주면) */
-const file = process.argv[2];
+const file = process.argv[2] || require('path').join(require('./verdict.js').real(['devmap.json']), 'devmap.json');
 if (file && fs.existsSync(file)) {
   const D = JSON.parse(fs.readFileSync(file, 'utf8'));
   const all = D.items.concat(D.omitted || []);

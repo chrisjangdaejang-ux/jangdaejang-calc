@@ -1,6 +1,7 @@
 /* 지도 종류·거래(오피스텔·빌라 동·단독·다가구 동·아파트 전월세) 자동 검증 — 실행: node tools/map-kinds-test.js [공개 자료 폴더(선택: price·rent·offi·villa·house·pmap 이 있는 data/)]
    assets/map-kinds.js 가 엔진 pmap 잘린 칸으로 낸 값이 각 종류 화면 함수(offi-core·rent-core·villa-core)가 원래 공개 파일로 낸 값과 같은지,
    말풍선 글자(매매·전세·월세, 최근 값이 없으면 참고 날짜), 대표 평형 고르기, 아파트 전월세 붙이기(전세만 있는 단지), 찾기, 주소, 화면 연결을 확인한다. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 global.JDJ_BASE = { SITE: '/jangdaejang-calc/', DATA: '' };   // 화면에서는 map-core 가 정하는 사이트 주소 기준
@@ -140,14 +141,16 @@ has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
 /* 실제 공개 자료(선택): pmap 잘린 칸 → 화면 함수 값 = 원래 공개 파일 → 화면 함수 값 */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json', 'pmap/index.json', 'pmap/o/index.json', 'pmap/v/index.json', 'pmap/r/index.json'], (rd, codes) => { const has = (k, c) => { const x = rd(`pmap/${k}index.json`); return x && x.g && x.g[c]; };
+  return codes.flatMap(c => [].concat(has('', c) ? [`pmap/${c}.json`, `price/${c}.json`] : [], has('o/', c) ? [`pmap/o/${c}.json`, `offi/${c}.json`, `rent/o/${c}.json`] : [], has('v/', c) ? [`pmap/v/${c}.json`, `villa/h/${c}.json`] : [], has('r/', c) ? [`pmap/r/${c}.json`, `rent/${c}.json`] : [])); });
 if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
   const rd = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   let n = 0, bad = 0, rn = 0, rbad = 0, vn = 0, vbad = 0, an = 0, abad = 0;
   for (const f of fs.readdirSync(path.join(dir, 'pmap', 'o')).filter(f => /^\d{5}\.json$/.test(f))) {
     const g = f.slice(0, 5), po = rd(`pmap/o/${f}`), of = rd(`offi/${f}`), ro = fs.existsSync(path.join(dir, `rent/o/${f}`)) ? rd(`rent/o/${f}`) : { units: [] };
     for (const r of po.b) {
-      const it = K.offiItem(r, po, g), u = of.units.find(x => O.keyOf(x) === it.okey), ps = O.priceSeries(u, of);
+      const old = r.slice(); old[9] = (r[9] || []).map(b => b.slice(0, 8));   // 신규 계약 칸(9번째)을 빼면 전월세 화면 셈과 같아야 함
+      const it = K.offiItem(old, po, g), u = of.units.find(x => O.keyOf(x) === it.okey), ps = O.priceSeries(u, of);
       n++; if (JSON.stringify(O.latest(ps.s, ps.months)) !== JSON.stringify(it.sale) || (!it.sale && JSON.stringify(O.lastAny(ps.s, ps.months)) !== JSON.stringify(it.saleOld))) bad++;
       for (const x of it.rent) { const ru = ro.units.find(y => y[0] === r[0] && y[2] === x.band && String(y[3]) === String(r[1])); if (!ru) continue; const sm = R.summary(ru, ro); rn++; if (JSON.stringify(sm.j) !== JSON.stringify(x.j) || JSON.stringify(sm.wr && sm.wd ? sm.wd : null) !== JSON.stringify(x.wd)) rbad++; }
     }
@@ -157,13 +160,13 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
   for (const f of fs.readdirSync(path.join(dir, 'pmap', 'v')).filter(f => /^\d{5}\.json$/.test(f))) {
     if (!fs.existsSync(path.join(dir, `villa/h/${f}`))) continue;
     const pv = rd(`pmap/v/${f}`), h = rd(`villa/h/${f}`);
-    for (const r of pv.dn) { if (!r[3] || K.prOk(pv.pr)) continue; vn++;   // 새 기간 칸(pr)이 있는 파일은 아래 '마지막 계약일 기준' 시험이 봄
-      if (JSON.stringify(K.villaDong(r, pv, f.slice(0, 5)).sum) !== JSON.stringify(V.dongSum(null, h, r[0]))) vbad++; }
+    for (const r of pv.dn) { if (!r[3]) continue; vn++;
+      if (JSON.stringify(K.villaDong(r, Object.assign({}, pv, { pr: null }), f.slice(0, 5)).sum) !== JSON.stringify(V.dongSum(null, h, r[0]))) vbad++; }
   }
   check(`실제 자료: 빌라 동 요약 ${vn}곳 = villa-core dongSum(다른 곳 ${vbad})`, vbad, 0);
   for (const f of fs.readdirSync(path.join(dir, 'pmap', 'r')).filter(f => /^\d{5}\.json$/.test(f))) {
     const pr = rd(`pmap/r/${f}`), ra = rd(`rent/${f}`);
-    for (const d of pr.d) for (const b of d[5]) { const ru = ra.units.find(y => y[0] === d[0] && y[1] === d[1] && y[2] === b[0] && String(y[3]) === d[2]); if (!ru) continue; an++; const sm = R.summary(ru, ra), x = K.rentOf(b, pr, d[0], d[1], d[2]); if (JSON.stringify(sm.j) !== JSON.stringify(x.j)) abad++; }
+    for (const d of pr.d) for (const b of d[5]) { const ru = ra.units.find(y => y[0] === d[0] && y[1] === d[1] && y[2] === b[0] && String(y[3]) === d[2]); if (!ru) continue; an++; const sm = R.summary(ru, ra), x = K.rentOf(b.slice(0, 8), pr, d[0], d[1], d[2]); if (JSON.stringify(sm.j) !== JSON.stringify(x.j)) abad++; }
   }
   check(`실제 자료: 아파트 전세 평형 ${an}개 = rent-core 값(다른 것 ${abad})`, abad, 0);
   let pn = 0, pbad = 0;
@@ -176,6 +179,7 @@ if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
       if (p1 !== p2 || JSON.stringify(a1 && [a1.at, a1.price]) !== JSON.stringify(a2 && [a2.at, a2.price])) pbad++;
     }
   }
+  check('실제 자료: 견준 수가 0이 아님(오피스텔 매매·전월세, 빌라 동, 아파트 전세·매매)', [n, rn, vn, an, pn].filter(v => !v), []);
   check(`실제 자료: 아파트 매매 평형 ${pn}개 = 내 집 시세 최근 시세·마지막 거래(다른 것 ${pbad})`, pbad, 0);
 }
 

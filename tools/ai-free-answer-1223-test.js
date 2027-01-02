@@ -114,7 +114,7 @@ let fail = 0, n = 0; const check = (k, ok, x) => { n++; if (!ok) { fail++; conso
   /* ③ 청약 공고·주변 결과 */
   const FX = path.join(__dirname, 'fixtures', 'cy'), get = p => { try { return JSON.parse(fs.readFileSync(path.join(FX, p.replace(/\//g, '_') + '.json'), 'utf8')); } catch (e) { return null; } };
   const J = get('chungyak/notices'), ix = get('index');
-  if (!J) { console.log('… ③ 공고 자료 사본 없음 — 건너뜀'); }
+  if (!J) check('③ 공고 자료 사본이 있음', false);
   else {
     const o = CY.notices({ region: '경기 성남시 분당구' }, J, '2026-12-23', ix);
     check('③ 자료 사본: 분당구는 진행·예정 공고 0곳(사본 기준)', o.ok && o.value.n === 0);

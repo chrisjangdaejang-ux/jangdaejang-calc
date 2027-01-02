@@ -1,6 +1,7 @@
 /* 지도 화면(map/) 계산 자동 검증 — 실행: node tools/map-test.js [자료 폴더(선택, 예: /tmp/dchk/data)]
    assets/map-core.js 의 단계·필터·대표 평형·묶음 평균·겹침 묶기·주소와 assets/map-engine.js 의 엔진 고르기를 손으로 계산한 값과 맞춰 본다.
    자료 폴더를 주면 실제 단지 자료로 '숫자를 지어내지 않는지'(말풍선 값 = 자료 값)도 확인한다. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const C = require('../assets/map-core.js');
 const E = require('../assets/map-engine.js');
@@ -132,7 +133,7 @@ check("MAP_ENGINE 'leaflet' 이면 카카오 키가 있어도 Leaflet", E.plan({
 check('설정 파일: 카카오 JavaScript 키(공개용)는 비었거나 32자리, 브이월드 키는 비어 있음', (() => { const s = fs.readFileSync(path.join(__dirname, '..', 'assets', 'config.js'), 'utf8'); return [/KAKAO_JS_KEY:\s*'([0-9a-f]{32})?'/.test(s), /VWORLD_KEY:\s*''/.test(s)]; })(), [true, true], 'assets/config.js');
 
 /* 실제 자료 (선택) */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json'], rd => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json', s.xy]));
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const IX = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   let n = 0, bad = 0, nxy = 0;

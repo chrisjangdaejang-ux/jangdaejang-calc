@@ -8,6 +8,7 @@
             ⑦ 짧은 단추 글자('닫기'·'오피스텔')가 두 줄로 쪼개짐 ⑧ 고르는 칸·날짜 칸이 너무 좁음(글자 안 보임 — 고르는 칸 글자가 … 로 잘리는 것은 주의로만).  의도된 가로 스크롤 줄(overflow-x auto/scroll 안)은 빼요.
    CI(시간 300초 안)에서는 360·412·1280px × 100%·160% 만, FULL=1 이면 360·390·412·1280 × 100·130·160% 전부.
    결과 원문: SCREEN_FIT_OUT(기본 /tmp/page-sweep/screen-fit.json) */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), JD = process.env.JD_GIT || '';
 let pw = null; try { pw = require('playwright'); } catch (e) {}

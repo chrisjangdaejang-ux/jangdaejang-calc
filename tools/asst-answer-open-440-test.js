@@ -1,4 +1,5 @@
 /* #440 UI-only: actual shared renderer, no AI/server or tax accuracy claims. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const assert = require('node:assert/strict');
 const H = require('../assets/assistant-hybrid.js');
 const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -46,7 +47,7 @@ assert(H.AI_SELF && typeof H.calcViewsOf === 'function', '기존 AI 도구 사�
 console.log('PASS '+count+'/'+count+' common renderer cases (not live AI or production deployment)');
 
 /* Optional independent Chromium component test. Not a full deployed page. */
-if(process.argv.includes('--browser')) (async()=>{
+if(!process.argv.includes('--browser')) require('./verdict.js').unknown('browser','화면 확인은 --browser 로만'); else (async()=>{
  const {chromium}=require('playwright');
  const br=await chromium.launch({executablePath:process.env.CHROMIUM_PATH||undefined,args:['--no-sandbox']});
  let n=0;

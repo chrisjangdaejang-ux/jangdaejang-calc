@@ -5,6 +5,7 @@
      ⑤ 어느 단계든 실패하면 보내지 않고 서버에 사유를 남김(운영 메일) · 실행 요약에 사유. 사유표: 엔진 docs/collab/50-owner-send.md
    - v2 원고가 오늘 날짜가 아니면 아무것도 보내지 않아요(어제 원고 반복 금지). v2 원고가 없으면(예전 모양) PR #55 시험 톡 그대로. */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs=require('node:fs'),path=require('node:path');
 const {gate,todayKST}=require('./push-wake.js');
 const OM=require('../assets/owner-msg.js');

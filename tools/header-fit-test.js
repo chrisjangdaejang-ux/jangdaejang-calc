@@ -5,6 +5,7 @@
    ① 코드 확인  ② 화면 확인(Playwright): 320·360·390·412px 에서 대표 화면들 머리줄이
       가로 넘침 없음(scrollWidth<=clientWidth) · 모든 단추 오른쪽 끝<=화면 폭 · 한 줄 · 공유 단추 보임(44px 이상).
    playwright 가 없으면 ②는 건너뜀. HEADER_FIT_SHOTS=폴더 를 주면 화면 폭별 머리줄 캡처를 남김. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;

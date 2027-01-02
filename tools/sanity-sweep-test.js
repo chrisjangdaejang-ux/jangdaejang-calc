@@ -5,6 +5,7 @@
       고쳐서 줄면 SANITY_UPDATE=1 로 기준선을 낮춤. 줄어든 것을 그대로 두면 안내만(실패 아님).
    밤 전체 시험(운영 자료, 질문 1만 개 이상): SANITY_FULL=1 JD_GIT=<jangdaejang-data gh-pages 폴더> node tools/sanity-sweep-test.js — 기준선 비교 없이 보고서만(/tmp/sanity-full.json).
    비용 0원(AI·네트워크 없음). */
+/* verdict:ok JD_GIT 은 밤 전체 점검(보고서만)에만 쓰고, 이 시험의 통과·실패는 저장소 안 고정 자료로 정함 */
 'use strict';
 const fs = require('fs'), path = require('path');
 const SG = require('./sanity/grade.js'), S = require('./sanity/sweep.js'), G = require('./sanity/gen.js');

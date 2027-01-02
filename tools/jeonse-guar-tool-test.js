@@ -1,5 +1,6 @@
 /* jeonse_loan 도구(assets/asst-tool-jeonse.js) = 전세 화면 보증기관 비교(assets/jeonse-guar.js) 같은 숫자 · 화면 412·1440 표 금액 = 도구 금액 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http'), ROOT = path.join(__dirname, '..');
 const J = require(path.join(ROOT, 'assets/jeonse-guar.js')), X = require(path.join(ROOT, 'assets/asst-tool-jeonse.js'));
 let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 300)); } };

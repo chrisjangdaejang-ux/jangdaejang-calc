@@ -4,6 +4,7 @@
    ③ 같은 함수: 화면 '바로 보기'는 AI 비서 도구(assets/assistant-tools.js run)를 같은 인자로 부르고, 보이는 숫자는 도구 값 그대로
    --real: 공개 자료(github.io)로 모든 바로 보기를 실제 실행(여러 지역) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const C = require('../assets/stats-catalog.js'), T = require('../assets/assistant-tools.js'), ENV = require('../assets/stats-env.js'), RS = require('../assets/region-stats-core.js');

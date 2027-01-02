@@ -1,0 +1,48 @@
+# 알고 있는 '확인 못 함' — 시험 파일 | 종류 | 까닭. 여기 적힌 것만 빨간불 대신 경고로 크게 적고, 통과 수에는 넣지 않아요(tools/run-tests.sh).
+# 줄을 늘리려면 까닭을 꼭 적고, 확인할 수 있게 되면 지워요. JDJ_STRICT=1 이면 이 목록도 빨간불.
+# 세 칸에 브라우저를 까는 것은 .github/workflows 변경이라 대표 허락 뒤에 해요. 그러면 이 목록은 없어져요.
+asst-ai-retry-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+asst-answer-open-440-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-answer-open-440-test.js
+asst-ask-choices-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-ask-choices-test.js
+asst-attach-dom-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-attach-dom-test.js
+asst-character-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-character-test.js
+asst-keyboard-scroll-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+asst-mydj-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-mydj-test.js
+asst-open-today-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+asst-owner-seq-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-owner-seq-test.js
+asst-rank-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-rank-test.js
+asst-scroll-keep-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+asst-tidy-dom-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/asst-tidy-dom-test.js
+bot3d-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/bot3d-test.js
+category-e2e-test.js | browser | 세 칸에는 브라우저가 없음 · 같은 시험을 e2e 칸이 실제 브라우저로 따로 돌림
+check-ambig-dong-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/check-ambig-dong-test.js
+critical-385-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+danji-nav-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/danji-nav-test.js
+foot-tap-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/foot-tap-test.js
+header-fit-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+home-stats-fit-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/home-stats-fit-test.js
+home-top-fit-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/home-top-fit-test.js
+iphone-invite-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/iphone-invite-test.js
+jeonse-guar-tool-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/jeonse-guar-tool-test.js
+loan-keys-fit-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/loan-keys-fit-test.js
+map-big-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/map-big-test.js
+map-fontscale-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/map-fontscale-test.js
+map-geo-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/map-geo-test.js
+map-region-search-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/map-region-search-test.js
+map-sheet-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/map-sheet-test.js
+oneroom-e2e-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/oneroom-e2e-test.js
+overlay-one-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/overlay-one-test.js
+owner-gate-dom-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/owner-gate-dom-test.js
+owner-gate-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+prod-pages-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+psq-fit-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/psq-fit-test.js
+reg-insight-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/reg-insight-test.js
+regpdf-upload-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/regpdf-upload-test.js
+report-tab-layout-test.js | browser | 브라우저로 돌리면 main 에서도 실패(1/2 확인, 아직 안 고침) · 자동 시험 세 칸에는 브라우저가 없음
+savefb-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/savefb-test.js
+screen-fit-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/screen-fit-test.js
+setjump-visible-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/setjump-visible-test.js
+stats-page-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/stats-page-test.js
+tmove-mkdep-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/tmove-mkdep-test.js
+toend-cover-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/toend-cover-test.js
+visible-controls-test.js | browser | 자동 시험의 세 칸에는 브라우저가 없음 · 손으로: node tools/visible-controls-test.js

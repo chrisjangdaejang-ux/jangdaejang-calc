@@ -3,6 +3,7 @@
    그 밖에: 답 1개(⚑ 로 합침·같은 답 번호) · 아침 원고(도움 줄 없음 → 오류 줄 그대로) · 의견 보낸 뒤(done) · 펼친 도움 줄(open) · 도움 줄 다시 그림(동적 교체) ·
    외부 AI 안내(외부 전달·개인정보처리방침 링크 늘 보임) · PC 1440 은 공유 단추를 설정 칸에 넣지 않음 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 400) : ''); } };
 const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-tidy.js'), 'utf8');

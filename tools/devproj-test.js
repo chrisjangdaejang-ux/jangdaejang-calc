@@ -1,4 +1,5 @@
 /* 주변 개발사업 칸(assets/devproj-view.js) 검증: 단지 찾기·요약 한 줄·펼침 문단·출처 링크·설계값 비공개. node tools/devproj-test.js [devproj.json] */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = {window: {}, document: {getElementById: () => true, createElement: () => ({}), head: {appendChild(){}}}, fetch: () => Promise.reject(new Error('x'))};
 vm.createContext(ctx);
@@ -53,10 +54,12 @@ t('사례: 다음 단계 우선, 없으면 지난 단계', V.caseOf({plan: [{s: 
 t('사례: 지난 단계', V.caseOf({plan: [], stages: [{s: '발표'}], cases: {'발표|0~1km': {t: 'A'}}}, '0~1km').t, 'A');
 
 // 실제 공개본이 있으면: 설계값(반경·가중치·감시 낱말·좌표) 비공개, 잠실엘스 문장
-const pub = process.argv[2];
+const pub = process.argv[2] || require('path').join(require('./verdict.js').real(['devproj.json']), 'devproj.json');
 if (pub && fs.existsSync(pub)) {
   const J = JSON.parse(fs.readFileSync(pub, 'utf8')), s = JSON.stringify(J);
-  t('공개본: 비공개 칸 없음', J.projects.some(p => p.watch || p.cluster || p.xy || p.grp || p.dongs), false);
+  t('공개본: 비공개 칸 없음', J.projects.some(p => p.watch || p.cluster || p.pubxy || p.grp || p.dongs), false);
+  /* 좌표는 공공 출처 역 좌표를 소수 셋째 자리(약 100m)로 반올림한 것만 공개(엔진 test_devproj.py 와 같은 기준) */
+  t('공개본: 좌표는 소수 셋째 자리까지 · 공공 출처 밝힘', J.projects.filter(p => p.xy && (p.xy.some(v => Math.abs(v * 1000 - Math.round(v * 1000)) > 1e-6) || !/서울시 역사마스터 정보/.test(p.xy_basis || ''))).map(p => p.id), []);
   t('공개본: 설계값 이름 없음', /SHOW|FEAT_R|FEAT_W|"FAR"|가중치|임계/.test(s), false);
   const el = {code: '11710', dong: '잠실동', jibun: '19'};
   const s1 = V.summaryLine(J, el, o);

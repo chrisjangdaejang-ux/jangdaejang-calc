@@ -5,6 +5,7 @@
    보는 것: 320·360·390·412·768·1280px × 글자 100·130·160·200% × 숫자 5벌(6자리·450억 +135.7%·9,850만·긴 이름) 에서 ① 숫자가 한 줄 ② 화면·칸 밖으로 안 나감(가격·등락률 글자 범위가 카드 안) ③ 이름 칸 폭 ≥ 글자 5자
             ④ 보통 글자(100%)·360px 이상에서는 세 칸이 한 줄(예전 모습 그대로).
    home2.js 가 같은 틀(class)로 그리는지도 확인해요(틀이 바뀌면 이 시험도 같이 고치도록).  실행: node tools/home-stats-fit-test.js */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'home2.css'), 'utf8');
 const js = fs.readFileSync(path.join(__dirname, '..', 'assets', 'home2.js'), 'utf8');

@@ -1,6 +1,7 @@
 /* 내 집 시세 '빌라' 탭 계산 규칙 자동 검증 — 실행: node tools/villa-tab-test.js [자료 폴더(선택, 예: /tmp/dchk/data)]
    assets/villa-core.js(검색·지번 정리·도로명 판별·전체/일부 거래·신고가·대표 전용·시세 추이·최고가·동 요약·동 비교선·전월세 행·전세 선·점수 머리 문장),
    화면 문구(주어·경쟁사 이름 없음), (자료 폴더를 주면) villa/index.json·villa/h 모양과 가중치·임계값 이름이 없는지. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 global.JDJ_RENT = require('../assets/rent-core.js');
@@ -91,7 +92,7 @@ const viewAll = ['assets/villa-view.js', 'villa/index.html', 'jeonse/index.html'
 check('빌라 탭·재개발·빌라·전월세·아파트 화면 모두 다른 평형 안내', viewAll.map(t => t.includes('bandTop(') && t.includes('bandTag(')), [true, true, true, true]);
 
 /* 자료 폴더 */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['villa/index.json', 'villa/h/11680.json']);
 if (dir) {
   const ix = JSON.parse(fs.readFileSync(path.join(dir, 'villa', 'index.json'), 'utf8'));
   check('villa/index.json: to·fill·sido', [!!ix.to, typeof (ix.fill || {}).trade, Array.isArray(ix.sido)], [true, 'boolean', true]);
@@ -100,7 +101,7 @@ if (dir) {
     const f = fs.readdirSync(hd).filter(x => /^\d{5}\.json$/.test(x))[0];
     const j = JSON.parse(fs.readFileSync(path.join(hd, f), 'utf8'));
     const t = Object.values(j.ta || {})[0] || [];
-    check('villa/h: hm·to·ta 줄 모양[계약일, 전용, 층, 금액, 직거래]', [!!j.hm, !!j.to, t.length ? t[0].length : 5], [true, true, 5]);
+    check('villa/h: hm·to·ta 줄 모양[계약일, 전용, 층, 금액, 직거래, 대지권(있으면)]', [!!j.hm, !!j.to, t.length > 0 && t.every(r => r.length >= 5 && r.length <= 6 && /^\d{8}$/.test(r[0]) && r[3] > 0)], [true, true, true]);
     check('villa/h: 기준 건수 이름 없음', /DSS_MIN|TA_MAX|threshold/.test(JSON.stringify(j).slice(0, 200000)), false);
   }
 }

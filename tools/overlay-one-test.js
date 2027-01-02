@@ -5,6 +5,7 @@
    ④ 지도: '의견' 단추는 작은 아이콘(40px)이고 확대·축소·내 위치 단추와 위쪽 메뉴를 가리지 않음, 안내 말풍선 없음
    실행: node tools/overlay-one-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;

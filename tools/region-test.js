@@ -1,6 +1,7 @@
 /* 지도 '지역 분석'(assets/region-core.js) 자동 검증 — 실행: node tools/region-test.js [자료 폴더(선택, 예: /tmp/dlatest/data)]
    증감률·거래량·입주 예정·정비사업 값이 자료를 그대로 나눈/더한 값인지, 자료 없는 칸을 메우지 않는지,
    과거 성적 문장이 evidence.json 숫자 그대로인지(절반 넘지 않으면 방향을 말하지 않음), '시험·통과' 같은 말이 없는지 확인한다. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const R = require('../assets/region-core.js');
 const rows = [];
@@ -74,7 +75,7 @@ check('증감 막대 1년 = 월별 12개', R.bars(R.slice(yr, 12), 12).length, 1
 check('눈금', R.ticks(0, 100, 4), [0, 25, 50, 75, 100], '');
 
 /* 실제 자료 (선택) */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json', 'region/s00.json']);
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const IX = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const rf = path.join(dir, 'region', 's00.json');

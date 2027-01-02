@@ -7,6 +7,7 @@
    화면 확인(Playwright 412×915 휴대폰 · 가상 키보드 두 방식[visualViewport 만 줄어듦 / 화면 높이 자체가 줄어듦] · PC 1280×900) — playwright 가 없으면 화면 확인은 건너뜀.
    ASST_KB_URL=https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/ 를 주면 배포된 실제 주소에서 같은 시험(실작동 확인). */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const H = read('assistant/index.html');

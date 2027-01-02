@@ -1,6 +1,7 @@
 /* 지번·도로명 주소 찾기 칸(.psq) — 큰 글씨(130·160%)에서 입력칸이 화면 오른쪽 밖으로 나가던 것(12/22 화면 잘림 검사: 내 집·전월세 360px 130% 오른쪽 끝 380px)
    원인: 입력칸(input)은 글자 수만큼 최소 폭을 고집(min-width:auto) → flex 칸이 줄어들지 못함. min-width:0 로 막음.
    실행: node tools/psq-fit-test.js */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const src = fs.readFileSync(path.join(__dirname, '..', 'assets', 'parcel-search.js'), 'utf8');
 const m = /\.psq input\{([^}]*)\}/.exec(src);

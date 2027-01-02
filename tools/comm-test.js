@@ -1,6 +1,7 @@
 /* 상가·건물 탭 계산 규칙 자동 확인 — 실행: node tools/comm-test.js [자료 폴더(선택, 예: /tmp/comm-out)] </dev/null
    assets/comm-core.js(시계열 해독·㎡당 표기·거래 줄 해독·점수 상태 문장·임대동향·상권·수요 행)와 화면 문구 규칙,
    mine/index.html 탭·스크립트·광고 칸, (자료 폴더를 주면) 공개 자료 comm/index.json 모양과 가중치·기준값이 없는지. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 const K = require('../assets/comm-core.js');
@@ -106,7 +107,7 @@ check('광고 칸: 결과가 보일 때만(상가·건물 결과 포함)', /data
 check('오피스텔 탭과 숨김 기록 같이 씀', read('assets/offi-view.js').includes('JDJ_TABWAS') && view.includes('JDJ_TABWAS'), true);
 
 // 공개 자료(선택)
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['comm/index.json'], rd => Object.keys((rd('comm/index.json') || { sgg: {} }).sgg).slice(0, 1).map(g => `comm/${g}.json`));
 if (dir && fs.existsSync(path.join(dir, 'comm', 'index.json'))) {
   const j = JSON.parse(fs.readFileSync(path.join(dir, 'comm', 'index.json'), 'utf8'));
   check('자료: status·bt·src', ['status', 'bt', 'src', 'sgg'].every(k => k in j), true);

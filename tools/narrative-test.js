@@ -2,6 +2,7 @@
    규칙: 한 줄 결론 → 핵심 요약(줄마다 숫자) → 펼친 문단 4단계(사실·비교·과거 사례·그래서),
    전문 용어 금지/즉시 풀이(%p 첫 등장 풀이), 0에 가까운 값은 '비슷해요', 확인 안 된 숫자는 문장 생략,
    같은 통계 반복 금지(공급 묶기), 방어적 면책 금지, 가중치·계수·임계값 비공개 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 require('../assets/plain-words.js');
 const PL = globalThis.JDJ_PLAIN;
@@ -183,7 +184,7 @@ has(st, 'nar_open:', 'stat.js 이벤트 허용');
 
 /* 실제 자료(옆에 jangdaejang-data 가 있으면): 전국 모든 단지·평형에 문장 규칙 적용 */
 {
-  const D = path.join(__dirname, '..', '..', 'jangdaejang-data', 'data');
+  const D = require('./verdict.js').real(['index.json', 'evidence.json', 'model_h.json', 'supply.json', 'model.json'], rd => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json']), '');
   if (fs.existsSync(path.join(D, 'index.json'))) {
     const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(D, f))); } catch (e) { return null; } };
     const IXr = rd('index.json'), EVr = rd('evidence.json'), MHr = rd('model_h.json'), SPr = rd('supply.json'), Mr = rd('model.json') || {};
@@ -201,7 +202,7 @@ has(st, 'nar_open:', 'stat.js 이벤트 허용');
     if (probs.length) console.log(probs.slice(0, 10).join('\n'));
     /* C-21(#60): 독립 검증을 통과하지 못한 종합 점수(fv)는 공개 자료에서 빠진다 → 점수가 하나도 없으면 이 검사는 건너뜀(점수가 다시 공개되면 자동으로 다시 검사) */
     eq(tot > 1000, true, `실제 자료 전국 단지·평형 ${tot}개 읽힘`);
-    if (n === 0) console.log('(공개 자료에 종합 점수가 없어 — C-21 비공개 — 전국 단지 문장 검사는 건너뜀)');
+    if (n === 0) require('./verdict.js').na('종합 점수 비공개(C-21) — 단지 문장 검사할 것이 없음');
     else eq([n > 1000, probs.length], [true, 0], `실제 자료 전국 ${n}개 단지·평형 문장 규칙`);
   } else console.log('(실제 자료 저장소가 옆에 없어 전국 단지 검사는 건너뜀)');
 }

@@ -6,6 +6,7 @@
    ④ 화면 캡처(선택): BMAP_SHOTS=저장 폴더 [BMAP_DATA=bmap 폴더(로컬 자료) | 없으면 raw.githubusercontent.com 공개본] node tools/bldmap-test.js
       → 390×844 · 1280×800 캡처, 지도 출처 표시·확대 단추가 목록 칸·기호 설명에 가리지 않는지, 가로 넘침·콘솔 오류 확인 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');

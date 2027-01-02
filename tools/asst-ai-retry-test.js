@@ -2,6 +2,7 @@
    재현했던 것: 12/12 실제 화면 시험 48936195816 — 부산 '왜 이렇게 비싸요?'가 40초 안에 AI 답을 못 받자 장애 문구 + 규칙 되묻기로 바뀜(불합격).
    Playwright 412×900, 서버 모의: llm 첫 번째는 실패(why fail), 두 번째는 정상 답. 실행: node tools/asst-ai-retry-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 let pw = null; try { pw = require('playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 시험 건너뜀'); process.exit(0); }

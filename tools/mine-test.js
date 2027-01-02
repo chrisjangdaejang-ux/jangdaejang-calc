@@ -1,6 +1,7 @@
 /* '내 집 시세' 집계 로직 자동 검증 — 실행: node tools/mine-test.js [자료 폴더(선택, 예: /tmp/dchk/data)]
    assets/mine-core.js 의 단순 집계(중간값·최저·최고·합계·변동률)와 환산, 내 집 저장 형식을 손으로 계산한 값과 맞춰 본다.
    금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const M = require('../assets/mine-core.js');
 const rows = [];
@@ -284,7 +285,7 @@ const it = M.reasonItems({ dd: 0.05, eb: { dd: 3 } }, { dong: '가락동', sido:
 check('근거 등급 한 줄 붙음', it[0].ev && it[0].ev.grade, '근거 강함', 'evidence.json 같은 조건 사례');
 
 // 실제 공개 자료로 확인 (선택)
-const DIR = process.argv[2];
+const DIR = require('./verdict.js').real(['index.json', 's00.json', 'price/s00.json', 'price/11680.json'], rd => { const h = (rd('price/11680.json') || {}).hist; return h ? [h.file] : []; });
 if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
   const IX = JSON.parse(fs.readFileSync(path.join(DIR, 'index.json'), 'utf8'));
   const S = JSON.parse(fs.readFileSync(path.join(DIR, 's00.json'), 'utf8')).units;
@@ -326,7 +327,8 @@ if (DIR && fs.existsSync(path.join(DIR, 'index.json'))) {
       check('[실자료] 강남구 신고가 거래 있음(엔진 #451 뒤에는 직거래도 신고가가 될 수 있음)', nh.length > 0, true, nh.length + '건');
     }
     const hu = G.find(u => u[9] === 1), su = S.find(x => M.unitKey(x) === M.unitKey(hu));
-    check('[실자료] 점수 자료 있는 행의 시세 = 점수용 자료와 같음', [hu[5], hu[6], hu[7]], su && [su[5], su[6], su[7]], '같은 계산');
+    /* 점수 파일(sNN)은 직거래를 빼고, 시세 파일(price)은 직거래를 넣음(engine #451) — 거래 수는 시세 파일이 같거나 많고 단지·전용은 같음 */
+    check('[실자료] 점수 자료 있는 행: 단지·전용 같음 · 거래 수는 시세 파일이 같거나 많음', !!su && su[4] === hu[4] && hu[5] >= su[5], true, [hu[5], su && su[5]].join('/'));
   }
 }
 

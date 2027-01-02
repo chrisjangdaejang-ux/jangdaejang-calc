@@ -4,6 +4,7 @@
    ② 화면 확인(Playwright): 시험용 작은 자료(tools/fixtures/map-sheet — 공개 자료 일부를 잘라 둔 것)로 390×844 · 360×740 · 1280×800 에서
       단지 누르기 → 중간 높이 · 손잡이 끌어 펼침 · 아래로 끌어 중간/작게 · 손잡이 누르기 · 카드 안 스크롤로 펼침 · '지도 보기' · 뒤로 가기 · 닫기 · PC 옆 패널.
    playwright 가 없으면 ②는 건너뜀(0으로 끝남). MAP_SHEET_SHOTS=폴더 를 주면 단계별 캡처를 남김. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), FIX = path.join(__dirname, 'fixtures', 'map-sheet');
 let pass = 0, fail = 0;

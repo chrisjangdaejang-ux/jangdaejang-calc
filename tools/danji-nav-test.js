@@ -2,6 +2,7 @@
    ① 순수 함수 ② 단지 화면 연결 ③ 화면(Playwright 360·412px): 가로 넘침 없음·탭 sticky·누르면 그 칸으로·스크롤하면 밑줄 이동 — playwright 가 없으면 ③ 건너뜀
    실행: node tools/danji-nav-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 let pass = 0, fail = 0;

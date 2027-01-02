@@ -1,6 +1,7 @@
 /* 카테고리별 '분석 설명'(assets/narrative.js cat.*) 문장 규칙 검증 — 실행: node tools/narrative-cat-test.js [자료 폴더(선택, 기본 ../../jangdaejang-data/data)]
    아파트(tools/narrative-test.js)와 같은 규칙: 한 줄 결론(숫자) → 핵심 요약(줄마다 숫자) → 펼친 문단 4단계(사실·비교·과거 흐름·그래서),
    금지어·방어적 면책 없음, 같은 문장 반복 없음, undefined/NaN 없음. 자료 폴더가 있으면 전국 실제 자료 전체에 돌려 위반 0건이어야 통과. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 require('../assets/plain-words.js');
@@ -87,7 +88,8 @@ has(N.html(Xu, { id: 'o1' }), '전국 오피스텔로 써 본 결과예요.', '�
 eq(C ? N.CKINDS.every(k => fs.readFileSync(path.join(__dirname, '..', 'assets', 'stat.js'), 'utf8').includes(`'${k}'`)) : false, true, 'stat.js 카테고리 줄 종류 허용');
 
 /* ---------- 실제 자료 전체 ---------- */
-const D = process.argv[2] || path.join(__dirname, '..', '..', 'jangdaejang-data', 'data');
+const D = require('./verdict.js').real(['index.json', 'rent/index.json', 'policy.json', 'villa/index.json', 'offi/index.json', 'chungyak/notices.json', 'pmap/index.json'],
+  (rd, codes) => codes.flatMap(c => [`rent/${c}.json`, `rent/v/${c}.json`, `rent/o/${c}.json`, `villa/${c}.json`, `offi/${c}.json`]));
 if (fs.existsSync(path.join(D, 'index.json'))) {
   const rd = f => { try { return JSON.parse(fs.readFileSync(path.join(D, f))); } catch (e) { return null; } };
   const IX = rd('index.json'), probs = [], cnt = {};

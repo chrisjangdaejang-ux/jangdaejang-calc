@@ -1,6 +1,7 @@
 /* 바닥글 링크 — 글자를 누르면 반드시 그 링크가 눌리는지(12/29: 넓힌 누름 칸끼리 겹쳐 전화번호를 눌렀는데 카카오톡·메일이 열리던 문제). 실행: PLAYWRIGHT_PATH=… node tools/foot-tap-test.js
    글자 줄마다 9곳을 짚어 봄 + 체크칸이 찌그러지지 않았는지(전월세 '신혼부부'가 9픽셀이던 문제) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const http = require('http'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
 let pw; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 const T = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };

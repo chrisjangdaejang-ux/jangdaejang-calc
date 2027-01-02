@@ -3,6 +3,7 @@
    다음에 들어와 월세(보증금 2,000만·월 70만)로 바꿔도 동네 시세가 계속 '전세(월세 없음)'로 묶였음.
    ① 자동 구간으로 저장된 것(dt 없음) → 새 집 조건에 맞춰 다시 고름  ② 사람이 고른 구간(dt:1) → 그대로 둠  ③ 예전 저장(dt 칸 없음)도 ①처럼 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 let pw = null; try { pw = require('playwright'); } catch (e) {}

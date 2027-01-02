@@ -3,6 +3,7 @@
    + 서류 분석 의도가 아닌 말('발급 방법'·'주민등록등본 발급 어디서'·'갱신청구권'·'분석은 하지 말고 시세만')에 단추가 붙던 것, 첨부 모듈이 없을 때 단추가 보이던 것.
    실행: node tools/asst-attach-dom-test.js   (playwright 없으면 화면 부분만 건너뜀) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const R = require('./assistant-eval/run.js'), HYB = require('../assets/assistant-hybrid.js'), AV = require('../assets/asst-view.js');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');

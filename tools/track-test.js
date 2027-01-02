@@ -2,6 +2,7 @@
    assets/track-core.js 가 공개 자료(bt/index.json·bt/g/{구}.json·excluded.json)를 숫자를 지어내지 않고 그대로 읽는지,
    화면 문장에 '시험·통과·검증·채점' 단어가 없는지, 약한 지역(서울 등)을 숨기지 않는지 손으로 계산한 값과 맞춰 본다.
    자료 폴더를 주면 실제 bt/index.json 으로 헤드라인 숫자 = 자료 값인지도 확인한다. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const T = require('../assets/track-core.js');
 const rows = [];
@@ -110,7 +111,7 @@ check('방법 페이지: 박사논문 근거 없음', /박사|학위논문|disse
 check('방법 페이지: 연구는 점수 계산에 쓰지 않는다고 명시', fs.readFileSync(path.join(root, 'guide/method/index.html'), 'utf8').includes('점수 계산에는 쓰지 않아요'), true);
 
 /* ---------- 실제 자료(선택) ---------- */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['bt/index.json', 'bt/g/11680.json']);
 if (dir && fs.existsSync(path.join(dir, 'bt', 'index.json'))) {
   const R = JSON.parse(fs.readFileSync(path.join(dir, 'bt', 'index.json'), 'utf8')), s = R.scopes['전국'];
   const h = T.head(s, { where: '전국' });

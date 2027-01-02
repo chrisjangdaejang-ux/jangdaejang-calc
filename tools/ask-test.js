@@ -3,6 +3,7 @@
    - 요약 문장 템플릿: 숫자 모순 없음(다른 값을 '같다'고 하지 않음), 주어·비교 기준 표시
    - 화면 연결: 홈·내 집 시세에 입력창, 공유 모듈 재사용, 'AI' 단어 없음, 많이 찾는 단지는 집계 파일로만
    실제 단지 이름은 ../jangdaejang-data(자료 저장소)가 옆에 있으면 실제 자료로, 없으면 아래 작은 목록으로 확인 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const M = require('../assets/mine-core.js'), A = require('../assets/ask-core.js');
@@ -173,7 +174,7 @@ check('서비스 워커: 새 화면·파일 버전', [sw.includes("'./ask/'"), s
 }
 
 /* ---------- 실제 자료(있으면) ---------- */
-const DD = path.join(root, '..', 'jangdaejang-data', 'data', 'price', 's00.json');
+const DD = path.join(require('./verdict.js').real(['price/s00.json']), 'price', 's00.json');
 if (fs.existsSync(DD)) {
   const RG = new Map(); for (const [k, d] of M.groupDanji(JSON.parse(fs.readFileSync(DD, 'utf8')).units.map(M.listRow))) { d.sd = 's00'; RG.set('s00|' + k, d); }
   const rp = q => A.parse(q, RG).segs.map(s => s.pick ? s.pick.apt : 'cands');

@@ -1,5 +1,6 @@
 /* 예측 적중 기록(/track/) 자동 확인 — 실행: node tools/trackrec-test.js [trackrecord.json(선택)] </dev/null
    ① 계산(assets/trackrec-core.js) ② 화면 규칙: 서비스 이름은 config.js 에서만, 안내 문구, '오를' 금지, 다른 회사 이름 없음, 성적 숫자 하드코딩 없음, 노하우 단어 없음 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const C = require(path.join(ROOT, 'assets', 'trackrec-core.js'));
@@ -49,7 +50,7 @@ check('공개 파일은 trackrecord.json 하나', (page.match(/data\/[a-z_/]+\.j
 check('자세한 기록 링크', page.includes('href="detail/"'), true);
 
 /* 실제 자료(선택): 묶음 숫자만 있고 단지 키·가중치 없음 */
-const src = process.argv[2];
+const src = process.argv[2] || path.join(require('./verdict.js').real(['trackrecord.json']), 'trackrecord.json');
 if (src && fs.existsSync(src)) {
   const R = JSON.parse(fs.readFileSync(src, 'utf8')), s = JSON.stringify(R);
   check('실제: 아파트 전국 1년 있음', !!C.pick(R, 'apt', '전국', 12), true);
