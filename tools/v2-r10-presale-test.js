@@ -1,5 +1,6 @@
 /* v2 10회차 분양권 반례(qa0110·qa0210·qa0410·qa0810): '분양권 최근 1년 실제 거래, 기존 아파트 매매와 분리해서' + ChatGPT HOLD #919(1차 7건 · 2차 12건)
    원칙: 질문 낱말로 조회를 막거나 결과를 빼지 않음. AI 가 실제로 부른 종류마다 이름·지역·기간을 붙여 따로 보여 주고(asst-tables), 못 받은 종류를 다른 종류로 대신하지 않고, 범위가 다른 건수를 더하지 않음 */
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const fs = require('fs'), path = require('path');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
 const IX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'gwangju-index.json'), 'utf8'));

@@ -91,8 +91,8 @@
       src: [{ t: '청약홈 청약접수 경쟁률·당첨가점(한국부동산원)', url: 'https://www.applyhome.co.kr/' }],
       links: [{ t: '내 청약 가점 계산·당첨 가능성 보기', href: 'chungyak/?sido=' + encodeURIComponent(sd2) }],
       tbl: { cap: `${where} 청약 당첨 가점(해당지역·가점제) — ${ORD_KO[order]} ${pick.length}곳 · 전체 ${cx.length}곳(${from}~${to}${pbW})`, head: ['단지', pbs.length ? '모집공고일' : '공고', '전용', '당첨 가점', '경쟁률'],
-        rows: pick.map(c => [`${c.gu} ${c.name}`, c.pb ? ymdDot(c.pb) : ymdDot(c.ym), `${c.areas.join('·')}㎡`, `${c.lo}~${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']),
-        hrefs: pick.map(() => 'chungyak/?sido=' + encodeURIComponent(sd2)) },
+        rows: pick.map(c => [`${c.gu} ${c.name}`, c.pb ? ymdDot(c.pb) : ymdDot(c.ym), `${c.areas.join('·')}㎡`, `${c.lo}~${c.hi}점`, c.rate != null ? `${c.rate}:1` : '-']) },
+      places: pick.map(c => ({ k: 'cy', id: String(c.no || ''), past: 1, n: c.name, gu: c.gu, d: '' })),
       quick: [['~내 청약 가점을 계산해 줘', '청약 가점 계산하기'], ['~내 가점으로 당첨 가능성이 있는 단지를 찾아 줘', '청약 당첨 가능성 확인하기'], [`~지금 접수 중이거나 곧 접수하는 ${pl.label} 청약 알려 줘`, '지금 넣을 수 있는 청약'], ['~특별공급 자격(신혼부부·생애최초·다자녀) 알려 줘', '특별공급 자격 알아보기']] };
   }
 

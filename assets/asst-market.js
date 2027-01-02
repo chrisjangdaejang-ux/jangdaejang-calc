@@ -75,6 +75,8 @@
   function regionFind(text, B) {
     if (!B || !B.g) return null;
     const ws = toks(text), G = B.g, D = B.d || {}, SD = B.sd || {};
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(text, { bjd: B }); if (O && O.emd && G[O.code]) return { codes: [O.code], name: `${G[O.code]} ${O.emd}`, dong: O.emd, sd: O.code.slice(0, 2), amb: null, used: ws.filter(w => O.words.indexOf(w) >= 0) };
+      const M = PR ? PR.official(text, { bjd: B }).filter(h => h.emd) : []; if (M.length === 1 && M[0].codes.length > 1 && new Set(M[0].codes.map(c => c.slice(0, 2))).size > 1) return { codes: [], name: '', dong: '', sd: null, amb: M[0].codes.slice(0, 4).map(c => ({ g: c, name: `${G[c]} ${M[0].emd}`, dong: M[0].emd })), used: [] }; }   // 공식 이름 읽기 한 곳(place-read). 같은 시 안 두 구('화성시 능동')는 아래 길이 두 구를 고르게 함
     let sd = null;
     /* '경기 광주(시)'의 광주는 경기도 광주시 — 광주광역시(전남광주) 시·도로 덮어쓰지 않음(12/26 시험: '경기 광주시 아파트 시세'가 전남광주 구 고르기로 끝나던 것) */
     const ggGj = /경기\s*도?\s*광주/.test(String(text || ''));
@@ -385,7 +387,7 @@
     if (deal === 'sale' && E.preSupply) await Promise.all(codes.map(g => Promise.resolve(E.preSupply(g)).catch(() => null)));   // 평형(공급면적) — 없으면 '평형 확인 중'
     let all = [];
     files.forEach(F => { if (F) all = all.concat(TL.rowsOf(kind, F)); });
-    all = all.filter(r => (!dong || r.dong === dong) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
+    all = all.filter(r => (!dong || TL.dongIs(r.dong, dong)) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
     if (!all.length) return null;
     all.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
     const G = grpOfBand(band), gRows = G ? all.filter(r => r.area > G.lo && r.area <= G.hi) : all;

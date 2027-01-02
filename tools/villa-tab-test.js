@@ -105,7 +105,21 @@ if (dir) {
   }
 }
 
+/* 전월세 파일이 없다는 답(404): 공개 색인에 빌라 건수가 없는 곳만 '자료 없음', 나머지는 '못 불러옴'(다시 받음) — 1/2 ChatGPT #1069 */
+const loadSrc = (viewSrc.match(/const noRent = [^\n]+/) || [''])[0] + '\n' + (viewSrc.match(/async function loadRent\(b\) \{[\s\S]*?catch \(e\) \{ if \(S\.g === g\) RD = false; \}/) || [''])[0] + '\nreturn RD; }\nreturn loadRent;';
+async function rentOf(g, err, index) {
+  const get = async p => { if (p === 'rent/index.json') { if (!index) throw Object.assign(new Error('x'), { status: 503 }); return index; } if (p.startsWith('rent/v/h/')) return null; if (err) throw Object.assign(new Error('x'), { status: err }); return { units: [1], to: '20261231' }; };
+  const rd = await new Function('getJ', 'S', 'let RD = null, RH = null;\n' + loadSrc)(get, { g })({});
+  return rd === false ? '못 불러옴' : rd && rd.none ? '없음' : rd && rd.units ? '있음' : '모름';
+}
+const RIX = { sgg: { 11110: { k: { v: 2024 } }, 47940: { k: { a: 3 } }, 99999: {} } };
+(async () => {
+check('전월세 404: 색인에 건수 있음·색인에 빌라 없음·색인 모양 이상·색인에 없는 곳·색인도 못 받음', [await rentOf('11110', 404, RIX), await rentOf('47940', 404, RIX), await rentOf('99999', 404, RIX), await rentOf('12345', 404, RIX), await rentOf('47940', 404, null)], ['못 불러옴', '없음', '못 불러옴', '못 불러옴', '못 불러옴']);
+check('전월세 404 + 색인 모양이 이상함(글자·음수·null·빈 목록·빈 칸): 모두 못 불러옴', await Promise.all([{ v: 'unknown' }, { v: -1 }, { v: null }, [], {}, { a: 2, v: 'x' }, { typo: 10 }, { villa: 2024 }, { a: 274, villa: 2024 }].map(k => rentOf('11110', 404, { sgg: { 11110: { k } } }))), new Array(9).fill('못 불러옴'));
+check('전월세 500·정상', [await rentOf('47940', 500, RIX), await rentOf('11110', 0, RIX)], ['못 불러옴', '있음']);
+
 const bad = rows.filter(r => !r.ok);
 rows.forEach(r => console.log((r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : `\n   got  ${JSON.stringify(r.got)}\n   want ${JSON.stringify(r.want)}`)));
 console.log(`빌라 탭 테스트 ${rows.length - bad.length}/${rows.length} 통과`);
 process.exit(bad.length ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

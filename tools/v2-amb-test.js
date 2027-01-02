@@ -1,5 +1,6 @@
 /* v2 같은 이름 지역 — 도구 계약(대표 12/26 09:38 '광주 오피스텔 2억으로 살 수 있는 곳'을 한 곳으로 짐작): 사용자가 어느 곳인지 말하지 않았으면 계산하지 않고 need region(후보),
    말했으면(이번 말·앞 말) 그곳으로. 규칙이 AI 보다 먼저 답하지 않음(AI 가 도구 결과를 보고 되물음) */
+require('./cond-obey.js').wire(require('../assets/llm-gateway.js'));   // 돌려준 호출은 안내대로 고쳐 다시 부르는 가짜 AI
 const fs = require('fs'), path = require('path');
 const V2 = require('../assets/assistant-v2.js'), LLM = require('../assets/llm-gateway.js'), AT = require('../assets/assistant-tools.js'), G = require('../assets/guide-core.js');
 const IX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'gwangju-index.json'), 'utf8'));

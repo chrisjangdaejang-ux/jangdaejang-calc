@@ -247,7 +247,7 @@
     (doc.units || []).forEach(u => {
       const J = Array.isArray(u) ? u[7] : null; if (!Array.isArray(J) || J.length < 2) return;
       for (let k = J.length - 1; k >= 1; k--) { const v = +J[k]; if (!(v > 0)) continue; const ym = ymAdd(m0, J[0] + k - 1); if (ym < ymAdd(to, -2)) break;
-        rows.push({ g: gname, d: u[0], n: u[1] || '', band: u[2] || '', a: +u[4] || 0, amt: v, dt: ym, cnt: +u[5] || 0, sub }); break; }
+        rows.push({ g: gname, d: u[0], n: u[1] || '', band: u[2] || '', j: String(u[3] || ''), a: +u[4] || 0, amt: v, dt: ym, cnt: +u[5] || 0, sub }); break; }
     });
     return { rows };
   }
@@ -305,6 +305,7 @@
     docs.forEach(x => {
       const doc = x.doc || {};
       const R = kind === 'jeonse' ? jeonseRows(doc, x.name, x.sub || '') : kind === 'rent' ? rentRows(doc, x.name, to) : K.f === 'comm' ? commRows(doc, kind, x.name, from) : kind === 'offi' ? offiRows(doc, x.name, from) : kind === 'villa' ? villaRows(doc, x.name, from) : kind === 'house' ? houseRows(doc, x.name, from) : landRows(doc, x.name, jimok);
+      [].concat(R.rows, R.shares || []).forEach(r => { r.c = x.code; });   // 줄마다 시·군·구 코드(이름을 눌러 상세로 — place-link)
       rows = rows.concat(P && kind !== 'land' && kind !== 'rent' && kind !== 'jeonse' ? R.rows.filter(r => !r.dt || String(r.dt).slice(0, 6) <= till) : R.rows);
       if (R.indOut) indOut += R.indOut;
       if (R.oldest && (!oldest || R.oldest > oldest)) oldest = R.oldest;   // 가장 늦게 시작하는 구 기준(모든 구가 덮는 기간)
@@ -394,7 +395,14 @@
     if (metric === 'value') basis += ' ' + VALUE_BASIS;
     if (kind === 'building' && pick.some(r => r.st)) basis += ' 가까운 역 거리는 국토교통부가 지번을 가린 거래의 추정 위치(공개 자료 면적·연도·용도로 찾은 위치)에서 잰 직선거리예요.';
     if (odd.length || NT.length) basis += ` 같은 구·같은 용도의 보통 3.3㎡당 값보다 10배 넘게 싸거나 비싸게 신고된 거래${shares.length ? '와 지분만 판 거래' : ''}는 일반 거래로 보기 어려워 순위에서는 빼고${NT.length ? ", 아래 '참고'에 이유와 함께 따로 적었어요" : ' 셈하지 않았어요'}.`;
-    return Object.assign({ kind, metric, near: !!near, gOut, kkoma: KR || undefined, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length, use: kind === 'rent' && pick.length > 1 ? `상권 ${pick.length}곳 값을 모두 답에 적어요(한 곳만 고르지 않기 — 같은 구 안 상권마다 공실률·임대료가 달라요)` : undefined }, NT.length ? { noteHead: NOTE_HEAD, notes: NT } : {});
+    const per8 = P ? { from: String(P.from).slice(0, 6) + '01', to: String(P.till).slice(0, 6) + String(new Date(Date.UTC(+String(P.till).slice(0, 4), +String(P.till).slice(4, 6), 0)).getUTCDate()).padStart(2, '0') } : null;   // 말한 기간이면 도착 화면도 같은 기간
+    return Object.assign({ per8, kind, metric, near: !!near, gOut, kkoma: KR || undefined, head, lines, rows: pick, basis, asOf, total, src: K.src, odd: odd.length, use: kind === 'rent' && pick.length > 1 ? `상권 ${pick.length}곳 값을 모두 답에 적어요(한 곳만 고르지 않기 — 같은 구 안 상권마다 공실률·임대료가 달라요)` : undefined }, NT.length ? { noteHead: NOTE_HEAD, notes: NT } : {});
+  }
+  /** 순위 한 줄 → 어느 부동산인지(assets/place-link.js 가 상세 화면 주소로). 상권 평균(rent)은 부동산 하나가 아니라 null */
+  const PK = { building: 'bldg', shop: 'comm', factory: 'indu', land: 'land', offi: 'offi', villa: 'villa', house: 'house' }, PSUB = { a: 'apt', v: 'villa', o: 'offi' };
+  function placeOf(kind, r, per) {
+    const k = kind === 'jeonse' ? PSUB[r.sub] : PK[kind]; if (!k || !r || !r.c) return null;
+    return { k, g: String(r.c), gu: r.g || '', d: r.d || '', j: r.j || '', n: r.n || '', b: r.band || '', a: +r.a || 0, deal: kind === 'jeonse' ? 'j' : 's', from: per ? per.from : '', to: per ? per.to : '' };
   }
   /** 질문 낱말 → 종류(없으면 '') — 시험·화면 안내용 */
   function kindOf(t) {
@@ -409,7 +417,7 @@
     if (/건물|빌딩|꼬마|상업용|통건물/.test(t)) return 'building';
     return '';
   }
-  const API = { KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange };
+  const API = { placeOf, KKOMA, kkomaRange, VALUE_BASIS, KINDS, rank, kindOf, won, dropOdd, mj, SHOWJ, unitLike, periodKey, periodRange };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_NONRES = API;
 })(typeof window !== 'undefined' ? window : globalThis);

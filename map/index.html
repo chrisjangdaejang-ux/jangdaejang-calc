@@ -46,6 +46,7 @@
 <script src="../assets/map-kinds.js?v=4"></script>
 <script src="../assets/map-core.js?v=10"></script>
 <script src="../assets/asst-deal-scope.js?v=11"></script>
+<script src="../assets/place-read.js?v=1"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/home-query.js?v=8"></script>
 <script src="../assets/mapjump.js?v=4"></script>
@@ -66,6 +67,7 @@
 <script src="../assets/comm-bldg.js?v=3"></script>
 <script src="../assets/map-live.js?v=1"></script>
 <script src="../assets/trade-list.js?v=11"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script src="../assets/map-stats.js?v=3"></script>
 <script src="../assets/stats-catalog.js?v=10"></script>
 <script src="../assets/stats-index.js?v=3"></script>
@@ -1156,7 +1158,7 @@ function bEnsure(gs){
     if (BF[g] && BF[g].st === 'ok' && K && K.shows(S.kd, 'land') && MAP && MAP.zoom() >= 13) ltEnsure(g);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
-    J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
+    Promise.all([J(DATA + 'bmap/' + g + '.json'), window.JDJ_TLIST && window.JDJ_TLIST.primeEnds ? window.JDJ_TLIST.primeEnds() : null]).then(([doc]) => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
       /* 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D — bmap 은 지난달까지, 거래 목록·내 비서 원자료 tx 는 이번 달까지): 먼저 그리고, 받으면 다시 */
       const BCX = window.JDJ_BMAPC; if (doc && BCX && BCX.withRecent && window.JDJ_TLIST) BCX.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !BF[g] || BF[g].doc !== doc) return; BF[g].doc = m; bBuild(g); render(); if (BL && BL.it && BL.it.code === g) blDraw(); if ($('q') && $('q').value.trim() && $('sres') && $('sres').innerHTML) runSearch(); }).catch(() => {}); });   // 검색 결과 건수도 합친 자료로 다시(검색 건수 = 카드 목록 건수)
     if (K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
@@ -2433,12 +2435,14 @@ function openEstCard(it){
     <p class="meta">${esc([sdn, sggName(it.code), it.dong].filter(Boolean).join(' '))} · ${kt} 매매 · 국토교통부 공개 실거래</p>
     <p class="note loc">거래 금액·면적·용도는 국토교통부에 신고된 실거래 그대로예요. 지도에는 약 100m 범위(점선)로 보여 드리고, 국토교통부가 가린 지번은 보여 드리지 않아요.</p>
     <dl class="kv">${kvRows(rows)}</dl>
-    <div class="acts" style="grid-template-columns:1fr"><button type="button" class="ghost" id="estDong">${esc(it.dong)} 상가·건물 거래 모두 보기</button></div>
+    <div class="acts" style="grid-template-columns:1fr"><button type="button" class="ghost" id="estDong">${esc(it.dong)} 상가·건물 거래 모두 보기</button>${dongTr(it, ind ? 'f' : 'g')}</div>
     <p class="note">자료: 국토교통부 상업업무용 부동산 매매 실거래(일반) · 추정 위치: 공개 건축물대장(국토교통부 건축HUB)의 대지·연면적·준공 연도와 맞춘 자리 · 위 거래 값은 이 건물의 확정 실거래가가 아니라 국토교통부가 동 단위로 공개한 거래 값이에요.</p>`;
   showSheet();
   const b = $('estDong'); if (b) b.onclick = () => { const z = (BF[it.code] && BF[it.code].items && BF[it.code].items.bld || []).find(x => x.dong === it.dong.split(' ')[0]); if (z) openBldCard(z); };
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_est_card' });
 }
+/* 지번을 가려 건물을 특정할 수 없는 거래 → 시·군·구 전체 흐름이 아니라 '그 동'의 같은 종류 거래 목록·그래프(대표 1/2 '지역 목록으로 가는 것은 실패') */
+function dongTr(it, ty){ const T = window.JDJ_TLIST, k = ty === 'l' ? 'land' : ty === 'f' ? 'indu' : ty === 'g' ? 'bldg' : 'comm', nm = { land: '토지', indu: '공장·창고', bldg: '통건물', comm: '구분상가·사무실' }[k], h = T && T.href ? T.href(k, { g: it.code, gu: sggName(it.code).split(' ').pop(), dong: it.dong }) : ''; return h ? `<a class="ghost" href="${esc(JB.SITE + h)}" data-track="map_bld_dong">${esc(it.dong)} ${nm} 거래·그래프 자세히 보기</a>` : ''; }
 /** 상가·건물·토지 동 요약 카드 — 숫자는 상가·건물·땅 지도 동 카드와 같은 계산(assets/bldmap-core.js stat·landRows). 지번·건물 이름은 없음(국토교통부가 가림) */
 function openBldCard(it, q){
   SEL = null; KSEL = it; render();
@@ -2464,13 +2468,13 @@ function openBldCard(it, q){
     /* 고른 칩(BTY)이 있으면 그 종류 칸만(동 요약·목록과 같은 종류 — 12/26 평가 '통건물 지도 카드에 구분상가 거래 없음') */
     const boxes = !BTY ? [['구분상가·사무실', box('c')], ['통건물', box('g')]] : BTY === 'f' ? [['공장·창고', box('f')]] : BTY === 'c' ? [['구분상가·사무실', box('c')]] : [['통건물', box('g')]];
     rows = [['말풍선 값 기준', basis]].concat(boxes, [ ['용도', uses ? esc(uses) : ''], [cond ? '찾은 조건' : '', hit != null ? `<b>${esc(cond)} ${hit.toLocaleString()}건</b>` : '']]);
-    acts = `<a href="${esc(detail)}" data-track="map_bld_detail">이 동네 거래를 지도에서 금액·면적·용도로 거르기</a><a class="ghost" href="${esc(JB.SITE + 'mine/?t=c&cg=' + encodeURIComponent(it.code))}" data-track="map_bld_comm">${esc(gname)} 상가·건물 시세 흐름</a>`;
+    acts = `<a href="${esc(detail)}" data-track="map_bld_detail">이 동네 거래를 지도에서 금액·면적·용도로 거르기</a>${dongTr(it, BTY || (it.list.filter(x => x.k === 'g').length > it.list.length / 2 ? 'g' : 'c'))}`;
     src = `자료: ${ix ? esc(ix.src.trade) : '국토교통부 상업업무용 부동산 매매 실거래가'}${ix && ix.src.ind ? ' · ' + esc(ix.src.ind) : ''} · 3.3㎡당·총액 가운데값은 ${it.end ? `${esc(gname)} 마지막 계약일(${esc(dl(it.end))})부터 ` : ''}최근 3개월(가운데값에 쓸 거래가 5건보다 적으면 최근 1년) 거래이고, 건수·용도·거래 목록은 최근 3년(${esc(dl(it.first))} ~ ${esc(dl(it.last))} 계약) 거래예요. 총액 가운데값은 지분 거래를 빼고 셌어요. 3.3㎡당 가운데값은 구분상가는 지분 거래를 빼고(전용면적이 호실 전체라서), 통건물 대지 기준은 지분 거래도 넣었어요(지분 거래 대지면적은 산 몫이라서). 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요.`;
   } else {
     const pj = Object.keys(it.pj || {}).sort((a, b) => (it.pj[b][0] || 0) - (it.pj[a][0] || 0)).slice(0, 5);
     const tb = pj.map(j => { const v = it.pj[j]; return `<li>${esc(j)} ${(v[0] || 0).toLocaleString()}건 ${v[2] != null ? `<b>3.3㎡당 ${esc(BC.landPrice(v[2], 'p'))}</b>` : '<small style="display:inline">· 5건 미만이라 가격은 비워 둬요</small>'}</li>`; }).join('');
     rows = [['말풍선 값 기준', it.rtop && it.rtop.v != null ? `<b>지목 ${esc(it.rtop.jimok)} ${esc(it.rtop.label)} 거래 ${it.rtop.n.toLocaleString()}건 기준(지분 거래 포함)</b><small>${esc(BC.periodSpan(it.rtop.lead))}${it.rtop.why ? ' · ' + esc(it.rtop.why) : ''} · 가운데값을 낼 수 있는 지목 중 이 기간 거래가 가장 많은 지목이에요</small>` : it.top ? `<b>지목 ${esc(it.top.j)} ${it.pv >= 2 ? '' : '일반 '}거래 ${(it.top.n || 0).toLocaleString()}건 기준${it.pv >= 2 ? '(지분 거래 포함)' : ''}</b><small>같은 기간 땅 전체 ${it.n.toLocaleString()}건(${it.pv >= 2 ? '다른 지목' : '다른 지목·지분 거래'} 포함)${it.pv >= 2 ? ' · 지분 거래는 산 몫의 면적으로 나눠 ㎡당 값이 같은 기준이에요' : ''}</small>` : ''], ['최근 3년 땅 거래', `<b>${it.n.toLocaleString()}건</b><small>그중 지분거래 ${it.h.toLocaleString()}건${it.r != null ? ` (${Math.round(it.r * 100)}%)` : ''} · ${esc(ymL(BC.ymAdd(it.to, -35)))} ~ ${esc(ymL(it.to))} 계약</small>`], [q && q.jimok ? '찾은 지목' : '', q && q.jimok ? `<b>${esc(q.jimok)} ${MB.countFor(it, q).toLocaleString()}건</b>` : ''], ['최근 시세', '<div id="lrBox"><small>지목별 최근 3개월(적으면 1년) 값을 불러오는 중이에요…</small></div>'], ['지목별 3년 가운데(흐름)', tb ? `<ul class="bl-last">${tb}</ul>` : '']];
-    acts = `<a href="${esc(detail)}" data-track="map_land_detail">이 동네 땅 거래를 지도에서 지목으로 거르기</a><a class="ghost" href="${esc(JB.SITE + 'land/?c=' + encodeURIComponent(it.code) + '&e=' + encodeURIComponent(it.dong))}" data-track="map_land_risk">이 동네 땅 위험 신호 확인</a>`;
+    acts = `<a href="${esc(detail)}" data-track="map_land_detail">이 동네 땅 거래를 지도에서 지목으로 거르기</a><a class="ghost" href="${esc(JB.SITE + 'land/?c=' + encodeURIComponent(it.code) + '&e=' + encodeURIComponent(it.dong))}" data-track="map_land_risk">이 동네 땅 위험 신호 확인</a>${dongTr(it, 'l')}`;
     src = `자료: ${ix ? esc(ix.src.land) : '국토교통부 토지 매매 실거래가'} · 지목별 가격은 최근 3년 ${it.pv >= 2 ? '거래(지분 거래는 산 몫의 면적으로 나눠 포함)' : '일반 거래(지분거래 뺌)'}, 5건보다 적으면 비워 둬요. 해제(취소) 신고된 거래는 국토교통부 자료 단계에서 빠져 있어요.`;
   }
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2><i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ${esc(it.dong)} ${esc(t.t)} 거래</h2><button type="button" class="x" aria-label="닫기">×</button></div>
@@ -2569,6 +2573,7 @@ function openCommBldgCard(b){
     <p class="meta">${esc([sdn, sggName(b.code), b.dong, b.jibun + '번지'].filter(Boolean).join(' '))} · 구분상가(집합건물) 매매</p>
     <p class="note loc">구분상가(호실을 따로 사고파는 집합건물)는 국토교통부가 지번을 공개해서 건물 단위로 보여 드려요.${b.lat == null ? ' 지도 위치는 준비 중이에요(동 카드 목록에서 볼 수 있어요).' : b.xySrc === 'p' ? '' : ` 지도 위치는 같은 지번 ${b.xySrc === 'o' ? '오피스텔' : '아파트'} 건물 자리예요(약 100m).`} 통건물·공장은 지번이 가려져 동 요약으로만 보여 드려요.</p>
     <dl class="kv">${kvRows(rows)}</dl>
+    ${window.JDJ_PLINK ? (h => h ? `<div class="acts" style="grid-template-columns:1fr"><a href="${esc(JB.SITE + h)}" data-track="map_comm_to_mine">이 건물 시세·거래·그래프 자세히 보기</a></div>` : '')(JDJ_PLINK.rowHref('comm', { dong: b.dong, jibun: b.jibun, name: '' }, String(b.code), '')) : ''}
     <p class="cb-go"><button type="button" class="cb-detail" data-track="map_comm_bldg_detail">건물 상세 보기 — 건축물대장·공시지가·전체 거래 ›</button></p>
     <div class="mc" id="cbChart"></div>
     <section class="bl-box" id="cbTr" aria-label="호실 거래 목록"></section>

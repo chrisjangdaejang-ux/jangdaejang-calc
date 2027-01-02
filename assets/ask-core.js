@@ -430,6 +430,8 @@
     for (const [re, sh] of SIDO_ALIAS) if (re.test(t) && t.indexOf(sh) < 0 && !(sh === '전남광주' && /경기/.test(t))) t += ' ' + sh;   // '경기 광주'는 경기도 광주시
     const out = { sd: '', sdName: '', sdShort: '', g: '', gName: '' };
     if (!IX || !IX.sido) return out;
+    /* 공식 이름 읽기 한 곳(place-read): 시·군·구 + 읍·면·동(리)을 이어 말했으면 그곳 */
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(text), v = O && IX.sgg && IX.sgg[O.code], s = v && IX.sido.find(x => x.name === v.sido); if (s) return { sd: s.id, sdName: s.name, sdShort: s.short, g: O.code, gName: v.name }; }
     /* 시·군·구 먼저(글자가 가장 길게 맞는 곳 — '강남구'가 '포항시 남구'의 '남구'로, '해운대구'가 '대구'로 잘못 잡히지 않게) */
     const cand = [];
     for (const [code, v] of Object.entries(IX.sgg || {})) {
