@@ -14,24 +14,37 @@
   const fullSpan = sp => { const m = /(\d{4})\.(\d{2})\.(\d{2})\s*~\s*(?:(\d{4})\.)?(\d{2})\.(\d{2})/.exec(S(sp)); return m ? `${m[1]}.${m[2]}.${m[3]}~${m[4] || m[1]}.${m[5]}.${m[6]} 계약` : ''; };
   const dot8 = d => { const s = S(d).replace(/\D/g, ''); return s.length === 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : ''; };
   const span8 = (a, b) => (dot8(a) && dot8(b) ? `${dot8(a)}~${dot8(b)} 계약` : '');
-  const won = m => { m = Math.round(+m); if (!Number.isFinite(m)) return ''; const sg = m < 0 ? '-' : '', v = Math.abs(m), e = Math.floor(v / 1e4), r = v % 1e4; return !v ? '0원' : sg + (e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
+  const won = m => { m = Math.round(+m); if (!Number.isFinite(m)) return ''; const sg = m < 0 ? '-' : '', v = Math.abs(m), e = Math.floor(v / 1e4), r = v % 1e4; return !v ? '0원' : sg + (e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`); };
   /* 단가 이름은 '3.3㎡당'(평당·㎡당 표기를 쓰지 않음) */
   const unitName = h => clean(h).replace(/평당/g, '3.3㎡당').replace(/\s*중간값.*$/, '').replace(/\s*가운데\s*값.*$/, '');
   const BUILD = {};
+  /** 기간표 한 칸의 값을 낸 거래 수 — 값 옆에는 그 값을 낸 건수만 붙임(전체 거래 수를 대신 쓰지 않음: 전민동 공급 3.3㎡당 989만 원은 57건이 아니라 평형이 확인된 6건의 값).
+      ① 표를 만든 곳이 함께 준 칸별 건수(g.cn — asst-view colCounts) ② 칸에 적힌 'N건 기준'·'평형 확인 N건' ③ 공급·전용 단가는 적힌 말이 없으면 같은 줄 거래가를 낸 건수(평형이 모두 확인된 때만 말이 빠짐).
+      ④ 그래도 모르면 빈 값(건수를 쓰지 않음) — 대지·토지 단가는 지분 거래가 들어가 거래가 건수와 다를 수 있음 */
+  function cellCount(g, row, i, j, h, isUnit) {
+    const C = Array.isArray(g.cn) && Array.isArray(g.cn[i]) ? g.cn[i][j] : null; if (Number.isFinite(C) && C > 0) return C.toLocaleString('ko-KR');
+    const own = (/([\d,]+)건 기준/.exec(S(row[j])) || /(?:평형|공급면적)\s*확인(?:된)?\s*([\d,]+)건/.exec(S(row[j])) || [])[1]; if (own) return own;
+    return isUnit && /공급|전용/.test(h) ? (/([\d,]+)건 기준/.exec(S(row[2])) || [])[1] || '' : '';
+  }
   /* 지역 실거래 기간표(area_trades — 검색 화면 trades/ 와 같은 표): 기간 줄마다 거래 수·가운데값·3.3㎡당 칸 */
   BUILD.area_trades = r => {
-    const out = [], T = (r && r.tradeTables) || [];
+    const out = [], T = (r && r.tradeTables) || [], RG = r && r.value && r.value.range;
+    /* 달력 기간·조건 거래(rangeRun): 금액을 읽는 글자로(67159357 → 6,715억 9,357만 원), 중간값에는 그 값을 낸 건수 */
+    if (RG && RG.from && RG.to) { const sp = span8(RG.from, RG.to), kind = clean(`${RG.scope || ''} ${RG.kind || ''}`);
+      const lostY = [...new Set((RG.months || []).filter(m => m && m.state === '자료 못 받음').map(m => S(m.ym).slice(0, 4)))], gapT = lostY.length ? ` · ${lostY.join('·')}년 자료 못 받음(빼고 셈)` : '', nm0 = RG.complete === false ? '모인 자료만의' : '이 기간';
+      out.push({ t: RG.complete === false ? '모인 자료만의 거래 수(빠진 기간 있음)' : '이 기간 거래 수', v: `${(+RG.n || 0).toLocaleString('ko-KR')}건`, s: sp + gapT, kind, basis: '' });
+      if (RG.med > 0) out.push({ t: `${nm0} 거래가 가운데값`, v: won(RG.med), s: `${sp}${gapT}${RG.med_n > 0 ? ` · ${(+RG.med_n).toLocaleString('ko-KR')}건` : ''}`, kind, basis: '' });
+      (RG.top || []).forEach((x, i) => { if (x && x.amt > 0) out.push({ t: `${i + 1}번째 거래 ${clean(`${x.dong || ''} ${x.name && !/\*/.test(x.name) ? x.name : ''}`)} 거래가`, v: won(x.amt), s: `${clean(x.date)} 계약`, kind, basis: '' }); }); }
     for (const g of T) {
       if (!g || !Array.isArray(g.months) || !Array.isArray(g.rows) || !Array.isArray(g.head)) continue;
       const kind = clean(S(g.cap).replace(/\s*기간별.*$/, ''));
-      for (const row of g.rows) {
+      for (const [i, row] of g.rows.entries()) {
         if (!Array.isArray(row)) continue;
-        const lab = line1(row[0]), sp = fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
+        const part = (/(\d{4}\.\d{2}\.\d{2})부터 센 값/.exec(S(row[1])) || [])[1], lab = line1(row[0]) + (part ? ` 가운데 ${part}부터 센` : ''), sp = part ? fullSpan(`${part}~${(/~\s*([\d.]+)/.exec(S(row[0])) || [])[1] || ''}`) : fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
         if (!sp) continue;
         for (let j = 2; j < row.length; j++) {
           const v = line1(row[j]); if (!v || v === '-' || !/\d/.test(v)) continue;
-          const nb = (/([\d,]+)건 기준/.exec(S(row[j])) || [])[1] || cnt, h = S(g.head[j] || '');
-          const isUnit = /3\.3㎡당|평당/.test(h);
+          const h = S(g.head[j] || ''), isUnit = /3\.3㎡당|평당/.test(h), nb = cellCount(g, row, i, j, h, isUnit);
           out.push({ t: `${lab} ${isUnit ? unitName(h) + ' 가운데값' : clean(h).replace(/중간값/, '가운데값')}`, v, s: `${sp}${nb ? ` · ${nb}건` : ''}`, kind, basis: isUnit ? unitName(h) : '' });
         }
         if (cnt) out.push({ t: `${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
@@ -67,6 +80,10 @@
   BUILD.region_lease = r => {
     const T = r && r.tbl; if (!T || !Array.isArray(T.rows)) return [];
     const kind = clean(S(T.cap).replace(/\s*매매·전월세.*$/, ''));
+    /* 순위 표(전세가율·임대수익률 높은 곳): 줄마다 칸 이름을 붙임 — '항목—값' 표로 읽어 매매값·비율에 이름이 빠지면 전세가율을 수익률로 말하게 됨 */
+    if (T.rows.every(x => Array.isArray(x) && /^\d+\.\s/.test(S(x[0]))) && Array.isArray(T.head) && T.head.length > 3) { const out = [];
+      T.rows.slice(0, 8).forEach(x => { const m = /^(\d+)\.\s*(.+)$/.exec(clean(x[0])); if (!m) return; for (let j = 1; j < T.head.length - 1; j++) if (/\d/.test(S(x[j]))) out.push({ t: `${m[2]} ${clean(T.head[j])}`, v: clean(x[j]), s: '', kind: m[2], basis: '' }); });
+      return out; }
     return T.rows.filter(x => Array.isArray(x) && /\d/.test(S(x[1]))).map(x => {
       const m = /([\d,]+건)\s*·?\s*(.*)$/.exec(S(x[2])), per = m && m[2] ? m[2].replace(/^(최근 \S+)\s+/, '').trim() : '';
       return { t: `${(m && /^최근/.test(m[2] || '')) ? (/^(최근 \S+)/.exec(m[2]) || [])[1] + ' ' : ''}${clean(x[0])}`, v: clean(x[1]), s: [per, m ? m[1] : clean(x[2])].filter(Boolean).join(' · '), kind, basis: '' };
@@ -114,10 +131,24 @@
       if (amt) out.push({ t: `${m[1]}위 ${nm} 거래가`, v: clean(amt), s: dt ? `${dt} 계약` : '', kind: nm, basis: '' });
       if (unit) { const par = unit[1], U = [...par.matchAll(/((?:대지지분|대지|연면적|건물|전용)\s*)?3\.3㎡당\s*([\d,억만\s]+원)/g)];   // 괄호 안 단가 여럿(대지·연면적 — 7회차 qb09-2)
         (U.length ? U : [[null, '', unit[2]]]).forEach(u => { const b = `${clean(u[1] || '')} 3.3㎡당`.trim(); out.push({ t: `${m[1]}위 ${nm} ${b}`.replace(/\s+/g, ' '), v: clean(u[2]), s: dt ? `${dt} 계약` : '', kind: nm, basis: b }); }); } });
-    if (+v.total > 0) out.push({ t: '이 기간·범위 전체 거래 수', v: `${v.total}건`, s: clean(S(r.asOf || '')), kind: clean(S(v.head)).slice(0, 40), basis: '' });
+    /* total = 순위를 매긴 줄 수(구마다 최근 신고 목록 안에서 지분·조건 밖 거래를 뺀 것, 토지는 동 수) — '전체 거래 수'가 아님(전주 덕진구 상가 107 ≠ 신고 135건) */
+    if (+v.total > 0) { const perDong = out.some(x => /가운데값$/.test(x.t)); out.push({ t: perDong ? '순위를 매긴 동 수(거래 수 아님)' : '순위를 매긴 거래 수(지분·조건 밖 거래를 뺀 수 — 지역 전체 거래 수 아님)', v: `${(+v.total).toLocaleString('ko-KR')}${perDong ? '곳' : '건'}`, s: '', kind: clean(S(v.head)).slice(0, 40), basis: '' }); }
     return out;
   };
-  BUILD.region_rank = BUILD.nonres_rank;
+  /* 아파트 단지 순위(region_rank — asst-rank card 줄): 'N. 단지 · 전용 ○㎡ — 금액 · 전용 3.3㎡당 금액 (2026.10.15 계약 47층, 최근 6개월 4건)'. 계약일이 있는 금액만 '거래가', 없으면(계산값) '어림 시세' */
+  BUILD.region_rank = r => {
+    const v = r && r.value; if (!v || !Array.isArray(v.rows)) return [];
+    const out = [], M2 = new RegExp(MONEY.source, 'g');
+    v.rows.slice(0, 10).forEach(l => { const m = /^\s*(\d+)\.\s*([^—]+?)\s+—\s*(.+)$/.exec(S(l)); if (!m) return;
+      const nm = clean(m[2]), body = m[3], dt = (/(\d{4}\.\d{2}\.\d{2})\s*계약/.exec(body) || [])[1], say = dt ? clean((/\(([^()]*계약[^(),]*)/.exec(body) || [])[1] || `${dt} 계약`) : '', main = body.replace(/\([^)]*\)/g, ' ');
+      const un = /전용 3\.3㎡당\s*(\d[\d,]*억(?:\s*[\d,]+만)?\s*원|[\d,]+만\s*원)/.exec(main), amt = (main.replace(/전용 3\.3㎡당\s*(\d[\d,]*억(?:\s*[\d,]+만)?\s*원|[\d,]+만\s*원)/, ' ').match(M2) || [])[0], n12 = (/^\s*최근 1년 ([\d,]+건)/.exec(body) || [])[1];
+      if (n12) { out.push({ t: `${m[1]}위 ${nm} 최근 1년 거래 수`, v: n12, s: '', kind: nm, basis: '' }); return; }
+      if (amt) out.push({ t: `${m[1]}위 ${nm} ${dt ? '거래가(실제 계약 한 건)' : '어림 시세(중간값으로 계산 — 실제 거래가 아님)'}`, v: clean(amt), s: say, kind: nm, basis: '' });
+      if (un) out.push({ t: `${m[1]}위 ${nm} 전용 3.3㎡당`, v: clean(un[1]), s: say, kind: nm, basis: '전용 3.3㎡당' }); });
+    const D = /전체 신고 거래는 ([\d,]+)건\(([^()]*계약)\)/.exec((Array.isArray(r.basis) ? r.basis : []).join(' ')); if (D) out.push({ t: '이 지역 전체 신고 거래 수', v: `${D[1]}건`, s: D[2], kind: clean(S(v.head)).slice(0, 40), basis: '' });
+    if (+v.total > 0) out.push({ t: '순위를 매긴 단지 수(거래 수 아님)', v: `${(+v.total).toLocaleString('ko-KR')}곳`, s: '', kind: clean(S(v.head)).slice(0, 40), basis: '' });
+    return out;
+  };
   /* 빌라 갭(villa_gap): 같은 건물·같은 평형 매매·신규 전세·갭·전세가율 */
   BUILD.villa_gap = r => {
     const v = r && r.value; if (!v || !Array.isArray(v.items)) return [];
