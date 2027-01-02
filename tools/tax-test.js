@@ -31,11 +31,11 @@ r = cg({ acqDate: '2019-03-01', acqPrice: 6 * E, saleDate: '2026-12-01', salePri
 check('조정지역 취득 거주 2년 미만 → 과세, 표1 14%', r.tax, 110660000, '4억×86%=3.44억, −250만=3.415억, ×40%−2,594만');
 
 // 5. 2주택 중과(+20%p), 장특공 배제
-r = cg({ acqDate: '2016-01-01', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 8 * E, houses: 2, saleAdj: true });
+r = cg({ acqDate: '2016-01-01', acqPrice: 5 * E, saleDate: '2026-10-01', salePrice: 8 * E, houses: 2, saleAdj: true });
 check('조정지역 2주택 중과 +20%p, 장특공 배제', r.tax, 152610000, '2.975억×(38%+20%)−1,994만 (제104조 제7항)');
 
 // 6. 3주택 중과(+30%p)
-r = cg({ acqDate: '2021-01-01', acqPrice: 5 * E, saleDate: '2026-12-01', salePrice: 6.025 * E, houses: 3, saleAdj: true });
+r = cg({ acqDate: '2021-01-01', acqPrice: 5 * E, saleDate: '2026-10-01', salePrice: 6.025 * E, houses: 3, saleAdj: true });
 check('조정지역 3주택 중과 +30%p', r.tax, 49560000, '1억×(35%+30%)−1,544만');
 
 // 7. 단기 1년 미만 70%

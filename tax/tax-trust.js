@@ -59,7 +59,7 @@
     const L = T.LAW[kind], S = T.SCOPE[kind] || [];
     const el = document.createElement('div');
     el.className = 'taxlaw'; el.setAttribute('data-taxlaw-box', kind);
-    el.innerHTML = '<div class="tl-d">' + dKo(T.AS_OF) + ' 현행 법령 기준</div>' + badge(kind) +
+    el.innerHTML = '<div class="tl-d">' + dKo(T.AS_OF) + ' 현행 법령 기준' + (T.REFORM && T.REFORM.promulgated ? ' · ' + dKo(T.REFORM.promulgatedOn) + ' 공포 개정 세법 반영' : '') + '</div>' + badge(kind) +
       '<p class="tl-a">적용 조항: ' + esc(L.arts.join(', ')) + '</p>' +
       (S.length ? '<details><summary>이 계산이 다루지 않는 경우 (세무사 확인이 필요해요)</summary><ul>' +
         S.map(([k, why]) => '<li><b>' + esc(k) + '</b> — ' + esc(why) + '</li>').join('') + '</ul></details>' : '') +

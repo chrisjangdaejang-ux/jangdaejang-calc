@@ -15,7 +15,7 @@ check('계산표(무주택): HF·SGI는 대출 가능액 없이 공식 기준 �
 check('계산표(1주택 수도권): 세 기관 모두 2억 · HF·SGI는 상한 표시', (v => v.calcView.rows[0].value === '2억 원' && v.calcView.rows.slice(1).every(x => x.value === '상한 2억 원'))(X.run({ deposit: 50000, code: '11680', houses: 1 }, E).value));
 check('도구 설명 600자 안', X.DEFS.jeonse_loan.d.length <= 600);
 let pw = null; try { pw = require('playwright'); } catch (e) {}
-if (!pw) { console.log(`jeonse-guar-tool: ${pass}개 통과, ${fail}개 실패(화면 건너뜀)`); process.exit(fail ? 1 : 0); }
+if (!pw) { console.log(`jeonse-guar-tool: ${pass}개 통과, ${fail}개 실패 — ⚠ 화면 시험 건너뜀(playwright 없음, 통과 아님)`); process.exit(fail || process.env.JDJ_REQUIRE_BROWSER === '1' ? 1 : 0); }
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const srv = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]); if (!u.startsWith('/jangdaejang-calc/')) { r.writeHead(404); return r.end(); }
   let f = path.join(ROOT, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(ROOT) || !fs.existsSync(f) || !fs.statSync(f).isFile()) { r.writeHead(404); return r.end(); }

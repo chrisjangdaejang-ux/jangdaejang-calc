@@ -85,7 +85,10 @@ function cgtHouse(o) {
   let taxable = gain;
   if (exempt) { if (o.salePrice <= 12 * EOK) return { tax: 0, local: 0, total: 0, exempt, full: true }; taxable = floorWon(gain * (o.salePrice - 12 * EOK) / o.salePrice); }
   const inGrace = o.saleDate >= '2022-05-10' && o.saleDate <= '2026-05-09';
-  const heavy = !exempt && o.houses >= 2 && o.saleAdj && !inGrace ? (o.houses >= 3 ? 0.30 : 0.20) : 0;
+  /* 개정 소득세법(법률 제22151호, 2026.12.22 공포) 부칙 제14조 제2항: 2026.5.10~12.31 양도분은 2027.1.1 이후 실제로 예정·확정신고할 때만
+     기본세율 + 5%p(3주택 이상 10%p) — 신고 시점을 모르면 원래 중과 — 2년 이상 보유(시행령 전 가정). 2027년 양도분(제104조 제8항)도 같은 가산율 */
+  const eased = o.law !== 'current' && ((o.saleDate >= '2027-01-01' && o.saleDate <= '2027-12-31') || (o.fileAfter2027 === true && o.saleDate >= '2026-05-10' && o.saleDate <= '2026-12-31')) && hold >= 2;   // 2026년 양도분은 2027년 이후 실제 신고(fileAfter2027)일 때만
+  const heavy = !exempt && o.houses >= 2 && o.saleAdj && !inGrace ? (o.houses >= 3 ? (eased ? 0.10 : 0.30) : (eased ? 0.05 : 0.20)) : 0;
   let ltdRate = 0;
   if (!heavy && hold >= 3) {
     if (exempt && residY >= 2) ltdRate = Math.min(hold, 10) * 0.04 + (residY >= 3 ? Math.min(residY, 10) * 0.04 : 0.08);
@@ -93,7 +96,9 @@ function cgtHouse(o) {
   }
   ltdRate = Math.round(ltdRate * 100) / 100;
   const income = taxable - floorWon(taxable * ltdRate);
-  const base = Math.max(0, income - 2.5e6);
+  /* 같은 법 제103조 제1항 단서·부칙 제13조: 2027.1.1 이후 양도, 보유 중 10년 이상 거주·양도가액 30억 원 이하 1세대1주택이면 기본공제 2,500만 원 */
+  const basicDed = o.law !== 'current' && exempt && o.saleDate >= '2027-01-01' && residY >= 10 && o.salePrice <= 30 * EOK ? 25e6 : 2.5e6;
+  const base = Math.max(0, income - basicDed);
   let tax;
   const general = cum(base, CGT_STEPS, heavy);
   if (hold < 1) tax = Math.max(base * 0.7, heavy ? general : 0);

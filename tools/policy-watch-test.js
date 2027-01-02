@@ -19,7 +19,7 @@ const check = (m, c, x) => { if (c) ok++; else { bad++; console.log('  ✗ ' + m
     check(`${x.id}: 확인일·상태·적용일`, /^\d{4}-\d{2}-\d{2}$/.test(x.checked) && ['official', 'bill', 'denied', 'unconfirmed'].includes(x.status) && /^\d{4}-\d{2}-\d{2}$/.test(x.eff));
     check(`${x.id}: 쉬운 말 설명(~요)`, /요[.)]?(\s|$)/.test(x.say));
   });
-  check('국회 통과·공포 전 항목은 bill 로 표시(종부세 14억·장기거주공제)', K.byId('cpt2027').status === 'bill' && K.byId('cgt2028').status === 'bill');
+  check('2026.12.22 공포된 항목은 official 로 표시(종부세 14억·장기거주공제 — 법률 제22151호·제22153호)', K.byId('cpt2027').status === 'official' && K.byId('cgt2028').status === 'official');
   check('15억 경계선 숫자 = 규칙 파일(6억·4억·2억)', /최대 6억 원/.test(K.byId('cap').nums[0].v) && R.CAP.v[0].max === 60000 && /4억 원/.test(K.byId('cap').nums[1].v) && /2억 원/.test(K.byId('cap').nums[2].v));
   check('보금자리론 설명 숫자 = 규칙 파일(6억·3.6억·4.2억)', /6억 원 이하/.test(K.byId('bogeum').nums[0].v) && /3억 6,000만 원 · 생애최초 4억 2,000만 원/.test(K.byId('bogeum').nums[1].v));
   check('스트레스 금리 설명 = 규칙 파일(변동 +3·주기형 +1.2)', K.byId('stress').nums[0].v === '+3%p' && K.byId('stress').nums[2].v === '+1.2%p');

@@ -158,8 +158,9 @@ function moneyAudit(msgs, trace, userVals) {
     const r = await TL.run({ tool: 'comp_tax', args: a }, E), d = T.compTax(Object.assign({ prices: [a.price * 1e4], one: true }, p));
     check(`도구: 종부세 comp_tax = compTax (${JSON.stringify(a)})`, r.ok && r.value.total_won === d.total && r.value.lowerBound === !!d.lowerBound, [r.value, d.total]);
   }
-  { const r = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027, resident: 'y' } }, E), r2b = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027 } }, E);
-    check('도구: 종부세 — 공시 13억 실거주는 2027년분 없음, 실거주 모르면 12억 공제로 계산하고 되묻기 표시', r.ok && r.value.none && r.value.total === 0 && r2b.value.total > 0 && r2b.value.askResident && r2b.value.lowerBound, [r.value, r2b.value]); }
+  { const r = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027, resident: 'y' } }, E), r2b = await TL.run({ tool: 'comp_tax', args: { price: 150000, year: 2027 } }, E), r2c = await TL.run({ tool: 'comp_tax', args: { price: 130000, year: 2027 } }, E);
+    /* 12/26 종합부동산세법 제7조(법률 제22153호): 1주택은 14억 원 넘을 때만 납세의무 — 13억은 사는지 몰라도 0원·되묻지 않음, 15억은 12억 공제로 계산하고 되묻기 */
+    check('도구: 종부세 — 공시 13억 실거주는 2027년분 없음, 실거주 모르면(15억) 12억 공제로 계산하고 되묻기 표시 · 13억은 몰라도 0원', r2c.value.total === 0 && !r2c.value.askResident && r.ok && r.value.none && r.value.total === 0 && r2b.value.total > 0 && r2b.value.askResident && r2b.value.lowerBound, [r.value, r2b.value]); }
   check('도구: 종부세 — 공시가격도 단지도 없으면 계산하지 않고 공시가격을 물음(시세로 짐작하지 않음)', (await TL.run({ tool: 'comp_tax', args: { year: 2027 } }, E)).why === 'need' && (await TL.run({ tool: 'comp_tax', args: { year: 2027, danji: { code: '11680', dong: '청담동', jibun: '99-99', apt: '없는단지' } } }, E)).why === 'nogongsi');
   check('흐름①-2: 맞춤 소식용 단지(살 집) 표시', nx.dj && nx.dj.code === '11710' && nx.dj.apt === '주공아파트 5단지');
   check('흐름①-2: 금액 감사(도구 결과 값만)', moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]).length === 0, moneyAudit(r2.msgs, r2.trace, [r2.hst.slots]));
@@ -265,7 +266,7 @@ function moneyAudit(msgs, trace, userVals) {
     check('종부세①: 나이·보유 기간 세액공제 되묻기', /세액공제/.test(allText(h1.msgs)));
     const nx = h1.msgs.find(m => m.hy && m.hy.kind === 'next'), dd = AS.dueFrom(nx.card, TODAY);
     check('종부세①: [챙겨 줘] 2027-06-01 과세기준일', dd.length === 1 && dd[0].d === '2027-06-01', dd);
-    check('종부세①: 공포 전 하한 안내(가정)', /공포 전/.test(allText(h1.msgs)));
+    check('종부세①: 공포·하한 안내(가정)', /공포/.test(allText(h1.msgs)));
     check('종부세①: 금액 감사(도구 결과 값만)', moneyAudit(h1.msgs, h1.trace, [h1.hst.slots]).length === 0, moneyAudit(h1.msgs, h1.trace, [h1.hst.slots]));
     check('종부세①: 권유 말 없음', !G.BAD.test(allText(h1.msgs)));
     /* 나이·보유 기간 채우기 → 세액공제 반영 */
@@ -279,8 +280,8 @@ function moneyAudit(msgs, trace, userVals) {
     /* 실거주 모름 → 두 갈래 + 되묻기 */
     const h2 = await HY.handle('공시가격 13억 아파트 2027년 종부세 바뀐다던데', null, { ruleTop: 'hold_tax' });
     const c2 = findHy(h2.msgs, 'card', '종부세');
-    check('종부세②: 실거주 모르면 두 갈래(살면 없음·세 주면 compTax 비거주)', c2 && numOf(c2, '2027년분 · 실제로 살면') === '없음' && numOf(c2, '2027년분 · 세를 주면') === vtx(cmp(130000, { year: 2027, resident: false })), c2 && c2.nums);
-    check('종부세②: 지금 살고 계신지 되묻기(빠른 답 단추)', (h2.hst.need || []).indexOf('resident') >= 0 && /살고 계신가요/.test(allText(h2.msgs)));
+    /* 12/26 종합부동산세법 제7조(법률 제22153호): 1주택은 공시 14억 원 넘을 때만 — 13억은 살든 세를 주든 2027년분 0원이라 두 갈래·되묻기 없이 '없음' 한 줄 */
+    check('종부세②: 13억은 사는지 몰라도 2027년분 없음(14억 기준선) — 되묻지 않음', c2 && c2.nums.some(n => /^2027년분/.test(n.k) && n.v === '없음') && !c2.nums.some(n => /^2027년분/.test(n.k) && n.v !== '없음') && (h2.hst.need || []).indexOf('resident') < 0, c2 && c2.nums);
     const h2b = await HY.handle('살고 있어요', h2.hst, {});
     const c2b = findHy(h2b.msgs, 'card', '종부세');
     check('종부세②-2: "살고 있어요" → 2027년분 없음으로 확정', c2b && /2027년분 없음/.test(c2b.head) && h2b.hst.slots.resident === 'y', c2b && c2b.head);
