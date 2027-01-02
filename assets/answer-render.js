@@ -58,7 +58,7 @@
       if (!t) continue;
       const hd = /^#{1,6}\s+(.+)$/.exec(t);
       if (hd || /^\*\*[^*\n]+\*\*$/.test(t)) olN = 0;   // 새 소제목이면 번호 다시
-      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${inl(t)}</p>`);
+      out.push(hd ? `<h3 class="hy-section-title">${inl(hd[1])}</h3>` : /^\*\*[^*\n]+\*\*$/.test(t) ? `<h3 class="hy-section-title"><b>${inl(t.replace(/^\*\*|\*\*$/g,''))}</b></h3>` : `<p>${pl ? pl.wrapText(inl(t), P, e, opt.href) : inl(t)}</p>`);
     }
     flush();
     return out.join('');
@@ -125,6 +125,7 @@
     + '.hy-kpis .hy-kpi{background:var(--surface,#FFFFFF);border:1px solid var(--brand-line,#B8DDD0)}.hy-kpis .hy-kpi dd{color:var(--brand-strong,#096F55)}'
     + '.hy-ch{background:#FFFBEB;border:1px solid #F3D9A4;border-radius:10px;padding:8px 10px;font-size:13px;line-height:1.55;margin:6px 0}'
     + '.hy-wls{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}.hy-wl{display:block;border:1px solid var(--line,#E1E8E5);border-radius:12px;padding:10px 12px;text-decoration:none;color:var(--text,#192D32);background:var(--surface,#FFFFFF)}.hy-wl b{display:block;font-size:15px}.hy-wl small{display:block;font-size:12.5px;color:var(--text-sub,#4A5E63);margin-top:2px;word-break:keep-all}.hy-wp{display:block;font-weight:800;color:var(--brand-strong,#096F55);margin-top:2px}.hy-wo{display:block;font-size:13px;font-weight:800;color:var(--brand-strong,#096F55);margin-top:6px}.hy-wait{color:var(--text-sub,#4A5E63);font-size:14px;margin:6px 0 0}'
+    + '.hy-tgi{display:inline;padding:10px 0}'
     + '.hy-area{display:inline-block;padding:11px 0;font-size:12.5px;font-weight:600;color:var(--text-sub,#4A5E63);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}'
     + '.hy-tgo{color:var(--brand-strong,#096F55);font-weight:800;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;display:inline-block;min-width:44px;padding:11px 0;word-break:keep-all}.hy-tgo:hover{text-decoration-thickness:2px}.hy-tgo:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px;border-radius:4px}'
     + '.hy-tw{position:relative;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-inline:contain;margin-top:10px;border:1px solid var(--line,#E1E8E5);border-radius:12px;background:var(--surface,#FFFFFF)}'

@@ -50,6 +50,7 @@
 <script src="../assets/mine-core.js?v=29"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
 <script src="../tax/exp-estimate.js?v=1"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script src="switch-core.js?v=10"></script>
 <script src="../assets/step-wizard.js?v=2" defer></script>
 <script src="../assets/narrative.js?v=34"></script>
@@ -1270,7 +1271,7 @@ function recCard(x, i){
   const cd=x.nd.cost;
   const rs=recReasons(x).filter(([c,t])=>!/^예산:|^이 단지는 미래가치/.test(t));
   return `<div class="rc ${on?'on':''}">
-      <div class="hd"><div><div class="rk">${i+1}</div><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''} · ${GROUP_NAME[x.g]}</div></div>
+      <div class="hd"><div><div class="rk">${i+1}</div><h3>${nmGo(x)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''} · ${GROUP_NAME[x.g]}</div></div>
         ${FVON()?`<div class="fv"><b>${x.fv!=null?x.fv:'–'}</b><small>${x.fv!=null?'미래가치':'점수 준비 중'}</small></div>`:''}</div>
       <div class="nums n4"><div><div class="k">추정 시세</div><div class="v">${fmtShort(x.P)}</div></div><div><div class="k">필요 현금</div><div class="v need">${fmtShort(x.need)}</div></div><div><div class="k">새 대출</div><div class="v">${fmtShort(x.nd.loan.L)}</div></div><div><div class="k">매달 상환</div><div class="v">${Math.round(x.mon).toLocaleString()}만</div></div></div>
       ${fvBlock(x)}
@@ -1278,9 +1279,11 @@ function recCard(x, i){
       <div class="acts">${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_top')}<button type="button" data-cmp="${escH(k)}" class="${on?'cmpOn':''}">${on?'④에서 비교 중':'지금 집과 비교하기'}</button>${window.JDJ_PRICE?`<a href="${escH(JDJ_PRICE.loanHref({src:'switch', price:x.P, code:x.code, apt:x.apt, band:x.band, area:x.area, own:houses>=2?'multi':'one'}))}" data-track="switch_to_loan">이 집 대출 한도</a>`:''}<a href="../buy/report/?${q}" target="_blank" rel="noopener" data-track="switch_rec_report" data-fin="1">이 지역 리포트</a></div>
     </div>`;
 }
+/* 후보 이름 → 그 단지 상세(거래·그래프, 대표 1/2 — assets/place-link.js 한 곳) */
+function nmGo(x){ const t = escH(x.apt) + ' ' + escH(x.band), l = window.JDJ_PLINK ? JDJ_PLINK.linkOf({k:'apt', g:String(x.code||''), d:x.dong, j:(x.u&&x.u[8])||x.jibun||'', n:x.apt, b:x.band, a:x.area}) : null; return l && l.href ? `<a href="../${escH(l.href)}" data-track="switch_name_go" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 0">${t} ›</a>` : t; }
 function nearRow(x){
   const sg=AG_IX.sgg[x.code]||{};
-  return `<div class="nr"><div><b>${escH(x.apt)} ${escH(x.band)}</b><div class="loc">${escH(sg.name)} ${escH(x.dong)} · 추정 시세 ${fmt(x.P)}원${x.hh?` · ${x.hh.toLocaleString()}세대`:''}</div></div>
+  return `<div class="nr"><div><b>${nmGo(x)}</b><div class="loc">${escH(sg.name)} ${escH(x.dong)} · 추정 시세 ${fmt(x.P)}원${x.hh?` · ${x.hh.toLocaleString()}세대`:''}</div></div>
     <div class="sh">부족<b>${fmt(x.short)}원</b></div>
     <div class="ln">${x.fv!=null?`미래가치 ${x.fv}점${guRankTxt(x)?' · '+guRankTxt(x):''} · `:''}필요 현금 ${fmt(x.need)}원 · 새 대출 ${fmt(x.nd.loan.L)}원${x.c.capital&&x.P>150000&&x.P<=152000?' · 15억을 조금 넘어 대출 한도가 4억으로 줄어든 단지예요':''}${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_near','sm')}</div></div>`;
 }
@@ -1363,7 +1366,7 @@ function drawRoute(){
       + routeRow('남은 대출 갚기', '−'+fmtW(r.sale.bal)) + routeRow(`양도세 <small>${r.sale.cgt?'':'시세가 그대로면 차익이 없어 0원'}</small>`, r.sale.cgt?'−'+fmtW(r.sale.cgt):'0원') + routeRow('팔 때 중개보수', '−'+fmtW(r.sale.fee)) : '';
     if(r.x){
       const x=r.x, sg=AG_IX.sgg[x.code]||{}, cd=x.nd.cost;
-      body=`<div class="card"><h3>${escH(x.apt)} ${escH(x.band)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''}${x.f&&x.f.sc&&SW.schoolGood(x.f)?' · 학군 좋은 편':''}</div>
+      body=`<div class="card"><h3>${nmGo(x)}</h3><div class="loc">${escH(sg.sido)} ${escH(sg.name)} ${escH(x.dong)} · 전용 ${x.area}㎡${x.hh?` · ${x.hh.toLocaleString()}세대`:''}${x.f&&x.f.sc&&SW.schoolGood(x.f)?' · 학군 좋은 편':''}</div>
         <table><tbody>${saleRows}
         ${routeRow(`이 단계에 쓸 수 있는 자기자본${i>0&&F.save?` <small>한 해 ${fmt(F.save)}원씩 모은 돈 포함</small>`:''}`, fmtW(r.pool), 'sub')}
         ${routeRow('추정 시세 <small>최근 3개월 실거래 기준</small>', fmtW(x.P))}

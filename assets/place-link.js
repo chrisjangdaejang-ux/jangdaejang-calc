@@ -86,6 +86,20 @@
     if (u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u)) return `<a class="hy-tgo" href="${e(H(u))}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${inner}\u00a0›</a>`;
     return inner + (w ? `<small class="tl-sub">${e(w)}</small>` : '') + (/^trades\/\?[^"<>\s]*$/.test(ar) ? `<a class="hy-area" href="${e(H(ar))}" data-track="asst_tbl_area">동네 거래 보기</a>` : '');
   }
+  /** 문장(이미 안전한 HTML) 속 이름 — places 에 있는 이름만, 같은 이름이 여럿이면 문장 안 동·구로 하나가 될 때만, 이름마다 처음 한 번. 링크 안 글자는 건드리지 않음 */
+  function wrapText(html, places, e, href) {
+    if (!Array.isArray(places) || !places.length || !html) return html;
+    const txt = String(html).replace(/<[^>]+>/g, ' '), G = {}; places.forEach(p => { if (p && p.n && S(p.n).length >= 2) (G[p.n] = G[p.n] || []).push(p); });
+    let out = String(html);
+    Object.keys(G).sort((a, b) => b.length - a.length).forEach(n => { let L = G[n]; const m = new RegExp(`(^|[^${W}])${rx(e(n))}(?![${W}])|(^|[^${W}])${rx(e(n))}(?=은|는|이|가|을|를|의|과|와|도|에|로|보다|까지|부터|예요|이에요|입니다|·)`).exec(txt); if (!m) return;
+      const near = txt.slice(Math.max(0, m.index - 40), m.index + n.length + 30), dw = near.match(/[가-힣]{1,5}\d{0,2}(?:동|읍|면|리|\d가)(?![가-힣])/g) || [], gw = near.match(/[가-힣]{1,4}(?:군|구)(?![가-힣])/g) || [];
+      const hit = L.filter(p => dw.some(w => S(p.d).split(' ').indexOf(w) >= 0) || gw.some(w => S(p.gu).split(' ').indexOf(w) >= 0));
+      if (new Set(L.map(p => p.u)).size > 1) L = hit; if (new Set(L.map(p => p.u)).size !== 1) return;
+      const p = L[0], re = new RegExp(`(^|[^${W}])(${rx(e(n))})(?![A-Za-z0-9＊*]|[가-힣](?<!은|는|이|가|을|를|의|과|와|도|에|로|보|까|부|예|입))`); let inA = 0, done = false;
+      out = out.split(/(<[^>]+>)/).map(s => { if (s[0] === '<') { if (/^<a[\s>]/i.test(s)) inA++; else if (/^<\/a/i.test(s)) inA--; return s; } if (done || inA) return s; const x = re.exec(s); if (!x) return s; done = true; const i = x.index + x[1].length;
+        return s.slice(0, i) + `<a class="hy-tgo hy-tgi" href="${e(href ? href(p.u) : p.u)}"${p.pa ? ` data-paddr="${e(p.pa)}"` : ''} data-track="asst_txt_go">${x[2]}</a>` + s.slice(i + x[2].length); }).join(''); });
+    return out;
+  }
   /* 이름을 눌러 상세로 갔다가 돌아오면 보던 줄로(뒤로 가기·'내 비서로' 단추 모두) — 누른 주소와 화면 안 높이를 이 탭에만 잠깐 기억하고 한 번 쓰고 지움 */
   const BACK = 'jdj_pl_back';
   function backMount(doc, sel) {
@@ -101,7 +115,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
