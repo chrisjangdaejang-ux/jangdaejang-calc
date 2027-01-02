@@ -31,8 +31,8 @@
   const sq = a => (Math.round(+a * 100) / 100).toLocaleString('ko-KR');
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0; };
   const monthEnd = ym => { ym = S(ym).slice(0, 6); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, '0') : ''; };
-  /** 공개 자료의 끝 날 — 자료 마지막 달의 말일(dataTo)과 실제 마지막 계약일 중 늦은 날, 오늘을 넘지 않음 */
-  function endOf(dataTo, lasts, today) { const L = [monthEnd(dataTo)].concat(lasts || []).map(S).filter(x => /^\d{8}$/.test(x)).sort(), e = L.pop() || '', t = S(today).replace(/\D/g, '').slice(0, 8); return e && t.length === 8 && e > t ? t : e; }
+  /** 기간의 끝 날 = 그 지역 공개 자료의 마지막 계약일(지도·내 집·거래 목록과 같은 규칙), 오늘을 넘지 않음. 마지막 계약일을 모르면 자료 마지막 달의 말일 */
+  function endOf(dataTo, lasts, today) { const L = (lasts || []).map(S).filter(x => /^\d{8}$/.test(x)).sort(), e = L.pop() || monthEnd(dataTo), t = S(today).replace(/\D/g, '').slice(0, 8); return e && t.length === 8 && e > t ? t : e; }
   /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '수성동4가'처럼 가까지 말하면 그 가만. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
   const dBase = s => S(s).trim().split(/\s+/)[0].replace(/\d+가$/, '').replace(/동$/, '');
   function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || (!/\d가$/.test(x) && dBase(d) === dBase(x))); }); }
@@ -96,8 +96,9 @@
     const io = { getJ: o.getJ, getBin: o.getBin };
     /* 끝 날을 먼저 정함: 색인의 마지막 계약일(아파트는 이번 달 신고분 파일) */
     if (!o.rowsFor) await pool(async x => { try {
-      if (x.k === 'apt' && !x.tx) { const r = await TL.preRecent(x.g, o.getJ); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; }
-      else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); if (x.k === 'apt' && !ix.j) { const r = await TL.preRecent(x.g, o.getJ); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; } } } catch (e) { x.ist = 'lost'; } });
+      const px = async () => { const r = await TL.preRecent(x.g, o.getJ).catch(() => null); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; if (!x.last && o.getJ) { const j = await Promise.resolve(o.getJ('price/' + x.g)).catch(() => null); let d = 0; ((j && j.units) || []).forEach(u => { const t = Array.isArray(u) && Array.isArray(u[11]) && u[11][0]; if (t && +t[0] > d) d = +t[0]; }); x.last = d ? S(d) : ''; } };
+      if (x.k === 'apt' && !x.tx) await px();
+      else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); if (x.k === 'apt' && !ix.j) await px(); } } catch (e) { x.ist = 'lost'; } });
     const to0 = o.to ? S(o.to) : '', end = endOf(o.dataTo, jobs.map(x => x.last), o.today), to = to0 && to0 < end ? to0 : end || S(o.today).replace(/\D/g, '').slice(0, 8), mon = +o.months || 12;
     const from = o.from ? S(o.from) : TL.periodFrom(to, mon), yf = TL.periodFrom(to, 12), W = { m: { from, to }, y: { from: from < yf ? from : yf, to } };
     const st = { ok: [], zero: [], none: [], part: [], lost: [], old: [] }, R = [], byG = {};

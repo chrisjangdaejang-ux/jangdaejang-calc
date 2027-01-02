@@ -815,7 +815,7 @@
       await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu);
       Z.value.head = (nearNote ? nearNote + ' · ' : '') + wide + Z.value.head;
       if (opt.keys) Z.value.scope_use = `범위는 '${opt.where}'(좌표 직선거리) — 답에도 이 범위 그대로`; else if (opt.dongs) Z.value.scope_use = `범위는 근처 동 목록(${opt.where}) — 실제 거리를 재지 않았으니 'km 안'·'반경'이라고 쓰지 마세요`;
-      if (metric === 'hi' && !a.area) Z.value.basis_note = '총액 기준(모든 면적) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)';
+      if (metric === 'hi' && !a.area) Z.value.basis_note = '총액 기준(평형 무관) — 먼저 이 기준으로 답하고 84㎡ 기준(area 84)도 볼지 제안하세요(되묻기 전에 답하기)';
       return Object.assign({ ok: true }, Z);
     } };
   /** 실제 계약 순위의 자료 읽기: 비서 창구(loadAux)로, 없으면 구 파일 창구(loadNR). 아무 값도 안 오면 '못 받음'으로 셈 */
