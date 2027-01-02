@@ -182,8 +182,11 @@
   const ROLE = [['sale', /매매가?|매입|집값|매물가/g], ['dep', /보증금|전세금|전세가?(?!\s*(?:율|끼))/g], ['mon', /월세|월\s*임대료/g], ['other', /대출|융자|현금|가진\s*돈|자기\s*자본|모은\s*돈|종잣돈|소득|연봉|월급|이자|관리비|빚/g]];
   function amountsOf(t, money) { const s0 = String(t || ''), L = money(s0).map(m => ({ v: +m.v, i: m.i, s: String(m.s || '') })), g = /(월세|보증금)\s*(?:가|는|은|이)?\s*(\d{1,3}(?:,\d{3})+|\d{1,5})(?!\d|\s*(?:억|천|만|평|㎡|년|개월|층))/g; let m;
     while ((m = g.exec(s0))) { const i = m.index + m[0].length - m[2].length; if (!L.some(x => x.i <= i && x.i + x.s.length >= i + m[2].length)) L.push({ v: +m[2].replace(/,/g, ''), i, s: m[2] }); } L.sort((a, b) => a.i - b.i);
-    return L.map((x, k) => { const end = x.i + x.s.length, from = k ? L[k - 1].i + L[k - 1].s.length : 0, seg = s0.slice(from, x.i); let role = '?', at = -1; ROLE.forEach(([r, re]) => { re.lastIndex = 0; let h; while ((h = re.exec(seg))) if (h.index > at && !negAt(seg + ' ', h.index + h[0].length)) { at = h.index; role = r; } });
+    let pr = '?'; return L.map((x, k) => { const end = x.i + x.s.length, from = k ? L[k - 1].i + L[k - 1].s.length : 0, seg = s0.slice(from, x.i); let role = '?', at = -1; ROLE.forEach(([r, re]) => { re.lastIndex = 0; let h; while ((h = re.exec(seg))) if (h.index > at && !negAt(seg + ' ', h.index + h[0].length)) { at = h.index; role = r; } });
+      if (role === '?' && k && /^\s*(?:원)?\s*(?:이상|초과|이하|미만|부터|에서|까지|~|∼|〜|–|-|\s)*(?:,|그리고)?\s*$/.test(seg)) role = pr;   // '보증금 500만원 이상 1000만원 이하' — 범위의 두 경계는 같은 금액
       if (role === '?') { const a = s0.slice(end, k + 1 < L.length ? L[k + 1].i : s0.length), h = /^\s*(?:원)?\s*(?:짜리|대|정도|쯤)?\s*(?:이하|이상|미만|초과|까지|이내)?\s*(?:의|인)?\s*(전세|월세|매매|대출)/.exec(a); if (h) role = { 전세: 'dep', 월세: 'mon', 매매: 'sale', 대출: 'other' }[h[1]]; }
+      if (role === 'mon' && x.v > 3000) role = 'dep';   // '월세 3억 이하'는 달마다 내는 돈이 아니라 보증금
+      pr = role;
       return { v: x.v, i: x.i, s: x.s, role, dir: dirOf(s0, x), neg: negAt(s0, end) }; }); }
   /** 이 도구 호출에서 그 금액이 들어갈 칸 이름들(앞의 것이 대표). 이 거래와 상관없는 금액이면 [] */
   function moneyCols(name, c, x, dir) { const lo = dir === 'lo', r = x.role !== '?' ? x.role : c.trade === 'wolse' ? (x.v <= 1000 ? 'mon' : 'dep') : isLease(c) ? 'dep' : 'sale', P = lo ? ['price_min'] : ['price_max'];
