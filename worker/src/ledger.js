@@ -46,7 +46,7 @@ export class Ledger extends DurableObject {
   }
   async secondAlarm(s) {
     const st = this.ctx.storage, now = Date.now(); let r;
-    try { r = await secondMorning(this.env, now, { pend: s.day === dayOf(now) ? s.pend : '' }); } catch (e) { r = { act: 'skip', why: 'err' }; }
+    try { r = await secondMorning(this.env, now, { pend: s.day === dayOf(now) ? s.pend : '', begin: async () => { await st.put('second', { n: s.n, day: s.day, pend: '' }); await st.sync(); } }); } catch (e) { r = { act: 'skip', why: 'err' }; }
     if (r.act !== 'skip' || r.why && !/^(off|none|not_time)$/.test(r.why)) console.log('p2', JSON.stringify({ act: r.act, why: r.why, n: r.n, okN: r.okN, unk: r.unk, bad: r.bad, late: r.late, recorded: r.recorded, r: r.r }));
     if (r.more && s.n < 400) { await st.put('second', { n: s.n + 1, day: s.day, pend: r.pend || '' }); await st.setAlarm(Date.now() + (r.pend ? DAILY_WAIT : 500)); }
     else if (r.pend) await st.put('second', { n: 0, day: s.day, pend: r.pend }); else await st.delete('second');
