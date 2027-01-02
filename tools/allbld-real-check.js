@@ -40,6 +40,18 @@ function check(dir) {
   for (const V of A.values()) bad('색인에는 있는데 칸 파일이 없음', V.length); if (!R.색인줄 || !R.칸건물) bad('빈 자료'); if (R.색인줄 !== R.칸건물) bad('색인 줄 수와 칸 건물 수가 다름'); R.이름빈칸 = blankNm; R.칸합계MB = +R.칸합계MB.toFixed(1); R.색인합계MB = +R.색인합계MB.toFixed(1);
   return { R, E, 지번꼴: Object.entries(LS).sort((a, b) => b[1] - a[1]).slice(0, 12), 유형: kinds, 가장큰칸: bigT, 가장복잡한건물: bigP, 가장큰색인: bigS };
 }
-module.exports = { check };
 /* 통과하면 check.json(장부 지문)을 남김 — 묶음 만들기(엔진 bld_upload.py)가 이 자료의 증거인지 확인 */
-if (require.main === module) { if (!process.argv[2]) { console.error('사용법: node tools/allbld-real-check.js <건물 자료 폴더>'); process.exit(2); } const o = check(process.argv[2]); for (const k in o) console.log(`[실제 자료] ${k}:`, JSON.stringify(o[k])); const n = Object.keys(o.E).length; const cj = path.join(process.argv[2], 'check.json'); if (fs.existsSync(cj)) fs.unlinkSync(cj); if (!n) fs.writeFileSync(cj, JSON.stringify({ ok: true, count: sha(path.join(process.argv[2], 'count.json')), code: [__filename, path.join(__dirname, '../assets/allbld-core.js')].map(sha) })); console.log(n ? `[실제 자료] 실패 — 화면이 틀리게 보일 것 ${n}가지` : '[실제 자료] 통과'); process.exit(n ? 1 : 0); }
+/** 이름 묶음 n/ 이 지금 색인에서 나온 것인지 — 같은 도구로 다시 만들어 파일마다 내용을 견줌 → {n: [파일 수, 지문], bad: 까닭|''} */
+function names(dir) {
+  const os = require('os'), nd = path.join(dir, 'n'), un = (d, f) => { const b = fs.readFileSync(path.join(d, f)); return f.endsWith('.gz') ? zlib.gunzipSync(b) : b; }, h = b => require('crypto').createHash('sha256').update(b).digest('hex'); if (!fs.existsSync(nd)) return { n: [0, ''], bad: '이름 묶음 n/ 이 없음' };
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'abn-'));
+  try { require('./allbld-names-build.js').build(dir, tmp); const A = fs.readdirSync(nd).sort(), B = fs.readdirSync(tmp).sort(), x = require('crypto').createHash('sha256'); let bad = A.join() === B.join() ? '' : '이름 묶음의 파일 목록이 색인에서 만든 것과 다름'; for (const f of A) { const b = un(nd, f); x.update(`${f} ${h(b)}\n`); if (!bad && !b.equals(un(tmp, f))) bad = '이름 묶음의 내용이 색인에서 만든 것과 다름'; } return { n: [A.length, x.digest('hex')], bad }; }
+  catch (e) { return { n: [0, ''], bad: '이름 묶음을 확인하지 못함: ' + e.message }; } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+}
+/** 확인하고, 통과했을 때만 증거를 남김(먼저 지워 옛 증거가 남지 않게) */
+function prove(dir) {
+  const cj = path.join(dir, 'check.json'); if (fs.existsSync(cj)) fs.unlinkSync(cj); const o = check(dir), q = names(dir); if (q.bad) o.E[q.bad] = 1;
+  if (!Object.keys(o.E).length) fs.writeFileSync(cj, JSON.stringify({ ok: true, count: sha(path.join(dir, 'count.json')), code: [__filename, path.join(__dirname, '../assets/allbld-core.js'), path.join(__dirname, 'allbld-names-build.js')].map(sha), n: q.n })); return o;
+}
+module.exports = { check, prove };
+if (require.main === module) { if (!process.argv[2]) { console.error('사용법: node tools/allbld-real-check.js <건물 자료 폴더>'); process.exit(2); } const o = prove(process.argv[2]), n = Object.keys(o.E).length; for (const k in o) console.log(`[실제 자료] ${k}:`, JSON.stringify(o[k])); console.log(n ? `[실제 자료] 실패 — 화면이 틀리게 보일 것 ${n}가지` : '[실제 자료] 통과'); process.exit(n ? 1 : 0); }
