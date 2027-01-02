@@ -2261,7 +2261,7 @@ function rentDd(r, basis, lastJ, lastW){
   const j = r.j ? `<b>${esc(wonM(r.j.v))}</b><small>${esc(rentAt(r.j.at, lastJ))} · ${esc(basis)} · 3년 전세 ${r.nj.toLocaleString()}건</small>`
     : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.jOld.at, lastJ) || ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}${K.oldD(r.jOld.at, lastJ) ? ` · 가장 최근 계약 ${esc(ymdK(lastJ))}` : ''}</small>` : '';
   const w = r.wr ? `<b>보증금 ${esc(wonM(r.wd.v))} · 월 ${esc(wonM(r.wr.v))}</b><small>${esc(rentAt(r.wr.at, lastW))} · ${esc(basis)} · 3년 월세 ${r.nw.toLocaleString()}건</small>`
-    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
+    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))} · ${esc(basis)}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
   return [j, w];
 }
 function kvRows(rows){ return rows.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join(''); }
@@ -2272,16 +2272,16 @@ function kindInfo(it, deal){
   let rows = [], note = '', mix = false, meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
     const ss = K.cardSel(it, 's', CSZ), sj = K.cardSel(it, 'j', CSZ), sw = K.cardSel(it, 'w', CSZ), sa = C.sizeOf(it.area) === ss.size, sl = it.lastS && C.sizeOf(it.lastS.area) === ss.size;
-    const sale = it.sale && !ss.all && !sa || !it.sale && !ss.all && !(it.lastS ? sl : it.saleOld && sa) ? `고른 평형(${esc(ss.label)}) 매매 시세가 없어요${it.sale || it.saleOld ? `<small>이 건물 대표 시세는 전용 ${esc(String(it.area))}㎡ 값이라 여기에는 적지 않았어요</small>` : ''}`
+    const sale = it.sale && !ss.all && !sa || !it.sale && !ss.all && !(it.lastS ? sl : it.saleOld && sa) ? `고른 평형 ${esc(ss.label)} 매매 시세가 없어요${it.sale || it.saleOld ? `<small>이 건물 대표 시세는 전용 ${esc(String(it.area))}㎡ 값이라 여기에는 적지 않았어요</small>` : ''}`
       : it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
       : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
-    const rj = sj.row, rw = sw.row, no = (x, nm) => x.all ? '' : `고른 평형(${esc(x.label)}) ${nm} 계약이 없어요`, [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+    const rj = sj.row, rw = sw.row, no = (x, nm) => x.all ? '' : `고른 평형 ${esc(x.label)} ${nm} 계약이 없어요`, [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j || no(sj, '전세')], ['월세', w || no(sw, '월세')]];
     note = '건물 위치는 공개 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v' && it.bld) {
     const L0 = it.last || {}, cs = K.cardSel(it, 's', CSZ), L = {}; for (const k of ['s', 'j', 'w']) if (L0[k] && (cs.all || cs.keep(L0[k]))) L[k] = L0[k];   // 마지막 거래가 고른 평형이 아니면 적지 않음
-    const no = (nm, k) => cs.all ? '' : `고른 평형(${esc(cs.label)})${L0[k] ? `은 이 건물의 마지막 ${nm}가 아니에요<small>아래 목록에서 이 평형의 ${nm} 거래를 볼 수 있어요</small>` : ` ${nm} 계약이 없어요`}`, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
+    const no = (nm, k) => cs.all ? '' : `고른 평형 ${esc(cs.label)}${L0[k] ? `은 이 건물의 마지막 ${nm}가 아니에요<small>아래 목록에서 이 평형의 ${nm} 거래를 볼 수 있어요</small>` : ` ${nm} 계약이 없어요`}`, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
     rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : no('매매', 's') || '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : no('전세', 'j')], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : no('월세', 'w')]];
     meta = [`${sggName(it.code)} ${it.dong} ${it.jibun}`, '빌라(연립·다세대)'].join(' · ');
     note = '건물 위치는 공공 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
@@ -2291,7 +2291,7 @@ function kindInfo(it, deal){
       ['전세', it.j ? `<b>${esc(wonM(it.j.v))}</b><small>건물·평형별 최근 3개월 전세 시세의 가운데값 · ${it.j.n.toLocaleString()}곳 · ${esc(rentAt(it.j.at, it.last && it.last.j && it.last.j.d))}</small>` : ''],
       ['월세', it.w ? `<b>보증금 ${esc(wonM(it.w.dep))} · 월 ${esc(wonM(it.w.rent))}</b><small>건물·평형별 최근 3개월 월세 시세의 가운데값 · ${it.w.n.toLocaleString()}곳 · ${esc(rentAt(it.w.at, it.last && it.last.w && it.last.w.d))}</small>` : '']];
     note = `${it.dong} 빌라 전체를 모은 '동 시세 요약'이에요. 빌라는 건물별 지도 위치 자료가 아직 없어 동 가운데에 표시했어요(개별 건물 위치가 아니에요). 건물별 시세는 아래 빌라 시세에서 볼 수 있어요.`;
-    if (!K.cardSel(it, 's', CSZ).all) { mix = true; rows = [['시세', `동 요약은 모든 평형을 합친 값이라 적지 않았어요<small>고른 평형(${esc(K.cardSel(it, 's', CSZ).label)}) 거래는 아래 그래프와 목록에 있어요. '전체 평형'을 누르면 동 요약이 보여요.</small>`]]; }
+    if (!K.cardSel(it, 's', CSZ).all) { mix = true; rows = [['시세', `동 요약은 모든 평형을 합친 값이라 적지 않았어요<small>고른 평형 ${esc(K.cardSel(it, 's', CSZ).label)} 거래는 아래 그래프와 목록에 있어요. '전체 평형'을 누르면 동 요약이 보여요.</small>`]]; }
   } else if (it.kind === 'd') {
     const e = it.e, rj = K.houseRentPick(it, 'j'), rw = K.houseRentPick(it, 'w');
     const LJ = it.last && it.last.j && it.last.j.d, LW = it.last && it.last.w && it.last.w.d;
@@ -2375,7 +2375,7 @@ async function kindDeals(it, deal){
   if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   const ALL = list, cs = K.cardSel(it, deal, CSZ); list = cs.all ? ALL : ALL.filter(cs.keep);   // 고른 평형의 거래만 — 아래 목록과 위 그래프가 같은 줄을 씀
   drawKdSz(it, deal, ALL);
-  box().innerHTML = !list.length && ALL.length ? `<p class="jps-note">고른 평형(${esc(cs.label)})의 ${dl} 계약이 없어요. 이 ${it.zone ? '동' : '건물'}의 다른 평형 ${dl}는 ${ALL.length.toLocaleString()}건 있어요 — 위에서 '전체 평형'을 누르면 보여요.</p>` : list.length
+  box().innerHTML = !list.length && ALL.length ? `<p class="jps-note">고른 평형 ${esc(cs.label)}의 ${dl} 계약이 없어요. 이 ${it.zone ? '동' : '건물'}의 다른 평형 ${dl}는 ${ALL.length.toLocaleString()}건 있어요 — 위에서 '전체 평형'을 누르면 보여요.</p>` : list.length
     ? `<p class="kdl-c"><b>${esc(cs.label)} ${list.length.toLocaleString()}건</b>${cs.all ? '' : ` (전체 평형 ${ALL.length.toLocaleString()}건 가운데)`} · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: kd, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
     : `<p class="jps-note">${esc(kdEmpty(it, deal, src))}${esc(extra)}</p>`;
   if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());

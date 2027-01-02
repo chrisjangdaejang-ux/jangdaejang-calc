@@ -249,6 +249,7 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const v = K.cardSel({ kind: 'v', bld: true }, 'j', { t: 'size', v: 'm' }); ok('빌라는 크기로 나눔 · 면적을 모르는 거래는 빼 둠', v.keep({ area: 70 }) && !v.keep({ area: 40 }) && !v.keep({}), v.label);
   ok('단독·다가구는 평형이 없어 전체 면적', K.cardSel({ kind: 'd' }, 'j', { t: 'size', v: 's' }).label === '전체 면적', '');
   const ls = { kind: 'o', area: 84, sale: null, lastS: { d: 20250101, v: 9000, area: 30 }, rent: [] }; ok('마지막 매매 말풍선은 그 매매의 면적으로 가름', !K.valueOf(ls, 's', 'm').old && !!K.valueOf(ls, 's', 's').old, '');
+  has('마지막 월세 시세 줄에도 평형 이름', /r\.wOld\.rent\)\)\} · \$\{esc\(basis\)\}/);
   has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*KG\.list = list; KG\.lab = cs\.label/);
 }
 const bad = rows.filter(r => !r.ok);
