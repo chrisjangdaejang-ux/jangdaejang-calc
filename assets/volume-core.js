@@ -292,7 +292,7 @@
        shop     data/comm/{시군구}.json na.c = 구분상가·사무실 월별 건수 [시작 칸(hm 기준), 값…] — 해제만 뺀 모든 거래. na 가 없는 예전 파일은 n.c(시세를 낼 수 있는 거래만 — 지분 거래 빠짐)로 하고 그렇다고 밝힘
        building data/comm/{시군구}.json na.g = 통건물 월별 건수 — 위와 같고, 예전 파일의 n.g 는 대지면적 없는 거래도 빠짐
        villa    data/villa/h/{시군구}.json ta = 건물별 모든 매매(해제 제외, 직거래 포함) 최신순 — recentFrom(최근 3년 시작 달)부터는 자르지 않으므로 그 전 달만 모름(null). 이 칸이 없는 예전 파일은 잘린 건물의 가장 오래된 달 이전을 모름으로
-       factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름. ind.m = 36달 월별 건수(있으면 이것 — 잘리지 않음)
+       factory  data/comm/{시군구}.json ind.tr.c·g = 공장·창고 최근 거래 줄(해제 제외, 직거래·지분 포함) — 구·종류마다 줄 수 상한. 36달 건수(ind.n[k][1])보다 줄이 적으면 잘린 것 → 줄 가장 오래된 달 이전은 모름. im = {c, g} 36달 월별 건수(있으면 이것 — 잘리지 않고, 0건도 0으로 적음)
      모르는 달(null)이 비교 기간에 있으면: 1년 전만 모르면 now 만 주고 yago null(지어내지 않음) · 지금 기간이 모르면 자료 없음.
      시·도·구 있는 시는 시군구 파일을 모두 받아 더하고, 하나라도 못 받았거나 끝 달이 다르면 partial(일부만 더한 숫자를 보여 주지 않음). 지역→시군구 목록은 data/land/index.json(256곳, 이름 포함) */
   const XPATH = /^(index|land\/index|offi\/(index|\d{5})|comm\/(index|\d{5})|villa\/index|villa\/h\/\d{5}|price\/\d{5})$/;
@@ -333,12 +333,16 @@
     }
     if (!/^\d{6}$/.test(String(F.to))) return null;
     if (kd === 'factory') {
-      const ind = F.ind;
-      if (Array.isArray((F.im || {}).c) && Array.isArray(F.im.g)) { const a = F.im.c.map((v, i) => (+v || 0) + (+F.im.g[i] || 0)); return a.length === 36 ? { to: String(F.to), arr: a, v: F.v } : null; }
-      if (!ind) return null;      // 칸이 없으면 '거래 0건'인지 '아직 못 받음'인지 알 수 없어 0으로 세지 않음(자료 없는 지역으로 이름을 밝힘)
-      if (ind.m) { const a = new Array(36).fill(0); ['c', 'g'].forEach(k => (ind.m[k] || []).forEach((v, i) => { a[i] += +v || 0; })); return { to: String(F.to), arr: a, v: F.v }; }
+      /* 칸이 없거나 어긋나면 null(= 모름). 0건은 집합(c)·일반(g) 두 줄이 36달 모두 숫자 0으로 적혀 있을 때만 */
+      const ind = F.ind, okN = v => Number.isInteger(v) && v >= 0, ok36 = a => Array.isArray(a) && a.length === 36 && a.every(okN), n36of = k => ((ind && ind.n || {})[k] || [])[1];
+      if (F.im) {
+        if (!ok36(F.im.c) || !ok36(F.im.g)) return null;
+        if (['c', 'g'].some(k => F.im[k].reduce((x, y) => x + y, 0) !== (okN(n36of(k)) ? n36of(k) : 0))) return null;      // 따로 적힌 3년 거래 수와 달라도 모름
+        return { to: String(F.to), arr: F.im.c.map((v, i) => v + F.im.g[i]), v: F.v };
+      }
+      if (!ind || !['c', 'g'].some(k => okN(n36of(k)))) return null;
       let floor = ''; const rows = [];
-      if (['c', 'g'].some(k => (((ind.n || {})[k]) || [])[1] > 0 && !(((ind.tr || {})[k]) || []).length)) return null;      // 거래 수는 있는데 목록이 없으면 모르는 것
+      if (['c', 'g'].some(k => { const a = (ind.tr || {})[k], t = Array.isArray(a) ? a.length : 0; return okN(n36of(k)) ? t > n36of(k) || n36of(k) > 0 && !t : t > 0; })) return null;      // 거래 수와 목록이 어긋나면 모름
       ['c', 'g'].forEach(k => {
         const tr = ((ind.tr || {})[k]) || [], n36 = (((ind.n || {})[k]) || [])[1];
         if (!tr.length) return;

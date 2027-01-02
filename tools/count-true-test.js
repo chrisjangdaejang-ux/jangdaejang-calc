@@ -27,7 +27,9 @@ const VC = require('../assets/volume-core.js'), q36 = Array(36).fill(0).map((_, 
 if (VC.serX) {
   eq('상가: 새 칸은 모든 거래', VC.serX('shop', { ...base, n: { c: [0, ...Array(36).fill(1)] }, na: { c: [0, ...Array(36).fill(3)] } }, {}, false).arr, Array(36).fill(3));
   eq('상가: 예전 파일이 섞이면 모두 예전 칸', VC.serX('shop', { ...base, n: { c: [0, ...Array(36).fill(1)] }, na: { c: [0, ...Array(36).fill(3)] } }, {}, true).arr, Array(36).fill(1));
-  eq('공장: 월별 칸이 있으면 목록이 잘려도 온전', VC.serX('factory', { ...base, ind: { n: { c: [5, 630] }, m: { c: q36 }, tr: { c: [[20261201]] } } }, {}).arr, q36);
+  const sum36 = q36.reduce((x, y) => x + y, 0), Z36 = Array(36).fill(0), fx = o => VC.serX('factory', { ...base, ...o }, {});
+  eq('공장: 월별 칸이 있으면 목록이 잘려도 온전', fx({ im: { c: q36, g: Z36 }, ind: { n: { c: [5, sum36] }, tr: { c: [[20261201]] } } }).arr, q36);
+  eq('공장: 어긋난 자료는 모두 모름(ChatGPT #1071)', [fx({ ind: {} }), fx({ im: { c: Z36, g: Z36.map((v, i) => i === 34 ? null : v) } }), fx({ ind: { n: { g: [1, 11] }, m: { c: Z36 } } }), fx({ im: { c: q36, g: Z36 }, ind: { n: { c: [5, 1] } } }), fx({ im: { c: Z36.slice(1), g: Z36 } }), fx({ im: { c: Z36 } }), fx({ im: { c: Z36.map(() => -1), g: Z36 } }), fx({ im: { c: Z36.map(() => '0'), g: Z36 } })], Array(8).fill(null));
   VC.setToday('202701'); const long = Array.from({ length: 130 }, () => [20261105, 50, 1, 1, 0]); const v = VC.serX('villa', { to: '202701', recentFrom: '202402', ta: { a: long, b: [[20240305, 50, 1, 1, 0]] } }, {}); eq('공장: 칸이 없으면 0건이 아니라 모름', [VC.serX('factory', { ...base }, {}), VC.serX('factory', { ...base, ind: { n: { c: [5, 25] } } }, {})], [null, null]); eq('공장: 정말 0건이면 0', VC.serX('factory', { ...base, im: { c: Array(36).fill(0), g: Array(36).fill(0) } }, {}).arr, Array(36).fill(0)); eq('빌라: 최근 3년은 잘리지 않은 것으로', [v.arr[0], v.arr[2], v.arr[34]], [null, 1, 130]);
 } else eq('volume-core serX 를 시험할 수 있음', false, true);
 /* 건수 글자를 직접 읽는 곳이 다시 생기지 않게: '− 48' 은 mine-core 하나와, 거래가 있는지 없는지만 보는 곳(값을 보여 주지 않음)만 */
