@@ -55,3 +55,11 @@ console.log('owner-shown-check ' + n + '/' + n);
   const ps = plan(om, st([]), d, T, 600, T - 40 * M); v = verdict(ps, { ok: true, ledger: [], log: [hold] }, d);
   assert.strictEqual(v.code, 1); n++;   // 원고가 있는데 발송 기록 없음 → 보류 기록이 있어도 실패
   assert.strictEqual(verdict({ ok: true, why: 'x' }, null, d).code, 0); n++; console.log('owner-shown-check 원고 부재 구분 8/8'); }
+
+/* 1/2: 시험 알림 줄이 시각만 적어 12/27 시험을 1/1 시험으로 잘못 읽음 → 날짜를 꼭 적고, 오늘 것이 아니면 밝힘 */
+{ const { omtLines, diag, rxLines } = require('./owner-shown-check.js'), K = s => Date.parse(s + ':00+09:00'), assert = require('assert'), D = /2026-12-27 17:10/;
+  const t = { req: K('2026-12-27T17:04'), taken: K('2026-12-27T17:10'), done: K('2026-12-27T17:10'), ack: 0, r: { okN: 1, n: 1, codes: ['1b00f6:201'] } }, L = omtLines(t, '2027-01-02').join('\n');
+  assert.ok(D.test(L) && /오늘 시험 아님 — 2026-12-27/.test(L) && /휴대폰에 안 떴다는 뜻은 아님/.test(L), L); assert.ok(/, 오늘\)/.test(omtLines(t, '2026-12-27')[0])); assert.deepStrictEqual(omtLines(null, '2027-01-02'), []); assert.deepStrictEqual(omtLines({ req: 0 }, '2027-01-02'), []);
+  assert.ok(/보냄 2026-12-27 17:10 → 휴대폰 수신 2026-12-27 17:14 \(4분\)/.test(omtLines({ ...t, ack: K('2026-12-27T17:14'), acks: ['1b00f6'] }, '2027-01-02')[0])); assert.ok(/가져감 - · 보냄 - /.test(omtLines({ req: t.req }, '2026-12-27')[0]));
+  const out = diag({ ledger: [{ day: '2027-01-02', at: K('2027-01-02T08:30'), mid: 'owner-20270102-v1', status: 'accepted' }], log: [{ at: K('2027-01-02T08:40'), mid: 'x', result: 'noack:1/1' }] }, null, '2027-01-02', 1, null).join('\n') + rxLines({ rx: { '1b00f6': [K('2027-01-01T08:35'), 'om'] }, dg: {} }, '2027-01-02').join('\n');
+  assert.ok(/기록 2027-01-02 08:30/.test(out) && /로그 2027-01-02 08:40/.test(out) && /2027-01-01 08:35 om/.test(out), out); console.log('owner-shown-check 날짜 표시 7/7'); }
