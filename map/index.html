@@ -1032,7 +1032,7 @@ function ensureK(k, codes){
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], ex: j.ex === 1, meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -1040,7 +1040,7 @@ function ensureK(k, codes){
 function rentApply(g){
   const X = KX.r[g]; if (!X || X.st !== 'ok' || X.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  X.done = true; K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
+  X.done = true; if (X.j.ex === 1 && GU[g] && GU[g].pos && GU[g].pos.ex === 1) GU[g].pos.pn = Object.assign({}, X.j.pn, GU[g].pos.pn); K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
   return true;
 }
 /** 지금 보기에 필요한 종류 파일 받기 → 받는 중인 수 */
@@ -1057,6 +1057,7 @@ const MLIVE = window.JDJ_MAPLIVE; let LGEO = null, LGTM = null;
 function lgRows(k, gus){
   const out = [], put = (code, dong, jibun, d, src, add) => { const key = MLIVE.keyOf(code, dong, jibun); if (key && !src._lg) out.push({ key, code, dong, jibun, d: +d || 0, src, add }); };
   for (const g of gus) {
+    if (k === 'a' ? GU[g] && GU[g].pos && GU[g].pos.ex === 1 : k === 'c' ? CF[g] && CF[g].doc && CF[g].doc.ex === 1 : KX[k] && KX[k][g] && KX[k][g].ex) continue;   // 공공 자리로 만든 문서에서 못 찾은 곳은 핀 없이 둠 — 지도 서비스 자리로 대신하지 않음
     if (k === 'v' && KX.v[g] && KX.v[g].nx) { const X = KX.v[g]; for (const r of X.nx) put(g, r[0], r[1], (r[5] || r[7] || r[8] || [])[0], r, p => { const q = r.slice(); q[3] = p.lng; q[4] = p.lat; X.items.push(Object.assign(K.villaBld(q, X.meta, g), { live: true })); }); }
     if (k === 'o' && KX.o[g] && KX.o[g].nx) { const X = KX.o[g]; for (const r of X.nx) put(g, r[0], r[1], (r[10] || [])[0], r, p => { const q = r.slice(); q[5] = p.lng; q[6] = p.lat; X.items.push(Object.assign(K.offiItem(q, X.meta, g), { live: true })); }); }
     if (k === 'a' && GU[g] && GU[g].done && GU[g].nx) for (const r of GU[g].nx) { const last = ((r[5] || []).map(b => (b[9] || (b[8] || [])[0] || [])[0]).sort().pop()); put(g, r[0], r[2], last, r, p => { const id = sdOfCode(g), q = r.slice(); q[3] = p.lng; q[4] = p.lat; if (SD[id] && SD[id].st === 'ok') C.mergeGu(SD[id], { g, d: [q], pr: GU[g].pr }, id, IX.months.length); }); }
@@ -2275,7 +2276,7 @@ function openKindCard(it){
     note = K.posNote(it.pos, '건물 위치는 약 100m 단위로 줄여 보여 드려요.');
   } else if (it.kind === 'v' && it.bld) {
     const L = it.last || {}, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
-    rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : ''], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : '']];
+    rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : K.rentOnly(it) ? '매매 거래 없음<small>공개된 실거래 자료에 전월세만 있어요</small>' : '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : ''], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : '']];
     meta = [`${sggName(it.code)} ${it.dong} ${it.jibun}`, '빌라(연립·다세대)'].join(' · ');
     note = K.posNote(it.pos, '건물 위치는 약 100m 단위로 줄여 보여 드려요.');
   } else if (it.kind === 'v') {
@@ -2678,7 +2679,7 @@ function openCard(d, band, keep){
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
     </dl>
-    ${(g0 => { const G = GU[g0], p = K && G && G.pos && K.posOf(G.pos, d.dong, d.jibun, d.apt); return p && p.many > 1 ? `<p class="note loc">${esc(K.posNote(p))}</p>` : ''; })(String(d.key).split('|')[0])}
+    ${(g0 => { const G = GU[g0], p = K && G && G.pos && K.posOf(G.pos, d.dong, d.jibun, d.apt); return p && p.many ? `<p class="note loc">${esc(K.posNote(p))}</p>` : ''; })(String(d.key).split('|')[0])}
     ${isFoc(d) && f && f.rl && MJ && MJ.railText(f.rl) ? `<p class="note">가까운 신설역: ${esc(MJ.railText(f.rl))}${f.rl.pl ? ' — 아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요' : ''}</p>` : ''}
     ${isFoc(d) && FOC.keys.size > 1 ? `<p class="note"><button type="button" class="linkb" id="fxAll" style="font:inherit;font-weight:700;color:var(--blue);background:none;border:0;padding:0;min-height:40px;cursor:pointer">비교한 ${FOC.keys.size}곳 함께 보기 ›</button></p>` : ''}
     <p class="ckmap"><a href="${JB.SITE}check/?sd=${encodeURIComponent(d.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(b.band)}" data-track="map_to_check">이 단지 매물 평가하기 ›</a><small>보고 있는 매물 가격을 최근 거래와 비교해요</small></p>

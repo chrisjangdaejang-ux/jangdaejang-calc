@@ -80,10 +80,10 @@
   }
 
   /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
-     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 정해지지 않아 가장 큰 건물에 찍은 곳 */
+     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 그중 하나에 찍은 곳, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치 */
   const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0 } : null;
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
-  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.many.toLocaleString('ko-KR')}동 있어요. 어느 건물인지 공개 자료로 확인되지 않아 가장 큰 건물 자리에 표시했어요.` : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
+  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.many.toLocaleString('ko-KR')}동 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
@@ -169,8 +169,9 @@
     return { main: '', old: wolse(L.dep, L.rent), at, atYm: L.at, d: L.d, deal: deal1, v: 0 };
   }
   /** 빌라 건물(공공 좌표): 자료 끝 12개월 안의 마지막 거래는 그 값, 그보다 오래되면 참고(날짜) */
+  const rentOnly = it => !!(it && it.last && !it.last.s && (it.last.j || it.last.w));
   function villaBldVal(it, deal) {
-    const L = it.last && it.last[deal]; if (!L) return { main: '', old: '', at: '', v: 0 };
+    const L = it.last && it.last[deal]; if (!L) return { main: '', old: deal === 's' && rentOnly(it) ? '매매 거래 없음' : '', at: '', v: 0 };   // 전월세만 거래된 빌라도 지도에(대표 1/1) — 매매 값은 만들지 않음
     const end = String((deal === 's' ? it.to : it.rto) || '').slice(0, 6), fresh = end && M().ymDiff(L.at, end) < 12;
     const txt = deal === 's' ? eok(L.v) : deal === 'j' ? '전세 ' + eok(L.v) : wolse(L.dep, L.rent), v = deal === 'w' ? L.rent : L.v;
     return fresh ? { main: txt, old: '', at: ymS(L.at), atYm: L.at, v, last: true } : { main: '', old: txt, at: ymdS(L.d) || ymS(L.at), atYm: L.at, d: L.d, deal: true, v: 0 };
@@ -357,7 +358,7 @@
     return '';
   }
 
-  const API = { posOf, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { rentOnly, posOf, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
