@@ -39,6 +39,8 @@ const other = (k, v, t) => { const W = WORDS[k], hit = x => { const g = new RegE
   const cutAfter = (t, sp) => /^\s*(?:짜리|조건|제한|거래|아파트)?\s*(?:은|는|이|가|을|를)?\s*(?:말고|아니|빼고|제외|없이|상관\s*없|무시)/.test(String(t).slice(sp[1], sp[1] + 14));
   /* 이어받는 말이 될 수 없는 것: 부탁·물음말·조사뿐인 조각 */
   const FILL = /(알려|보여|찾아|골라|추천|말해|어디|어때|어떤|얼마|무엇|뭐|뭔|누구|인가요|인지|이야|예요|에요|있어|있나|있는|해줘|해주세요|주세요|줘|에서|에는|으로|좀|요|지|은|는|이|가|을|를|의|에|도|로|그럼|그리고|아파트|시세|순위|가격|집|곳)/g;
+  /* 푸는 말과 칸은 같은 것을 가리켜야 함. 여러 칸을 한꺼번에 풀려면 '둘 다·모두·조건 없이'라고 말해야 함 */
+  const FREEW = { price: /(예산|금액|가격|값|돈|억|만\s*원)/, area: /(면적|평수|평형|크기|넓이|㎡|평)/, months: /(기간|날짜|개월|년)/ }, freeFor = o => { const W = FREEW[String(o.k).split('_')[0]], s = String(o.said || ''); return !!W && (W.test(s) || (/(둘\s*다|모두|전부|다\s*(?:풀|빼)|조건)/.test(s) && !Object.values(FREEW).some(w => w.test(s)))); };
   function check(f, turn) { const t = String(turn.t || ''), prev = turn.prev || null, back = [], used = [], no = (k, why) => back.push({ k, why });
     if (!f || TASKS.indexOf(f.task) < 0) return { ok: false, back: [{ k: 'task', why: '할 일은 rank(순위)·price(시세) 중 하나예요' }] };
     const src = (k, o, opt) => { if (!o || o.v == null) return null; const sp = spanOf(t, o.said); if (!sp) { no(k, `'${String(o.said || '').slice(0, 40)}'은(는) 이번 말에 없어요`); return null; } if (!(opt && opt.keep) && cutAfter(t, sp)) { no(k, `'${o.said}' 바로 뒤에서 이 조건을 물렸어요`); return null; } used.push(sp); return o.v; };
@@ -55,7 +57,7 @@ const other = (k, v, t) => { const W = WORDS[k], hit = x => { const g = new RegE
     nowC.forEach(c => { if (!CONDS[c.k]) return no(c.k, '모르는 조건이에요'); const n0 = back.length; src(c.k, c); if (back.length > n0) return; if (tokens(c.said).length > 1) return no(c.k, `'${c.said}'에 조건이 둘 이상 있어요 — 조건마다 따로 적으세요`); if (valueOf(c)) numUsed.push(spanOf(t, c.said)); else return no(c.k, `'${c.said}'에서 ${condSay(c)}이(가) 나오지 않아요`); q.conds.push({ k: c.k, v: +c.v, from: 'now', ex: exOf(c) ? 1 : 0 }); });
     (f.off || []).forEach(o => { const sp = spanOf(t, o && o.said); if (!sp) return no('off', `'${String(o && o.said).slice(0, 30)}'은(는) 이번 말에 없어요`);
       const tail = /^\s*(?:원|만)?\s*(?:이하|이상|미만|초과|까지|이내|넘는|안\s*넘는)?/.exec(t.slice(sp[1]))[0].length, in0 = /(말고|빼고|제외|상관\s*없이|아니고|아니라)\s*$/.test(o.said); if (!in0 && !cutAfter(t, [sp[0], sp[1] + tail])) return no('off', `'${o.said}'은(는) 이번 말에서 물린 적이 없는 조건이에요 — conds 에 넣으세요`); used.push(sp); numUsed.push([sp[0], sp[1] + tail]); });
-    (f.free || []).forEach(o => { if (!spanOf(t, o && o.said) || !/(상관|무관|없이|빼고|말고|풀)/.test(o.said)) no('free', `'${String(o && o.said).slice(0, 30)}'은(는) 조건을 푸는 말이 아니에요`); else used.push(spanOf(t, o.said)); });
+    (f.free || []).forEach(o => { if (!spanOf(t, o && o.said) || !/(상관|무관|없이|빼고|말고|풀)/.test(o.said)) no('free', `'${String(o && o.said).slice(0, 30)}'은(는) 조건을 푸는 말이 아니에요`); else if (!freeFor(o)) no('free', `'${o.said}'은(는) ${String(o.k).split('_')[0] === 'price' ? '금액' : String(o.k).split('_')[0] === 'area' ? '면적' : '기간'}을 푼 말이 아니에요`); else used.push(spanOf(t, o.said)); });
     const needCarry = carC.length || (f.task === 'rank' && !metricNow) || (!q.rg && !f.place);
     if (needCarry) { const sp = spanOf(t, f.carry_said); let okC = false;
       if (!prev) no('carry', '이어받을 앞 질문이 없어요'); else if (!sp) no('carry', '앞 조건을 이어 달라고 한 이번 말의 글자를 carry_said 에 넣으세요. 없으면 앞 조건을 빼세요');
