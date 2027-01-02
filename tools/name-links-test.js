@@ -57,6 +57,12 @@ t('지역·종류가 없으면 잇지 않음', !PL.linkOf({ k: 'apt', n: '가' }
   { const q = (n, h2) => S.judge(S.target('http://x/mine/?t=v&vg=50110&vb=' + encodeURIComponent('연동|1-2|' + n)), { on: true, u: '/mine/?t=v&vg=50110&vb=연동|1-2|' + n, loc: '제주특별자치도 제주시 연동 1-2', h2, g: 1, tr: 3, few: '', no: '', doc: '제주특별자치도 제주시 연동 1-2' }, gu).v;
     t('판정: 이름 뒤 (지번)은 빼고 견줌, 이름이 다르면 그대로 실패', q('가나빌라(1-2)', '가나빌라') === '정상' && q('(1-2)', '연동 1-2') === '정상' && q('가나빌라(1-2)', '다라빌라') === '실패' && q('가나빌라(A동)', '가나빌라') === '실패'); }
   t('판정: 이름·면적이 다르면 실패', v3({}) === '정상' && v3({ h2: '다라' }) === '실패' && v3({ u: '/mine/?d=50110|연동|1|가나&b=59㎡대' }) === '실패'); }
+{ const U = PL.uniqueId, Z = [{ g: '11680', n: '가람 1구역', id: 'a' }, { g: '11650', n: '가람1구역', id: 'b' }, { g: '11680', n: '나래', id: 'c' }, { g: '11680', n: '나래', id: 'd' }, { g: '11680', n: '다온', id: '' }];
+  t('공식 목록 번호: 같은 시·군·구에서 이름이 똑같은 한 곳만', U(Z, '11680', '가람1구역', 'id') === 'a' && U(Z, '11650', '가람1구역', 'id') === 'b' && !U(Z, '11680', '나래', 'id') && !U(Z, '11680', '가람', 'id') && !U(Z, '11740', '가람1구역', 'id') && !U(Z, '11680', '다온', 'id') && !U(null, '11680', '나래', 'id') && !U(Z, '11680', '', 'id')); }
+{ /* 화면 시험의 계획이 실제로 세워지는지(본문이 중간에 끊기면 여기서 잡힘) · 칸으로 나눠도 빠짐·겹침이 없는지 */
+  const L = (...a) => { const z = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'name-links-screen-test.js'), '--list', ...a], { encoding: 'utf8', maxBuffer: 1e8 }); try { return JSON.parse(z.stdout.trim().split('\n').pop()); } catch (e) { return []; } };
+  const F = L('--mode=detail', '--sd=sgg'), P3 = [1, 2, 3].flatMap(i => L('--mode=detail', '--sd=sgg', `--part=${i}/3`)), K = x => [x.g, x.ty, x.dv].join('|'); t('화면 시험 계획: 시·군·구 256곳 × 7종류 × 2기기, 번호는 1부터', F.length === 256 * 7 * 2 && F.every((x, i) => x.id === i + 1), F.length);
+  t('화면 시험 계획: 세 칸으로 나눠도 빠짐·겹침 없음', P3.length === F.length && new Set(P3.map(K)).size === F.length, P3.length); t('화면 시험 계획: 비서 표 12종류 × 시·도 × 2기기', L('--sd=all').length % 24 === 0 && L('--sd=all').length >= 384, L('--sd=all').length); }
 /* ② 도구가 준 표 */
 (async () => {
   const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'name-links-jeju.json'), 'utf8')), mo = FX.months, real = FX.units;
