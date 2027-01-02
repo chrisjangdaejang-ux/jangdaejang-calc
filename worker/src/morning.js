@@ -383,3 +383,33 @@ export async function omAckCheck(env, now, deps) {
   }
   return { act: 'noack', n: due.length, r: out };
 }
+
+/* ---------- 1/2 대표 원고 둘째 길(서버 OM_SECOND 가 켜졌을 때만 — 기본 꺼짐) ----------
+   08:30 첫째 길로 보낸 뒤 9분이 지나도록 도착 확인이 하나도 없으면, 서버가 잠금 안에서 확인을 다시 보고 '하루 한 번' 칸을 먼저 적은 뒤 내준 한 곳에만 보냄. 08:59 까지.
+   응답이 유실되면 같은 번호로 한 번 더 물음(보내기 전이라 안전). 보낸 뒤 결과를 못 적거나 도중에 꺼져도 칸이 남아 그날은 다시 보내지 않음. 실패·불명도 다시 보내지 않음.
+   09:10~10:59: 어느 길로도 확인이 없으면 서버가 '확인 없는 날'로 한 번 적고 운영 메일(둘째 길이 꺼져 있어도) */
+export const SECOND_TTL = 3600;
+export async function omSecond(env, now, deps) {
+  deps = deps || {}; now = now || Date.now();
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  const clock = deps.clock || Date.now, open = () => phaseOf(clock()) === 'send', m = kstMin(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
+  const last = m >= 550 && m < 660; if (!(m >= SEND_FROM + 9 && m < SEND_TO) && !last) return { act: 'skip', why: 'not_time' };
+  const st = await call({ action: 'pushTestStatus' });
+  if (!st || !st.ok || !Array.isArray(st.ledger) || !st.ledger.every(ledgerRowOk)) return { act: 'skip', why: 'status' };
+  const T = st.ledger.filter(x => x.day === day && x.mid), seen = T.some(x => x.recv || x.rx || x.shown || x.clk);
+  if (!T.length || seen) return { act: 'skip', why: seen ? 'seen' : 'not_sent' };
+  if (last) { if (T.some(x => x.noany)) return { act: 'skip', why: 'done' }; const r = await call({ action: 'pushOmNoAck', final: 1 }); return { act: 'noany', r: r && r.ok ? (r.alerted ? 'alerted' : r.skip || 'ok') : 'err' }; }
+  if (st.second !== 1) return { act: 'skip', why: 'off' };
+  if (T.some(x => x.b2)) return { act: 'skip', why: 'used' };
+  let om = deps.om; if (om === undefined) om = await fetchJson(RAW, now);
+  const bad = await checkMsg(om, day); if (bad) return { act: 'skip', why: 'msg_' + bad };
+  if (!T.some(x => x.mid === om.id && x.msha === om.sha256)) return { act: 'skip', why: 'msg_diff' };   // 첫째 길로 보낸 그 원고만
+  if (!open()) return { act: 'skip', why: 'late' };
+  const req = dailyRid(), ask = { action: 'pushOmSecond', claim: true, mid: om.id, msha: om.sha256, day, req };
+  let cl = null; for (let i = 0; i < 2 && !(cl && (cl.ok || cl.err)); i++) cl = await call(ask, 30000);
+  if (!cl || !cl.ok || !cl.item) return { act: 'skip', why: cl ? cl.skip || cl.err || 'server' : 'server' };
+  let res = 'unknown', code = '-';
+  try { const r = await (deps.sendOne || sendOne)(cl.item, JSON.stringify(payloadOf(om, 'r', now)), env, now, (u, o) => { if (!open()) throw Object.assign(Error('late'), { late: 1 }); return (deps.fetch || fetch)(u, o); }, '', SECOND_TTL); const c = sendClass(r); code = r && r.code; res = c === 'ok' ? 'accepted' : c === 'rej' ? 'failed' : 'unknown'; } catch (e) { res = e && e.late ? 'late' : 'unknown'; }
+  let led = null; for (let i = 0; i < 3 && !(led && led.ok); i++) led = await call({ action: 'pushOmSecond', req, st: res }, 30000);
+  return { act: 'second', st: res, code, recorded: !!(led && led.ok) };
+}
