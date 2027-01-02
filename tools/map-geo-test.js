@@ -174,6 +174,12 @@ async function e2e() {
   } else await e2e();
   const bad = rows.filter(r => !r.ok);
   for (const r of rows) console.log(`${r.ok ? '○' : '✗'} ${r.name}${r.ok ? '' : ' — ' + r.why}`);
-  console.log(`\n지도 위치 시험: ${rows.length - bad.length}/${rows.length} 통과`);
+  /* 구 파일의 단지 위치(1/2): 예전에는 공개 파일에 없는 칸 xy 를 기다려 전국 단지의 절반(22,980곳)이 동 가운데로 열렸음 */
+{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), a = H.indexOf('const okXY = '), f = new Function(H.slice(a, H.indexOf('async function focusInit(', a)) + 'return { okXY, pmapXY };')();
+  const q = f.pmapXY({ d: [['가동', '가람', '10', 127.01, 37.01, []], ['가동', '누리', '10', 127.02, 37.02, []], ['가동', '두번', '11', 127.03, 37.03, []], ['가동', '두번', '11', 127.04, 37.03, []], ['가동', '나라밖', '12', 999999, 999999, []], ['가동', '글자', '13', 'bad', 'bad', []], ['가동', '빈칸', '14', null, null, []]] }, '11110');
+  check('같은 지번의 두 단지는 이름으로 나누고, 지번만으로는 정하지 않음', JSON.stringify([q.nm['11110|가동|10|가람'], q.nm['11110|가동|10|누리'], q.lot['11110|가동|10'] || 0]) === '[[127.01,37.01],[127.02,37.02],0]', JSON.stringify(q));
+  check('같은 이름에 자리가 둘이거나 나라 밖·글자·빈칸이면 안 씀', Object.keys(q.nm).length === 2, JSON.stringify(q.nm));
+  check('공개 구 파일에 없는 칸을 기다리지 않음', !/!j\.xy/.test(H)); }
+console.log(`\n지도 위치 시험: ${rows.length - bad.length}/${rows.length} 통과`);
   process.exit(bad.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
