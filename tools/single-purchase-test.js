@@ -85,8 +85,8 @@ function payFlow(E, s, use, id, text) {
   const sp = require('../assets/single-pay.js');
   check('완료 화면 도우미 가격 = 코어', sp.price('offer') === 3900 || sp.price('offer') === 0);   // 노드에서는 코어를 안 읽을 수 있음
   ['refund/index.html', 'terms/index.html'].forEach(f => {
-    const t = read(f);
-    if (!/id="single"/.test(t)) { check(`${f}: 단건 결제 조항 없음 → 화면에서 링크만(약관 수정안은 PR)`, true); return; }
+    const raw = read(f), t = raw.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    if (!/id="single"/.test(raw)) { check(`${f}: 단건 결제 조항 없음 → 화면에서 링크만(약관 수정안은 PR)`, true); return; }
     check(`${f}: 단건 결제 조항 가격 3,900원·이사 규모별 값`, /상담 제안 1건[^<]{0,40}3,900원/.test(t) && /수락 1건[^<]{0,40}3,900원/.test(t) && /3,000원/.test(t) && /8,000원/.test(t) && /15,000원/.test(t));
     check(`${f}: 72시간 자동 전액 취소`, /72시간/.test(t) && /전액/.test(t));
   });
