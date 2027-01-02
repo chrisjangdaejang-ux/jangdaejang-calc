@@ -79,4 +79,11 @@ ok(!fs.existsSync(path.join(out, 'ai-live-raw')), 'raw 는 out 안에 없음');
 eq(fs.readFileSync(path.join(tmp, 'other.md'), 'utf8'), '가상동 123-45', 'out 밖 파일은 그대로');
 ok(logs.some(x => x === '답: 가상동 ○ · 2억 원'), '실행 기록(로그)도 가림');
 assert.throws(() => PM.install({ out, raw: path.join(out, 'raw') }), /out 밖/, 'raw 를 out 안에 두면 막음'); n++;
+/* 1/2: 기록부 지문(sha256 16진수 64자) 안의 19자리 숫자를 PNU 로 보고 가리던 것(run 53084413742) */
+{ const d = '9b49336cf7d59503f1c8405837ea70c6bc202b2f8e3bc1234567890123456789'.slice(0, 64);
+  eq(PM.maskValue({ digest: d }).digest, d, '지문 칸은 그대로');
+  eq(PM.maskValue({ x: d }).x, d, '16진수 64자는 칸 이름이 달라도 그대로');
+  eq(PM.maskValue({ res: { digest: d } }).res.digest, d, '도구 결과 안 지문도 그대로');
+  eq(PM.maskValue({ memo: '필지 1168010100100010000 확인' }).memo.includes('1168010100100010000'), false, 'PNU 는 여전히 가림');
+  eq(PM.maskValue({ pnu: '1168010100100010000' }).pnu, '○', 'pnu 칸 가림 그대로'); }
 console.log(`ai-live pii-mask 시험 ${n}개 통과`);
