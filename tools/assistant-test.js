@@ -54,6 +54,8 @@ const hits = [];
     if (rel === 'solve/index.html' && /if \(chat && S0\.ASSISTANT_ENABLED === true\)/.test(s) && (s.match(/assistant\//g) || []).length === 1) continue;
     /* #493 필지 상세(parcel/)의 [AI 분석 받기]: 내 비서가 켜졌거나 미리 보기일 때만 비서, 아니면 상담 대화(solve/) */
     if (rel === 'parcel/index.html' && /var ASK_TO = aon \? JB\.SITE \+ 'assistant\/' : JB\.SITE \+ 'solve\/\?chat=1';/.test(s) && /aon = S0\.ASSISTANT_ENABLED === true; try \{ aon = aon \|\| localStorage\.getItem\('jdj_assistant_preview'\) === '1'; \}/.test(s) && (s.match(/assistant\//g) || []).length === 1) continue;
+    /* 합격 디자인 v5 지도 카드의 [비서에게 물어보기](2027-01-02): 내 비서가 켜졌을 때만 비서, 아니면 상담 대화(solve/) — 필지 상세와 같은 규칙, 이 한 곳만 */
+    if (rel === 'map/index.html' && /asst: \(window\.JDJ_SITE \|\| \{\}\)\.ASSISTANT_ENABLED === true \? 'assistant\/' : 'solve\/\?chat=1'/.test(s) && (s.match(/assistant\//g) || []).length === 1 && !/preview=assistant/.test(s)) continue;
     if (/assistant\//.test(s) || /preview=assistant/.test(s)) hits.push(rel);
   }
 })('');

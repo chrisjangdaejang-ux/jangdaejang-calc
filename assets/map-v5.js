@@ -24,6 +24,7 @@
   /** 받은 자료가 이 카드의 그 지번인지 → '' | 까닭 */
   function wrong(o, s, PC) {
     if (o.many) return 'many';
+    if (!/^\d{10}[12]\d{8}$/.test(String(o.pnu || ''))) return 'special';   // 필지 구분 1 일반·2 산만. 0·3~9(특수지)는 번지 글자가 같아도 다른 땅일 수 있음(ChatGPT #1079)
     const d = String(s.dong || '').trim().split(/\s+/), last = d[d.length - 1];
     const dong = /리$/.test(last) ? PC.dongOk(s.dong, o.emd, o.ri) : o.emd === last;
     return !o.pnu || o.sgg !== String(s.code) || PC.normJ(o.jibun) !== PC.normJ(s.jibun) || !dong ? 'other' : '';
@@ -37,12 +38,20 @@
     MEM.set(k, p); return p;
   }
   const asOf = o => o.asOf ? ' · ' + o.asOf.replace(/-/g, '.') + ' 조회' : '';
-  function bldHtml(o) {
+  /** 이름이 사실상 같은가: 띄어쓰기·괄호 속·'아파트'·로마 숫자 차이만 무시 */
+  const nmKey = x => String(x || '').replace(/\([^)]*\)/g, '').replace(/Ⅰ/g, '1').replace(/Ⅱ/g, '2').replace(/Ⅲ/g, '3').replace(/Ⅳ/g, '4').replace(/[\s·.,-]/g, '').replace(/아파트$|빌딩$/, '').toLowerCase();
+  const sameName = (a, b) => { const x = nmKey(a), y = nmKey(b); return !x || !y || x === y; };
+  function bldHtml(o, s) {
     const b = o.bld; if (!b) return ST().html('none', { t: '이 지번의 건축물대장을 찾지 못했어요', p: '건물이 없는 땅이거나 대장이 다른 지번에 올라 있을 수 있어요.' });
     const fl = (b.floorUse || []).slice(0, 12).map(x => `<tr><td>${esc((x[0] === '지하' ? '지하 ' : '') + x[1] + '층')}</td><td>${esc(x[2])}</td><td>${esc(nf(x[3]))}㎡</td></tr>`).join('');
-    return kv([['주용도', b.useEtc && b.useEtc.indexOf(b.use) >= 0 ? b.useEtc : [b.use, b.useEtc].filter(Boolean).join(' · ')], ['구조', b.struct], ['층수', b.floors ? `지상 ${b.floors}층${b.under ? ` · 지하 ${b.under}층` : ''}` : ''], ['세대·가구', b.hh ? nf(b.hh) : ''], ['이 지번의 건물', b.n > 1 ? b.n + '동' : ''],
+    /* 한 지번에 건물이 여럿이면 대표 한 동의 용도·구조·층수·사용승인을 이 건물 것처럼 보이지 않게 숨기고, 지번 전체를 더한 값만 */
+    const nm = String(b.name || '').trim(), src = `<p class="note">자료: 국토교통부 건축물대장(건축HUB)${esc(asOf(o))}. 대장에 없는 항목은 비워 두었어요.</p>`;
+    if (b.n > 1) return `<p class="note mt-why">이 지번에는 대장에 오른 건물이 ${esc(nf(b.n))}동 있어요. 어느 동인지 확인되지 않아 동마다 다른 용도·구조·층수는 빼고, 지번 전체 값만 보여 드려요.</p>`
+      + kv([['이 지번의 건물', nf(b.n) + '동'], ['연면적(모두 더함)', area(b.area)], ['대지면적', area(b.plat)], ['세대·가구', b.hh ? nf(b.hh) : ''], ['주차', b.park ? nf(b.park) + '대' : '']]) + src;
+    const other = nm && s && s.name && !sameName(nm, s.name);
+    return (other ? `<p class="note mt-why">대장의 건물 이름(${esc(nm)})이 이 카드의 이름과 달라요. 지번은 같지만 새로 지었거나 이름이 바뀐 건물일 수 있어요.</p>` : '') + kv([['대장의 건물 이름', nm], ['주용도', b.useEtc && b.useEtc.indexOf(b.use) >= 0 ? b.useEtc : [b.use, b.useEtc].filter(Boolean).join(' · ')], ['구조', b.struct], ['층수', b.floors ? `지상 ${b.floors}층${b.under ? ` · 지하 ${b.under}층` : ''}` : ''], ['세대·가구', b.hh ? nf(b.hh) : ''], 
       ['연면적', area(b.area)], ['대지면적', area(b.plat)], ['건축면적', area(b.arch)], ['건폐율 · 용적률', b.bc || b.vl ? `${b.bc ? nf(b.bc) + '%' : '-'} · ${b.vl ? nf(b.vl) + '%' : '-'}` : ''], ['주차', b.park ? nf(b.park) + '대' : ''], ['사용승인', b.day ? b.day.replace(/-/g, '.') : b.year ? b.year + '년' : '']])
-      + (fl ? `<div class="mt-tw"><table><thead><tr><th scope="col">층</th><th scope="col">용도</th><th scope="col">면적</th></tr></thead><tbody>${fl}</tbody></table></div>` : '') + `<p class="note">자료: 국토교통부 건축물대장(건축HUB)${esc(asOf(o))}. 대장에 없는 항목은 비워 두었어요.</p>`;
+      + (fl ? `<div class="mt-tw"><table><thead><tr><th scope="col">층</th><th scope="col">용도</th><th scope="col">면적</th></tr></thead><tbody>${fl}</tbody></table></div>` : '') + src;
   }
   function landHtml(o) {
     const l = o.land, L = o.luse || { law: [], other: [], dec: [] }, t = a => a.map(x => x.name + (x.how ? `(${x.how})` : '')).join(', ');
@@ -59,9 +68,9 @@
       + `<p class="note">자료: 국토교통부 개별공시지가(매년 1월 1일 기준)${esc(asOf(o))}. 땅값 기준이라 시세나 아파트 공시가격과 달라요.</p>`;
   }
   const HTML = { bld: bldHtml, land: landHtml, price: priceHtml };
-  function paint(p, k, r) {
-    p.innerHTML = r.st === 'ok' ? HTML[k](r.o) : r.st === 'none' ? ST().html('none', { t: '이 지번의 공적 자료를 찾지 못했어요' })
-      : r.st === 'diff' ? ST().html('none', { t: '이 건물이 맞는지 확인되지 않아 보여 드리지 않아요', p: r.why === 'many' ? '같은 주소로 나온 곳이 여럿이에요.' : '받은 자료의 주소가 이 카드의 지번과 달라요.' }) : ST().html('fail', {});
+  function paint(p, k, r, s) {
+    p.innerHTML = r.st === 'ok' ? HTML[k](r.o, s) : r.st === 'none' ? ST().html('none', { t: '이 지번의 공적 자료를 찾지 못했어요' })
+      : r.st === 'diff' ? ST().html('none', { t: '이 건물이 맞는지 확인되지 않아 보여 드리지 않아요', p: r.why === 'many' ? '같은 주소로 나온 곳이 여럿이에요.' : r.why === 'special' ? '일반 번지나 산 번지로 확인되지 않은 땅이에요.' : '받은 자료의 주소가 이 카드의 지번과 달라요.' }) : ST().html('fail', {});
   }
 
   /* ---------- 카드에 네 갈래 입히기 ---------- */
@@ -81,7 +90,7 @@
     const go = document.createElement('div'); go.className = 'mt-go';
     go.innerHTML = `<button type="button" class="mt-ask" data-track="map_card_ask">이 건물을 비서에게 물어보기</button><a href="${esc(o.site)}tax/" data-track="map_card_tax">세금 계산</a><a href="${esc(o.site)}loan/" data-track="map_card_loan">대출 계산</a>`; put(go);
     go.querySelector('.mt-ask').onclick = () => { try { sessionStorage.setItem('jdj_home_ask', s.ask.slice(0, 200)); } catch (e) {} location.href = o.site + o.asst; };
-    const load = k => { const p = P[k]; p.innerHTML = ST().html('load', { t: '공적 자료를 불러오는 중이에요…' }); return fetchLot(s, o.site).then(r => { if (!p.isConnected) return; paint(p, k, r); ST().onRetry(p, () => { if (r.st === 'ok') MEM.delete(key); return load(k); }); if (o.fit) o.fit(); }); };
+    const load = k => { const p = P[k]; p.innerHTML = ST().html('load', { t: '공적 자료를 불러오는 중이에요…' }); return fetchLot(s, o.site).then(r => { if (!p.isConnected) return; paint(p, k, r, s); ST().onRetry(p, () => { if (r.st === 'ok') MEM.delete(key); return load(k); }); if (o.fit) o.fit(); }); };
     const show = (k, user) => { KEEP.tab = k; bar.querySelectorAll('button').forEach(b => { const on = b.dataset.mt === k; b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; }); for (const x in P) P[x].hidden = x !== k; if (k !== 'deal' && !P[k].firstChild) load(k); if (user && o.fit) o.fit(); if (user && root.jdjStat) root.jdjStat('feature_use', { feature: 'map_tab_' + k }); };
     bar.onclick = e => { const b = e.target.closest('[data-mt]'); if (b) show(b.dataset.mt, true); };
     bar.onkeydown = e => { const i = TABS.findIndex(t => t[0] === KEEP.tab), j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: 3 }[e.key]; if (j == null) return; e.preventDefault(); const k = TABS[(j + 4) % 4][0]; show(k, true); bar.querySelector(`[data-mt="${k}"]`).focus(); };
@@ -89,10 +98,12 @@
   }
 
   /* ---------- 전국 권역 ---------- */
-  /** 시·도 17곳 고르기 카드(지도 색인 IX.sido·경계 GEO 그대로) */
+  /** 시·도 고르기 카드. 목록은 지도 색인(IX.sido) 그대로 — 지금 16곳(광주·전남은 2026년 통합으로 한 곳. 시안은 17곳으로 그려져 있음). go 가 거짓인 곳(가운데 자리를 모름)은 숨기지 않고 못 누르게 밝힘 */
   function regionHtml(list) {
-    return `<div class="grab"></div><div class="hd"><h2>전국 권역</h2><button type="button" class="x" aria-label="닫기">×</button></div><p class="meta">보고 싶은 시·도를 누르면 지도가 그곳으로 가요.</p><div class="mt-rg" role="group" aria-label="시·도">${list.map(x => `<button type="button" data-rg="${esc(x.id)}">${esc(x.short)}</button>`).join('')}</div>`;
+    const miss = list.filter(x => x.go === false).length;
+    if (!list.length || miss === list.length) return `<div class="grab"></div><div class="hd"><h2>전국 권역</h2><button type="button" class="x" aria-label="닫기">×</button></div>${ST().html('fail', { t: '권역 자료를 불러오지 못했어요' })}`;
+    return `<div class="grab"></div><div class="hd"><h2>전국 권역</h2><button type="button" class="x" aria-label="닫기">×</button></div><p class="meta">보고 싶은 시·도를 누르면 지도가 그곳으로 가요.</p><div class="mt-rg" role="group" aria-label="시·도">${list.map(x => x.go === false ? `<button type="button" disabled>${esc(x.short)}<small> 준비 중</small></button>` : `<button type="button" data-rg="${esc(x.id)}">${esc(x.short)}</button>`).join('')}</div>` + (miss ? ST().html('fail', { t: `${miss}곳의 위치를 불러오지 못했어요`, p: '나머지 지역은 바로 볼 수 있어요.' }) : '');
   }
-  const API = { tabs, regionHtml, wrong, _mem: MEM, TABS };
+  const API = { tabs, regionHtml, wrong, bldHtml, sameName, _mem: MEM, TABS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API; else root.JDJ_MAPV5 = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -2155,11 +2155,17 @@ function cardLot(){
   const sd = (IX.sido.find(x => x.id === sdOfCode(d.code)) || {}), name = SEL ? d.apt : KSEL.cb ? window.JDJ_CBLD.title(d) : d.name, gu = sggName(d.code);
   return { code: d.code, dong: d.dong, jibun: String(d.jibun), name, addr: [sd.name || sd.short, gu, d.dong, d.jibun].filter(Boolean).join(' '), ask: [gu, d.dong, name, SEL ? SEL.band + ' 시세' : '시세', '알려 줘'].filter(Boolean).join(' ') };
 }
+/** 시·도·시·군·구 가운데 자리 자료 — 모양이 다르면 못 받은 것(null) */
+const geoOk = g => g && typeof g === 'object' && g.sido && g.sgg ? g : null;
+const geoLoad = () => J(JB.SITE + 'assets/map-geo.json').then(g => { GEO = geoOk(g) || GEO; render(); });
+/** 시·도 가운데 자리 [경도, 위도] | null */
+const sdC = id => { const c = GEO && GEO.sido && GEO.sido[id] && GEO.sido[id].c; return Array.isArray(c) && c[0] > 124 && c[0] < 132 && c[1] > 32 && c[1] < 39.5 ? c : null; };
 function openRegion(){
-  if (!IX || !MAP) return; if (!$('sheet').hidden) closeSheet();
+  if (!IX || !MAP) { status('지도를 준비하고 있어요…'); return; } if (!$('sheet').hidden) closeSheet();
   MAP.setView(36.3, 127.8, innerWidth < 760 ? 6 : 7); SEL = null; KSEL = null;
-  const L = IX.sido.filter(x => GEO && GEO.sido[x.id]); $('sheet').innerHTML = JDJ_MAPV5.regionHtml(L); showSheet();
-  $('sheet').querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { const c = GEO.sido[b.dataset.rg].c; closeSheet(); MAP.setView(c[1], c[0], C.LV.sido + 2); });
+  const L = IX.sido.map(x => ({ id: x.id, short: x.short, go: !!sdC(x.id) })); $('sheet').innerHTML = JDJ_MAPV5.regionHtml(L); showSheet();
+  $('sheet').querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { const c = sdC(b.dataset.rg); closeSheet(); if (!c) return; MAP.setView(c[1], c[0], C.LV.sido + 2); });
+  JDJ_STATE.onRetry($('sheet'), () => geoLoad().then(() => openRegion()));
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_region' });
 }
 if ($('mapRegion')) $('mapRegion').addEventListener('click', openRegion);
@@ -3610,7 +3616,7 @@ async function init(){
   drawControls(); legend(); drawCmp(); syncTop();
   const [ix, geo, mj, mh] = await Promise.all([J(DATA + 'index.json'), J(JB.SITE + 'assets/map-geo.json'), J(DATA + 'model.json'), J(DATA + 'model_h.json')]);
   if (!ix) { status('지도 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); return; }
-  IX = ix; GEO = geo; MH = mh; MREG = !!(mj && mj.region && mj.region.used);
+  IX = ix; GEO = geoOk(geo); MH = mh; MREG = !!(mj && mj.region && mj.region.used);
   if (F.g && GEO && GEO.alias && GEO.alias[F.g]) F.g = GEO.alias[F.g];   // 예전 코드(전라남도 46·광주 29·강원 42·전북 45·군위 47720) → 지금 코드
   const lat = parseFloat(Q.get('lat')), lng = parseFloat(Q.get('lng')), z = parseInt(Q.get('z'), 10);
   const hv = await hqInit().catch(() => null);
