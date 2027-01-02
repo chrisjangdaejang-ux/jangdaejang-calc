@@ -106,6 +106,7 @@ button.more[hidden]{display:none}
       + '<a class="g" href="../mine/">단지 이름으로 찾기</a>'
       + '<a class="g" href="../parcel/">지번·도로명으로 찾기</a></div></div>';
     return; }
+  var JBS = ''; if (jb && k === 'indu') K = Object.assign({}, K, { tx: '', txOnly: 0 });   // 공장·창고 한 건물: 연도별 원자료는 지번을 가려 쓸 수 없음 → 아래 호실 자료로(연도별 자료를 못 받아도 볼 수 있게)
   document.title = (gu ? gu + ' ' : '') + K.t + ' 최근 실거래 | 집예보';
   $('ttl').textContent = [gu, d0.join('·'), jb, n0].filter(Boolean).join(' ') + ' ' + K.t + ' 최근 실거래';
   /* #493 대표 12/21 22:40: 동을 눌러 동 전체가 보일 때도 번지를 알면 바로 필지 상세로(주소는 탭 안에만) */
@@ -115,14 +116,14 @@ button.more[hidden]{display:none}
   var base = JB.DATA;
   function get(p) { return fetch(base + 'data/' + p + '.json').then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
   /* 원자료 전체 연도별 파일(tx, calc #454) — 색인이 있으면 고른 기간의 연도만 받고(기본 최근 1년), 없으면 지금 공개 파일 */
-  var JBS = '';
-  var TXI = jb && k === 'indu' ? null : K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
+  var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
   if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
   if (jb && k === 'indu') {   // 연도별 원자료는 공장·창고 지번을 모두 가려 둠. 국토교통부가 지번을 공개한 호실 거래는 상가·건물 파일(comm/{구} ind.tr.c, 같은 칸 순서)에 최근 것만 실림 — 실린 범위를 그대로 밝힘
     var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && CD.ind.n.c ? +CD.ind.n.c[1] : 0;
     if (!CD) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
     ALL = (IR || []).map(function (r) { return T.txRow('indu', r); }).filter(Boolean); loadedFrom = '';
     var ds = ALL.map(function (r) { return r.date; }).sort(); latest = ds[ds.length - 1] || '';
+    if (!ALL.length) { $('status').textContent = '이 지역에는 지번이 공개된 공장·창고 호실 거래가 없어요.'; return; }
     JBS = ALL.length ? '공장·창고 호실 거래는 ' + gu + '에서 가장 최근 ' + ALL.length.toLocaleString('ko-KR') + '건(' + T.dateKo(ds[0]) + '~' + T.dateKo(latest) + ' 계약)만 지번과 함께 공개돼 있어 그 안에서 찾았어요' + (IN3 > ALL.length ? '(최근 3년 호실 거래는 모두 ' + IN3.toLocaleString('ko-KR') + '건)' : '') + '. 그보다 앞선 거래와 지번을 가린 통건물 거래는 이 건물 것인지 알 수 없어 넣지 않았어요. ' : '이 지역에는 지번이 공개된 공장·창고 호실 거래가 없어요. ';
   } else if (TXI && TXI.to) {
     latest = TXI.to;
@@ -134,7 +135,7 @@ button.more[hidden]{display:none}
     if (!D[0]) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>일시적인 연결 지연으로 공개 거래 자료를 받아오지 못했어요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
     ALL = T.rowsOf(k, D[0], D[1], g);
   }
-  if (!ALL || (!ALL.length && !TXI && !JBS)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
+  if (!ALL || (!ALL.length && !TXI)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
   latest = latest || (ALL[0] && ALL[0].date) || '';
   /** 고른 기간이 받아 둔 연도보다 앞이면 그 연도 파일만 더 받음(한 번 받은 연도는 다시 안 받음) */
   async function ensure(from) {
@@ -159,7 +160,7 @@ button.more[hidden]{display:none}
   if (!jb && d0.length === 1 && !dongs[d0[0]]) { var w0 = d0[0].split(' ')[0], under = Object.keys(dongs).filter(function (x) { return x.indexOf(d0[0] + ' ') === 0; });
     if (under.length) d0 = under; else if (w0 !== d0[0] && dongs[w0]) { d0 = [w0]; WIDE = '이 자료는 ' + w0 + '까지만 적혀 있어 ' + ask0 + '만 따로 고를 수 없어요. ' + w0 + ' 전체 거래예요.'; } }
   if (d0.length === 1 && dongs[d0[0]]) sel.value = d0[0];
-  else if (d0.length === 1) { var o1 = document.createElement('option'); o1.value = o1.textContent = d0[0]; MULTI = o1; sel.insertBefore(o1, sel.children[1]); sel.value = d0[0]; }   // 고른 기간에 거래가 없는 동: 그 동으로 두고 없으면 없다고
+  else if (d0.length === 1) { var o1 = document.createElement('option'); o1.value = o1.textContent = d0[0]; MULTI = o1; sel.insertBefore(o1, sel.children[1]); sel.value = d0[0]; }   // 고른 기간에 거래가 없는 동: 제목은 그 동인데 구 전체 목록이 나오던 것(1/2) → 그 동으로 두고 없으면 없다고
   else if (d0.length > 1) { var o = document.createElement('option'); o.value = d0.join(','); MULTI = o; o.textContent = d0.length > 3 ? d0[0] + ' 등 ' + d0.length + '곳' : d0.join('·'); sel.insertBefore(o, sel.children[1]); sel.value = o.value; }
   $('fName').value = n0;
   if (am) { var ao = document.createElement('option'); ao.value = 'q'; ao.textContent = am.label + '(말씀하신 면적)'; $('fArea').insertBefore(ao, $('fArea').children[1]); $('fArea').value = ao.value; }
@@ -181,6 +182,7 @@ button.more[hidden]{display:none}
   }
   /* 월별 그래프(대표 1/2 — 이름을 누르면 거래내역과 그래프): 지금 고른 동·기간·면적의 거래만. 값과 건수는 눈금이 달라 위아래 두 칸. 거래가 없는 달은 선을 잇지 않고 비움(0원으로 그리지 않음) */
   function graph(rows) {
+    if (jb && !rows.length && /맞는 공개 거래가 없어요/.test($('status').textContent)) $('status').textContent = '이 지번으로 공개된 거래를 이 자료에서 찾지 못했어요. 지번을 가린 거래는 어느 건물인지 알 수 없어 넣지 않았어요.';
     var by = {}, ms = [], W = 360, L = 8, R = 8, ds0 = rows.map(function (x) { var t = String(x.date); return +t.slice(0, 4) * 12 + +t.slice(4, 6); }), YR = rows.length > 0 && Math.max.apply(null, ds0) - Math.min.apply(null, ds0) >= 36;   // 3년이 넘으면 해마다 묶음(달로 자르면 앞 거래가 그림에서 빠짐)
     rows.forEach(function (x) { var m = String(x.date).slice(0, YR ? 4 : 6); (by[m] = by[m] || []).push(x); });
     var ks = Object.keys(by).sort(); $('grBox').hidden = !ks.length;
@@ -222,7 +224,7 @@ button.more[hidden]{display:none}
     $('rows').innerHTML = ''; shown = 0;
     $('tw').hidden = !rows.length;
     if ($('twHint')) $('twHint').hidden = !rows.length;
-    $('status').textContent = rows.length ? '' : jb ? '이 지번으로 공개된 거래를 이 자료에서 찾지 못했어요. 지번을 가린 거래는 어느 건물인지 알 수 없어 넣지 않았어요.' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
+    $('status').textContent = rows.length ? '' : '이 조건에 맞는 공개 거래가 없어요. 기간을 늘리거나 조건을 바꿔 보세요.';
     $('status').hidden = !!rows.length;
     graph(rows);
     more(50);
