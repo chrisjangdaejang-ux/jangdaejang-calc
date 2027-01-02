@@ -825,10 +825,11 @@ $('fil').addEventListener('click', e => {
   if (e.target.closest('#filPopX')) { setFilOpen(false); return; }
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.ri) { REG.ind = b.dataset.ri; after(); return; }
-  if (b.dataset.sz != null) S.size = b.dataset.sz;
+  if (b.dataset.sz != null) { S.size = b.dataset.sz; if (SEL) SEL.band = ''; }   // 평형을 바꾸면 열린 카드도 그 평형에서 다시 고름
   else if (b.dataset.sn) S.stn = !S.stn;
   else if (b.dataset.ly) { S[b.dataset.ly] = !S[b.dataset.ly]; if (S[b.dataset.ly]) loadLayer(b.dataset.ly); }
   after();
+  if (b.dataset.sz != null && KSEL && !KSEL.est && !KSEL.cb && KSEL.kind !== 'bld' && KSEL.kind !== 'land' && !$('sheet').hidden) openKindCard(KSEL);
 });
 function after(){
   if (S.mode === 'reg' && !$('sheet').hidden) closeSheet();
@@ -1007,13 +1008,16 @@ const guReady = code => { const G = GU[code]; return !PMI || PMI === 'err' || (P
 /* ---------- 오피스텔·빌라 동·단독·다가구 동·아파트 전월세(pmap/{o,v,d,r}/{구}.json — 엔진 scripts/pmap.py, assets/map-kinds.js) ----------
    보여 줄 종류의 '화면에 보이는 구' 파일만 받아요. 빌라·단독·다가구는 건물별 위치가 공개되지 않아 동 위치에 '동 시세 요약'으로 보여요. */
 const KX = { o: {}, v: {}, d: {}, r: {} }, KXI = {}, KXP = {};
+/** 카드의 대표 전월세도 말풍선과 같은 평형에서: 평형을 골랐으면 그 평형 줄만(없으면 전체) */
+const rentSz = L => { const q = S.size ? (L || []).filter(r => C.sizeOf(r.area) === S.size) : []; return q.length ? q : L || []; };
 let KSEL = null;                                                   // 열린 종류 카드 항목
 const KTAG = k => (K && K.KINDS.find(x => x.id === k)) || {};
 function kIndex(k){
   if (KXI[k] === undefined) { KXI[k] = 'wait'; J(DATA + 'pmap/' + k + '/index.json').then(j => { KXI[k] = j && j.g ? j.g : 'err'; render(); }).catch(() => { KXI[k] = 'err'; }); }
   return KXI[k];
 }
-const kFile = (k, g) => KXP[k + g] || (KXP[k + g] = J(DATA + 'pmap/' + k + '/' + g + '.json'));
+/* 모양이 깨진 파일은 못 받은 것으로(1분 뒤가 아니라 다음에 부를 때 다시 받음) — 깨진 값을 말풍선·요약 줄에 쓰지 않음 */
+const kFile = (k, g) => KXP[k + g] || (KXP[k + g] = J(DATA + 'pmap/' + k + '/' + g + '.json').then(j => { if (j && K.docOk('map' + k, j)) return j; delete KXP[k + g]; return null; }));
 function kItems(k, j, g){
   try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)).concat((j.b || []).map(r => K.villaBld(r, j, g))) : (j.dn || []).map(r => K.houseDong(r, j, g)); }   // 빌라 b = 공공 좌표가 공개된 건물(엔진 pmap.py)
   catch (e) { return []; }
@@ -1322,11 +1326,12 @@ function render(){
   let showName = false;
   saveUrl(z);
   let msg = '';
+  const wwhy = lv === 'danji' ? '' : C.wideWhy(lv, { mode: S.mode, dl: S.dl, size: S.size, price: S.price, age: S.age, hh: S.hh, jg: S.jg, stn: S.stn, hq: HQQ });   // 이 단계가 고른 거래·평형·조건을 못 따르면 까닭
   if (S.mode === 'reg') { futShapes(new Set()); return renderReg(z, lv, bb, next); }
   if (lv === 'sido') {
     for (const s of IX.sido) {
       const g = GEO && GEO.sido[s.id]; if (!g) continue;
-      const r = s.r || {}, v = S.mode === 'jr' ? (r.jr != null ? `전세 ${Math.round(r.jr)}%` : '') : S.mode === 'price' ? (r.mom != null ? `1년 ${r.mom > 0 ? '+' : ''}${r.mom}%` : '') : '';
+      const r = s.r || {}, v = wwhy ? '' : S.mode === 'jr' ? (r.jr != null ? `전세 ${Math.round(r.jr)}%` : '') : S.mode === 'price' ? (r.mom != null ? `1년 ${r.mom > 0 ? '+' : ''}${r.mom}%` : '') : '';
       gl.push({ k: 'S' + s.id, lat: g.c[1], lng: g.c[0], cls: 'gp sd', name: s.short, v, p: (s.units || 0) * (s.id === 's00' ? 100 : 1),   // 겹치면 서울을 먼저(경기 가운데와 가까움)
       tap: () => MAP.setView(g.c[1], g.c[0], C.LV.sido + 2) });
     }
@@ -1340,7 +1345,8 @@ function render(){
       const c = GEO.sgg[code]; if (!C.inBox(bb, c[1], c[0], 0.1)) continue;
       const g = sggOf(code); if (!g.name) continue;
       let v = '';
-      if (S.mode === 'price') { const s = g.s || []; for (let i = s.length - 1; i >= Math.max(0, s.length - 3); i--) if (s[i] > 0) { v = C.ppyText(s[i]); break; } }
+      if (wwhy) v = '';
+      else if (S.mode === 'price') { const s = g.s || []; for (let i = s.length - 1; i >= Math.max(0, s.length - 3); i--) if (s[i] > 0) { v = C.ppyText(s[i]); break; } }
       else if (S.mode === 'jr') v = g.r && g.r.jr != null ? `전세 ${Math.round(g.r.jr)}%` : '';
       let cls = 'gp';
       if (S.mode === 'fv' && gsBy[code] != null && PL && PL.regionPlace) { const rp = PL.regionPlace(IX, code, gsBy[code]); if (rp) { v = `${rp.n}곳 중 ${/약 /.test(rp.text) ? '약 ' : ''}${rp.r}위`; cls += rp.pos === '상위권' ? ' t5' : rp.pos === '하위권' ? ' t1' : ' t3'; } }
@@ -1361,7 +1367,8 @@ function render(){
         if (S.jg && (!HJ[d.code] || HJ[d.code] === 'wait')) jgCodes.add(d.code); if (HQQ && (HQQ._none || !hqOk(d))) continue; const b = C.pick(d, IX.months, fo); if (b) items.push({ d, b }); }
     }
     let kitems = [];                                                   // 오피스텔·빌라 동·단독·다가구 동
-    if (!HQQ) for (const it of kInView(bb)) { const v = K.valueOf(it, S.dl); if (!v.main && !v.old) continue; kitems.push({ d: it, b: { fv: null, jr: null, band: v.band || '', ppy: 0, price: v.v, u: [] }, kv: v }); }
+    if (!HQQ) for (const it of kInView(bb)) { if (S.size && S.kd === 'all' && (it.kind === 'bld' || it.kind === 'land')) continue;   // 상가·건물·토지는 평형이 없어 평형을 고르면 뺌
+      const v = K.valueOf(it, S.dl, S.kd === 'bld' || S.kd === 'land' ? '' : S.size); if (!v.main && !v.old) continue; kitems.push({ d: it, b: { fv: null, jr: null, band: v.band || '', ppy: 0, price: v.v, u: [] }, kv: v }); }
     const BMV = lv === 'danji' ? bMove(bb, kitems) : new Map();     // 상가·건물·토지: 가운데가 화면 밖인 동은 화면 안 그 동 쪽으로 옮김(옮길 자리가 없으면 주거와 같이 화면 가장자리 안쪽)
     /* 전세가율 보기: 내 집 시세와 같은 기준 값으로 바꿔 씀(구 파일을 받는 중이면 잠시 '불러오는 중') */
     let jrWait = jgCodes.size ? ensureHJ([...jgCodes]) : 0;
@@ -1372,7 +1379,7 @@ function render(){
     if (lv === 'dong') {
       for (const x of kitems) if (x.d.zone && !x.d.approx) { const v = vOf(x); gl.push({ k: 'K' + x.d.key, lat: x.d.lat, lng: x.d.lng, cls: 'gp kg kd-' + x.d.kind, name: x.d.name, v: v.main || (v.old ? v.old + ' ' + v.oldAt : ''), sub: x.d.kind === 'v' ? '동 요약' : '동 요약', p: x.d.n || 0, tap: () => openKindCard(x.d) }); }
       for (const g of C.groups(items, 'dong')) {
-        const v = C.groupText(S.mode, g);
+        const v = wwhy ? '' : C.groupText(S.mode, g);
         gl.push({ k: 'D' + g.k, lat: g.lat, lng: g.lng, cls: 'gp', name: g.dong, v, sub: `단지 ${g.n}`, p: g.n, tap: () => MAP.setView(g.lat, g.lng, C.LV.dong + 1) });
       }
       msg = !showA && S.mode === 'price' ? INFO(`${kindName} 동 시세 요약은 동 가운데에 점선으로 보여요(개별 위치가 아니에요). 오피스텔은 더 확대하면 건물별로 보여요.`, '동 시세 요약', `${kindName} · 점선 = 동 시세 요약`)
@@ -1420,6 +1427,7 @@ function render(){
   else if (!msg && S.nb && LAY.nb && LAY.nb.st === 'err') msg = '신축 공사 중 자료는 아직 준비 중이에요.';
   else if (!msg && S.bun && z < 12 && lv !== 'sido') msg = '분양 단지는 조금 더 확대하면 보여요.';
   else if (!msg && S.nb && z < 13 && lv !== 'sido') msg = '신축 공사 중 현장은 조금 더 확대하면 보여요.';
+  if (wwhy && showA && !/불러오/.test(typeof msg === 'string' ? msg : '')) msg = INFO(C.WIDE_WHY[wwhy], '값을 비운 까닭', wwhy === 'deal' ? `${S.dl === 'j' ? '전세' : '월세'} 값은 단지까지 확대하면 보여요` : '고른 조건은 더 확대하면 걸러져요');
   if (!showA && (lv === 'sido' || lv === 'sgg') && S.mode === 'price') {   // 아파트를 뺀 종류: 구·시·도 숫자는 아파트 자료라 비우고 확대 안내
     const bk = (S.kd === 'bld' || S.kd === 'land') && lv === 'sgg' ? bIndex() : null;
     for (const o of gl) { o.v = ''; if (bk && typeof bk === 'object' && o.k[0] === 'G') { const n = MB.sggCount(bk, o.k.slice(1), S.kd); o.v = n ? `${n.toLocaleString()}건` : ''; o.sub = n ? '최근 3년 거래' : ''; } }
@@ -2254,28 +2262,28 @@ function rentDd(r, basis, lastJ, lastW){
   const j = r.j ? `<b>${esc(wonM(r.j.v))}</b><small>${esc(rentAt(r.j.at, lastJ))} · ${esc(basis)} · 3년 전세 ${r.nj.toLocaleString()}건</small>`
     : r.jOld ? `최근 3개월 전세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.jOld.at, lastJ) || ymL(r.jOld.at))} ${esc(wonM(r.jOld.v))} · ${esc(basis)}${K.oldD(r.jOld.at, lastJ) ? ` · 가장 최근 계약 ${esc(ymdK(lastJ))}` : ''}</small>` : '';
   const w = r.wr ? `<b>보증금 ${esc(wonM(r.wd.v))} · 월 ${esc(wonM(r.wr.v))}</b><small>${esc(rentAt(r.wr.at, lastW))} · ${esc(basis)} · 3년 월세 ${r.nw.toLocaleString()}건</small>`
-    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
+    : r.wOld ? `최근 3개월 월세 계약이 없어요<small>참고: 마지막 시세 ${esc(ym3Span(r.wOld.at, lastW) || ymL(r.wOld.at))} 보증금 ${esc(wonM(r.wOld.dep))} · 월 ${esc(wonM(r.wOld.rent))} · ${esc(basis)}${K.oldD(r.wOld.at, lastW) ? ` · 가장 최근 계약 ${esc(ymdK(lastW))}` : ''}</small>` : '';
   return [j, w];
 }
 function kvRows(rows){ return rows.filter(r => r[1]).map(r => `<dt>${esc(r[0])}</dt><dd>${r[1]}</dd>`).join(''); }
-function openKindCard(it){
-  if (!it) return;
-  if (it.est) return openEstCard(it);
-  if (it.cb) return openCommBldgCard(it);
-  if (it.kind === 'bld' || it.kind === 'land') return openBldCard(it);
-  SEL = null; KSEL = it; render();
-  const t = KTAG(it.kind), sd = sdOfCode(it.code), url = K.pageUrl(it, sd);
-  let rows = [], note = '', meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
+let CSZ = { t: 'all' };                                            // 열린 종류 카드에서 고른 평형(map-kinds cardSel)
+/** 종류 카드의 요약 줄·설명: 고른 평형(CSZ)의 값만. 나눌 수 없으면 값을 비우고 까닭을 적음 */
+function kindInfo(it, deal){
+  const t = KTAG(it.kind);
+  let rows = [], note = '', mix = false, meta = [`${sggName(it.code)} ${it.dong}`, t.full || t.t, it.by ? `${it.by}년 준공` : ''].filter(Boolean).join(' · ');
   if (it.kind === 'o') {
-    const sale = it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
+    const ss = K.cardSel(it, 's', CSZ), sj = K.cardSel(it, 'j', CSZ), sw = K.cardSel(it, 'w', CSZ), sa = C.sizeOf(it.area) === ss.size, sl = it.lastS && C.sizeOf(it.lastS.area) === ss.size;
+    const sale = it.sale && !ss.all && !sa || !it.sale && !ss.all && !(it.lastS ? sl : it.saleOld && sa) ? `고른 평형 ${esc(ss.label)} 매매 시세가 없어요${it.sale || it.saleOld ? `<small>이 건물 대표 시세는 전용 ${esc(String(it.area))}㎡ 값이라 여기에는 적지 않았어요</small>` : ''}`
+      : it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
       : it.lastS ? `최근 3개월 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
-    const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
-    rows = [['매매', sale], ['전세', j], ['월세', w]];
+    const rj = sj.row, rw = sw.row, no = (x, nm) => x.all ? '' : `고른 평형 ${esc(x.label)} ${nm} 요약 값이 없어요`, [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+    rows = [['매매', sale], ['전세', j || no(sj, '전세')], ['월세', w || no(sw, '월세')]];
     note = '건물 위치는 공개 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v' && it.bld) {
-    const L = it.last || {}, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
-    rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : ''], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : '']];
+    const L0 = it.last || {}, cs = K.cardSel(it, 's', CSZ), L = {}; for (const k of ['s', 'j', 'w']) if (L0[k] && (cs.all || cs.keep(L0[k]))) L[k] = L0[k];   // 마지막 거래가 고른 평형이 아니면 적지 않음
+    const no = (nm, k) => cs.all ? '' : `고른 평형 ${esc(cs.label)}${L0[k] ? `은 이 건물의 마지막 ${nm}가 아니에요<small>아래 목록에서 이 평형의 ${nm} 거래를 볼 수 있어요</small>` : ` ${nm} 요약 값이 없어요`}`, ago = x => x ? `<small>${esc(ymdK(x.d))} 계약 · 마지막 거래</small>` : '';
+    rows = [['매매', L.s ? `<b>${esc(wonM(L.s.v))}</b>${ago(L.s)}` : no('매매', 's') || '최근 매매 자료가 없어요'], ['전세', L.j ? `<b>${esc(wonM(L.j.v))}</b>${ago(L.j)}` : no('전세', 'j')], ['월세', L.w ? `<b>보증금 ${esc(wonM(L.w.dep))} · 월 ${esc(wonM(L.w.rent))}</b>${ago(L.w)}` : no('월세', 'w')]];
     meta = [`${sggName(it.code)} ${it.dong} ${it.jibun}`, '빌라(연립·다세대)'].join(' · ');
     note = '건물 위치는 공공 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v') {
@@ -2284,6 +2292,7 @@ function openKindCard(it){
       ['전세', it.j ? `<b>${esc(wonM(it.j.v))}</b><small>건물·평형별 최근 3개월 전세 시세의 가운데값 · ${it.j.n.toLocaleString()}곳 · ${esc(rentAt(it.j.at, it.last && it.last.j && it.last.j.d))}</small>` : ''],
       ['월세', it.w ? `<b>보증금 ${esc(wonM(it.w.dep))} · 월 ${esc(wonM(it.w.rent))}</b><small>건물·평형별 최근 3개월 월세 시세의 가운데값 · ${it.w.n.toLocaleString()}곳 · ${esc(rentAt(it.w.at, it.last && it.last.w && it.last.w.d))}</small>` : '']];
     note = `${it.dong} 빌라 전체를 모은 '동 시세 요약'이에요. 빌라는 건물별 지도 위치 자료가 아직 없어 동 가운데에 표시했어요(개별 건물 위치가 아니에요). 건물별 시세는 아래 빌라 시세에서 볼 수 있어요.`;
+    if (!K.cardSel(it, 's', CSZ).all) { mix = true; rows = [['시세', `동 요약은 모든 평형을 합친 값이라 적지 않았어요<small>고른 평형 ${esc(K.cardSel(it, 's', CSZ).label)} 거래는 아래 그래프와 목록에 있어요. '전체 평형'을 누르면 동 요약이 보여요.</small>`]]; }
   } else if (it.kind === 'd') {
     const e = it.e, rj = K.houseRentPick(it, 'j'), rw = K.houseRentPick(it, 'w');
     const LJ = it.last && it.last.j && it.last.j.d, LW = it.last && it.last.w && it.last.w.d;
@@ -2294,19 +2303,30 @@ function openKindCard(it){
     note = `${it.dong} 단독·다가구를 모은 '동 시세 요약'이에요. 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서, 건물 위치 대신 동 가운데에 표시했어요(개별 위치가 아니에요).`;
   }
   /* 값 일치 점검(12/26 대표 '시세는 최근 거래 날짜와 함께, 중간값과 함께'): 동 요약 가운데값 옆에 그 동 가장 최근 계약 날짜·금액 — 아래 '실거래 한 건씩' 목록 첫 줄과 같은 자료(pmap 마지막 거래 칸) */
-  if (it.zone && it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || !L.d || !r[1] || /자료가 없어요/.test(r[1]) || r[1].indexOf('</small>') < 0) return;
+  if (!mix && it.zone && it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || !L.d || !r[1] || /자료가 없어요/.test(r[1]) || r[1].indexOf('</small>') < 0) return;
     r[1] = r[1].replace(/<\/small>$/, ` · 가장 최근 계약 ${esc(ymdK(L.d))} ${k === 'w' ? `보증금 ${esc(wonM(L.dep))} · 월 ${esc(wonM(L.rent))}` : esc(wonM(L.v))}</small>`); });
   /* 고른 거래(매매·전세·월세)를 맨 위 줄로 — 전세를 골랐는데 매매가 먼저 보이던 것 */
-  const dn = ({ s: '매매', j: '전세', w: '월세' })[S.dl] || '매매'; rows.sort((a, b) => (b[0] === dn) - (a[0] === dn));
+  const dn = ({ s: '매매', j: '전세', w: '월세' })[deal] || '매매'; rows.sort((a, b) => (b[0] === dn) - (a[0] === dn));
   /* 마지막 거래(최근 시세가 없을 때 엔진 pmap 마지막 거래 칸) — 빈 줄을 '마지막 거래 + 날짜'로 */
-  if (it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || (r[1] && !/자료가 없어요/.test(r[1]))) return;
+  if (!mix && it.last && !it.bld) rows.forEach(r => { const k = ({ 매매: 's', 전세: 'j', 월세: 'w' })[r[0]], L = k && it.last[k]; if (!L || (r[1] && !/자료가 없어요/.test(r[1]))) return;
     r[1] = `${k === 'w' ? `보증금 ${esc(wonM(L.dep))} · 월 ${esc(wonM(L.rent))}` : esc(wonM(L.v))}<small>최근 시세가 없어 마지막 거래를 보여 드려요 · ${esc(ymdK(L.d))} 계약</small>`; });
+  return { rows, note, meta };
+}
+function openKindCard(it){
+  if (!it) return;
+  if (it.est) return openEstCard(it);
+  if (it.cb) return openCommBldgCard(it);
+  if (it.kind === 'bld' || it.kind === 'land') return openBldCard(it);
+  SEL = null; KSEL = it; render();
+  const t = KTAG(it.kind), sd = sdOfCode(it.code), url = K.pageUrl(it, sd);
+  CSZ = S.size ? { t: 'size', v: S.size } : { t: 'all' };                // 이 카드의 평형: 지도에서 고른 평형으로 시작(요약·목록·그래프가 함께 씀)
+  const { rows, note, meta } = kindInfo(it, S.dl);
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${t.tag ? `<i class="ktag" style="background:${t.c}">${esc(t.tag)}</i> ` : ''}${esc(it.name)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(meta)}</p>
-    <dl class="kv">${kvRows(rows)}</dl>
+    <dl class="kv" id="kdKv">${kvRows(rows)}</dl>
     <section class="trv" id="kdV" aria-label="실거래 한 건씩"><h3 class="sec">${it.zone ? esc(it.dong) + ' 실거래 한 건씩' : '실거래 한 건씩'}</h3>
       <div class="jps-seg" role="group" aria-label="거래 종류">${K.DEALS.map(d => `<button type="button" data-kdl="${d.id}" class="${d.id === S.dl ? 'on' : ''}" aria-pressed="${d.id === S.dl}">${esc(d.t)}</button>`).join('')}</div>
-      <div class="mc" id="kgV"></div><div id="kdB"><small>불러오는 중이에요…</small></div></section>
+      <div id="kdSz"></div><div class="mc" id="kgV"></div><div id="kdB"><small>불러오는 중이에요…</small></div></section>
     ${note ? `<p class="note loc">${esc(note)}</p>` : ''}
     ${url ? `<div class="acts" style="grid-template-columns:1fr"><a href="${esc(url)}" data-track="map_kind_to_${it.kind}">${esc((t.t || '') + ' 시세 자세히 보기')}</a></div>` : ''}`;
   showSheet();
@@ -2317,55 +2337,56 @@ function openKindCard(it){
 }
 /* ---------- 종류 카드 '실거래 한 건씩' (대표 12/25 19:53 '개별 매물 정보가 하나도 없네') — 이미 공개된 구 파일을 카드를 열 때만 받아요(목록 계산 assets/map-kinds.js) ---------- */
 const PUBF = {};
-const pubFile = p => PUBF[p] || (PUBF[p] = J(DATA + p).then(j => { if (!j) delete PUBF[p]; return j; }));
+/* 404 = 그 지역 파일이 없음(null) · 그 밖의 실패 = 못 받음(던짐 → '불러오지 못했어요') — 못 받은 것을 '계약 없음'으로 적지 않게 */
+const pubFile = p => PUBF[p] || (PUBF[p] = fetch(DATA + p, { cache: 'no-cache' }).then(r => { if (r.ok) return r.json(); if (r.status === 404) return null; throw new Error(p); }).then(j => { if (!j) delete PUBF[p]; return j; }, e => { delete PUBF[p]; throw e; }));
 const P0 = () => window.JDJ_PRICE || { rangeTxt: (a, b) => `${a}~${b}` };   // 날짜 범위 글자(price-sheet rangeTxt)
 const ymdK = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : /^\d{6}/.test(t) ? `${t.slice(0, 4)}.${+t.slice(4, 6)}월` : ''; };
 let KDSEQ = 0;
 /** 한 건씩 목록이 비었을 때: 목록 범위를 밝히고, 말풍선에 보인 마지막 시세가 있으면 날짜와 함께(12/25 운영 확인 — 제천 오피스텔 말풍선엔 값, 카드엔 '확인되지 않았어요') */
 function kdEmpty(it, deal, src){
-  const dl = ({ s: '매매', j: '전세', w: '월세' })[deal], scope = (String(src).match(/\(([^)]*)\)/) || [])[1] || '';
+  const dl = ({ s: '매매', j: '전세', w: '월세' })[deal], scope = (String(src).match(/\(([^)]*)\)/) || [])[1] || '', cs = K.cardSel(it, deal, CSZ), pick = cs.all ? '' : `고른 평형 ${cs.label}의 `;
+  /* 참고로 적는 마지막 값: 고른 평형과 같을 때만. 전체 평형이면 어느 면적의 값인지 함께 적음(1/2 독립 시험: 소형을 골랐는데 84㎡ 값이 이름 없이 보임) */
+  const same = a => cs.all || (cs.row ? K.bandOf(a) === cs.row.band : K.szOf(a) === cs.size), ar = a => a > 0 ? `전용 ${a}㎡ ` : '';
   let ref = '';
   if (it.kind === 'o') {
-    if (deal === 's') { const x = it.sale || it.saleOld; if (x) ref = `${ymL(x.at)} 시세 ${wonM(x.v)}`; }
-    else { const r = K.rentPick(it.rent || [], deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
-  } else if (it.last && it.last[deal]) { const L = it.last[deal]; ref = `${ymdK(L.d)} 계약 ${deal === 'w' ? `보증금 ${wonM(L.dep)} · 월 ${wonM(L.rent)}` : wonM(L.v)}`; }
-  return `이 ${dl} 목록${scope ? `(${scope})` : ''}에는 계약이 없어요.${ref ? ` 참고로 마지막 ${dl}는 ${ref}이에요.` : ' 거래가 없었거나 아직 모으지 못한 것일 수 있어요.'}`;
+    if (deal === 's') { const x = it.sale || it.saleOld, l = it.lastS; if (x && same(it.area)) ref = `${ar(it.area)}${ymL(x.at)} 시세 ${wonM(x.v)}`; else if (l && same(l.area)) ref = `${ar(l.area)}${ymdK(l.d)} 계약 ${wonM(l.v)}`; }
+    else { const r = cs.row, x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = `${r.band} ` + (deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`); }
+  } else if (it.last && it.last[deal] && same(it.last[deal].area)) { const L = it.last[deal]; ref = `${it.kind === 'd' ? '' : ar(L.area)}${ymdK(L.d)} 계약 ${deal === 'w' ? `보증금 ${wonM(L.dep)} · 월 ${wonM(L.rent)}` : wonM(L.v)}`; }
+  return `이 ${dl} 목록${scope ? `(${scope})` : ''}에는 ${pick}계약이 없어요.${ref ? ` 참고로 마지막 ${dl}는 ${ref}이에요.` : ''}`;
 }
 async function kindDeals(it, deal){
   const n = ++KDSEQ, box = () => $('kdB'), alive = () => n === KDSEQ && KSEL === it && box();
   if (box()) box().innerHTML = '<small>불러오는 중이에요…</small>';
-  const g = it.code, dl = ({ s: '매매', j: '전세', w: '월세' })[deal];
-  let list = [], src = '', named = false, kd = it.kind, extra = '';
-  try {
-    if (it.kind === 'o') {
-      const [od, rd] = await Promise.all([pubFile('offi/' + g + '.json'), deal === 's' ? null : pubFile('rent/o/' + g + '.json')]);
-      list = K.offiDeals(it, od, rd, deal);
-      src = deal === 's' ? '국토교통부 오피스텔 매매 실거래(최근 3년 개별 거래)' : '국토교통부 오피스텔 전월세 실거래(최근 3년 개별 계약)';
-    } else if (it.kind === 'v') {
-      const [vd, hd, rd] = await Promise.all([pubFile('villa/' + g + '.json'), deal === 's' ? pubFile('villa/h/' + g + '.json') : null, deal === 's' ? null : pubFile('rent/v/' + g + '.json')]);
-      list = K.villaDeals(it, vd, hd, rd, deal); named = !it.bld;
-      src = deal === 's' ? `국토교통부 연립·다세대 매매 실거래${hd && hd.ta ? '(모은 기간 전체)' : '(최근 3년, 건물마다 최근 10건까지)'}` : '국토교통부 연립·다세대 전월세 실거래(최근 3년 개별 계약)';
-    } else if (it.kind === 'd') {
-      const hs = await pubFile('house/' + g + '.json');
-      list = K.houseDeals(it, hs, deal);
-      src = deal === 's' ? '국토교통부 단독·다가구 매매 실거래(최근 2년 전부 + 그 이전 참고 5건)' : K.houseRentScope(it, hs) === 'dong' ? '국토교통부 단독·다가구 전월세 실거래(이 동 최근 60건)' : '국토교통부 단독·다가구 전월세 실거래(구 전체 최근 30건 중 이 동)';
-      extra = ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.';
-    }
-  } catch (e) { list = null; }
-  if (!alive()) return;
-  if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
-  box().innerHTML = list.length
-    ? `<p class="kdl-c"><b>${list.length.toLocaleString()}건</b> · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: kd, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
+  const dl = ({ s: '매매', j: '전세', w: '월세' })[deal], named = it.kind === 'v' && !it.bld; if ($('kdSz')) $('kdSz').innerHTML = '';
+  /* 그래프도 지금 거래로 바로 바꿈 — 받는 중이거나 못 읽었을 때 앞 거래(매매)의 그래프가 남지 않게 */
+  const chart = (x, L) => { KG.it = it; KG.deal = deal; KG.list = L || []; KG.lab = K.cardSel(it, deal, CSZ).label; KG.st = x; kindChart(); }; chart('load');
+  /* 받기·모양 검사·고르기는 map-kinds loadDeals 한 곳. 목록과 그래프는 그 결과(ok · zero 빈 것이 맞음 · no 못 읽음)만 봄 */
+  const res = await K.loadDeals(it, deal, pubFile, p => { delete PUBF[p]; }); if (!alive()) return;
+  if (res.st === 'no') { chart('no:' + res.why); box().innerHTML = `<p class="jps-note">${esc(K.NO_TXT[res.why])} ${dl} 거래가 있었는지 확인하지 못했어요.${res.why === 'miss' ? '' : res.why === 'ri' ? ` ${esc(it.dong.split(' ')[0])} 카드에서 읍·면 전체 거래를 볼 수 있어요.` : ' 잠시 뒤 다시 열어 주세요.'}</p>`; return; }
+  const extra = it.kind === 'd' ? ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.' : '', src = it.kind === 'o' ? deal === 's' ? '국토교통부 오피스텔 매매 실거래(최근 3년 개별 거래)' : '국토교통부 오피스텔 전월세 실거래(최근 3년 개별 계약)'
+    : it.kind === 'v' ? deal === 's' ? `국토교통부 연립·다세대 매매 실거래${res.from === 'vh' ? '(모은 기간 전체)' : '(최근 3년, 건물마다 최근 10건까지)'}` : '국토교통부 연립·다세대 전월세 실거래(최근 3년 개별 계약)'
+    : deal === 's' ? '국토교통부 단독·다가구 매매 실거래(최근 2년 전부 + 그 이전 참고 5건)' : K.houseRentScope(it, res.doc) === 'dong' ? '국토교통부 단독·다가구 전월세 실거래(이 동 최근 60건)' : '국토교통부 단독·다가구 전월세 실거래(구 전체 최근 30건 중 이 동)';
+  let list = res.list;
+  const ALL = list, cs = K.cardSel(it, deal, CSZ); list = cs.all ? ALL : ALL.filter(cs.keep);   // 고른 평형의 거래만 — 아래 목록과 위 그래프가 같은 줄을 씀
+  drawKdSz(it, deal, ALL);
+  box().innerHTML = !list.length && ALL.length ? `<p class="jps-note">고른 평형 ${esc(cs.label)}의 ${dl} 계약이 없어요. 이 ${it.zone ? '동' : '건물'}의 다른 평형 ${dl}는 ${ALL.length.toLocaleString()}건 있어요 — 위에서 '전체 평형'을 누르면 보여요.</p>` : list.length
+    ? `<p class="kdl-c"><b>${esc(cs.label)} ${list.length.toLocaleString()}건</b>${cs.all ? '' : ` (전체 평형 ${ALL.length.toLocaleString()}건 가운데)`} · 가장 최근 ${esc(ymdK(list[0].d))} 계약</p>${K.dealsHtml(list, deal, { show: 8, kind: it.kind, named })}<p class="jps-note">자료: ${esc(src)}. 해제(취소) 신고 거래는 뺐어요. 최근 한 달 계약은 신고 기간(30일)이라 더 들어올 수 있어요.${esc(extra)}</p>`
     : `<p class="jps-note">${esc(kdEmpty(it, deal, src))}${esc(extra)}</p>`;
   if (window.JDJ_PRICE) JDJ_PRICE.wireMore(box());
   /* 오피스텔 매매 줄 'YYYY.MM 기준' → 이 건물 실제 마지막 매매 계약일(목록을 받은 뒤, 시세 달의 3개월 안일 때 — rentAt 과 같은 규칙, 12/26) */
-  if (it.kind === 'o' && deal === 's' && it.sale && list.length) { const sa = document.getElementById('oSaleAt'); if (sa) sa.textContent = atText(it.sale.at, list[0].d); }
-  KG.it = it; KG.deal = deal; KG.list = list; kindChart();
+  if (it.kind === 'o' && deal === 's' && it.sale && ALL.length) { const sa = document.getElementById('oSaleAt'); if (sa) sa.textContent = atText(it.sale.at, ALL[0].d); }   // 건물 대표 시세는 건물 전체 매매로 낸 값이라 전체의 마지막 날
+  chart('ok', list);
+}
+/** 카드의 평형 단추: 누르면 요약 줄·그래프·목록이 함께 바뀜 */
+function drawKdSz(it, deal, all){
+  const el = $('kdSz'), L = K.cardSizes(it, deal, all, CSZ); if (!el) return;
+  el.innerHTML = L.length ? `<div class="bands" role="group" aria-label="평형">${L.map((x, i) => `<button type="button" data-ksz="${i}" class="${x.on ? 'on' : ''}" aria-pressed="${x.on}">${esc(x.label)}</button>`).join('')}</div>` : '';
+  el.querySelectorAll('[data-ksz]').forEach(b => b.onclick = () => { const x = L[+b.dataset.ksz]; CSZ = { t: x.t, v: x.v }; if ($('kdKv')) $('kdKv').innerHTML = kvRows(kindInfo(it, deal).rows); kindDeals(it, deal); });
 }
 /* 오피스텔·빌라·단독 카드 시세 그래프(메인 12/25 — 아파트 카드와 같은 그리기 price-sheet mount·tipFn) — 위 '실거래 한 건씩' 목록과 같은 공개 거래로 그려요.
    각 달 값 = 그 달까지 3개월 계약의 가운데값(매매·전세 = 3.3㎡당: 오피스텔·빌라 전용면적, 단독·다가구 매매는 대지면적 · 월세 = 월세 금액).
    1/1 대표: 진한 점·실선 = 그 달 실제 계약이 있는 달, 옅은 점선 = 값과 값을 이은 선(사이 값은 만들지 않고 말풍선은 '거래 없음 · 직전 값') */
-const KG = { it: null, deal: 's', list: [], span: 36 };
+const KG = { it: null, deal: 's', list: [], span: 36, lab: '', st: 'load' };   // st = load 받는 중 · ok 읽음(0건이면 정말 없음) · no:까닭 못 읽음(map-kinds loadDeals)
 /* end = 실거래 자료의 마지막 달(ChatGPT #1019): 달 칸을 마지막 거래 달이 아니라 자료 기준 달까지 늘려, [6개월]이 몇 년 전 6개월이 아니라 지금부터 거꾸로 6개월이 되게 */
 function kindSeries(list, deal, kind, end){
   const PYK = 3.305785, val = t => deal === 'w' ? (t.rent > 0 ? t.rent : 0) : deal === 'j' ? (t.dep > 0 && t.area > 0 ? t.dep / t.area * PYK : 0)
@@ -2383,11 +2404,12 @@ function kindSeries(list, deal, kind, end){
 function kindChart(){
   const el = $('kgV'), P = window.JDJ_PRICE, it = KG.it; if (!el || !P || !it || KSEL !== it) return;
   const sr = kindSeries(KG.list, KG.deal, it.kind, IX && IX.months && IX.months[IX.months.length - 1]), nm = ({ s: '매매', j: '전세', w: '월세' })[KG.deal];
-  const unit = KG.deal === 'w' ? '월세' : `${it.kind === 'd' && KG.deal === 's' ? '대지' : it.kind === 'd' ? '계약면적' : '전용'} 3.3㎡당`;
+  const unit = KG.deal === 'w' ? '금액' : `${it.kind === 'd' && KG.deal === 's' ? '대지' : it.kind === 'd' ? '계약면적' : '전용'} 3.3㎡당`;
   const spans = [[6, '6개월'], [12, '1년'], [36, '3년'], [60, '5년'], [0, '전체']];
-  let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
+  let h = `<div class="mc-hd"><h3 class="sec">시세 그래프 · ${esc(nm)} ${esc(unit)}${KG.lab ? ` · ${esc(KG.lab)}` : ''}</h3></div><div class="mc-seg mc-sp" role="group" aria-label="기간">${spans.map(([k, t]) => `<button type="button" data-kgs="${k}" aria-pressed="${KG.span === k}"${KG.span === k ? ' class="on"' : ''}>${t}</button>`).join('')}</div><div class="mc-ch"></div>`;
   el.innerHTML = h; const box = el.querySelector('.mc-ch');
   el.onclick = e => { const b = e.target.closest('button[data-kgs]'); if (!b) return; KG.span = +b.dataset.kgs; kindChart(); };   // 빈 화면에서도 기간 단추가 눌리게 먼저 연결(ChatGPT #1019)
+  if (KG.st !== 'ok') { box.innerHTML = `<p class="jps-note">${KG.st === 'load' ? '불러오는 중이에요…' : `${esc(K.NO_TXT[KG.st.slice(3)] || '자료를 읽지 못해')} 그래프를 그리지 못했어요.`}</p>`; return; }   // 계약이 없는 것과 모르는 것을 구분
   if ((!sr || !sr.a.some(v => v > 0)) && it.kind === 'd' && KG.deal !== 's') return houseRentChart(it, KG.deal, el, box, nm);   // 단독·다가구 전월세: 공개 파일에 동별 계약 목록이 없으면 동 요약(pmap/d)의 면적대별 월별 3개월 가운데값으로
   const NOV = `${esc(nm)} 계약은 있지만 면적 정보가 없어 3.3㎡당 값을 낼 수 없어요. 아래 거래 목록에서 금액을 봐 주세요.`;
   if (!sr || sr.a.filter(v => v > 0).length < 1) { box.innerHTML = `<p class="jps-note">${sr && sr.nov.size ? NOV : `그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.`}</p>`; return; }
@@ -2399,15 +2421,16 @@ function kindChart(){
   P.mount(box, { months, lines: [{ a: real, c, w: 2.5, unk }], fmtY: fmt, h: 160, fs: 12, L: 52, min: 1, noFill: true, gapK: nm,
     aria: `${nm} ${unit} 월별 추이(최근 3개월 가운데값)`, empty: '그래프로 보여 드릴 계약이 없어요.', tip: P.tipFn({ months, rows: [{ k: `${nm} ${unit}(최근 3개월 가운데값)`, a: real, c, fmt, unk, unkV: '계약은 있지만 면적 정보가 없어 값을 낼 수 없음', unkS: '면적 정보 없음' }], noFill: true, prev: true, cnt, cntK: nm }) });
   const lastD = (KG.list[0] || {}).d;
-  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc(it.zone ? it.dong + ' 전체 계약' : '이 건물 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
+  box.insertAdjacentHTML('beforeend', `<p class="jps-note mc-note">그래프 값 = <b>최근 3개월 가운데값</b>(${esc((it.zone ? it.dong + ' ' : '이 건물 ') + (KG.lab || '전체') + ' 계약')}, 아래 목록과 같은 자료)이에요. <span class="mc-lg"><i class="s"></i>진한 점·실선 = 그 달 실제 계약</span> <span class="mc-lg"><i class="d"></i>옅은 점선 = 값과 값을 이은 선</span>${lastD ? ` 실제 마지막 ${esc(nm)} 계약 ${esc(ymdK(lastD))}.` : ''}${it.zone ? ' 여러 건물을 모은 값이라 건물마다 다를 수 있어요.' : ''}</p>`);
 }
 function houseRentChart(it, deal, el, box, nm){
   const P = window.JDJ_PRICE, R = window.JDJ_RENT; box.innerHTML = '<p class="jps-note">불러오는 중이에요…</p>';
   kFile('d', it.code).then(j => {
-    if (KSEL !== it || KG.it !== it || KG.deal !== deal || !$('kgV')) return;
+    if (KSEL !== it || KG.it !== it || KG.deal !== deal || KG.st !== 'ok' || !$('kgV')) return;
+    if (!j) { delete KXP['d' + it.code]; box.innerHTML = '<p class="jps-note">그래프 자료를 불러오지 못했어요.</p>'; return; }
     const r = j && Array.isArray(j.dn) ? j.dn.find(x => x[0] === it.dong) : null, bands = r && Array.isArray(r[4]) ? r[4] : [];
     const mJ = K.monthsFrom(j && j.rm, j && (j.rto || j.to)), mW = K.monthsFrom(j && j.m0, j && (j.rto || j.to));
-    const b = bands.slice().sort((p, q) => (deal === 'w' ? (q[2] || 0) - (p[2] || 0) : (q[1] || 0) - (p[1] || 0)))[0];
+    const hp = K.houseRentPick(it, deal), b = (hp && bands.find(x => x[0] === hp.band)) || bands.slice().sort((p, q) => (deal === 'w' ? (q[2] || 0) - (p[2] || 0) : (q[1] || 0) - (p[1] || 0)))[0];
     if (!b || !R || !R.arr) { box.innerHTML = `<p class="jps-note">그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.</p>`; return; }
     let months = deal === 'w' ? mW : mJ, a = deal === 'w' ? R.arr(b[5], mW.length) : R.arr(b[3], mJ.length);
     const st0 = a.findIndex(v => v > 0); if (st0 < 0) { box.innerHTML = `<p class="jps-note">그래프로 보여 드릴 ${esc(nm)} 계약이 없어요.</p>`; return; }
@@ -2621,27 +2644,30 @@ $('sheet').addEventListener('click', e => {
 /** 전세·월세만 있는 아파트 단지(매매 거래 3년 없음) 카드 */
 function openRentCard(d){
   SEL = { d, band: '' }; KSEL = null; render();
-  const rj = K.rentPick(d.rent || [], 'j'), rw = K.rentPick(d.rent || [], 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+  const rj = K.rentPick(rentSz(d.rent), 'j'), rw = K.rentPick(rentSz(d.rent), 'w'), r0 = (S.dl === 'w' ? rw || rj : rj || rw) || (d.rent || [])[0];
+  /* 요약 줄 = 아래에서 고른 평형 하나(전세와 월세가 서로 다른 평형이던 것, 평형을 바꿔도 요약이 그대로이던 것을 고침) */
+  const sumRows = r => { const [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''), no = nm => r ? `${esc(r.band)} ${nm} 요약 값이 없어요` : ''; return `<dt>매매</dt><dd>최근 3년 매매 거래가 없어요<small>전세·월세 계약만 있는 단지예요</small></dd>${kvRows([['전세', j || no('전세')], ['월세', w || no('월세')]])}`; };
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(`${sggName(d.code)} ${d.dong} · 아파트`)}</p>
-    <dl class="kv"><dt>매매</dt><dd>최근 3년 매매 거래가 없어요<small>전세·월세 계약만 있는 단지예요</small></dd>${kvRows([['전세', j], ['월세', w]])}</dl>
+    ${S.size && r0 && C.sizeOf(r0.area) !== S.size ? `<p class="note">고른 평형의 계약이 없어 ${esc(r0.band)}를 보여 드려요.</p>` : ''}<dl class="kv" id="rcKv">${sumRows(r0)}</dl>
     <section class="trv" id="rcV" aria-label="전월세 계약 한 건씩"><h3 class="sec">전월세 계약 한 건씩</h3>
-      ${(d.rent || []).length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.rent.map((r, i) => `<button type="button" data-rb="${i}" class="${r === (S.dl === 'w' ? rw : rj) ? 'on' : ''}">${esc(r.band)}</button>`).join('')}</div>` : ''}
+      ${(d.rent || []).length > 1 ? `<div class="bands" role="group" aria-label="평형">${d.rent.map((r, i) => `<button type="button" data-rb="${i}" class="${r === r0 ? 'on' : ''}">${esc(r.band)}</button>`).join('')}</div>` : ''}
       <div class="jps-seg" role="group" aria-label="거래 종류"><button type="button" data-rk="jeonse" class="${S.dl !== 'w' ? 'on' : ''}">전세</button><button type="button" data-rk="monthly" class="${S.dl === 'w' ? 'on' : ''}">월세</button></div>
       <div id="rcB"><small>불러오는 중이에요…</small></div></section>
     <div class="acts" style="grid-template-columns:1fr"><a href="${esc(JB.SITE + 'jeonse/?k=a&sd=' + encodeURIComponent(d.sd) + '&g=' + encodeURIComponent(d.code) + '&d=' + encodeURIComponent(d.key))}" data-track="map_to_jeonse">전월세 시세 자세히 보기</a></div>`;
   showSheet();
   /* 전세·월세만 있는 단지도 계약을 한 건씩(공개 rent/{구}.json 계약 목록 — 단지 카드 전월세 탭과 같은 표 price-sheet rentTableHtml) */
-  const P = window.JDJ_PRICE; let rb = Math.max(0, (d.rent || []).indexOf(S.dl === 'w' ? rw : rj)), rk = S.dl === 'w' ? 'monthly' : 'jeonse', seq = 0;
+  const P = window.JDJ_PRICE; let rb = Math.max(0, (d.rent || []).indexOf(r0)), rk = S.dl === 'w' ? 'monthly' : 'jeonse', seq = 0;
   const draw = async () => {
     const box = $('rcB'), r = (d.rent || [])[rb], my = ++seq; if (!box || !P || !r) { if (box) box.innerHTML = ''; return; }
     const id = [String(d.code), d.dong, d.apt, r.band, String(d.jibun || '')];
     box.innerHTML = '<small>불러오는 중이에요…</small>';
-    let doc = null; try { const q = await J(DATA + P.rentQPath(d.code, d.dong, d.apt)); doc = q && Array.isArray(q.units) && q.units.some(u => u && u[0] === d.dong && u[1] === d.apt) ? q : await pubFile('rent/' + d.code + '.json'); } catch (e) { doc = null; }
+    let doc = null; try { const q = await J(DATA + P.rentQPath(d.code, d.dong, d.apt)); doc = q && K.docOk('rent', q) && q.units.some(u => u && u[0] === d.dong && u[1] === d.apt) ? q : await pubFile('rent/' + d.code + '.json'); } catch (e) { doc = null; }
+    if (doc && !(K.docOk('rent', doc) && doc.units.filter(u => u[0] === d.dong && u[1] === d.apt).every(u => u[10].every(t => K.fits(K.ROW.rent, t))))) { doc = null; delete PUBF['rent/' + d.code + '.json']; }   // 깨진 자료는 못 받은 것으로
     if (my !== seq || !SEL || SEL.d !== d || !$('rcB')) return;
     box.innerHTML = P.rentTableHtml(doc ? P.rentRows(doc, id, rk) : null, id, rk, { show: 8 }); P.wireMore(box);
   };
-  $('sheet').querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { rb = +b.dataset.rb; $('sheet').querySelectorAll('[data-rb]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $('sheet').querySelectorAll('[data-rb]').forEach(b => b.onclick = () => { rb = +b.dataset.rb; if ($('rcKv')) $('rcKv').innerHTML = sumRows((d.rent || [])[rb]); $('sheet').querySelectorAll('[data-rb]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   $('sheet').querySelectorAll('[data-rk]').forEach(b => b.onclick = () => { rk = b.dataset.rk; $('sheet').querySelectorAll('[data-rk]').forEach(x => x.classList.toggle('on', x === b)); draw(); });
   if (window.JDJ_TLIST && JDJ_TLIST.tagBands) JDJ_TLIST.tagBands($('sheet'), d, (d.rent || []).map(r => r.band));
   draw();
@@ -2665,7 +2691,7 @@ function openCard(d, band, keep){
     <dl class="kv">
       <dt>최근 시세</dt><dd>${b.price > 0 ? `<b id="r3B">${esc(M.won(b.price))}</b><span class="ppy" id="r3Y">${esc(C.ppyText(b.ppy))}</span><small id="r3S" data-at="${esc(String(b.at || ''))}" data-mon="${esc(M.ymLabel(b.at))}" data-mp="${esc(M.won(b.mprice || b.price))}">${b.q3 ? `${b.q3.m === 12 ? '최근 1년' : '최근 3개월'}(${esc(P0().rangeTxt(b.q3.from, b.q3.to))} 계약) ${b.q3.n.toLocaleString()}건 가운데값${b.q3.m === 12 ? ' — 최근 3개월 거래가 5건보다 적어 1년 값' : b.q3.few ? ' · 거래가 적어 참고용' : ''} · 월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')}) ${esc(M.won(b.mprice))}` : `월별 시세(${esc(ym3Span(b.at) || M.ymLabel(b.at) + ' 기준')} 실거래 가운데값)<span id="r3V"></span>`}</small>` : (b.last ? `${esc(C.quietText(b, IX.months))}이에요<small>참고: 마지막 거래 ${esc(b.last.d ? ymdK(b.last.d) + ' 계약' : M.ymLabel(b.last.at))} ${esc(M.won(b.last.price))}${b.last.d && b.last.area > 0 ? ` · 전용 ${esc(String(b.last.area))}㎡` : ''} · 실거래 자료 ${esc(b.last.to ? ymdK(b.last.to) + ' 계약분' : M.ymLabel(IX.months[IX.months.length - 1]))}까지 · 아래 최근 실거래에서 거래를 볼 수 있어요</small>` : (b.u && b.u.old ? `최근 3년 실거래가 없어요<small>참고: 마지막 거래 ${esc(ymdK(b.u.old.d))} ${esc(M.won(b.u.old.amt))} · 전용 ${esc(String(b.u.old.area))}㎡ (국토교통부 실거래, 2006년부터 모은 자료)</small>` : '최근 3년 실거래가 없어요<small>아래 최근 실거래에서 지난 거래를 볼 수 있어요</small>'))}</dd>
       <dt class="jrr">전세가율</dt><dd class="jrr" id="jrV"><small>불러오는 중이에요…</small></dd>
-      ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band) || K.rentPick(d.rent, 'j'), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j], ['월세', w]]); })() : ''}
+      ${d.rent ? (() => { const r = d.rent.find(x => x.band === b.band), [j, w] = rentDd(r, r ? `${r.band} 최근 3개월 가운데값` : ''); return kvRows([['전세', j || `${esc(b.band)} 전세 요약 값이 없어요`], ['월세', w || `${esc(b.band)} 월세 요약 값이 없어요`]]); })() : ''}
       ${b.fv != null ? `<dt>미래가치</dt><dd><div class="fvrow"><span class="fvb ${C.tone(b.fv)}">${b.fv}점</span><span class="head">${esc(head || '100점 만점, 앞으로 2년 같은 시·도 아파트와 비교한 점수예요.')}</span></div>${cfo ? `<small class="cfl cf-${cfo.lv}">${esc(window.JDJ_CONF.line(cfo))}</small>` : ''}</dd>` : ''}
     </dl>
     <div id="redevNote"></div>

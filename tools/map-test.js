@@ -69,6 +69,19 @@ check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, �
 check('금액 줄임: 11.4억 / 9,800만 / 125억', [C.eokShort(114000), C.eokShort(9800), C.eokShort(1250000)], ['11.4억', '9,800만', '125억'], '');
 check('3.3㎡당 문구', C.ppyText(4520), '3.3㎡당 4,520만', '');
 check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 54, 46, 45, 31, 30, null].map(C.tone), ['t5', 't4', 't4', 't3', 't3', 't2', 't2', 't1', 'na'], '');
+/* 말풍선과 눌러서 연 카드가 같은 평형: 30㎡ 전세 1억·84㎡ 3억인 오피스텔에서 소형을 고르면 둘 다 1억(Codex #1091) */
+{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), m = /const rentSz = (L => \{.*?\});\n/.exec(H), K = require('../assets/map-kinds.js'), rent = [{ band: '30㎡대', area: 30, nj: 1, nw: 0, j: { v: 10000 } }, { band: '84㎡대', area: 84, nj: 1, nw: 0, j: { v: 30000 } }];
+  const at = z => new Function('S', 'C', 'return ' + m[1])({ size: z }, C)(rent), bub = z => K.valueOf({ kind: 'o', area: 30, rent }, 'j', z).v;
+  check('카드 전월세 = 말풍선과 같은 평형', ['s', 'm', ''].map(z => [K.rentPick(at(z), 'j').j.v, bub(z)]), [[10000, 10000], [30000, 30000], [30000, 30000]], '');
+  check('카드가 평형을 안 따르는 고르기를 쓰지 않음', /K\.rentPick\((?:it|d)\.rent/.test(H.replace("K.rentPick(d.rent, 'j'), [j, w]", '')), false, ''); }
+/* 넓은 단계는 아파트 매매·모든 평형 자료뿐 — 다른 것을 고르면 값을 비우고 까닭(1/2: 구 단계 '전세'에 매매 값이 보이던 것) */
+{ const W = (lv, o) => C.wideWhy(lv, Object.assign({ mode: 'price', dl: 's' }, o));
+  check('시·도·구: 전세·월세는 비움', ['sido', 'sgg', 'dong'].flatMap(l => ['j', 'w'].map(d => W(l, { dl: d }))), Array(6).fill('deal'), '');
+  check('시·도·구: 평형·조건을 고르면 비움, 매매 전체는 보임', [W('sgg', { size: 's' }), W('sido', { age: 5 }), W('sgg', {}), W('sido', {})], ['size', 'cond', '', ''], '');
+  check('동: 매매는 걸러진 단지 평균이라 보임', W('dong', { size: 's', price: 'p6' }), '', '');
+  check('전세가율도 평형을 고르면 구 단계는 비움, 점수는 그대로', [W('sgg', { mode: 'jr', size: 'm' }), W('sgg', { mode: 'fv', size: 'm' })], ['size', ''], '');
+  const K = require('../assets/map-kinds.js'), v = (o, d, z) => K.valueOf(o, d, z).main;
+  check('오피스텔·빌라도 평형을 따르고, 나눌 수 없는 동 요약은 비움', [v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 's'), v({ kind: 'o', area: 30, sale: { v: 20000 } }, 's', 'l'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', 's'), v({ kind: 'v', zone: true, sum: { price: 30000 } }, 's', '')], ['2억', '', '', '3억'], ''); }
 check('말풍선 값: 시세/점수/전세가율', [C.mainText('price', b0), C.mainText('fv', b0), C.mainText('jr', b0)], [C.eokShort(b0.price), '72점', '전세 45%'], '');
 check('자료 없는 값은 빈칸', C.mainText('jr', C.pick(d, months, { size: 'l' })), '', '전세가율 자료 없음');
 

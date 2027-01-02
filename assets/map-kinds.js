@@ -154,7 +154,14 @@
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
      (예전: 자료 끝에서 3년보다 오래된 값은 말풍선에서 뺐음 → 거래가 드문 오피스텔·빌라·단독 동이 지도에서 사라졌음) */
-  function valueOf(it, deal) { return valueOf0(it, deal); }
+  /** size("s"|"m"|"l")를 주면 그 평형의 값만. 나눠 볼 수 없으면 값 없음 — 모든 평형을 합친 값을 그 평형 값처럼 보이지 않음(1/2) */
+  function valueOf(it, deal, size) { return size ? sizedOf(it, deal, size) : valueOf0(it, deal); }
+  function sizedOf(it, deal, size) {
+    const C = root.JDJ_MAPC || (typeof require === 'function' ? require('./map-core.js') : null), none = { main: '', old: '', at: '', v: 0 };
+    if (it.kind === 'o') return deal === 's' ? (C.sizeOf(!it.sale && it.lastS && it.lastS.area > 0 ? it.lastS.area : it.area) === size ? valueOf0(it, deal) : none) : valueOf0(Object.assign({}, it, { rent: (it.rent || []).filter(r => C.sizeOf(r.area) === size) }), deal);
+    if (it.kind === 'v' && it.bld) { const L = it.last && it.last[deal]; return L && C.sizeOf(+L.area) === size ? valueOf0(it, deal) : none; }
+    return none;
+  }
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return null;
@@ -256,7 +263,7 @@
     const out = [];
     for (const u of units || []) {
       if (!Array.isArray(u) || !pick(u)) continue;
-      for (const t of u[10] || []) { const r = rentRow(t, deal); if (!r) continue; if (withName) { r.name = u[1] || ''; r.jibun = u[3] || ''; } out.push(r); }
+      for (const t of u[10] || []) { const r = rentRow(t, deal); if (!r) continue; r.band = u[2] || ''; if (withName) { r.name = u[1] || ''; r.jibun = u[3] || ''; } out.push(r); }
     }
     return out.sort(byDate);
   }
@@ -269,9 +276,11 @@
     if (deal === 'j') return (u.jl || []).map(t => ({ d: +t[0], area: t[1], floor: t[2], dep: +t[3], rent: 0, ct: CTS[t[4]] || '' })).sort(byDate);
     return (u.wr || []).filter(t => +t[4] > 0).map(t => ({ d: +t[0], area: t[1], floor: t[2], dep: +t[3], rent: +t[4], ct: CTS[t[5]] || '' })).sort(byDate);
   }
+  /** 이 줄이 그 동(읍·면)의 것인지: 읍·면 줄은 그 아래 리를 모두 합친 줄 — 빌라 파일은 '계화면 창북리'처럼 리까지 적음(1/3: 전국 633개 읍·면 카드가 '계약 없음'이던 것) */
+  const inDong = (it, d) => d === it.dong || !!it.zone && /[읍면]$/.test(it.dong) && String(d).indexOf(it.dong + ' ') === 0;
   /** 빌라 거래: 동 전체(it.zone) 또는 건물 하나(it.bld — vkey '동|지번|이름'). 매매 villa/h ta(전체 기간) → 없으면 villa 카드 tr(최근 3년 최대 10건) */
   function villaDeals(it, villaDoc, hDoc, rentDoc, deal) {
-    const V0 = V(), inB = (d, j, n) => it.bld ? `${d}|${jbN(j)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : d === it.dong;
+    const V0 = V(), inB = (d, j, n) => it.bld ? `${d}|${jbN(j)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : inDong(it, d);
     const nm = (d, j, n) => V0 && V0.nameOf ? V0.nameOf({ n, d, j }) : (n || `${d} ${j}`);
     if (deal !== 's') return rentDocDeals(rentDoc, u => inB(u[0], u[3], u[1]), deal, !it.bld).map(r => (r.name != null && (r.name = nm(it.dong, r.jibun, r.name)), r));
     const out = [], ta = hDoc && hDoc.ta;
@@ -305,6 +314,107 @@
   }
   /** 단독·다가구 동 목록이 '동 전체'인지(rl 있음) '시군구 최근 30건 중'인지 */
   const houseRentScope = (it, hs) => hs && hs.e && hs.e[it.dong] && Array.isArray(hs.e[it.dong].rl) ? 'dong' : 'sgg30';
+
+  /* ---------- 카드의 '고른 평형' 하나 → 요약 줄·목록·그래프가 모두 이것만 읽음(1/2 독립 시험: 소형을 골랐는데 목록·그래프에 84·125㎡가 섞임) ----------
+     sel = {t: 'all'} 전체 평형 | {t: 'size', v: 's'|'m'|'l'} 지도에서 고른 크기 | {t: 'band', v: '59㎡대'} 카드에서 고른 평형
+     오피스텔 전월세는 말풍선에 나온 바로 그 평형(rentPick)까지 좁힘 — 평형 이름은 지도 자료와 계약 파일이 같음. 매매와 빌라는 평형 이름이 없어 크기(소형·중형·대형)로 나눔. 단독·다가구는 평형이 없어 늘 전체 면적
+     → {all, label, row(오피스텔 전월세 요약 줄 | null), size, keep(거래) 참이면 이 평형} */
+  const SIZE_T = { s: '소형(전용 60㎡ 미만)', m: '중형(전용 60~85㎡)', l: '대형(전용 85㎡ 초과)' };
+  /* 전용㎡ → 평형 이름(엔진 build_site BINS 와 같은 경계, 오피스텔 전국 계약 820,506건의 이름과 모두 같음 1/2). 계약 파일이 없어 대체 자료(offi jl·wr)를 쓸 때 줄마다 평형을 정함 */
+  const BINS = [[0, 45, '40㎡ 이하'], [45, 55, '49㎡대'], [55, 65, '59㎡대'], [65, 80, '74㎡대'], [80, 90, '84㎡대'], [90, 105, '99㎡대'], [105, 125, '114㎡대'], [125, 150, '135㎡대'], [150, Infinity, '150㎡ 이상']];
+  const bandOf = a => +a > 0 ? (BINS.find(b => +a >= b[0] && +a < b[1]) || [])[2] || '' : '';
+  const szOf = a => (root.JDJ_MAPC || require('./map-core.js')).sizeOf(+a);
+  function cardSel(it, deal, sel) {
+    const t = sel && sel.t, rent = it.kind === 'o' && deal !== 's', L = it.rent || [], yes = () => true;
+    if (it.kind === 'd') return { all: true, label: '전체 면적', row: null, size: '', keep: yes };
+    if (!t || t === 'all' || !sel.v) return { all: true, label: '전체 평형', row: rent ? rentPick(L, deal) : null, size: '', keep: yes };
+    const br = t === 'band' ? L.find(r => r.band === sel.v) || null : null, size = t === 'band' ? (br ? szOf(br.area) : '') : sel.v;
+    if (rent) {
+      const row = t === 'band' ? br : rentPick(L.filter(r => szOf(r.area) === size), deal), band = row ? row.band : t === 'band' ? sel.v : '';
+      return { all: false, label: band || SIZE_T[size] || '', row, size, keep: d => band ? (d.band || bandOf(d.area)) === band : szOf(d.area) === size };
+    }
+    return { all: false, label: SIZE_T[size] || '', row: null, size, keep: d => !!size && szOf(d.area) === size };
+  }
+  /** 카드에서 고를 수 있는 평형 단추 [{t, v, label}] — 늘 '전체 평형'이 맨 앞. 거래가 있는 평형만(지금 고른 것은 거래가 없어도 남김) */
+  function cardSizes(it, deal, list, sel) {
+    if (it.kind === 'd') return [];
+    const now = cardSel(it, deal, sel), out = [{ t: 'all', v: '', label: '전체 평형', on: now.all }];
+    if (it.kind === 'o' && deal !== 's') { for (const r of (it.rent || []).slice().sort((a, b) => a.area - b.area)) out.push({ t: 'band', v: r.band, label: r.band, on: !now.all && now.label === r.band }); }
+    else for (const k of ['s', 'm', 'l']) if ((list || []).some(d => szOf(d.area) === k) || (!now.all && now.size === k)) out.push({ t: 'size', v: k, label: SIZE_T[k].split('(')[0], on: !now.all && now.size === k });
+    if (!now.all && !out.some(x => x.on)) out.push({ t: 'size', v: now.size, label: now.label.split('(')[0], on: true });
+    return out.length > 2 || !now.all ? out : [];
+  }
+
+  /* ---------- 거래 파일 읽기: 받기 → 모양 검사 → 고르기를 여기 한 곳에서 하고, 화면(요약·목록·그래프)은 결과만 봄(1/2 독립 시험: 깨진 자료를 '계약 0건'이라고 함) ----------
+     결과 {st, why, list, from}  st = 'ok' 계약이 있음 · 'zero' 빈 것이 맞음(이때만 '계약이 없어요'라고 말함) · 'no' 못 읽음(why: miss 그 지역 자료 없음 · fail 못 받음 · bad 모양이 깨짐 · diff 지도 자료에는 계약이 있다고 적혀 있음)
+     칸 약속은 전국 공개 파일을 세어 정함(1/2, 254개 시·군·구: 오피스텔 832,181줄 · 전월세 1,614,141줄 · 빌라 매매 1,530,769줄 · 단독 303,630줄) */
+  const isO = x => !!x && typeof x === 'object' && !Array.isArray(x), fin = x => typeof x === 'number' && isFinite(x);
+  /* 상한: 전국에서 가장 큰 값(금액 373만 8,600만원 · 월세 3,600만원 · 면적 2만 430㎡ · 층 -5~68)보다 넉넉하고, 날짜가 금액 칸에 들어온 것(2천만대)은 걸림 */
+  const T = { A: x => fin(x) && x > 0 && x < 1e6, N: x => fin(x) && x >= 0 && x < 1e6, I: x => Number.isInteger(x) && x > -20 && x < 200, P: x => Number.isInteger(x) && x > 0 && x <= 1e7, Z: x => Number.isInteger(x) && x >= 0 && x <= 1e7, W: x => Number.isInteger(x) && x >= 0 && x <= 1e5,
+    V: x => typeof x === 'string' && /^[가-힣][가-힣0-9·.\- ]*(동|읍|면|리|가|로)( \(.+\))?$/.test(x), B: x => x === 0 || x === 1, R: x => x === 0 || x === 1 || x === 2,
+    G: x => typeof x === 'string', S: x => typeof x === 'string' && x.trim() !== '', C: x => x === '' || x === '신규' || x === '갱신', O: f => x => x === null || f(x),
+    D: x => { const t = typeof x === 'number' || typeof x === 'string' ? String(x) : ''; if (!/^(19|20)\d{6}$/.test(t)) return false; const y = +t.slice(0, 4), m = +t.slice(4, 6), d = +t.slice(6); return m > 0 && m < 13 && d > 0 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate(); } };
+  const ROW = { offiS: [T.D, T.A, T.I, T.P, T.B, T.Z], offiJ: [T.D, T.A, T.I, T.P, T.R], offiW: [T.D, T.A, T.I, T.Z, T.W, T.R], rent: [T.D, T.A, T.I, T.Z, T.W, T.R], vh: [T.D, T.A, T.I, T.P, T.B],
+    vb: [T.D, T.P, T.A, T.O(T.N), x => T.G(x) || fin(x)], hs: [T.D, T.V, T.G, T.G, T.N, T.N, T.G, T.P, T.G], rl: [T.D, T.G, T.A, T.Z, T.W, T.C], rr: [T.D, T.V, T.G, T.A, T.Z, T.W, T.C], price: [T.D, T.A, T.O(T.I), T.P] };
+  const fits = (w, r) => Array.isArray(r) && r.length >= w.length && w.every((g, i) => g(r[i])), rowsOk = (k, L) => Array.isArray(L) && L.every(r => fits(ROW[k], r)), paid = L => L.every(t => t[3] + t[4] > 0),
+    counted = u => { const j = u[10].filter(t => t[4] === 0).length; return u[5] === j && u[6] === u[10].length - j; };      // 파일이 평형마다 적은 전세·월세 건수 = 실제 줄 수(전국 234,072평형 모두 같음 1/2) — 일부 줄만 빠진 자료를 알아봄
+  /** 파일의 뼈대(묶음과 줄 머리)가 약속대로인지 — 머리가 깨지면 어느 건물 것인지 모르므로 파일을 믿지 않음. 같은 문서는 한 번만 봄 */
+  const HEAD = {
+    offi: j => Array.isArray(j.units) && j.units.every(u => isO(u) && T.V(u.d) && T.G(u.j) && T.G(u.n) && (u.t === undefined || Array.isArray(u.t)) && Array.isArray(u.jl) && Array.isArray(u.wr)),
+    rent: j => Array.isArray(j.units) && j.units.every(u => Array.isArray(u) && u.length > 10 && T.V(u[0]) && T.G(u[1]) && T.S(u[2]) && T.G(u[3]) && T.A(u[4]) && Array.isArray(u[10])),
+    vh: j => isO(j.ta) && Object.keys(j.ta).every(k => k.split('|').length === 3 && T.V(k.split('|')[0]) && Array.isArray(j.ta[k])),
+    vb: j => Array.isArray(j.b) && j.b.every(b => isO(b) && T.V(b.d) && T.G(b.j) && T.G(b.n) && Array.isArray(b.tr)),
+    house: j => isO(j.e) && Array.isArray(j.ta) && Array.isArray(j.rr) && j.ta.concat(j.rr).every(x => Array.isArray(x) && T.V(x[1])) && Object.keys(j.e).every(d => T.V(d) && isO(j.e[d]) && Array.isArray(j.e[d].sold) && (j.e[d].rl === undefined || Array.isArray(j.e[d].rl))),
+    /* 지도 요약 파일(pmap/…): 말풍선과 카드 요약 줄의 자료 */
+    mapo: j => T.G(j.to) && Array.isArray(j.b) && j.b.every(r => Array.isArray(r) && r.length > 9 && T.V(r[0]) && T.G(r[1]) && T.A(r[4]) && T.A(r[5]) && T.A(r[6]) && T.Z(r[8]) && bands(r[9])),
+    mapv: j => T.G(j.to) && Array.isArray(j.dn) && j.dn.every(r => Array.isArray(r) && r.length > 7 && T.V(r[0]) && T.A(r[1]) && T.A(r[2]) && lastOk(r[7])) && (j.b === undefined || Array.isArray(j.b) && j.b.every(r => Array.isArray(r) && r.length > 8 && T.V(r[0]) && T.G(r[1]) && T.G(r[2]) && T.A(r[3]) && T.A(r[4]) && lastOk({ s: r[5], j: r[7], w: r[8] }))),
+    mapd: j => T.G(j.to) && Array.isArray(j.dn) && j.dn.every(r => Array.isArray(r) && r.length > 5 && T.V(r[0]) && T.A(r[1]) && T.A(r[2]) && Array.isArray(r[4]) && r[4].every(x => Array.isArray(x) && T.S(x[0]) && T.Z(x[1]) && T.Z(x[2])) && lastOk(r[5])),
+    mapr: j => Array.isArray(j.d) && j.d.every(r => Array.isArray(r) && r.length > 5 && T.V(r[0]) && T.S(r[1]) && T.G(r[2]) && bands(r[5]) && r[5]),
+  };
+  const bands = L => L == null || Array.isArray(L) && L.every(x => Array.isArray(x) && x.length > 6 && T.S(x[0]) && T.A(x[1]) && T.Z(x[2]) && T.Z(x[3]));
+  const lastOk = o => o == null || isO(o) && ['s', 'j', 'w'].every(k => o[k] == null || Array.isArray(o[k]) && T.D(o[k][0]) && T.Z(o[k][1]) && (k !== 'w' || T.P(o[k][2])));
+  const SEEN = typeof WeakMap === 'function' ? new WeakMap() : null;
+  function docOk(k, j) { if (!isO(j)) return false; const m = SEEN && SEEN.get(j) || {}; if (m[k] === undefined) { try { m[k] = !!HEAD[k](j); } catch (e) { m[k] = false; } if (SEEN) SEEN.set(j, m); } return m[k]; }
+  /* 단독·다가구 rl(동별 전월세)은 엔진이 계약이 없는 동에서만 뺌 — 다른 칸(r12 · 구 최근 계약)에 그 동 계약이 있으면 빠진 것이 잘못. 구 최근 30건으로 대신하면 일부만 보이므로 쓰지 않음 */
+  /** 이 건물(동)의 줄이 모두 약속대로면 {list, from} · 아니면 null. 한 줄이라도 깨졌으면 나머지만 골라 보이지 않음 */
+  function pickRows(it, deal, k, j) {
+    const inB = (d, p, n) => it.bld ? `${d}|${jbN(p)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : inDong(it, d), rentRows = pick => { const U = j.units.filter(pick); return U.every(u => rowsOk('rent', u[10]) && paid(u[10]) && counted(u)); };
+    if (k === 'offi') { const u = j.units.find(x => x.d === it.dong && jbN(x.j) === jbN(it.jibun) && (!it.okey || O().keyOf(x) === it.okey)); if (!u) return { list: [], none: true };
+      if (deal === 's') return (u.t === undefined ? !u.s && !u.hi : rowsOk('offiS', u.t)) ? { list: offiDeals(it, j, null, 's') } : null;      // 엔진은 매매가 한 번도 없던 건물에서만 t 를 뺌(그때 s·hi 도 없음)
+      return rowsOk(deal === 'j' ? 'offiJ' : 'offiW', deal === 'j' ? u.jl : u.wr) && (deal === 'j' || u.wr.every(t => t[4] > 0)) ? { list: offiDeals(it, j, null, deal) } : null; }
+    if (k === 'rent') return it.kind === 'o' ? rentRows(x => x[0] === it.dong && jbN(x[3]) === jbN(it.jibun)) && { list: offiDeals(it, null, j, deal) } : rentRows(u => inB(u[0], u[3], u[1])) && { list: villaDeals(it, null, null, j, deal) };
+    if (k === 'vh') { const B = Object.keys(j.ta).filter(x => { const [d, p, n] = x.split('|'); return inB(d, p, n); });      // 동 전체: 지도가 적은 건물 수보다 적으면 건물이 통째로 빠진 것(전국 4,720동 모두 같음 1/2)
+      return B.every(x => j.ta[x].length && rowsOk('vh', j.ta[x])) && !(it.zone && it.nb > B.length) && { list: villaDeals(it, null, j, null, 's') }; }
+    if (k === 'vb') return j.b.every(b => !inB(b.d, b.j, b.n) || rowsOk('vb', b.tr)) && { list: villaDeals(it, j, null, null, 's') };
+    if (/ /.test(it.dong)) return { list: [], ri: true };                  // 단독·다가구 거래 파일은 읍·면까지만 나뉨(전국 6,051개 리) — 0건이 아니라 나눠 볼 수 없는 것
+    const e = j.e[it.dong]; if (!e) return it.e || j.ta.some(x => x[1] === it.dong) || j.rr.some(x => x[1] === it.dong) ? null : { list: [] };      // 지도나 이 파일의 다른 칸에는 있는 동인데 동 묶음이 빠짐
+    if (deal === 's') return j.ta.every(x => x[1] !== it.dong || fits(ROW.hs, x)) && rowsOk('hs', e.sold) && { list: houseDeals(it, j, 's') };
+    return (e.rl ? rowsOk('rl', e.rl) && paid(e.rl) : !(e.r12 > 0) && !j.rr.some(x => x[1] === it.dong)) && { list: houseDeals(it, j, deal), cut: !!e.rl && e.rl.length >= 60 };      // rl = 그 동 최근 60건까지 — 60건이 꽉 찼으면 더 오래된 계약은 이 목록 밖
+  }
+  /** 지도 자료가 아는 계약과 맞는지: 지도가 센 건수보다 적거나, 지도가 아는 마지막 계약이 목록에 없으면 일부가 빠진 것 → 0건이라고도, 그것이 전부라고도 하지 않음 */
+  function agrees(it, deal, from, list) {
+    const mo = x => +String(x).slice(0, 4) * 12 + +String(x).slice(4, 6), in3 = d => { const y = mo(it.rto || it.to || ''); return !!y && y - mo(d) <= 35; }, has = d => list.some(t => +t.d === +d);      // 개별 거래를 최근 36개월(기준 달 포함)만 싣는 파일: 202612 이면 2024.01 부터
+    if (it.kind === 'o') return deal === 's' ? !(it.sale && !list.length) && !(it.lastS && in3(it.lastS.d) && !has(it.lastS.d)) : list.length >= (it.rent || []).reduce((n, r) => n + ((deal === 'j' ? r.nj : r.nw) || 0), 0);
+    if (it.kind === 'd' && deal !== 's' && !list.length && (it.rent || []).some(r => (deal === 'j' ? r.nj : r.nw) > 0)) return false;
+    if (it.kind === 'v' && it.zone && !list.length && (deal === 's' ? it.sum && it.sum.n > 0 : deal === 'j' ? it.j : it.w)) return false;      // 동 요약 값이 있는데 0건
+    const L = it.last && it.last[deal]; return !L || (from === 'rent' && !in3(L.d)) || has(L.d);
+  }
+  /** get(경로) → Promise(문서, 404 는 null, 그 밖의 실패는 던짐) · drop(경로) = 기억한 것을 버림(다시 열면 새로 받게). 그 거래에 필요한 파일만 받음 */
+  async function loadDeals(it, deal, get, drop) {
+    const g = it.code, P = it.kind === 'o' ? deal === 's' ? [['offi', 'offi/']] : [['rent', 'rent/o/'], ['offi', 'offi/']] : it.kind === 'v' ? deal === 's' ? [['vh', 'villa/h/'], ['vb', 'villa/']] : [['rent', 'rent/v/']] : [['house', 'house/']];
+    const no = (why, p) => { if (p && drop) drop(p); return { st: 'no', why, list: [], from: '' }; };
+    for (const [k, d] of P) {                                              // 앞 파일이 없을 때(404)만 다음 파일로
+      const p = d + g + '.json'; let j; try { j = await get(p); } catch (e) { return no('fail', p); }
+      if (j === null || j === undefined) continue;
+      if (!docOk(k, j)) return no('bad', p); let r; try { r = pickRows(it, deal, k, j); } catch (e) { r = null; } if (!r) return no('bad', p);
+      if (r.ri) return no('ri');
+      if (k === 'offi' && deal !== 's' && !r.list.length) return no('miss');      // 대체 자료에도 없으면 전월세 파일이 없는 것이지 0건이 아님
+      if (!(r.cut && !r.list.length) && !agrees(it, deal, k, r.list)) return no('diff', p);
+      return { st: r.list.length ? 'ok' : 'zero', why: '', list: r.list, from: k, doc: j };
+    }
+    return no('miss');
+  }
+  const NO_TXT = { miss: '이 지역의 거래 파일이 아직 없어', fail: '실거래 자료를 불러오지 못해', bad: '받은 자료가 깨져 있어', diff: '자료가 바뀌는 중이라 서로 맞지 않아', ri: '공개 자료가 읍·면까지만 나뉘어 있어 이 리만의' };
 
   const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ymdT = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
@@ -353,7 +463,7 @@
   }
 
   const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
-    rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
+    rentRow, rentDeals, loadDeals, docOk, fits, ROW, NO_TXT, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
