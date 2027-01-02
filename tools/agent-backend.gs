@@ -15315,7 +15315,7 @@ function pushOmLedger(b) {
     if (b.dev !== undefined && String(b.dev) !== k0.id) return { ok: false, err: 'target_changed' };
     const rk = r0.find(r => String(r[0]) === 'k' + k0.id); if (hold(rk, 1)) return pushHoldOm(P, b.mid);
     p.entry.dev = k0.id; p.entry.ac = String(rk[9]);
-    ledger.push(p.entry); P.setProperty('PUSH_TEST_LEDGER', ownerLedgerText(ledger)); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
+    ledger.push(p.entry); propPut(P, 'PUSH_TEST_LEDGER', ownerLedgerText(ledger)); return { ok: true, request: p.entry.request }; }   // v172 보내는 중
   const e = p.update || p.entry;
   if (p.update) { e.status = p.status; e.n = p.n; e.okN = p.okN; e.done = now; if (p.unk) e.unk = p.unk; } else ledger.push(e);
   const to = (Array.isArray(b.to) ? b.to : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 10);   // v204 기기마다 접수 기록(번호 전체 — 화면·로그로 나갈 때만 앞 6자)
@@ -15436,7 +15436,7 @@ function pushDailySumSave(P, ledger, claims, b, day, now, okNow, dg) {
   ledger.forEach(x => { delete x.old; });
   const o = pushDailyOld(claims, ledger, day); if (o) e.old = o;
   const s = JSON.stringify(ledger); if (s.length > 8800) throw new Error('daily_ledger_full');   // 속성 한 칸 9KB 안 — 넘치면 조용히 자르지 않고 멈춤(Worker 는 연결 문제처럼 다시 묻고, 아래 운영 메일)
-  P.setProperty('PUSH_DAILY_LEDGER', s);
+  propPut(P, 'PUSH_DAILY_LEDGER', s);
   return e;
 }
 /** S.claims 가 바뀐 뒤 저장: 합계(두 해시) → write(시트) → 합계(새 해시만). 하나라도 실패하면 오류로 끝나 Worker 가 같은 번호로 다시 물음 */
@@ -15569,7 +15569,7 @@ function pushDailyLedger(b) {
   } else {
     const ledger = pushDailyLedgerStrict(P), p = pushDailyLedgerPlan(ledger, b, now);
     if (p.err) return { ok: false, err: p.err };
-    ledger.push(p.entry); P.setProperty('PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));
+    ledger.push(p.entry); propPut(P, 'PUSH_DAILY_LEDGER', JSON.stringify(ledger.slice(-12)));
     status = p.entry.status;
     gone = (Array.isArray(b.gone) ? b.gone : []).map(String).filter(x => /^[a-f0-9]{32}$/.test(x)).slice(0, 200);
   }
@@ -15960,7 +15960,7 @@ function pushTestClaim(b) {
   if(hold(au.find(r=>String(r[0])==='k'+cfg.id),1))return pushHoldOm(P,b.mid);
   p.entry.dev=cfg.id; p.entry.ac=String(au.find(r=>String(r[0])==='k'+cfg.id)[9]);   // 누구에게 보냈는지(번호 전체·계정 표식 — 둘째 길이 계정이 바뀌었는지 견줌, Codex 5120668445) — 도착·열람 기록은 이 기기 것만
   // 예약 기록이 먼저 성공해야 주소를 반환. 전송 결과 불명확할 때 자동 재발송하지 않는다.
-  P.setProperty('PUSH_TEST_LEDGER',ownerLedgerText(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
+  propPut(P,'PUSH_TEST_LEDGER',ownerLedgerText(ledger.filter(x=>now-x.at<7*864e5).slice(-39).concat([p.entry])));
   return {ok:true,item:p.item};
 }
 function pushTestDone(b) {
@@ -16115,14 +16115,18 @@ function pushReport(P, r) {
 }
 /** fail 만 ok:false — 휴대폰이 원래 시각으로 다시 보냄 */
 function pushReportAns(v) { return v === 'fail' ? { ok: false, err: 'server' } : { ok: true, saved: v === 'new' }; }
+/** 겹쳐 보내기·겹쳐 알리기를 막는 표시는 모두 이 함수로 적음(#1089 8308910040): 쓴 뒤 다시 읽어 같을 때만 적힌 것. 오류 없이 안 적힌 것도 오류로 → 부른 쪽이 보내지 않음 */
+function propPut(P, k, v) { v = String(v); P.setProperty(k, v); if (P.getProperty(k) !== v) throw new Error('prop_' + k); }
 /* 보고를 적지 못한 날 {날짜: 건수} — 날짜마다 따로(최근 4일). 속성에 못 적으면 둘째 길 장부에 '기록 장애' 줄로. 읽지 못하면 장애로 봄 */
 function pushLostAdd(P, day) {
-  try { const j = JSON.parse(P.getProperty('PUSH_LOST') || '{}'), o = {}, cut = kDay(Date.now() - 3 * 864e5); Object.keys(j).forEach(d => { if (d >= cut) o[d] = j[d]; }); o[day] = (+o[day] || 0) + 1; P.setProperty('PUSH_LOST', JSON.stringify(o)); return; } catch (e) {}
-  try { pushBook(SH_2ND, S2H).appendRow([day, 'lost', '', '', '', '', Date.now(), '', '', '']); SpreadsheetApp.flush(); } catch (e) {}
+  try { const j = JSON.parse(P.getProperty('PUSH_LOST') || '{}'), o = {}, cut = kDay(Date.now() - 3 * 864e5); Object.keys(j).forEach(d => { if (d >= cut) o[d] = j[d]; }); o[day] = (+o[day] || 0) + 1; propPut(P, 'PUSH_LOST', JSON.stringify(o)); return; } catch (e) {}
+  try { pushBook(SH_2ND, S2H).appendRow([day, 'lost', '', '', '', '', Date.now(), '', '', '']); SpreadsheetApp.flush(); if (pushDayRows(SH_2ND, 2, day).some(x => String(x.r[1]) === 'lost')) return; } catch (e) {}
+  PUSH_LOST_NOW = day;   // 두 곳 모두 못 적음 → 적어도 이 요청 안에서는 장애로 봄
 }
-function pushLost(P, day) { try { return !!JSON.parse(P.getProperty('PUSH_LOST') || '{}')[day] || pushDayRows(SH_2ND, 2, day).some(x => String(x.r[1]) === 'lost'); } catch (e) { return true; } }
-/** 장애 표시를 지금 적을 수 있나(같은 값을 다시 적고 읽어 봄). 못 적는 동안은 장애가 있었는지 알 수 없으니 '확인 없음'으로 보지 않음 → 둘째·경보 0 */
-function pushLostCan(P) { try { const v = P.getProperty('PUSH_LOST') || '{}'; P.setProperty('PUSH_LOST', v); return P.getProperty('PUSH_LOST') === v; } catch (e) { return false; } }
+var PUSH_LOST_NOW = '';
+function pushLost(P, day) { if (PUSH_LOST_NOW === day) return true; try { return !!JSON.parse(P.getProperty('PUSH_LOST') || '{}')[day] || pushDayRows(SH_2ND, 2, day).some(x => String(x.r[1]) === 'lost'); } catch (e) { return true; } }
+/** 장애 표시를 지금 적을 수 있나(뜻은 같고 글자만 다른 값 — 끝의 빈칸 — 을 적고 다시 읽어 봄. 같은 값을 적으면 안 적혀도 알 수 없음). 못 적는 동안은 장애가 있었는지 알 수 없으니 '확인 없음'으로 보지 않음 → 둘째·경보 0 */
+function pushLostCan(P) { try { const v = P.getProperty('PUSH_LOST') || '{}'; propPut(P, 'PUSH_LOST', / $/.test(v) ? v.trim() : v + ' '); return true; } catch (e) { return false; } }
 /** 대표 장부에 보고 줄을 붙여 봄(저장하지 않음): recv·recvBy 휴대폰이 띄움 · shown·shownBy 화면에서 봄 */
 function ownerLedgerSeen(P) {
   const L = ownerTestLedger(P); if (!L) return L;
@@ -16300,7 +16304,7 @@ function pushTold(P) { const j = JSON.parse(P.getProperty('PUSH_TOLD') || '{}');
 function pushTell(P, now, key, mid, note, sub, lines) {
   const j = pushTold(P), o = {}, cut = kDay(now - 14 * 864e5); if (j[key]) return;
   Object.keys(j).forEach(k => { if ((j[k].d || j[k]) >= cut) o[k] = j[k]; }); o[key] = lines ? { d: kDay(now), s: sub, l: lines.filter(Boolean) } : kDay(now);
-  try { P.setProperty('PUSH_TOLD', JSON.stringify(o)); } catch (e) { try { P.setProperty('PUSH_TOLD', JSON.stringify(j)); } catch (x) {} throw e; }
+  try { propPut(P, 'PUSH_TOLD', JSON.stringify(o)); } catch (e) { try { P.setProperty('PUSH_TOLD', JSON.stringify(j)); } catch (x) {} throw e; }
   if (note) ownerSendNote(P, { mid: mid, result: note });
 }
 /** 보낼 것을 보냄 → 이번에 보낸 key 들 */
@@ -16323,11 +16327,11 @@ function pushJudge(P, now, day) {
 /** 다음 아침 발송 전(08:10, 못 하면 08:20·08:30 …): 어제 판단을 끝내고 닫은 뒤 지우고, 다시 읽어 남은 것이 없을 때만 끝났다고 함. 08:10 전에는 하지 않음. 기한(08:30)이 지나면 판단을 못 해도 지움 */
 function pushCloseDay(P, now) {
   const day = kDay(now), m = kstMinOf(now); let bad = null; if (m < 490) return { ok: true, skip: 'early' }; if (P.getProperty('PUSH_CLOSED') === day) return { ok: true };
-  if (!pushClosed(P)) { try { pushJudge(P, now, kDay(now - 864e5)); P.setProperty('PUSH_CLOSED', day + 'j'); } catch (e) { if (m < 510) throw e; bad = e; } }
+  if (!pushClosed(P)) { try { pushJudge(P, now, kDay(now - 864e5)); propPut(P, 'PUSH_CLOSED', day + 'j'); } catch (e) { if (m < 510) throw e; bad = e; } }
   try { push2Trim(P, now); } catch (e) { bad = bad || e; }
   if (pushOverdue(P, now).n) { bad = bad || new Error('keep'); if (m >= 500) pushTell(P, now, 'push-keep-' + day, 'day-' + day, 'keep', '알림 표시·누름 기록을 보관 기한 안에 지우지 못함 — ' + day, ['다음 아침 발송 전에 지워야 하는 기록이 아직 남아 있어요(기록 시트가 쓰기·지우기를 거절).', '지워진 사람에게는 예정대로 보내고, 남은 사람(가를 수 없으면 모두)은 이번 회차를 미뤄요. 10분마다 다시 지워 보고, 지워지면 08:59 까지 아직 안 보낸 사람에게만 한 번 보내요. 그 뒤에는 앱 안에서만 보여요.', '오래 남아 있으면 시트 \'' + SH_ARR + '\' 를 확인해 주세요.']); }
   if (bad) throw bad;
-  P.setProperty('PUSH_CLOSED', day); return { ok: true };
+  propPut(P, 'PUSH_CLOSED', day); return { ok: true };
 }
 /** 일이 실패해도 적어 둔 운영 메일은 보냄(정리·판단의 장애를 알리는 메일이 그 장애에 막히지 않게) */
 function pushThenMail(P, now, f) { let r, bad = null; try { r = f(); } catch (e) { bad = e; } if (bad || r.skip !== 'early') pushMailOut(P, now); if (bad) throw bad; return r; }
