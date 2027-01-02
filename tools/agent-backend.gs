@@ -15159,7 +15159,11 @@ PUSH_ACTIONS.opsAlertClaim = 1; PUSH_ACTIONS.opsAlertDone = 1;   // v101 운영 
 const PUSH_HOSTS = /^https:\/\/(fcm\.googleapis\.com|updates\.push\.services\.mozilla\.com|push\.services\.mozilla\.com|web\.push\.apple\.com|[a-z0-9-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)\//;
 function pushId(endpoint) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(endpoint), Utilities.Charset.UTF_8).map(b => ('0' + (b & 255).toString(16)).slice(-2)).join('').slice(0, 32); }
 function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
-function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
+function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : pushLeaving(sh.getRange(2, 1, n - 1, PUSHH.length).getValues()); }
+/** 탈퇴를 누른 순간부터(신청 줄을 아직 못 지웠어도) 그 계정의 기기에는 아무것도 보내지 않음: 신청 줄을 읽는 곳이 이 함수 하나라 여기서 아침·중요 알림·대표를 모두 끈 것으로 보이게 함(시트는 그대로 — 줄과 계정은 지우기를 다시 할 때 필요).
+    탈퇴처리 표를 못 읽으면 누가 탈퇴 중인지 모르므로 오류(아무에게도 보내지 않음) */
+function pushLeavers() { const o = {}; if (!book().getSheetByName(SH_WD)) return o; wdLive().forEach(x => { o[hashOf('push|' + String(x.r[WDC['카카오id']])).slice(0, 25)] = 1; }); return o; }
+function pushLeaving(rows) { if (!rows.some(r => String(r[9] || ''))) return rows; const L = pushLeavers(); if (Object.keys(L).length) rows.forEach(r => { if (L[String(r[9] || '')]) { r[2] = 0; r[3] = ''; r[8] = ''; r.leaving = 1; } }); return rows; }
 /** 그때(at)부터 지금까지 이어진 신청인가(#1074 8301370559). 알림을 끄면 그 기기의 보고를 지우므로, 끄거나 그 뒤 다시 신청했으면 그 전에 보낸 원고는 '확인 없음'이라고도 할 수 없고 늦은 보고도 받지 않음. 만든날 칸 = 신청한 시각(예전 줄은 날짜뿐 → 그날 0시) */
 function pushKept(r, at) { const v = r && r[4]; return !!r && !((v instanceof Date ? v.getTime() : Date.parse(String(v || '').slice(0, 10) + 'T00:00:00+09:00')) > at); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
@@ -15222,8 +15226,8 @@ function pushAcctOf(b) { if (!b || !b.s) return ''; try { return hashOf('push|' 
     예전에는 표식만 지우고 신청은 남겨 방침과 달랐음(#1057). 로그인하지 않고 켠 알림은 누구 것인지 서버가 알 수 없어 그대로(끄는 법은 withdraw/ 안내). 못 지우면 오류 → 탈퇴 처리가 10분마다 다시 */
 function pushUserGone(k) {
   const h = hashOf('push|' + k).slice(0, 25), wipe = (name, col) => { const sh = book().getSheetByName(name), n = sh ? sh.getLastRow() : 0; if (n < 2) return; sh.getRange(2, col, n - 1, 1).getValues().forEach((r, i) => { if (String(r[0] || '') === h) sh.getRange(i + 2, col).setValue(''); }); };
-  { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; let left = 0;   // 도착·진단 기록을 먼저 지우고 줄을 지움
-    for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][9] || '') === h) { if (pushTraceDrop(String(rows[i][0]).slice(1))) sh.deleteRow(i + 2); else left++; }
+  { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; let left = 0;   // 도착·진단 기록을 먼저 지우고 줄을 지움. 못 지운 줄은 계정 표식째 남겨 다음에 다시 찾음(그동안 pushLeaving 이 발송을 막음)
+    for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][9] || '') === h) { try { if (!pushTraceDrop(String(rows[i][0]).slice(1))) throw new Error('trace'); sh.deleteRow(i + 2); } catch (e) { left++; } }
     if (left) throw new Error('알림 신청을 지우지 못함'); }
   wipe(SH_DYC, 6); wipe(SH_2ND, 2);
   const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P); if (L && L.some(e => e && e.ac === h)) P.setProperty('PUSH_TEST_LEDGER', ownerLedgerText(L.map(e => e && e.ac === h ? Object.assign({}, e, { ac: '' }) : e)));   // 대표 발송 장부의 계정 표식(Codex 5120747764)
@@ -15625,6 +15629,8 @@ function pushSub(b) {
   const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky0 = pushKeyCell(b.k), own = pushOwnerOf(b), ac = pushAcctOf(b);
   const prev = /^[a-f0-9]{32}$/.test(String(b.prev || '')) && String(b.prev) !== id ? String(b.prev) : '', pi = prev ? rows.findIndex(r => String(r[0]) === uKey(prev)) : -1;
   /* 앱을 열 때 저절로 하는 확인(au 1)이 '로그인한 채 켠 알림'(li 1)인데 서버에 줄이 없고 지금 로그인도 아니면 = 탈퇴로 지운 것일 수 있음 → 되살리지 않고 기기에서도 끔. 사람이 [휴대폰 알림 켜기]를 누르면 au 가 없어 새로 켜짐 */
+  /* 탈퇴 중인 계정의 줄은 저절로 하는 확인·주소 바뀜·옛 화면의 신청 어느 것도 고치거나 옮기지 못함 — 계정 연결이 지워지면 서버가 다시 지울 때 찾지 못함 */
+  if ([i, pi].some(x => x >= 0 && rows[x].leaving)) return { ok: false, code: 'left', err: '탈퇴한 계정의 알림 신청을 지우는 중이에요. 20분쯤 뒤에 다시 켜 주세요.' };
   if (Number(b.au) === 1 && Number(b.li) === 1 && i < 0 && pi < 0 && !ac) return { ok: false, code: 'left', err: '로그인이 끝나 알림 신청이 지워졌어요. 다시 받으려면 알림을 켜 주세요.' };
   const ky = pushKeyWay(ky0, b.dg, i >= 0 ? rows[i][7] : pi >= 0 ? rows[pi][7] : '');
   const guard = pi >= 0 && (Number(rows[pi][8]) === 1 || prev === String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''));   // 대표 줄·고정 대표 번호
