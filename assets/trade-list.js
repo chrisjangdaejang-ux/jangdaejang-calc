@@ -710,8 +710,10 @@
   function rowLink(kind, r, q) {
     const g = String((q && q.g) || ''), k0 = RENT_OF[kind] || kind, j = String(r.jibun || ''), open = j && !/\*/.test(j), enc = encodeURIComponent;
     if (!/^\d{5}$/.test(g) || !r) return { href: '' };
+    /* 전월세 거래는 그 건물의 전월세 상세로(매매 화면이 아님). 지번을 모르면 이름이 같아도 잇지 않음(대표 1/2) */
+    if (RENT_OF[kind]) return open && r.dong && (r.name || k0 !== 'apt') ? { href: `jeonse/?k=${{ apt: 'a', offi: 'o', villa: 'v' }[k0]}&g=${g}&d=${enc((k0 === 'apt' ? [g] : []).concat([r.dong, j, r.name || '']).join('|'))}` } : { href: '', why: '지번 비공개' };
     if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
-    if (k0 === 'offi' && r.dong && (open || r.name)) return { href: `mine/?t=o&og=${g}&ob=${enc(r.dong + '|' + (open ? j : '#' + r.name))}` };
+    if (k0 === 'offi' && r.dong && open) return { href: `mine/?t=o&og=${g}&ob=${enc(r.dong + '|' + j)}` };
     if (k0 === 'villa' && open && r.dong) return { href: `mine/?t=v&vg=${g}&vb=${enc([r.dong, j, r.name || ''].join('|'))}` };
     if (/^(comm|house|bldg|indu|land)$/.test(kind) && open && r.dong && q && q.gu) return { href: 'parcel/', paddr: `${q.gu} ${r.dong} ${j}` };
     const tk = RENT_OF[kind] ? '' : kind; if (!tk || !r.dong) return { href: '' };
