@@ -38,7 +38,7 @@
         if (!j || j.x || j.b !== 'b' || !(+j.s > 0) || !(+j.j > 0) || !(+j.a > 0)) return;   // 같은 건물 매매·전세 모두 있는 평형만
         if (area && Math.abs(+j.a - area) > 8) return;
         const gap = Math.round(+j.s - +j.j);
-        all.push({ g: x.name || '', d: b.d, j: b.j || '', name: nameOf(b), y: +b.y || 0, t: b.t || '', bd: j.bd || '', a: +j.a,
+        all.push({ code: x.code || '', n0: b.n || '', g: x.name || '', d: b.d, j: b.j || '', name: nameOf(b), y: +b.y || 0, t: b.t || '', bd: j.bd || '', a: +j.a,
           s: Math.round(+j.s), ns: +j.ns || 0, sp: Array.isArray(j.sp) ? j.sp.map(ym6) : [], jeon: Math.round(+j.j), nj: +j.nj || 0, jw: j.jw === 12 ? 12 : 3, r: +j.r || 0, gap, at: ym6(j.at), lo: j.lo ? 1 : 0,
           lastJ: lastJeonse(b, +j.a), lastS: (ls => ls && (ls.amt > +j.s * 2 || ls.amt < +j.s / 2) ? null : ls)(lastSale(b, +j.a)) });   // 최근 매매가 중간값의 2배 넘게·절반 밑으로 다르면(건물 통째 거래·입력 오류 의심) 사례로 보여 주지 않음(Claude 검증 12/14: 27㎡ 11.4억)
       });

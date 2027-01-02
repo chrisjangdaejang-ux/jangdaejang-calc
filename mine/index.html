@@ -1078,11 +1078,10 @@ function fillRedev(d, u0, units, r3){
   });
 }
 function fillJr(d, u0, units){
-  const box = $('jrNow'); if (!box || !P.jrRecent) return;
-  P.jrRecent(u0, units).then(v => {
+  const box = $('jrNow'); if (!box || !P.gapRecent) return;
+  P.gapRecent(u0, units).then(v => {   // 매매-전세 차이·전세가율·월세 수익률(지도 카드·내 비서와 같은 함수)
     if (!v || !$('jrNow') || !CUR || CUR.d.key !== d.key || u0[3] !== S.band) return;
-    const RJ = window.JDJ_RENT, warn = RJ && RJ.vjNote ? RJ.vjNote(v.r, '', '../jeonse/checklist/') : P.jrChip(v.r, '', '../jeonse/checklist/');
-    $('jrNow').innerHTML = (warn || '') + `<p class="basis">${esc(BN(S.band))} 지금 전세가율 <b>${Math.round(v.r * 100)}%</b> = ${esc(P.jrSay(v))}</p>`;
+    const RJ = window.JDJ_RENT; $('jrNow').innerHTML = `<h3 style="margin:16px 0 8px;font-size:17px">매매-전세 차이와 수익률</h3>` + P.gapPanel(v.lost ? v : { bands: [v] }, { one: r => RJ && RJ.vjNote ? RJ.vjNote(r, '', '../jeonse/checklist/') : P.jrChip(r, '', '../jeonse/checklist/') });
   });
   const RJ = window.JDJ_RENT, others = d.bands.filter(x => x !== u0);
   if (RJ && RJ.bandTop && others.length) Promise.all(others.map(x => P.jrRecent(x, units).then(v => v ? { bd: x[3], r: v.r, at: '' } : null))).then(L => {

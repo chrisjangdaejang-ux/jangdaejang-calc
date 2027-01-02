@@ -237,20 +237,6 @@
 
   /* ---------- 결과 ---------- */
   const tdDate = t => `${esc(t.date)}${t.ct ? `<br><small>${esc(t.ct)}</small>` : ''}`;
-  function jrHtml(b) {
-    const list = b.jr || [], j = R.vjPick(list, b.a);
-    let h;
-    if (j && j.r > 0) {
-      const lv = R.vjLevel(j.r);
-      h = `<div class="t"><span class="k">전세가율</span><b class="${lv === 'hi' ? 'hi' : ''}">${Math.round(j.r * 100)}%</b><small>${esc(j.bd)} · 전용 ${j.a}㎡ · ${j.b === 'd' ? '같은 동 비슷한 빌라 기준' : '같은 건물 매매 기준'}${j.jw === 12 ? ' · ' + esc(R.vjWin(j)) : ''}</small></div>
-        <p><b>전세 시세</b> ${won(j.j)} · <b>매매 시세</b> ${won(j.s)}</p>
-        <p><b>계산 근거</b> · ${esc(R.vjBasis(j, b.d))}</p>${R.vjNote(j.r, j.at, '../jeonse/checklist/?k=v')}`;
-    } else h = `<div class="t"><span class="k">전세가율</span></div><p style="color:var(--ink,#191F28);font-size:14.5px">${esc(R.vjMiss(j, !list.length))}</p>`;
-    const oth = list.filter(x => x !== j && x.r > 0);
-    if (oth.length) h += `<p>다른 평형 · ${oth.map(x => `${esc(x.bd)}(전용 ${x.a}㎡) ${Math.round(x.r * 100)}%${x.b === 'd' ? '(같은 동 비슷한 빌라 기준)' : ''}${x.jw === 12 ? '(최근 1년 전세 기준)' : ''}${R.bandTag(x.r)}`).join(' · ')}</p>`;
-    /* 대표 평형이 아니어도 80% 이상인 평형은 맨 위에 그 평형 이름으로 안내(세입자 보호) */
-    return `<div class="vl-jr">${R.bandTop(oth.map(x => ({ bd: x.bd, r: x.r, at: x.at })), '../jeonse/checklist/?k=v')}${h}</div>`;
-  }
   function rentPanel(b) {
     const head = `<h2>전세·월세<small>국토교통부 전월세 신고 자료로 정리했어요. 원자료에는 동·호수 같은 개인정보가 없어요.</small></h2>`;
     let lists;
@@ -261,7 +247,7 @@
       lists = `<h3 class="vl-sub">최근 전세 계약</h3>${jl.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금</th></tr></thead><tbody>${tradeRows(jl, 10, t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b>${t.pre != null ? `<br><small>종전 ${won(t.pre)}</small>` : ''}</td></tr>`)}</tbody></table></div>${tradeMore(jl, 10)}${jl.length > 10 ? `<p class="basis">공개된 전세 계약 ${jl.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : '<p class="note">이 건물은 최근 3년 순수 전세 계약이 없어요.</p>'}
       <h3 class="vl-sub">최근 월세 계약</h3>${c.w.length ? `<div class="tbl"><table><thead><tr><th>계약일</th><th class="num">전용·층</th><th class="num">보증금·월세</th></tr></thead><tbody>${tradeRows(c.w, 10, t => `<tr><td>${tdDate(t)}</td><td class="num">${t.area}㎡${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="num"><b>${won(t.dep)}</b><br><small>월 ${fmt(t.rent)}만</small></td></tr>`)}</tbody></table></div>${tradeMore(c.w, 10)}${c.w.length > 10 ? `<p class="basis">공개된 월세 계약 ${c.w.length}건을 더보기로 확인할 수 있어요.</p>` : ''}` : '<p class="note">이 건물은 최근 3년 월세 계약이 없어요.</p>'}`;
     }
-    return `<div class="panel" id="vlRent">${head}${jrHtml(b)}${lists}
+    return `<div class="panel" id="vlRent">${head}${lists}
       <p class="basis"><a href="${esc(jeonseHref(b))}" data-track="villa_tab_to_jeonse">이 빌라 전월세 시세 자세히 보기 →</a></p></div>`;
   }
   const jeonseHref = b => `../jeonse/?k=v&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([b.d, b.j, b.n].join('|'))}`;
@@ -320,6 +306,7 @@
       ${fill ? '<p class="vl-fill">집예보는 예전 기록을 채우는 중이에요. 다 채우면 이 그래프 앞부분이 자동으로 늘어나요.</p>' : ''}
     </div>
     <div class="panel" id="vlNear" hidden></div>
+    <div class="panel" id="vlGap"><h2>매매-전세 차이와 월세 수익률<small>같은 건물·같은 면적·같은 기간의 실제 계약끼리만 견줘요</small></h2><div><p class="note">불러오는 중이에요…</p></div></div>
     ${rentPanel(b)}
     ${few ? '' : dongPanel(b, null)}
     <div class="panel"><h2>미래가치 점수<small>과거 자료에 그대로 써 봐서 잘 맞은 보유 기간만 점수를 보여 드려요</small></h2>
@@ -344,6 +331,7 @@
     </div>`;
     if (P()) P().wireMore($('vlRes'));
     legend(); drawCharts(); roadLine(b, opt && opt.road);
+    if (P() && P().gapBldg) { const k1 = key, g1 = S.g; P().gapBldg('v', g1, { dong: b.d, jibun: b.j, name: b.n || '' }).then(r => { const el = document.querySelector('#vlGap > div'); if (el && S.key === k1 && S.g === g1) el.innerHTML = P().gapPanel(r, window.JDJ_RENT ? { one: r => R.vjNote(r, '', '../jeonse/checklist/?k=v'), top: L => R.bandTop(L, '../jeonse/checklist/?k=v'), tag: r => R.bandTag(r) } : null); }); }   // 지도 카드와 같은 함수
     if (window.JDJ_NEAR) {                       // 주변 교통(지하철·버스) — 단지 상세·지도·내 비서와 같은 계산(assets/near-core.js). 건물 좌표가 없으면 같은 동 단지 위치 가운데로 '추정' 표시
       const k0 = key;
       JDJ_NEAR.around({ g: S.g, dong: b.d, xy: Array.isArray(b.xy) ? b.xy : null }).then(r => {

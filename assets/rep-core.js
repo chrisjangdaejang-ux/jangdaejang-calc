@@ -117,6 +117,36 @@
     const w = (n, p, m, f) => ({ n: +n || 0, med: +m || 0, ppy: +p || 0, from: String(f || ''), to: String(pr.to) });
     return choose(w(q[0], q[2], q[3], pr.f3), q.length >= 6 && ymd(pr.f12) ? w(q[1], q[4], q[5], pr.f12) : null);
   }
+  /* ---------- 매매-전세 차이(갭)·전세가율·월세 수익률 — 아파트·오피스텔·빌라 공통 한 계산(대표 2027-01-02, 지도 카드·내 집·내 비서가 모두 이 함수) ----------
+     같은 건물·같은 전용면적대·같은 기간의 매매 가운데값과 '신규' 전세 가운데값으로만. 기간은 대표값 규칙 그대로: 둘 다 3개월 5건부터면 3개월, 아니면 둘 다 1년. 끝 날(to)은 부르는 쪽이 정한 매매 기준일을 그대로 쓰고 전월세도 같은 날로 자름
+     (전세만 보는 화면의 대표값은 전월세 자료의 끝 날을 써서 하루 이틀 창이 달라 값이 조금 다를 수 있음).
+     한쪽이 없거나 두 쪽의 전용면적 가운데값이 다르면(3㎡ 또는 6% 넘게) 숫자를 만들지 않고 까닭(why)만. 월세 수익률 = 같은 기간 신규 월세 계약마다 (월세 × 12) ÷ (매매 가운데값 − 보증금)의 가운데값(세금·관리비·공실 빼기 전) */
+  const AREA_BANDS = [[0, 45, '40㎡ 이하'], [45, 55, '49㎡대'], [55, 65, '59㎡대'], [65, 80, '74㎡대'], [80, 90, '84㎡대'], [90, 105, '99㎡대'], [105, 125, '114㎡대'], [125, 150, '135㎡대'], [150, 1e9, '150㎡ 이상']];   // 엔진 BINS 와 같은 칸
+  const areaBand = a => { const x = AREA_BANDS.find(b => +a >= b[0] && +a < b[1] && +a > 0); return x ? x[2] : ''; };
+  const areaFar = (a, b) => Math.abs(a - b) > Math.max(3, Math.max(a, b) * 0.06);
+  /** sale [[계약일, 전용, 층, 금액, …]] · rent [{date, area, dep, mon, renew}](둘 다 그 건물·그 면적대 것만) · to = 매매 기준일
+      → { ok, band, m(3|12), from, to, sale, ns, sa, jeonse, nj, ja, gap, r, few, why, yld, nw, wdep, wmon, yfew, ywhy } — ok 가 아니면 gap·r 은 null */
+  function gapOf(o) {
+    const W = window_(o && o.to), sale = (o && o.sale) || [], rent = (o && o.rent) || [], out = { ok: false, band: (o && o.band) || '', m: 0, from: '', to: W ? W.to : '', sale: null, ns: 0, sa: null, jeonse: null, nj: 0, ja: null, gap: null, r: null, few: false, why: '', yld: null, nw: 0, wdep: null, wmon: null, yfew: false, ywhy: '' };
+    if (!W) { out.why = '매매 자료의 마지막 계약일을 몰라 기간을 정하지 못했어요'; return out; }
+    const isNew = r => r.renew !== '갱신', J = rent.filter(r => +r.mon === 0 && pos(r.dep) && isNew(r)), M = rent.filter(r => pos(r.mon) && isNew(r));
+    const s3 = dealWin(sale, W.to, 3), m = s3.n >= MIN && inWin(J, W.f3, W.to).length >= MIN ? 3 : 12, from = m === 3 ? W.f3 : W.f12, s = m === 3 ? s3 : dealWin(sale, W.to, 12), j = inWin(J, from, W.to), w = inWin(M, from, W.to);
+    const sArea = median(sale.filter(x => Array.isArray(x) && String(x[0]) >= from && String(x[0]) <= W.to && +x[3] > 0 && +x[1] > 0).map(x => +x[1])), jArea = median(j.map(r => +r.area).filter(v => v > 0));
+    Object.assign(out, { m, from, ns: s.n, sale: s.n ? s.med : null, sa: sArea, nj: j.length, jeonse: j.length ? Math.round(median(j.map(r => +r.dep))) : null, ja: jArea, nw: w.length });
+    const old = inWin(rent.filter(r => +r.mon === 0 && pos(r.dep) && !isNew(r)), from, W.to).length, r1 = v => Math.round(v * 10) / 10;
+    if (!s.n && !j.length) out.why = '최근 1년 매매와 신규 전세 계약이 모두 없어요';
+    else if (!s.n) out.why = `최근 1년 매매가 없어요(신규 전세는 ${j.length}건)`;
+    else if (!j.length) out.why = `최근 1년 신규 전세 계약이 없어요(매매는 ${s.n}건${old ? `, 갱신 전세만 ${old}건` : ''})`;
+    else if (!(sArea > 0) || !(jArea > 0)) out.why = '전용면적을 몰라 같은 크기인지 확인하지 못했어요';
+    else if (areaFar(sArea, jArea)) out.why = `매매(전용 ${r1(sArea)}㎡)와 신규 전세(전용 ${r1(jArea)}㎡)의 크기가 달라 빼지 않았어요`;
+    else Object.assign(out, { ok: true, gap: out.sale - out.jeonse, r: out.jeonse / out.sale, few: s.n < MIN || j.length < MIN });
+    if (w.length) { out.wdep = Math.round(median(w.map(r => +r.dep || 0))); out.wmon = Math.round(median(w.map(r => +r.mon))); }
+    if (!s.n) out.ywhy = '최근 1년 매매가 없어요';
+    else if (!w.length) out.ywhy = `${label(m)} 신규 월세 계약이 없어요`;
+    else { const q = w.filter(r => pos(r.area) && sArea > 0 && !areaFar(+r.area, sArea) && s.med > (+r.dep || 0));
+      if (q.length) { out.yld = median(q.map(r => +r.mon * 12 / (s.med - (+r.dep || 0)))); out.nw = q.length; out.yfew = q.length < MIN || s.n < MIN; } else out.ywhy = '매매와 월세의 전용면적이 달라 계산하지 않았어요'; }
+    return out;
+  }
   const unitKey = u => [u[1], u[8] == null ? '' : u[8], u[2]].join('|');
   const mEnd = ym => { const s = String(ym || ''); return /^\d{6}$/.test(s) ? s + String(new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
   /** 내 집과 같은 거래 묶음(price-sheet withRecent·sggLast 와 같은 규칙): 시세 파일 price/{구} 의 개별 거래 + 그 뒤 이번 달 신고분 price_recent/{구}(해제 제외)
@@ -171,7 +201,7 @@
     for (const u of units || []) { const G = R[u[0]]; if (G && (u.rep === undefined || u.repLost)) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음(예전 계산 값으로 메우지 않음)
     return { lost };
   }
-  const API = { dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { gapOf, areaBand, AREA_BANDS, dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);

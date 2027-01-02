@@ -938,11 +938,11 @@ function cardRedev(d, b, u, units){
   });
 }
 function cardJrNew(d, b, u, units){
-  const P = window.JDJ_PRICE; if (!P || !P.jrRecent) return;
-  P.jrRecent(u, units || []).then(v => {
+  const P = window.JDJ_PRICE; if (!P || !P.gapRecent) return;
+  P.gapRecent(u, units || []).then(v => {   // 매매-전세 차이·전세가율·월세 수익률(내 집·내 비서와 같은 함수 price-sheet gapRecent)
     if (!SEL || SEL.d !== d || SEL.band !== b.band) return; const el = $('jrV'); if (!el) return;
-    document.querySelectorAll('.jrr').forEach(x => { x.hidden = !v; });
-    if (v) el.innerHTML = `<b>${esc(C.pct(v.r))}</b><small>${esc(P.jrSay(v))}</small>`;
+    document.querySelectorAll('.jrr').forEach(x => { x.hidden = true; }); document.querySelectorAll('#sheet [data-gap]').forEach(x => x.remove());
+    if (v) el.insertAdjacentHTML('afterend', P.gapRows(v));
   });
 }
 function cardJr(d, b){
@@ -2309,11 +2309,22 @@ function openKindCard(it){
       <div class="mc" id="kgV"></div><div id="kdB"><small>불러오는 중이에요…</small></div></section>
     ${note ? `<p class="note loc">${esc(note)}</p>` : ''}
     ${url ? `<div class="acts" style="grid-template-columns:1fr"><a href="${esc(url)}" data-track="map_kind_to_${it.kind}">${esc((t.t || '') + ' 시세 자세히 보기')}</a></div>` : ''}`;
-  showSheet();
+  showSheet(); kindGap(it);
   if (!it.zone) reveal(it.lat, it.lng);   // 휴대폰: 카드에 가린 건물 말풍선(오피스텔·빌라 건물)을 카드 위 지도 칸으로 — 아파트 카드와 같은 동작
   $('sheet').querySelectorAll('[data-kdl]').forEach(b => b.onclick = () => { $('sheet').querySelectorAll('[data-kdl]').forEach(x => { const on = x === b; x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on)); }); kindDeals(it, b.dataset.kdl); });
   kindDeals(it, S.dl);
   if (window.jdjStat) jdjStat('feature_use', { feature: 'map_kind_card_' + it.kind });
+}
+/* 매매-전세 차이·전세가율·월세 수익률(대표 2027-01-02): 오피스텔·빌라 건물 = 그 건물 거래로(price-sheet gapBldg — 내 집과 같은 함수). 동 요약은 같은 건물끼리가 아니라 계산하지 않고 까닭만 */
+function kindGap(it){
+  const P = window.JDJ_PRICE, dl = document.querySelector('#sheet dl.kv'); if (!dl || !P || !P.gapRows || !/^[ovd]$/.test(it.kind)) return;
+  const put = h => { dl.querySelectorAll('[data-gap]').forEach(x => x.remove()); dl.insertAdjacentHTML('beforeend', h); }, no = t => put(`<dt data-gap>매매-전세 차이</dt><dd data-gap>계산하지 않았어요<small>${esc(t)}</small></dd>`);
+  if (it.kind === 'd') return no('단독·다가구는 매매가 건물 전체 값이고 전세·월세는 방 한 칸 계약이라 서로 뺄 수 없어요. 지번도 가려져 있어 같은 건물인지 알 수 없어요.');
+  if (it.zone) return no('동 전체를 모은 값이라 같은 건물끼리 견줄 수 없어요. 건물을 고르면 그 건물의 차이를 볼 수 있어요.');
+  put('<dt data-gap>매매-전세 차이</dt><dd data-gap><small>불러오는 중이에요…</small></dd>');
+  P.gapBldg(it.kind, it.code, { dong: it.dong, jibun: it.jibun, name: it.kind === 'v' ? it.bname || '' : it.name }).then(r => { if (KSEL !== it) return;
+    const L = r && r.bands || [], top = P.gapPick(L); if (r && r.lost) return put(P.gapRows(r)); if (!top) return no('최근 1년 매매와 전월세 계약이 모두 없어요.');
+    put(P.gapRows(top) + (L.length > 1 ? `<dt data-gap>다른 면적</dt><dd data-gap><small>${L.filter(x => x !== top).map(x => esc(`${x.band.replace('40㎡ 이하', '45㎡ 미만')} ${x.ok ? `차이 ${P.gapSay(x).gap.v}(전세가율 ${P.gapSay(x).r.v}${x.few ? ', 참고용' : ''})` : x.why}`)).join('<br>')}</small></dd>` : '')); });
 }
 /* ---------- 종류 카드 '실거래 한 건씩' (대표 12/25 19:53 '개별 매물 정보가 하나도 없네') — 이미 공개된 구 파일을 카드를 열 때만 받아요(목록 계산 assets/map-kinds.js) ---------- */
 const PUBF = {};

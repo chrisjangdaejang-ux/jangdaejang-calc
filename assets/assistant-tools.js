@@ -122,7 +122,13 @@
     let R = null; try { R = await (E.loadRentDj ? E.loadRentDj(d.code, d.dong, d.apt) : E.loadRent(d.code)); } catch (e) { R = null; }
     if (!R || !Array.isArray(R.units) || !/^\d{6}$/.test(String(R.m0 || ''))) return null;
     const same = R.units.filter(x => x && x[0] === d.dong && x[1] === d.apt && x[2] === band);
-    const u = same.find(x => !d.jibun || String(x[3]) === String(d.jibun)) || same[0]; if (!u) return null;
+    const u = same.find(x => !d.jibun || String(x[3]) === String(d.jibun)) || same[0];
+    /* 매매-전세 차이·월세 수익률(대표 2027-01-02): 지도 카드·내 집과 같은 함수(gapCalc) — 지번까지 같은 행의 계약만. 전월세 자료에 이 평형이 없으면 '신규 전세 없음'이 까닭. 기간이나 면적이 다른 값으로 대신 나누지 않음 */
+    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
+    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
+    const ux = same.filter(x => String(x[3]) === String((pu && pu[8]) || d.jibun || '')), gv = pu && PS && typeof PS.gapCalc === 'function' ? (() => { try { return PS.gapCalc(pu, punits || [], ux.length === 1 && Array.isArray(ux[0][10]) ? ux[0][10] : []); } catch (e) { return null; } })() : null;
+    const gapv = gv ? (q => ({ ok: gv.ok, gap: gv.gap, gapTxt: q.gap.v, gapHow: q.gap.s, yld: gv.yld != null ? Math.round(gv.yld * 1000) / 10 : null, yldHow: q.y.s, few: !!gv.few }))(PS.gapSay(gv)) : null;
+    if (!u) return gapv ? { jeonse: null, at: '', rentTo: String(R.to || ''), ratio: null, gap: gapv } : null;
     const S = u[7], x11 = u[11] || {}, ymAt = i => { const y = Math.floor(R.m0 / 100), m = R.m0 % 100 - 1 + i; return String((y + Math.floor(m / 12)) * 100 + (m % 12) + 1); };
     let now = null, at = '';
     if (Array.isArray(S) && S.length >= 2) { const start = +S[0] || 0, vals = S.slice(1); let li = vals.length - 1; while (li >= 0 && !(vals[li] > 0)) li--; if (li >= 0) { now = vals[li]; at = ymAt(start + li); } }
@@ -146,10 +152,9 @@
           const win = RC.window(gEnd || String(end)), rows = L.map(r => ({ date: String(r[0]), dep: +r[3], mon: +r[4] || 0, renew: r[5] === 1 ? '갱신' : r[5] === 0 ? '신규' : '' }));
           const rr = win ? RC.rentRep(rows, win) : null; if (rr) out.rent.rep = { j: rr.j, w: rr.w, to: win.to }; } } }
     /* 전세가율 하나(대표 원칙 12/26): 지도 카드·내 집과 같은 함수(JDJ_PRICE.jrCalc — 매매·전세 같은 3개월·같은 평형 가운데값, 모자라면 1년) */
-    const PS = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), TL0 = root.JDJ_TLIST || req('./trade-list.js'), g0 = String(d.code || '');
-    if (PS && PS.RECX && TL0 && TL0.REC && !PS.RECX[g0] && TL0.REC[g0]) PS.RECX[g0] = TL0.REC[g0];
-    const jc = pu && PS && typeof PS.jrCalc === 'function' ? (() => { try { return PS.jrCalc(pu, punits || [], Array.isArray(u[10]) ? u[10] : []); } catch (e) { return null; } })() : null;
+    const jc = gv && gv.ok ? Object.assign({}, gv, { months: gv.m }) : null; out.gap = gapv;
     if (jc) { out.ratio = { pct: Math.round(jc.r * 100), sale: jc.sale, jeonse: jc.jeonse, at: String(jc.to).slice(0, 6), from: jc.from, to: jc.to, ns: jc.ns, nj: jc.nj, months: jc.months, few: jc.few, how: PS.jrSay(jc) }; out.jeonse = jc.jeonse; out.at = String(jc.to).slice(0, 6); return out; }
+    if (gv) return out;
     if (jr) out.ratio = { pct: Math.round(jr.r * 1000) / 10, sale: jr.s, jeonse: jr.j, at: String(jr.at || ''), how: '같은 평형 최근 전세 중간값 ÷ 매매 중간값(집예보 전월세 자료 값)' };
     else if (now && sale && sale.price > 0 && !sale.lastOnly && at && sale.at && Math.abs((+at.slice(0, 4) * 12 + +at.slice(4)) - (+String(sale.at).slice(0, 4) * 12 + +String(sale.at).slice(4))) <= 2)
       out.ratio = { pct: Math.round(now / sale.price * 1000) / 10, sale: sale.price, jeonse: now, at, how: '같은 평형 최근 전세 중간값 ÷ 최근 3개월 매매 중간값' };
@@ -240,15 +245,17 @@
         value.wolseHead = `${dj.apt} ${u[3]} 월세 최근 3개월(${per3}) ${cnt(Rn.w3)}${Rn.w3.n ? ` 가운데값 보증금 ${won(Rn.w3.med)} · 월 ${won(Rn.w3.mon)}` : ''} · 최근 1년 ${Rn.w12.n}건${Rn.w12.n ? ` 가운데값 보증금 ${won(Rn.w12.med)} · 월 ${won(Rn.w12.mon)}` : ''}${Rn.lastW ? ` · 마지막 월세 계약 ${dD(Rn.lastW.date)} 보증금 ${won(Rn.lastW.dep)} · 월 ${won(Rn.lastW.mon)}` : ''}`;
         if (repJ) value.jeonseHead = `${repJ} · 마지막 전세 계약 ${Rn.lastJ ? `${dD(Rn.lastJ.date)} ${won(Rn.lastJ.dep)}${Rn.lastJ.renew ? `(${Rn.lastJ.renew})` : ''}` : '없음'}`;
         if (repW) value.wolseHead = `${repW}${Rn.lastW ? ` · 마지막 월세 계약 ${dD(Rn.lastW.date)} 보증금 ${won(Rn.lastW.dep)} · 월 ${won(Rn.lastW.mon)}` : ''}`;
-        value.use = '답 첫 문장: 매매를 물으면 head, 전세를 물으면 jeonseHead, 월세를 물으면 wolseHead 그대로(물은 거래 종류의 건수만 — 매매 건수를 전세 건수로 말하지 않기). value.redev 가 있으면 그 안내를 한 줄 그대로'; }
+        value.use = '답 첫 문장: 매매를 물으면 head, 전세를 물으면 jeonseHead, 월세를 물으면 wolseHead 그대로(물은 거래 종류의 건수만 — 매매 건수를 전세 건수로 말하지 않기). 갭·매매와 전세 차이·전세가율을 물으면 gapHead, 월세 수익률을 물으면 yieldHead 그대로(다른 숫자끼리 새로 빼거나 나누지 않기). value.redev 가 있으면 그 안내를 한 줄 그대로'; }
       /* 재건축 추진 단지 안내(내 집·지도와 같은 함수 redev-note.js — 은마처럼 이주를 앞둔 단지는 새 전월세 계약이 거의 없음) */
       try { const RN = root.JDJ_REDEV_NOTE || req('./redev-note.js') || (E.redevNote ? await E.redevNote() : null), ZJ = RN && E.loadAux ? await Promise.resolve(E.loadAux('redev/zones')).catch(() => null) : null;
         const z = RN && ZJ && Array.isArray(ZJ.z) ? RN.match(dj, ZJ.z, null) : null; if (z) value.redev = RN.text(z, { fewRent: !!(value.rent && value.rent.j3.n < 3) }); } catch (e) {}
       if (JS && JS.ratio) value.jeonseRatio = JS.ratio;
+      if (JS && JS.gap) { value.gap = JS.gap; value.gapHead = JS.gap.ok ? `${dj.apt} ${u[3]} 매매-전세 차이 ${JS.gap.gapTxt} · 전세가율 ${JS.ratio ? JS.ratio.pct + '%' : '-'} — ${JS.gap.gapHow}` : `${dj.apt} 매매-전세 차이는 계산하지 않았어요 — ${JS.gap.gapHow}`;
+        value.yieldHead = JS.gap.yld != null ? `${dj.apt} ${u[3]} 월세 수익률 연 ${JS.gap.yld}% — ${JS.gap.yldHow}` : `${dj.apt} 월세 수익률은 계산하지 않았어요 — ${JS.gap.yldHow}`; }
       if (a.danji.note) value.note = a.danji.note;
       const basis = [`${dj.apt} ${u[3]} ${lastOnly ? `최근 3개월 거래 없음 — 마지막 실거래 달(${ymKo(sm.at)}) 중간값` : '최근 3개월 실거래 중간값'} ${won(sm.price)}`, tr.length ? `가장 최근 거래 ${tr[0].date} ${won(tr[0].amt)}(${tr[0].floor}층)` : '', hi && first ? `${first.date} 이후 자료에 있는 ${u[3]} 거래 중 최고가 ${hi.date} ${won(hi.amt)}(${hi.floor}층)${tr[0] && +tr[0].amt >= +hi.amt ? ' — 가장 최근 거래가 이 최고가(신고가)' : ' — 가장 최근 거래는 최고가보다 낮음'}` : '',
         JS && JS.jeonse ? `${u[3]} 최근 전세 중간값 ${won(JS.jeonse)}(${ymKo(JS.at)})` : '',
-        JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.jeonse ? `${u[3]} 전세가율: 같은 기간 매매 중간값이 없어 계산하지 않았어요` : ''].filter(Boolean);
+        JS && JS.ratio ? `${u[3]} 전세가율 ${JS.ratio.pct}% — 전세 ${won(JS.ratio.jeonse)} ÷ 매매 ${won(JS.ratio.sale)}(${ymKo(JS.ratio.at)}, ${JS.ratio.how})` : JS && JS.gap && !JS.gap.ok ? `전세가율·매매-전세 차이: ${JS.gap.gapHow}` : ''].filter(Boolean);
       basis[0] = value.head;
       const src = [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }];
       /* calc #411(대표 12/20): 중간값 하나만이 아니라 이 평형 최근 계약 5건·기간별 거래 수·전용 3.3㎡당 + [최근 거래 더 보기](같은 단지·평형 전체 목록) */
@@ -280,6 +287,7 @@
         ['최근 1년 거래'].concat(col(v => `${v.cnt12}건`)),
         ['기준 달'].concat(col(v => ymKo(v.at)))
       ];
+      if (ok.some(o => o.r.value.gap)) { rows.push(['매매-전세 차이'].concat(col(v => v.gap && v.gap.ok ? `${v.gap.gapTxt}(전세가율 ${v.jeonseRatio ? v.jeonseRatio.pct + '%' : '-'}${v.gap.few ? ', 참고' : ''})` : '계산 안 함'))); rows.push(['월세 수익률'].concat(col(v => v.gap && v.gap.yld != null ? `연 ${v.gap.yld}%` : '계산 안 함'))); }
       if (ok.some(o => o.r.value.jeonse)) rows.push(['전세(최근 중간값)'].concat(col(v => v.jeonse ? won(v.jeonse) : '자료 없음')));
       if (ok.some(o => o.r.value.jeonseRatio)) rows.push(['전세가율'].concat(col(v => v.jeonseRatio ? `${v.jeonseRatio.pct}%` : '계산 안 함')));
       const x = ok[0].r, y = ok[1].r;
@@ -958,6 +966,11 @@
       const docs = (await Promise.all(rg.codes.slice(0, 8).map(c => Promise.resolve(E.loadNR('villa', c)).then(doc => doc ? { code: c, name: (ix.sgg[c] || {}).name || rg.name, doc } : null).catch(() => null)))).filter(Boolean);
       if (!docs.length) return { ok: false, why: 'nodata', value: { said: rg.name, kind: '빌라' } };
       const budget = +a.budget > 0 ? +a.budget : 0, R = VG.find(docs, { dong, budget, area: +a.area || 0, limit: +a.limit || 5 });
+      /* 보여 줄 곳의 값은 지도 카드·내 집과 같은 파일·같은 함수(price-sheet gapBands)로 다시 셈(대표 2027-01-02). 후보 찾기는 요약 파일로 */
+      const PSg = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null), need = [...new Set(R.items.map(i => i.code).filter(Boolean))];
+      if (PSg && PSg.gapBands && E.loadAux && need.length) { const DC = {}; await Promise.all(need.map(async c => { const [vh, rv] = await Promise.all([Promise.resolve(E.loadAux('villa/h/' + c)).catch(() => null), Promise.resolve(E.loadNR('rent/v', c)).catch(() => null)]); DC[c] = rv ? { vh, villa: (docs.find(x => x.code === c) || {}).doc, rent: rv } : null; }));
+        R.items = R.items.filter(i => { const D = DC[i.code]; if (!D) return true; const v = (PSg.gapBands('v', D, { dong: i.d, jibun: i.j, name: i.n0 || '' }) || { bands: [] }).bands.find(x => x.band === i.bd); if (!v || !v.ok || v.gap <= 0) return false;
+          Object.assign(i, { s: v.sale, ns: v.ns, jeon: v.jeonse, nj: v.nj, gap: v.gap, r: v.r, jw: v.m, sp: [v.from, v.to], at: v.to.slice(0, 6), lo: v.few ? 1 : 0, same: 1 }); return !(+a.budget > 0) || v.gap <= +a.budget; }); }
       const where = `${rg.name}${dong ? ' ' + dong : ''}`, W = v => won(v);
       const assume = ['같은 건물·같은 평형끼리만 맞춘 사례예요(같은 동 비슷한 빌라 기준은 뺐어요)', '매매와 전세의 계약 기간이 서로 다를 수 있어요 — 각 기간을 함께 보여 드려요', '갱신 계약은 전세 계약에서 뺐어요(신규 계약만)', '실거래는 지난 계약이지 지금 나온 매물이 아니에요', '갭(매매 − 전세)에는 취득세·중개보수가 들어 있지 않아요'].concat(R.inv ? [`전세 중간값이 매매 중간값 이상인(갭 0 이하) ${R.inv}곳 평형은 갭투자 후보에서 뺐어요`] : []);
       const items = R.items.map(i => {
