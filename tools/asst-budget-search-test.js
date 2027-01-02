@@ -164,7 +164,7 @@ const call = (a, E) => TL.run({ id: 'b', tool: 'budget_search', args: a }, E || 
   check('바로 가기: 통계 순 표에 단지 상세 주소', v1.tbl && Array.isArray(v1.tbl.hrefs) && v1.tbl.hrefs.length === v1.tbl.rows.length && v1.tbl.hrefs.every(h => /^mine\/\?/.test(h)), v1.tbl && v1.tbl.hrefs);
   { const HY = require('../assets/assistant-hybrid.js'), es = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
     const h = HY.tblH({ head: ['단지', '전용'], rows: [['상계동 보람아파트', '69㎡'], ['나쁜 주소', '1']], hrefs: ['mine/?d=1', 'javascript:alert(1)'] }, es, u => '../' + u);
-    check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트 ›<\/a>/.test(h) && !/javascript:/.test(h), h);
+    check('바로 가기: 표 이름 칸이 링크(사이트 안 주소만)', /<a class="hy-tgo" href="\.\.\/mine\/\?d=1"[^>]*>상계동 보람아파트\s›<\/a>/.test(h) && !/javascript:/.test(h), h);
     const hs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybrid.js'), 'utf8');
     check('바로 가기: 답 카드로 주소 전달(msg.hy.tbl.hrefs)', /hrefs: Array\.isArray\(v\.tbl\.hrefs\)/.test(hs)); }
   { const bs = fs.readFileSync(path.join(__dirname, '..', 'assets', 'asst-budget-search.js'), 'utf8');

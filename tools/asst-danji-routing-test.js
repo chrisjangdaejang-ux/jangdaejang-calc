@@ -48,7 +48,7 @@ const env = (o) => Object.assign({ M, A, months: FX.months, dataAt: FX.updated, 
   const R1 = JSON.parse(JSON.stringify(FX.rent['11680'])), r1 = R1.units.find(u => u[1] === '은마' && u[2] === '84㎡대'); r1[10] = [64000, 65000, 66000, 65000, 65000].map((v, i) => [20261101 + i, 84.43, 5, v, 0, 0, 0]).concat([[20261110, 84.43, 5, 30000, 0, 1, 0]]);
   r = await T.TOOLS.recent_trades.run({ danji: EM }, env({ loadRent: async () => R1 }));
   check('① 은마 전세가율 = 신규 전세 가운데값 ÷ 매매 가운데값(갱신 전세는 빼고)', r.ok && r.value.jeonseRatio && r.value.jeonseRatio.jeonse === 65000 && r.value.jeonseRatio.pct === Math.round(65000 / r.value.jeonseRatio.sale * 100) && r.value.gap.gap === r.value.jeonseRatio.sale - 65000, r.value && [r.value.jeonseRatio, r.value.gap]);
-  check('① 전세가율의 매매값 = 답 첫 줄(head)에 말한 최근 3개월 매매 가운데값과 같은 값', r.ok && r.value.head.indexOf(M.won(r.value.jeonseRatio.sale)) >= 0, [r.value.jeonseRatio, r.value.head]);
+  check('① 전세가율의 매매값 = 답 첫 줄(head)에 말한 최근 3개월 매매 가운데값과 같은 값', r.ok && r.value.head.replace(/만 원/g, '만원').indexOf(M.won(r.value.jeonseRatio.sale)) >= 0, [r.value.jeonseRatio, r.value.head]);
   check('① 전세 중간값·기준 달 + 근거 줄(전세가율 %·전세 ÷ 매매)', r.ok && r.value.jeonse > 0 && /^\d{6}$/.test(r.value.jeonseAt) && r.basis.some(b => /전세가율 \d+(\.\d)?% — 전세 .+ ÷ 매매/.test(b)) && /전월세 \d{4}년 \d+월까지/.test(r.asOf), r.basis);
   r = await T.TOOLS.recent_trades.run({ danji: EM }, env({ loadRent: undefined }));
   check('① 전월세 자료 창구가 없으면 매매만(실패하지 않음)', r.ok && !r.value.jeonseRatio && r.value.price > 0, r);

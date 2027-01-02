@@ -236,7 +236,8 @@
   function filter(rows, f) {
     f = f || {};
     const ds = String(f.dong || '').split(',').map(s => s.trim()).filter(Boolean), nm = String(f.name || '').replace(/\s/g, '');
-    const o = rows.filter(r => (!ds.length || ds.includes(r.dong)) && (!nm || String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0)
+    const nj = x => String(x || '').replace(/\s+/g, ''), jb = nj(f.j);   // '산 10-2'와 '산10-2'는 같은 지번, '10-2'는 다른 지번
+    const o = rows.filter(r => (!jb || nj(r.jibun) === jb) && (!ds.length || ds.includes(r.dong)) && (!nm || (f.exact ? String(r.name || '').replace(/\s/g, '') === nm : String(r.name || '').replace(/\s/g, '').indexOf(nm) >= 0))
       && (!f.from || r.date >= f.from) && (!f.to || r.date <= f.to)
       && (!f.amin || (r.area && r.area >= +f.amin)) && (!f.amax || (r.area && r.area <= +f.amax))
       && (f.direct !== 'x' || r.direct !== 1) && (f.deal !== 'j' || r.mon === 0) && (f.deal !== 'w' || r.mon > 0));
@@ -452,7 +453,7 @@
     const val = r => (K.rent ? (q.deal === 'w' ? r.mon : r.dep) : r.amt) || 0, SR = q.order === 'high' ? R.slice().sort((x, y) => val(y) - val(x)) : q.order === 'low' ? R.slice().sort((x, y) => val(x) - val(y)) : R, ordT = q.order === 'high' ? '높은 값 순' : q.order === 'low' ? '낮은 값 순' : '';
     const top = SR.slice(0, RMAX), RL = top.map(r => rowLink(kind, r, q)), h = href(kind, Object.assign({}, q, { from, to })), dT = K.rent && q.deal ? (q.deal === 'j' ? ' 중 전세' : ' 중 월세') : '';
     const list = { kind, cap: `${scope ? scope + ' · ' : ''}${K.t}${dT} ${per} 거래 ${top.length < R.length ? `${R.length.toLocaleString('ko-KR')}건 가운데 ${ordT || '최근'} ${top.length}건` : `전체 ${R.length.toLocaleString('ko-KR')}건`}${ordT && top.length === R.length ? ` · ${ordT}` : ''}`, head: head(kind), rows: top.map(r => cells(kind, r)), fold: top.length > LATEST ? LATEST : 0, foldLabel: `나머지 ${(top.length - LATEST).toLocaleString('ko-KR')}건 보기`,
-      hrefs: RL.map(x => x.href), paddrs: RL.map(x => x.paddr || ''), href: h, label: `전체 목록 화면에서 보기 (${R.length.toLocaleString('ko-KR')}건)`, sum: S, range: 1 };
+      hrefs: RL.map(x => x.href), whys: RL.map(x => x.why || ''), areas: RL.map(x => x.area || ''), paddrs: RL.map(x => x.paddr || ''), href: h, label: `전체 목록 화면에서 보기 (${R.length.toLocaleString('ko-KR')}건)`, sum: S, range: 1 };
     const tables = [Object.assign({ kind, cap: `${scope ? scope + ' · ' : ''}${K.t}${dT} 월별 거래(${per} 계약)`, note, range: 1 }, mT)].concat(R.length ? [list] : []);
     return { tables, value: { scope, kind: K.t + dT, from, to, complete: !lost.length && !gap.length && !V.some(v => v.part), asked: q.label || '', n: R.length, top: ordT ? SR.filter(r => val(r) > 0).slice(0, 5).map(r => ({ date: dateKo(r.date), dong: r.dong, name: r.name || r.jibun || '', area: r.area, floor: r.floor, amt: r.amt, dep: r.dep, mon: r.mon })) : undefined, med: K.rent ? undefined : S.med || null, sum: K.rent ? RA : undefined, data_from: lf || '', data_to: last,
       months: V.map(v => Object.assign({ ym: ymKo(v), n: v.x ? null : v.L.length }, K.rent ? (v.x ? {} : v.R) : { med: v.x ? null : v.s.med || null }, { state: v.x || (v.pend ? '신고 중(일부)' : v.part ? '일부만 있음' : '') })),
@@ -515,13 +516,14 @@
   function foldHtml(g, e, o) {
     o = o || {}; if (!g || !Array.isArray(g.rows) || !g.rows.length) return '';
     const f = g.fold > 0 && g.fold < g.rows.length ? g.fold : 0, id = 'tlf' + (++FID) + Math.random().toString(36).slice(2, 6);
-    const tb = `<table class="${o.tcls || 'hy-t hy-t2'}">${g.cap ? `<caption>${e(g.cap)}</caption>` : ''}<thead><tr>${g.head.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((x, i) => i ? `<td>${cellH(x, e)}</td>` : `<th scope="row">${cellH(x, e)}</th>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const tb = `<table class="${o.tcls || 'hy-t hy-t2'}">${g.cap ? `<caption>${e(g.cap)}</caption>` : ''}<thead><tr>${g.head.map(h => `<th scope="col">${e(h)}</th>`).join('')}</tr></thead><tbody>${g.rows.map((r, k) => `<tr${f && k >= f ? ' class="tl-fr"' : ''}>${r.map((x, i) => i ? `<td>${cellH(x, e)}</td>` : `<th scope="row">${root.JDJ_PLINK && o.href ? root.JDJ_PLINK.nameCell(g, k, cellH(x, e), e, o.href) : cellH(x, e)}</th>`).join('')}</tr>`).join('')}</tbody></table>`;
     const btn = f ? `<label class="tl-fold-btn" for="${id}"><span class="o">${e(g.foldLabel || '다른 기간 보기')} ▾</span><span class="c">접기 ▴</span></label>` : '';
     const pick = g.pick && Array.isArray(g.pick.opts) && g.pick.opts.length ? `<div class="tl-pick"><p>${e(g.pick.t)}</p><div class="ac">${g.pick.opts.map(x => `<button type="button" data-qv="${e(x[0])}" data-track="asst_period_pick">${e(x[1])}</button>`).join('')}</div></div>` : '';
     return (f ? `<div class="tl-fold"><input type="checkbox" class="tl-fold-ck" id="${id}" aria-label="${e(g.foldLabel || '다른 기간 보기')}">` : '<div>') + `<div class="${o.wcls || 'hy-tw hy-tw-x'}" tabindex="0" role="region" aria-label="${e(g.cap || '표')}">${tb}</div>${btn}</div>${g.note ? `<p class="${o.ncls || 'hy-m hy-tnote'}">${e(g.note)}</p>` : ''}${pick}`;
   }
   /* 접기·작은 줄·기간 단추 글 모양(두 화면 공용 — answer-render.js CSS 에도 같은 규칙) */
-  const FOLD_CSS = '.tl-sub{display:block;font-size:12px;font-weight:500;color:var(--text-sub,#4A5E63);white-space:nowrap;margin-top:1px}'
+  const FOLD_CSS = '.hy-tgo{color:var(--brand-strong,#096F55);font-weight:800;text-decoration:underline;text-underline-offset:3px;display:inline-block;min-width:44px;padding:11px 0;word-break:keep-all}.hy-tgo:focus-visible{outline:2px solid var(--brand,#087F60);outline-offset:2px}.hy-area{display:inline-block;padding:11px 0;font-size:12.5px;color:var(--text-sub,#4A5E63);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}'
+    + '.tl-sub{display:block;font-size:12px;font-weight:500;color:var(--text-sub,#4A5E63);white-space:nowrap;margin-top:1px}'
     + '.tl-fold{position:relative}.tl-fold-ck{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}.tl-fold-ck:not(:checked)~div tr.tl-fr{display:none!important}'
     + '.tl-fold-btn{display:inline-flex;align-items:center;min-height:40px;margin:6px 0 0;padding:0 12px;border-radius:10px;border:1.5px solid var(--brand-line,#B8DDD0);background:var(--surface,#fff);color:var(--brand-strong,#096F55);font-size:13.5px;font-weight:800;cursor:pointer;user-select:none}'
     + '.tl-fold-btn .c,.tl-fold-ck:checked~.tl-fold-btn .o{display:none}.tl-fold-ck:checked~.tl-fold-btn .c{display:inline}.tl-fold-ck:focus-visible~.tl-fold-btn{outline:2px solid var(--brand,#087F60);outline-offset:2px}'
@@ -549,13 +551,14 @@
     const p = ['k=' + kind, 'g=' + q.g];
     if (q.gu && /^[가-힣]{1,10}$/.test(q.gu)) p.push('gu=' + encodeURIComponent(q.gu));
     if (q.dong) p.push('d=' + encodeURIComponent(q.dong));
-    if (q.name) p.push('n=' + encodeURIComponent(String(q.name).slice(0, 40)));
+    if (q.name) p.push('n=' + encodeURIComponent(String(q.name).slice(0, 40)) + (q.exact ? '&x=1' : ''));   // x = 그 이름과 똑같은 단지만('○○'가 '○○2차'까지 끌어오지 않게)
+    if (/^(산\s*)?\d+(-\d+)?$/.test(String(q.j || '')) && q.dong) p.push('j=' + encodeURIComponent(q.j));   // 지번이 공개된 건물 한 곳의 거래만(가린 지번은 넣지 않음)
     { const aq = areaQ(q.amin, q.amax); if (aq) p.push(aq); }
     if (ymd(q.from)) p.push('from=' + ymd(q.from));
     if (ymd(q.to)) p.push('to=' + ymd(q.to));
     return 'trades/?' + p.join('&');
   }
-  const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+)?(&a=\d{0,6}(\.\d{1,4})?-\d{0,6}(\.\d{1,4})?(&ae=(l|u|lu))?)?(&from=\d{8})?(&to=\d{8})?$/;
+  const HREF_RE = /^trades\/\?k=[a-z]{3,8}&g=\d{5}(&gu=[^"<>&\s]+)?(&d=[^"<>&\s]+)?(&n=[^"<>&\s]+(&x=1)?)?(&j=[^"<>&\s]+)?(&a=\d{0,6}(\.\d{1,4})?-\d{0,6}(\.\d{1,4})?(&ae=(l|u|lu))?)?(&from=\d{8})?(&to=\d{8})?$/;
 
   /** 내 비서 답 표 한 묶음(assistant-hybrid tradeTablesH 가 그대로 그림): 최근 3건 + 중간값·건수·실제 계약일 + [최근 거래 더 보기] */
   /** 거래 한 줄 → 그 부동산 상세 화면(대표 12/26 09:38 '표의 이름·거래를 누르면 그 매물 페이지로'):
@@ -568,9 +571,10 @@
     if (k0 === 'apt' && open && r.name) return { href: `mine/?d=${enc([g, r.dong, j, r.name].join('|'))}` };
     if (k0 === 'offi' && r.dong && (open || r.name)) return { href: `mine/?t=o&og=${g}&ob=${enc(r.dong + '|' + (open ? j : '#' + r.name))}` };
     if (k0 === 'villa' && open && r.dong) return { href: `mine/?t=v&vg=${g}&vb=${enc([r.dong, j, r.name || ''].join('|'))}` };
-    if (kind === 'comm' && open && r.dong && q && q.gu) return { href: 'parcel/', paddr: `${q.gu} ${r.dong} ${j}` };
+    if (/^(comm|house|bldg|indu|land)$/.test(kind) && open && r.dong && q && q.gu) return { href: 'parcel/', paddr: `${q.gu} ${r.dong} ${j}` };
     const tk = RENT_OF[kind] ? '' : kind; if (!tk || !r.dong) return { href: '' };
-    return { href: href(tk, { g, gu: q && q.gu, dong: r.dong }) };
+    if (tk === 'presale' && r.name) return { href: href(tk, { g, gu: q && q.gu, dong: r.dong, name: r.name }) };
+    return { href: '', why: open ? '시·군·구 확인 중' : '지번 비공개', area: href(tk, { g, gu: q && q.gu, dong: r.dong }) };   // 물건을 특정할 수 없는 거래 — 이름은 잇지 않고 동네 거래만 따로(대표 1/2)
   }
   function table(kind, rows, q) {
     q = Object.assign({}, q || {});
@@ -593,7 +597,7 @@
         : ` 면적은 ${BASIS_SAY[K.basis] || K.basis}${K.land ? ` · ${BASIS_SAY[K.land]}` : ''} 기준, 3.3㎡당 = 거래가 × 3.305785 ÷ 면적.`) + ` 직거래도 빼지 않고 목록·중간값에 모두 넣었고, 목록에 '직거래'로 표시했어요. 자료: 국토교통부 실거래 신고(해제 거래 제외)${K.sup ? ' · 국토교통부 건축물대장(공급면적)' : ''}.`;
     const h = href(kind, q), top = rows.slice(0, LATEST), RL = top.map(r => rowLink(kind, r, q));
     return { kind, cap: `${scope ? scope + ' · ' : ''}${K.t} 최근 계약 ${Math.min(LATEST, rows.length)}건`, head: head(kind), rows: top.map(r => cells(kind, r)), note,
-      hrefs: RL.map(x => x.href), paddrs: RL.map(x => x.paddr || ''),
+      hrefs: RL.map(x => x.href), whys: RL.map(x => x.why || ''), areas: RL.map(x => x.area || ''), paddrs: RL.map(x => x.paddr || ''),
       href: rows.length > LATEST && h ? h : '', label: `최근 거래 더 보기 (${rows.length.toLocaleString('ko-KR')}건)`, sum: s };
   }
 

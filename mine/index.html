@@ -461,6 +461,21 @@ details.msum summary{cursor:pointer;font-weight:700;font-size:15px;min-height:44
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go(); })();</script>
 
   <section id="res" hidden aria-live="polite"></section>
+  <!-- 고른 단지·건물의 건축물대장·토지 정보(대표 1/2 09:42 '건축물대장, 토지 기본정보까지') — 지번이 공개된 곳만. 주소는 이 탭 안에만 넘김(parcel/) -->
+  <p id="docGo" hidden style="margin:12px 0"><a class="btn primary" href="../parcel/" data-track="mine_to_parcel" style="display:flex;min-height:48px;align-items:center;justify-content:center;text-decoration:none">건축물대장·토지 정보·공시지가 보기 ›</a></p>
+  <script>(function () {
+    /* 대상 = 지금 화면에 떠 있는 상세의 주소 줄(시·도부터). 주소창이나 미리 적어 둔 값은 쓰지 않음 — 단지를 막 바꾼 순간에도 앞 단지의 대장이 열리지 않게(1/2 독립 검증) */
+    var go = document.getElementById('docGo');
+    function addr() {
+      var L = document.querySelectorAll('#res .dhead .loc,#vlRes .dhead .loc,#ofRes .dhead .loc,#cmRes .dhead .loc');
+      for (var i = 0; i < L.length; i++) { if (!L[i].getClientRects().length) continue;
+        var x = L[i].textContent.split(' · ')[0].replace(/\s+/g, ' ').trim().replace(/^세종특별자치시 세종시/, '세종시');
+        return /^[가-힣]+(시|도) .*(동|읍|면|리|가|로) (산 ?)?\d+(-\d+)?$/.test(x) ? x : ''; }
+      return ''; }
+    function show() { var h = !addr(); if (go.hidden !== h) go.hidden = h; }
+    if (window.MutationObserver) new MutationObserver(show).observe(document.querySelector('main') || document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['hidden'] });
+    go.addEventListener('click', function (e) { var x = addr(); try { if (x) sessionStorage.setItem('jdj_parcel_q', x.slice(0, 100)); else sessionStorage.removeItem('jdj_parcel_q'); } catch (er) {} if (!x) { e.preventDefault(); show(); } });
+  })();</script>
   <div data-ad-slot="mine_end" data-ad-cat="mine" data-ad-after="#res:not([hidden]),#vlRes:not([hidden]),#ofRes:not([hidden]),#cmRes:not([hidden])" hidden></div>
 
   <section id="askBox" aria-label="단지 이름으로 물어보기"></section>
