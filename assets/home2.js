@@ -453,8 +453,9 @@
     else if (M && M.kr && M.kr.n) { var k = M.kr; n = k.n; hi = k.nhi || 0; dr = k.ndrop || 0; kind = 'brief'; at = TD ? TD.asOf(M.at || M.date, td) : ''; }
     $('h2At').textContent = at ? (kind === 'brief' ? '아침 브리핑 · ' : '') + at : '';
     if (!kind) {   // 정말 0건 = 오늘 파일을 받았고 그 안의 건수가 0. 아니면 못 받음·계산 못 함
-      var zero = (c && c.n === 0) || (M && M.kr && M.kr.n === 0 && M.date === td), k0 = zero ? 'none' : Tf || M ? 'calc' : 'fail';
-      put(nb, k0, k0 === 'none' ? { t: '오늘 새로 신고된 거래가 없어요' } : k0 === 'fail' ? { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' } : {}, reNews); return;
+      /* 새벽에는 어제 파일도 읽을 수 있어(today-core dayOk) 날짜까지 오늘인지 봄 — 어제 0건을 '오늘 거래 없음'이라고 하지 않게(ChatGPT #1078) */
+      var zero = (c && c.n === 0 && Tf.date === td) || (M && M.kr && M.kr.n === 0 && M.date === td), old = !zero && !(Tf && Tf.date === td) && !(M && M.date === td);   // 오늘 것이 하나도 없으면 아직 못 받음
+      put(nb, zero ? 'none' : old || !(Tf || M) ? 'fail' : 'calc', zero ? { t: '오늘 새로 신고된 거래가 없어요' } : old || !(Tf || M) ? { t: '오늘 소식을 아직 받지 못했어요', p: '하루 4번 갱신돼요. 거래가 없다는 뜻은 아니에요.' } : {}, reNews); return;
     }
     var row = '';
     if (top && TD) {
