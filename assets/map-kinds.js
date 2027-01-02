@@ -158,7 +158,7 @@
   function valueOf(it, deal, size) { return size ? sizedOf(it, deal, size) : valueOf0(it, deal); }
   function sizedOf(it, deal, size) {
     const C = root.JDJ_MAPC || (typeof require === 'function' ? require('./map-core.js') : null), none = { main: '', old: '', at: '', v: 0 };
-    if (it.kind === 'o') return deal === 's' ? (C.sizeOf(it.area) === size ? valueOf0(it, deal) : none) : valueOf0(Object.assign({}, it, { rent: (it.rent || []).filter(r => C.sizeOf(r.area) === size) }), deal);
+    if (it.kind === 'o') return deal === 's' ? (C.sizeOf(!it.sale && it.lastS && it.lastS.area > 0 ? it.lastS.area : it.area) === size ? valueOf0(it, deal) : none) : valueOf0(Object.assign({}, it, { rent: (it.rent || []).filter(r => C.sizeOf(r.area) === size) }), deal);
     if (it.kind === 'v' && it.bld) { const L = it.last && it.last[deal]; return L && C.sizeOf(+L.area) === size ? valueOf0(it, deal) : none; }
     return none;
   }
@@ -263,7 +263,7 @@
     const out = [];
     for (const u of units || []) {
       if (!Array.isArray(u) || !pick(u)) continue;
-      for (const t of u[10] || []) { const r = rentRow(t, deal); if (!r) continue; if (withName) { r.name = u[1] || ''; r.jibun = u[3] || ''; } out.push(r); }
+      for (const t of u[10] || []) { const r = rentRow(t, deal); if (!r) continue; r.band = u[2] || ''; if (withName) { r.name = u[1] || ''; r.jibun = u[3] || ''; } out.push(r); }
     }
     return out.sort(byDate);
   }
@@ -313,6 +313,33 @@
   /** 단독·다가구 동 목록이 '동 전체'인지(rl 있음) '시군구 최근 30건 중'인지 */
   const houseRentScope = (it, hs) => hs && hs.e && hs.e[it.dong] && Array.isArray(hs.e[it.dong].rl) ? 'dong' : 'sgg30';
 
+  /* ---------- 카드의 '고른 평형' 하나 → 요약 줄·목록·그래프가 모두 이것만 읽음(1/2 독립 시험: 소형을 골랐는데 목록·그래프에 84·125㎡가 섞임) ----------
+     sel = {t: 'all'} 전체 평형 | {t: 'size', v: 's'|'m'|'l'} 지도에서 고른 크기 | {t: 'band', v: '59㎡대'} 카드에서 고른 평형
+     오피스텔 전월세는 말풍선에 나온 바로 그 평형(rentPick)까지 좁힘 — 평형 이름은 지도 자료와 계약 파일이 같음. 매매와 빌라는 평형 이름이 없어 크기(소형·중형·대형)로 나눔. 단독·다가구는 평형이 없어 늘 전체 면적
+     → {all, label, row(오피스텔 전월세 요약 줄 | null), size, keep(거래) 참이면 이 평형} */
+  const SIZE_T = { s: '소형(전용 60㎡ 미만)', m: '중형(전용 60~85㎡)', l: '대형(전용 85㎡ 초과)' };
+  const szOf = a => (root.JDJ_MAPC || require('./map-core.js')).sizeOf(+a);
+  function cardSel(it, deal, sel) {
+    const t = sel && sel.t, rent = it.kind === 'o' && deal !== 's', L = it.rent || [], yes = () => true;
+    if (it.kind === 'd') return { all: true, label: '전체 면적', row: null, size: '', keep: yes };
+    if (!t || t === 'all' || !sel.v) return { all: true, label: '전체 평형', row: rent ? rentPick(L, deal) : null, size: '', keep: yes };
+    const br = t === 'band' ? L.find(r => r.band === sel.v) || null : null, size = t === 'band' ? (br ? szOf(br.area) : '') : sel.v;
+    if (rent) {
+      const row = t === 'band' ? br : rentPick(L.filter(r => szOf(r.area) === size), deal), band = row ? row.band : t === 'band' ? sel.v : '';
+      return { all: false, label: band || SIZE_T[size] || '', row, size, keep: d => band && d.band ? d.band === band : szOf(d.area) === size };
+    }
+    return { all: false, label: SIZE_T[size] || '', row: null, size, keep: d => !!size && szOf(d.area) === size };
+  }
+  /** 카드에서 고를 수 있는 평형 단추 [{t, v, label}] — 늘 '전체 평형'이 맨 앞. 거래가 있는 평형만(지금 고른 것은 거래가 없어도 남김) */
+  function cardSizes(it, deal, list, sel) {
+    if (it.kind === 'd') return [];
+    const now = cardSel(it, deal, sel), out = [{ t: 'all', v: '', label: '전체 평형', on: now.all }];
+    if (it.kind === 'o' && deal !== 's') { for (const r of (it.rent || []).slice().sort((a, b) => a.area - b.area)) out.push({ t: 'band', v: r.band, label: r.band, on: !now.all && now.label === r.band }); }
+    else for (const k of ['s', 'm', 'l']) if ((list || []).some(d => szOf(d.area) === k) || (!now.all && now.size === k)) out.push({ t: 'size', v: k, label: SIZE_T[k].split('(')[0], on: !now.all && now.size === k });
+    if (!now.all && !out.some(x => x.on)) out.push({ t: 'size', v: now.size, label: now.label.split('(')[0], on: true });
+    return out.length > 2 || !now.all ? out : [];
+  }
+
   const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ymdT = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
   const won = v => M().won(Math.round(v));
@@ -360,7 +387,7 @@
   }
 
   const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
-    rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
+    rentRow, rentDeals, cardSel, cardSizes, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

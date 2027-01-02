@@ -232,6 +232,25 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   check('rpr·칸 없는 예전 파일은 예전 값 그대로', K5.rentPick(it0.rent, 'j').jn, null); }
 { const mp6 = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
   check('신규 계약 줄 끝 기준 글자는 평형만(1년 값에 \'최근 3개월 가운데값\'이 붙지 않게)', [(mp6.match(/esc\(bandOf\(basis\)\)/g) || []).length, /const bandOf = b => String\(b \|\| ''\)\.replace\(\/\\s\*최근 3개월 가운데값\$\/, ''\)/.test(mp6)], [2, true]); }
+/* 고른 평형이 요약·목록·그래프에 똑같이(1/2 독립 시험 반례: 30·84·125㎡ × 전세·월세 — 목록 6/6, 그래프 4/6 이 다른 면적을 섞음) */
+{ const ok = (n, v, got) => check(n + (v ? '' : ' ' + JSON.stringify(got)), !!v, true), R0 = (band, area, v, m) => ({ band, area, nj: 3, nw: 3, j: { v, at: '202612' }, wd: { v: 1000, at: '202612' }, wr: { v: m, at: '202612' } });
+  const it = { kind: 'o', dong: '가동', jibun: '1', area: 84, rent: [R0('40㎡ 이하', 30, 10000, 50), R0('84㎡대', 84, 30000, 150), R0('114㎡대', 125, 50000, 300)] };
+  const U = (b, a, dep, mon) => ['가동', '탑', b, '1', a, 1, 1, [], [], [], [[20261201, a, 3, dep, 0, 0], [20261202, a, 4, 1000, mon, 0]]], doc = { units: [U('40㎡ 이하', 30, 10000, 50), U('84㎡대', 84, 30000, 150), U('114㎡대', 125, 50000, 300)] };
+  const KS = new Function('M', /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(html)[0] + '; return kindSeries;')(require('../assets/mine-core.js'));
+  const bad = [], want = { s: [30, 10000, 50], m: [84, 30000, 150], l: [125, 50000, 300] };
+  for (const sz of ['s', 'm', 'l']) for (const dl of ['j', 'w']) { const cs = K.cardSel(it, dl, { t: 'size', v: sz }), all = K.offiDeals(it, null, doc, dl), L = all.filter(cs.keep), g = KS(L, dl, 'o', '202612'), w = want[sz], gv = g && g.a[g.a.length - 1];
+    const gw = dl === 'w' ? w[2] : Math.round(w[1] / w[0] * 3.305785), bub = K.valueOf(it, dl, sz).v;
+    if (all.length !== 3 || L.length !== 1 || L[0].area !== w[0] || !cs.row || cs.row.area !== w[0] || cs.label !== cs.row.band || Math.abs(gv - gw) > 1 || bub !== (dl === 'w' ? w[2] : w[1])) bad.push([sz, dl, L.map(x => x.area), gv, gw, cs.label]); }
+  ok('고른 평형 6조합: 말풍선 = 요약 = 목록 = 그래프', !bad.length, bad);
+  const a = K.cardSel(it, 'j', { t: 'all' }); ok("전체 보기는 '전체 평형'이라고 적음", a.all && a.label === '전체 평형' && K.offiDeals(it, null, doc, 'j').filter(a.keep).length === 3, a.label);
+  const b = K.cardSel(it, 'w', { t: 'band', v: '114㎡대' }); ok('카드에서 고른 평형도 같은 규칙', b.label === '114㎡대' && K.offiDeals(it, null, doc, 'w').filter(b.keep).every(x => x.area === 125), b.label);
+  const two = Object.assign({}, it, { rent: [R0('40㎡ 이하', 30, 10000, 50), R0('59㎡대', 59, 20000, 90)] }), c = K.cardSel(two, 'w', { t: 'size', v: 's' }); ok('한 크기에 평형이 둘이면 말풍선에 나온 평형 하나로', c.label === K.valueOf(two, 'w', 's').band && c.keep({ band: '59㎡대', area: 59 }) && !c.keep({ band: '40㎡ 이하', area: 30 }), c.label);
+  const n = K.cardSel(two, 'w', { t: 'size', v: 'l' }); ok('고른 평형의 계약이 없으면 다른 평형으로 메우지 않음', n.row === null && !n.all && !n.keep({ band: '59㎡대', area: 59 }), n.label);
+  const v = K.cardSel({ kind: 'v', bld: true }, 'j', { t: 'size', v: 'm' }); ok('빌라는 크기로 나눔 · 면적을 모르는 거래는 빼 둠', v.keep({ area: 70 }) && !v.keep({ area: 40 }) && !v.keep({}), v.label);
+  ok('단독·다가구는 평형이 없어 전체 면적', K.cardSel({ kind: 'd' }, 'j', { t: 'size', v: 's' }).label === '전체 면적', '');
+  const ls = { kind: 'o', area: 84, sale: null, lastS: { d: 20250101, v: 9000, area: 30 }, rent: [] }; ok('마지막 매매 말풍선은 그 매매의 면적으로 가름', !K.valueOf(ls, 's', 'm').old && !!K.valueOf(ls, 's', 's').old, '');
+  has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*KG\.list = list; KG\.lab = cs\.label/);
+}
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);
