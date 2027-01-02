@@ -11,6 +11,7 @@ for f in tools/*-test.js; do
   [ $(( (i-1) % total + 1 )) -eq "$shard" ] || continue
   n=$((n+1)); s=$(date +%s)
   if ! timeout 300 node "$f" </dev/null > "$log" 2>&1; then echo "::error::실패: $f"; tail -5 "$log"; fails=$((fails+1)); fi
+  case "$f" in tools/zz-rank-real-*) cat "$log";; esac   # [한 번만] 전국 대조 숫자를 로그에 남김 — 합치기 전에 뺌
   echo "$(( $(date +%s) - s )) $f" >> "$times"
 done
 echo "칸 $shard/$total: 시험 $n 개 · 실패 $fails 개 · 오래 걸린 시험:"; sort -rn "$times" | head -8
