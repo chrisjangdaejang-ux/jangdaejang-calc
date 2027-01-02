@@ -35,10 +35,10 @@
   }
   /** 글(요약 한 줄·추천 까닭) 속에 나오는 단지 이름을 잇기: rows = 그 화면이 이미 아는 단지들 [{g, d, n, j?, b?}]. 긴 이름부터, 글마다 한 번, 이미 눌리는 곳은 그대로. 같은 이름이 다른 동에 또 있으면 잇지 않음 */
   function mark(box, rows, data, base) {
-    if (!box || typeof document === 'undefined') return; const by = new Map(); (rows || []).forEach(r => { const n = S(r && r.n); if (n.length < 2 || !r.g || !r.d) return; const k = r.g + '|' + r.d; if (!by.has(n)) by.set(n, { k, r }); else if (by.get(n).k !== k) by.get(n).r = null; else if (r.j && !by.get(n).r.j) by.get(n).r = r; });
+    if (!box || typeof document === 'undefined') return; const by = new Map(); (rows || []).forEach(r => { const n = S(r && r.n); if (n.length < 2 || !r.g || !r.d) return; const k = r.g + '|' + r.d; if (!by.has(n)) by.set(n, { k, r }); else if (by.get(n).k !== k || (by.get(n).r && r.j && by.get(n).r.j && S(r.j) !== S(by.get(n).r.j))) by.get(n).r = null; else if (by.get(n).r && r.j && !by.get(n).r.j) by.get(n).r = r; });
     const L = [...by.entries()].filter(x => x[1].r).sort((x, y) => y[0].length - x[0].length); if (!L.length) return;
     const w = document.createTreeWalker(box, 4), T = []; let t; while ((t = w.nextNode())) if (t.parentElement && !t.parentElement.closest('a,button,[data-plq],script,style')) T.push(t);
-    T.forEach(t => { const s = t.nodeValue, h = L.find(([n]) => { const i = s.indexOf(n); return i >= 0 && !/[가-힣A-Za-z0-9]/.test(s[i - 1] || ' ') && !/[0-9A-Za-z]/.test(s[i + n.length] || ' '); }); if (!h) return; const n = h[0], i = s.indexOf(n), r = h[1].r, e = n.replace(/&/g, '&amp;').replace(/</g, '&lt;'), x = document.createElement('span'); x.innerHTML = r.j ? a({ k: 'apt', g: r.g, d: r.d, j: r.j, n, b: r.b }, e, base, 'name_in_text') : nameTag({ g: r.g, d: r.d, n, b: r.b }, e); const m = t.splitText(i); m.nodeValue = s.slice(i + n.length); m.parentNode.insertBefore(x, m); });
+    T.forEach(t => { const s = t.nodeValue, h = L.find(([n]) => { const i = s.indexOf(n); return i >= 0 && !/[가-힣A-Za-z0-9]/.test(s[i - 1] || ' ') && !/[0-9A-Za-z]/.test(s[i + n.length] || ' '); }); if (!h) return; const n = h[0], i = s.indexOf(n), r = h[1].r, e = n.replace(/&/g, '&amp;').replace(/</g, '&lt;'), x = document.createElement('span'); x.innerHTML = r.j ? a({ k: r.k || 'apt', g: r.g, d: r.d, j: r.j, n, b: r.b }, e, base, 'name_in_text') : nameTag({ g: r.g, d: r.d, n, b: r.b }, e); const m = t.splitText(i); m.nodeValue = s.slice(i + n.length); m.parentNode.insertBefore(x, m); });
     fill(box, data, base);
   }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
