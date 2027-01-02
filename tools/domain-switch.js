@@ -3,7 +3,7 @@
    실제로 바꾸기:              node tools/domain-switch.js --apply </dev/null
    엔진도 함께:                node tools/domain-switch.js --apply --engine ../jangdaejang-engine </dev/null
    다른 도메인:                --domain example.com   (기본 zipyebo.com)
-   저장값 옮기기 다리 화면:      --bridge ../jangdaejang-timing/site   → site/move/index.html (공개 데이터 저장소 jangdaejang-data 에 실려 나감)
+   저장값 옮기기 다리 화면만:    --apply --bridge ../jangdaejang-timing/site   (웹 저장소 파일은 하나도 바꾸지 않음) → site/move/index.html (공개 데이터 저장소 jangdaejang-data 에 실려 나감)
    저장값 옮기기 켜기:          --store-move-on   (다리 화면이 https://chrisjangdaejang-ux.github.io/jangdaejang-data/move/ 에서 열린 뒤에만)
 
    하는 일(웹 저장소):
@@ -25,11 +25,13 @@ const ROOT = path.join(__dirname, '..');
 const SKIP_DIR = /^(apt|cy|sitemaps|docs|design|\.git)\//;
 const TEXT = /\.(html|js|xml|txt|webmanifest|json)$/;
 
+/** 주소 규칙(RFC 1035·1123): 마디마다 1~63자, 처음과 끝은 글자·숫자, 전체 253자 이하, 마지막 마디는 글자로 시작 */
+const okHost = h => { const L = String(h || '').split('.'); return h.length <= 253 && L.length >= 2 && L.every(x => /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(x)) && /^[a-z]/.test(L[L.length - 1]); };
 function plan(opt) {
   opt = opt || {};
   const root = opt.root || ROOT;
   const domain = String(opt.domain || DEFAULT_DOMAIN).trim().toLowerCase();
-  if (!/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(domain)) throw new Error('도메인 형식 오류: ' + domain);
+  if (!okHost(domain)) throw new Error('도메인 형식 오류: ' + domain);
   const NEW = 'https://' + domain;
   const files = cp.execFileSync('git', ['-C', root, 'ls-files', '-z'], { maxBuffer: 1 << 28 }).toString().split('\0').filter(Boolean);
   const out = new Map();     // 경로 → 새 내용
@@ -89,6 +91,7 @@ function plan(opt) {
   out.set('sw.js', sw.replace(m[0], "const V = 'jdj-v" + (+m[1] + 1) + "';"));
   // 실제로 바뀌는 것만
   for (const [f, s] of [...out]) { const p = path.join(root, f); if (fs.existsSync(p) && fs.readFileSync(p, 'utf8') === s) out.delete(f); }
+  if (out.size === 1 && out.has('sw.js')) out.delete('sw.js');   // 다른 것이 바뀌지 않으면 판 번호도 올리지 않음(다시 실행해도 그대로)
   return { domain, NEW, out };
 }
 
@@ -102,15 +105,27 @@ function engine(dir, NEW, apply) {
 
 if (require.main === module) {
   const a = process.argv.slice(2), arg = k => { const i = a.indexOf(k); return i >= 0 ? a[i + 1] : null; };
+  /* 인수가 하나라도 틀리면 아무 파일도 쓰지 않고 멈춤(12/30 ChatGPT #999: 경로 없는 --bridge 가 본 전환으로 넘어가던 것) */
+  const stop = t => { console.error(t + ' — 아무것도 바꾸지 않았습니다.'); process.exit(2); }, VAL = { '--domain': 1, '--engine': 1, '--bridge': 1 }, FLAG = { '--apply': 1, '--store-move-on': 1 }, seen = {};
+  for (let i = 0; i < a.length; i++) {
+    if (!VAL[a[i]] && !FLAG[a[i]]) stop('모르는 인수: ' + a[i]);
+    if (seen[a[i]]) stop('같은 인수가 두 번: ' + a[i]);
+    seen[a[i]] = 1;
+    if (VAL[a[i]]) { const v = a[i + 1]; if (!v || !v.trim() || /^-/.test(v)) stop(a[i] + ' 뒤에 값이 없음'); i++; }
+  }
+  if (seen['--bridge'] && !(fs.existsSync(arg('--bridge')) && fs.statSync(arg('--bridge')).isDirectory())) stop('--bridge 폴더가 없음: ' + arg('--bridge'));
+  if (seen['--engine'] && !fs.existsSync(path.join(arg('--engine'), 'scripts', 'brand.py'))) stop('--engine 폴더에 scripts/brand.py 가 없음');
+  if (seen['--domain'] && !okHost(arg('--domain'))) stop('도메인 형식 오류');
   const apply = a.includes('--apply');
-  const P = plan({ domain: arg('--domain') || DEFAULT_DOMAIN, storeMoveOn: a.includes('--store-move-on') });
+  const br = arg('--bridge');
+  if (br && (a.includes('--engine') || a.includes('--store-move-on'))) { console.error('--bridge 는 다리 화면만 만듭니다. 본 전환 명령과 따로 실행하세요.'); process.exit(2); }
+  const P = br ? { NEW: 'https://' + (arg('--domain') || DEFAULT_DOMAIN), out: new Map() } : plan({ domain: arg('--domain') || DEFAULT_DOMAIN, storeMoveOn: a.includes('--store-move-on') });
   console.log((apply ? '바꿈' : '미리 보기') + ': ' + OLD + ' → ' + P.NEW + ' · 파일 ' + P.out.size + '개');
   for (const f of [...P.out.keys()].slice(0, 40)) console.log('  ' + f);
   if (P.out.size > 40) console.log('  … 외 ' + (P.out.size - 40) + '개');
   if (apply) for (const [f, s] of P.out) fs.writeFileSync(path.join(ROOT, f), s);
   const eng = arg('--engine');
   if (eng) console.log('엔진 scripts/brand.py SITE_URL: ' + (engine(eng, P.NEW, apply) ? (apply ? '바꿈' : '바꿀 예정') : '이미 같음'));
-  const br = arg('--bridge');
   if (br) {
     const html = require('../assets/store-move.js').buildBridge(P.NEW), f = path.join(br, 'move', 'index.html');
     console.log('저장값 옮기기 다리 화면: ' + f + (apply ? ' 저장함' : ' 저장 예정') + ' (' + html.length + '자)');
@@ -118,4 +133,4 @@ if (require.main === module) {
   }
   if (!apply) console.log('실제로 바꾸려면 --apply 를 붙여 다시 실행하세요.');
 }
-module.exports = { plan, engine, OLD, DEFAULT_DOMAIN };
+module.exports = { okHost, plan, engine, OLD, DEFAULT_DOMAIN };
