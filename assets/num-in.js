@@ -54,8 +54,8 @@
   function isNum(el) {
     if (!el || el.nodeName !== 'INPUT' || el.readOnly || el.disabled) return false; var d = el.getAttribute('data-num') || '', t = el.type;
     if (d === 'id' || t === 'tel' || !(t === 'text' || t === 'number') || !(t === 'number' || /^(numeric|decimal)$/.test(el.getAttribute('inputmode') || ''))) return false;
-    /* 번호 칸은 이름표가 이어져 있지 않아도 모양으로 앎: 자동 완성이 전화·인증번호 · 예시가 000-00-00000, 1234-5678-… */
-    if (/^(tel|one-time-code|postal-code|cc-)/.test(el.getAttribute('autocomplete') || '') || /^\s*(예:?\s*)?\d+-\d/.test(el.placeholder || '')) return false;
+    /* 번호 칸은 이름표가 이어져 있지 않아도 모양으로 앎: 자동 완성이 전화·인증번호 · 예시가 000-00-00000, 1234-5678-…(‘5-10’ 같은 범위 예시는 숫자 칸) */
+    if (/^(tel|one-time-code|postal-code|cc-)/.test(el.getAttribute('autocomplete') || '') || /^\s*(예:?\s*)?(\d{3,}-\d{2,}|\d+-\d+-\d)/.test(el.placeholder || '')) return false;
     return !/번호|지번|전화|인증|사업자/.test(label(el));
   }
   function opts(el) {
