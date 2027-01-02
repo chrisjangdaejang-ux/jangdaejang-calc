@@ -978,7 +978,7 @@ let PENDING = null;
    점수 없는 단지·평형도 시세(같은 계산: 최근 3개월 실거래 중간값, 없으면 마지막 거래 참고)로 보여 줘요. 파일이 없으면 예전처럼 점수 단지만. */
 let PMI = null;
 const GU = {}, GUP = {};
-const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json'));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
+const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json').then(j => { if (!j) delete GUP[g]; return j; }, e => { delete GUP[g]; throw e; }));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
 function pmIndex(){
   if (PMI === null) { PMI = 'wait'; J(DATA + 'pmap/index.json').then(j => { PMI = j && j.g ? j.g : 'err'; render(); }).catch(() => { PMI = 'err'; }); }
   return PMI;
@@ -990,7 +990,7 @@ function ensureGu(codes){
     GU[g] = { st: 'wait' }; want++;
     /* 공개 pmap/{구}.json 은 {v, g, d:[단지 줄]}(엔진 pmap.py · map-core mergeGu 와 같은 모양) — 예전 units 검사로 모두 '자료 없음' 처리돼 점수 단지만 보였음(12/25 운영 확인) */
     guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j, nx: j.nx || [], pr: j.pr } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
-      .catch(() => { GU[g] = { st: 'err' }; });
+      .catch(() => { GU[g] = { st: 'err' }; if (FOC && FOC.want.length) focusResolve(); });
   }
   return want;
 }
@@ -2871,19 +2871,29 @@ const sdOfCode = code => { const nm = sggOf(code).sido; const s = nm && IX.sido.
 /* 시·군·구 좌표가 없을 때: 그 시·도 가운데(서울로 잘못 열리지 않게) */
 const sidoPt = code => { const id = sdOfCode(code), g = id && GEO && GEO.sido[id], s = id && IX.sido.find(x => x.id === id); return g && g.c ? { lat: g.c[1], lng: g.c[0], name: s ? s.name : '' } : null; };
 /* 지도를 만들기 전에 처음 보여 줄 자리 정하기(좌표 파일 sNN_xy.json 만 — 작고 빨라요) */
+/* 지도 단지 위치로 쓸 수 있는 좌표: 숫자이고 우리나라 안([경도, 위도]) */
+const okXY = p => Array.isArray(p) && typeof p[0] === 'number' && typeof p[1] === 'number' && p[0] > 124 && p[0] < 132 && p[1] > 32.5 && p[1] < 39;
+/** 구 파일(pmap/{구}.json)의 단지 줄에서 위치: {nm: {'구|동|지번|이름': [경도, 위도]}, lot: {'구|동|지번': …}} — 한 이름·지번에 서로 다른 자리가 둘이면 어느 것인지 모르므로 뺌 */
+function pmapXY(j, g){
+  const nm = {}, lot = {}, put = (o, k, p) => { const q = o[k]; o[k] = q === undefined ? p : q && q[0] === p[0] && q[1] === p[1] ? q : null; };
+  for (const r of (j && Array.isArray(j.d) ? j.d : [])) { const p = [r[3], r[4]]; if (!okXY(p)) continue; put(nm, [g, r[0], r[2], r[1]].join('|'), p); put(lot, [g, r[0], r[2]].join('|'), p); }
+  for (const o of [nm, lot]) for (const k in o) if (!o[k]) delete o[k];
+  return { nm, lot };
+}
 async function focusInit(){
   if (!F.on || !MJ) return null;
   const sds = F.items.length ? [...new Set(F.items.map(x => x.sd))] : (F.g && sdOfCode(F.g) ? [sdOfCode(F.g)] : []);
-  const XY = {};
-  await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = (x && x.xy) || {}; }) : null; }));
+  const XY = {}, NM = {}, LOT0 = {};   // NM = 단지 이름까지 맞춘 자리, LOT0 = 점수 자료의 지번 자리
+  await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = {}; const q = (x && x.xy) || {}; for (const k in q) if (okXY(q[k])) XY[id][k] = q[k]; }) : null; }));
   /* 점수 단지가 아니어서 sNN_xy 에 없는 단지: 그 구의 시세 목록 단지 좌표(pmap/{구}.json, 공개 주소 좌표)로 — 예전엔 '동 가운데'로만 열렸어요 */
-  const guNeed = [...new Set(F.items.filter(it => !(XY[it.sd] || {})[xyKey(it.d)]).map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
-  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !j.xy) return; ensureGu([g]); const id = sdOfCode(g); XY[id] = Object.assign({}, j.xy, XY[id] || {}); })));
+  F.items.forEach(it => { LOT0[it.d] = (XY[it.sd] || {})[xyKey(it.d)] || null; });
+  const guNeed = [...new Set(F.items.map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
+  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), q = pmapXY(j, g); Object.assign(NM, q.nm); XY[id] = Object.assign(q.lot, XY[id] || {}); }).catch(() => null)));   // 예전에는 공개 파일에 없는 칸 xy 를 기다려 구 파일의 자리를 하나도 못 썼음(1/2: 전국 단지의 절반이 이 길)
   FOC = { keys: new Set(), want: [], pt: null, miss: [] };
   const pts = [];
   if (F.items.length) {
     for (const it of F.items) {
-      const p = (XY[it.sd] || {})[xyKey(it.d)], k = String(it.d).split('|');
+      const k = String(it.d).split('|'), p = NM[String(it.d)] || LOT0[it.d];   // 이름까지 같은 줄 먼저(같은 지번에 단지가 여럿일 수 있음)
       FOC.keys.add(fkey(it.sd, it.d)); FOC.want.push(it);
       if (Array.isArray(p)) pts.push([p[1], p[0]]);
       else FOC.miss.push({ it, code: k[0], dong: k[1], apt: k[3] || F.name || '' });
@@ -2911,7 +2921,7 @@ async function focusInit(){
 function focusResolve(){
   if (!FOC || !FOC.want.length) return;
   if (FOC.want.some(it => !SD[it.sd] || SD[it.sd].st === 'wait')) return;
-  if (FOC.want.some(it => { const d = SD[it.sd].byKey && SD[it.sd].byKey.get(it.d), g = String(it.d).split('|')[0]; return !d && !guReady(g) && (ensureGu([g]), true); })) return;   // 점수 없는 단지: 구 파일을 받으면 ensureGu 가 다시 부름
+  if (FOC.want.some(it => { const d = SD[it.sd].byKey && SD[it.sd].byKey.get(it.d), g = String(it.d).split('|')[0]; const G = GU[g]; return !d && !(G && (G.st === 'err' || G.done)) && (ensureGu([g]), true); })) return;   // 점수 없는 단지: 구 파일을 받으면 ensureGu 가 다시 부름
   const got = FOC.want.map(it => ({ it, d: SD[it.sd] && SD[it.sd].byKey ? SD[it.sd].byKey.get(it.d) : null }));
   FOC.got = got; FOC.want = [];
   render();
