@@ -12,7 +12,7 @@ import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 import { histOp, purgeGone, HIST } from './chatstore.js';
-import { morning, omTest, omAckCheck, ready as omReady, kstMin, SEND_TO, SECOND_FROM } from './morning.js';
+import { morning, omTest, omAckCheck, ready as omReady, kstMin, SEND_TO, SECOND_FROM, CLOSE_FROM, CLOSE_TO } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
 export { ChatStore } from './chatstore.js';
@@ -330,8 +330,8 @@ async function vwBound(url, env) {
   } catch (e) { return { ok: false, why: String((e && e.name) || 'fail').slice(0, 30) }; }
 }
 
-/** 08:39~08:59 둘째 길, 09:10~10:59 확인 없는 날 — 장부 객체('second-send')의 알람에 맡김(사람이 많아도 나눠 이어 감). 시간이 아니면 아무것도 하지 않음 */
-async function secondCron(env, now) { const m = kstMin(now); if (!(m >= SECOND_FROM && m < SEND_TO || m >= 550 && m < 660)) return; await env.LEDGER.get(env.LEDGER.idFromName('second-send'), { locationHint: env.LEDGER_HINT || 'apac' }).secondArm(); }
+/** 08:10·08:20 어제 기록 닫기, 08:39~08:59 둘째 길, 09:10~10:59 확인 없는 날 — 장부 객체('second-send')의 알람에 맡김(사람이 많아도 나눠 이어 감). 시간이 아니면 아무것도 하지 않음 */
+async function secondCron(env, now) { const m = kstMin(now); if (!(m >= CLOSE_FROM && m < CLOSE_TO || m >= SECOND_FROM && m < SEND_TO || m >= 550 && m < 660)) return; await env.LEDGER.get(env.LEDGER.idFromName('second-send'), { locationHint: env.LEDGER_HINT || 'apac' }).secondArm(); }
 export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url), origin = req.headers.get('Origin') || '';

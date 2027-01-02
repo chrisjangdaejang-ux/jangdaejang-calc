@@ -41,7 +41,8 @@ const PEOPLE = { own: [[W('o-cr'), AC('a'), 'cr120|app', 1], [W('o-sb'), AC('a')
   const only = (...k) => Object.fromEntries(k.map(x => [x, PEOPLE[x]])), [OC, OS] = PEOPLE.own.map(x => x[0]), ONE = PEOPLE.one[0][0], [TC, TS] = PEOPLE.two.map(x => x[0]), IO = PEOPLE.ios[0][0];
   const src = fs.readFileSync(path.join(ROOT, 'tools/agent-backend.gs'), 'utf8'), blk = src.slice(src.indexOf('const SH_ARR = '), src.indexOf('/** 그 원고의 확인을'));
   check('⓪ 기기 번호·특정인 고정이 코드에 없음', !/['"][a-f0-9]{6,32}['"]/.test(blk) && !/1b00f6|3934f8/.test(blk));
-  { const z = await day({ on: '', dev: () => ({ d: null }) }); check('⓪ 기본값(속성 없음) = 꺼짐: 모두 못 받아도 둘째 0 · 확인 없는 날은 기록 · 도착률 표는 아직 없음(다음 PR)', !z.two.length && z.L[0].noany && z.K.some(k => /^owner-noany/.test(k)) && !z.E.sheets['아침도착률'], br(z)); }
+  { const z = await day({ p: only('one') }); check('⓪ 08:20 실행은 어제 기록을 닫기만 함(보내지 않음) · 08:30 뒤는 그대로', z.runs[0][0] === '08:20' && z.runs[0][1].act === 'close' && z.runs[0][1].r === 'ok' && z.runs.filter(r => r[1].act === 'close').length === 1 && z.E.props.PUSH_CLOSED === DAY && z.n(ONE) >= 1, z.runs); }
+  { const z = await day({ on: '', dev: () => ({ d: null }) }); check('⓪ 기본값(속성 없음) = 꺼짐: 모두 못 받아도 둘째 0 · 확인 없는 날은 기록 · 도착률 표는 아직 없음(다음 PR)', !z.two.length && z.L[0].noany && z.K.filter(k => /^owner-no(any|ack)/.test(k)).length === 1 && !z.E.sheets['아침도착률'], br(z)); }
   { const z = await day({}); check('① 모두 바로 받음: 사람마다 한 통 · 둘째 0 · 대표 계정 기기는 공용 대상 아님', Object.keys(PEOPLE).every(p => z.cnt(p) === 1 && z.ring(p) === 1) && !z.two.length, br(z)); }
   /* ② 첫째 길이 안 옴 — 사람 종류마다 */
   { const z = await day({ dev: (e, k) => k || e === OS || e === TC && 0 ? { d: 0, ack: 0 } : { d: null } }), bad = Object.keys(PEOPLE).filter(p => z.cnt(p) !== 2);
