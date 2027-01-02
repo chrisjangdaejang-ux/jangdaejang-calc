@@ -10,7 +10,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, K, IX = null, CX = null, DOC = null, inited = false;
   const S = { sd: '', g: '', k: 'c', d: '', key: '', span: 0 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
@@ -123,7 +123,8 @@
     const sec = $('commSec');
     sec.innerHTML = '<div class="loading">상가·건물 자료를 불러오는 중이에요…</div>';
     try { IX = await getJ('index.json'); } catch (e) { sec.innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
-    CX = await getJ('comm/index.json').catch(() => null);
+    CX = await getJ('comm/index.json').catch(e => e && e.status === 404 ? null : 0);
+    if (CX === 0) { CX = null; sec.innerHTML = '<div class="empty">상가·건물 자료를 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요.</div>'; return; }   // 연결 실패를 '자료를 준비하고 있어요'·'통계가 없어요'로 말하지 않음(1/2)
     shell();
     const q = new URLSearchParams(location.search), cg = q.get('cg') || '', cb = q.get('cb') || '';
     if (q.get('ck') === 'g') S.k = 'g';
@@ -191,9 +192,9 @@
     if (!doc || !Array.isArray(doc.units)) { DOC = null; $('cmMsg').textContent = '거래 자료를 불러오지 못했어요. 거래가 없다는 뜻은 아니에요. 지역을 다시 선택해 주세요.'; $('cmRes').hidden = true; return; }
     /* 이번 달 신고 거래까지(12/26 값 일치 점검 D — comm 파일은 지난달까지, 지도·거래 목록 원자료 tx 는 이번 달까지): 공용 assets/comm-bldg.js mergeDoc */
     const TL = window.JDJ_TLIST, CB = window.JDJ_CBLD, BCX = window.JDJ_BMAPC;
-    if (TL && TL.loadTx && CB && CB.mergeDoc && /^\d{6}$/.test(String(doc.to || ''))) {
+    if (TL && TL.loadAll && CB && CB.mergeDoc && /^\d{6}$/.test(String(doc.to || ''))) {
       const t = String(doc.to); let y = +t.slice(0, 4), mm = +t.slice(4, 6) + 1; if (mm > 12) { mm = 1; y++; } const from = String(y) + String(mm).padStart(2, '0') + '01';
-      try { const [c, b, i] = await Promise.all(['comm', 'bldg', 'indu'].map(k => TL.loadTx(k, g, { from }).catch(() => null))); doc = CB.mergeDoc(doc, { comm: c || [], bldg: b || [], indu: i || [] }); } catch (e) { /* 원자료를 못 받으면 comm 그대로 */ }
+      try { const A = await TL.loadAll(['comm', 'bldg', 'indu'], g, { from }); if (A) doc = CB.mergeDoc(doc, A); } catch (e) { /* 원자료를 못 받으면 comm 그대로 */ }
       if (S.g !== g) return;
     }
     DOC = doc; $('cmMsg').textContent = '';

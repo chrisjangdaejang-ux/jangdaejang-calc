@@ -116,14 +116,18 @@
         basis: use.map(c => `${c.nm}(${c.dong}) 분양권 ${c.nb}건·입주권 ${c.ni}건 · 마지막 계약 ${dt(c.last)}`) };
     }
     const cx = P.findComplex(ix, String(a.name), a.dong || ''); if (!cx) return { ok: false, why: 'notfound', value: { code, name: a.name, cands: (ix.c || []).slice(0, 5).map(x => x.nm) } };
-    const ys = P.yearsFor(ix, a.from || '', a.to || '', cx); let rows = [];
-    for (const y of ys) { const j = await L('silv/' + code + '/' + y); if (j && j.rows) rows = rows.concat(j.rows); }
-    const tr = P.rowsOf(rows, { id: cx.id, kind: a.kind === 'i' || a.kind === 'b' ? a.kind : '', area: a.area || 0 }).filter(t => (!a.from || t.ymd >= a.from) && (!a.to || t.ymd <= a.to));
+    /* 기간을 말하지 않으면 이 단지 마지막 계약일부터 거꾸로 1년 — '마지막 연도 파일 하나'만 보면 해가 바뀐 직후 지난해 거래가 통째로 빠짐 */
+    const TLp = (E && E.TL) || root.JDJ_TLIST || req('./trade-list.js'), last0 = String(cx.last || '').replace(/\D/g, ''), auto = !a.from && !a.to && /^\d{8}$/.test(last0), pf = auto ? TLp.periodFrom(last0, 12) : a.from || '', pt = auto ? last0 : a.to || '';
+    const ys = P.yearsFor(ix, pf, pt, cx), lostY = []; let rows = [];
+    for (const y of ys) { const j = await L('silv/' + code + '/' + y); if (j && j.rows) rows = rows.concat(j.rows); else lostY.push(y); }
+    const dt8 = d => String(d).replace(/^(\d{4})(\d{2})(\d{2})$/, '$1.$2.$3'), lostT = lostY.length ? `${lostY.join('·')}년 거래 자료를 지금 받지 못했어요` : '';
+    const tr = P.rowsOf(rows, { id: cx.id, kind: a.kind === 'i' || a.kind === 'b' ? a.kind : '', area: a.area || 0 }).filter(t => (!pf || t.ymd >= pf) && (!pt || t.ymd <= pt));
+    if (!tr.length && lostT) return { ok: false, why: 'nodata', value: { name: cx.nm, msg: `${lostT} — 거래가 없다고 말하지 말고 자료를 못 받았다고 밝히세요` } };
     const sm = P.summary(tr), pj = cx.pj && ix.pj ? ix.pj[cx.pj] : null;
-    return { ok: true, value: { name: cx.nm, dong: cx.dong, years: ys, n: sm.n, med: sm.med, lo: sm.lo, hi: sm.hi, premium: sm.pmN ? { n: sm.pmN, med: sm.pmMed, lo: sm.pmLo, hi: sm.pmHi } : null, last: sm.last ? { date: sm.last.ymd, amt: sm.last.amt, area: sm.last.area, floor: sm.last.floor, kind: sm.last.kind === 'i' ? '입주권' : '분양권', pm: sm.last.pm } : null, direct: sm.direct,
+    return { ok: true, value: { name: cx.nm, dong: cx.dong, years: ys, period: pf || pt ? `${pf ? dt8(pf) : '처음'}~${pt ? dt8(pt) : '지금'} 계약` : '', missing: lostT || undefined, n: sm.n, med: sm.med, lo: sm.lo, hi: sm.hi, premium: sm.pmN ? { n: sm.pmN, med: sm.pmMed, lo: sm.pmLo, hi: sm.pmHi } : null, last: sm.last ? { date: sm.last.ymd, amt: sm.last.amt, area: sm.last.area, floor: sm.last.floor, kind: sm.last.kind === 'i' ? '입주권' : '분양권', pm: sm.last.pm } : null, direct: sm.direct,
         notice: pj ? { pb: pj.pb, move_in: pj.mv, hh: pj.hh } : null, recent: tr.slice().sort((x, y) => y.ymd.localeCompare(x.ymd)).slice(0, 5).map(t => ({ date: t.ymd, amt: t.amt, area: t.area, floor: t.floor, pm: t.pm })) },
-      basis: [`${cx.nm} ${ys.join('·')}년 거래 ${sm.n}건(해제 뺌) · 중간값 ${sm.med != null ? sm.med + '만 원' : '-'}`, sm.basis], asOf: sm.last ? `마지막 계약 ${sm.last.ymd}` : '',
-      assume: [a.from || a.to ? '' : '기간을 말하지 않아 최근 거래 연도만 봤어요(화면 기본값)', '입주권은 조합원 분양가가 달라 웃돈을 계산하지 않아요'].filter(Boolean),
+      basis: [`${cx.nm} ${auto ? `최근 1년(${dt8(pf)}~${dt8(pt)} 계약)` : ys.join('·') + '년'} 거래 ${sm.n}건(해제 뺌${lostT ? ' · ' + lostT : ''}) · 중간값 ${sm.med != null ? sm.med + '만 원' : '-'}`, sm.basis], asOf: sm.last ? `마지막 계약 ${sm.last.ymd}` : '',
+      assume: [auto ? `기간을 말하지 않아 이 단지 마지막 계약일(${dt8(pt)})부터 거꾸로 1년을 봤어요` : '', lostT ? `${lostT} — 그 해를 뺀 건수예요` : '', '입주권은 조합원 분양가가 달라 웃돈을 계산하지 않아요'].filter(Boolean),
       src: [{ t: '국토교통부 분양권·입주권 실거래가 · 청약홈 주택형 분양가', url: 'https://rt.molit.go.kr/' }], screen: 'trades/?k=presale' };
   }
   /* ---------- 깡통전세 확률(아파트) — 전세 안전 점검 화면(jsafe-core itemKk)과 같은 KK.estimate({ kk, code, dep, senior, price }) ·

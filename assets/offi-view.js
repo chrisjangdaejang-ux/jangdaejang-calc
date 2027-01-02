@@ -9,7 +9,7 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, O, IX = null, OX = null, CUR = null, inited = false;
   const S = { sd: '', g: '', d: '', key: '', span: 36, yspan: 60 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
@@ -83,7 +83,8 @@
     const sec = $('offiSec');
     sec.innerHTML = '<div class="loading">오피스텔 자료를 불러오는 중이에요…</div>';
     try { IX = await getJ('index.json'); } catch (e) { sec.innerHTML = '<div class="empty">자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
-    OX = await getJ('offi/index.json').catch(() => null);
+    OX = await getJ('offi/index.json').catch(e => e && e.status === 404 ? null : 0);
+    if (OX === 0) { OX = null; sec.innerHTML = '<div class="empty">오피스텔 자료를 불러오지 못했어요. 잠시 뒤 화면을 다시 열어 주세요.</div>'; return; }   // 연결 실패를 '자료를 준비하고 있어요'·'통계가 없어요'로 말하지 않음(1/2)
     shell();
     const q = new URLSearchParams(location.search), og = q.get('og') || '', ob = q.get('ob') || '';
     const sd = /^\d{5}$/.test(og) && sdOf(og) ? sdOf(og) : (IX.sido.find(s => s.short === '서울') || IX.sido[0]).id;
@@ -129,17 +130,18 @@
     $('ofG').innerHTML = '<option value="">시·군·구 선택</option>' + list.map(k => `<option value="${k}">${esc(sggName(k))}</option>`).join('');
     ['ofD', 'ofB'].forEach(x => { $(x).disabled = true; });
     if (keepG && list.includes(keepG)) { $('ofG').value = keepG; await pickSgg(keepG, keepB); }
+    else if (keepG && keepB && ready()) missBld(keepG, keepB);
   }
   async function pickSgg(g, keepB) {
     S.g = g; CUR = null; $('ofSres').innerHTML = '';
     $('ofD').innerHTML = '<option value="">동 선택</option>'; $('ofB').innerHTML = '<option value="">건물 선택</option>';
     $('ofD').disabled = $('ofB').disabled = true;
     if (!g) { $('ofRes').hidden = true; return; }
-    setUrl(g, '');
+    setUrl(g, keepB || '');
     if (!ready()) { regionOnly(g); return; }
     $('ofMsg').textContent = '건물 목록을 불러오는 중이에요…';
     let j; try { j = await getJ('offi/' + g + '.json'); $('ofMsg').textContent = ''; }
-    catch (e) { $('ofMsg').textContent = '이 시·군·구에는 최근 3년 오피스텔 거래 자료가 없어요.'; regionOnly(g); return; }
+    catch (e) { $('ofMsg').textContent = e && e.status === 404 ? '이 시·군·구에는 최근 3년 오피스텔 거래 자료가 없어요.' : '이 시·군·구의 오피스텔 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 지역을 다시 골라 주세요.'; if (keepB && BM() && S.g === g) missBld(g, keepB, !(e && e.status === 404)); else regionOnly(g); return; }   // 404(자료 파일 없음)만 '없어요' — 연결 실패를 없다고 하지 않음(1/2)
     if (S.g !== g) return;
     C['u' + g] = j;
     const ds = O.dongs(j.units);
@@ -148,6 +150,7 @@
     const kb = keepB || '';
     const kd = kb.split('|')[0];
     if (kd && ds.includes(kd)) { $('ofD').value = kd; pickDong(kd, kb); }
+    else if (kb && BM()) missBld(g, kb);
     else regionOnly(g);
     if ($('ofQ').value.trim()) runSearch();
   }
@@ -156,7 +159,20 @@
     const list = O.inDong(j.units, d);
     $('ofB').innerHTML = `<option value="">건물 선택 (${list.length}곳)</option>` + list.map(u => `<option value="${esc(O.keyOf(u))}">${esc(O.nameOf(u))}${u.j ? ' · ' + esc(u.j) : ''}</option>`).join('');
     $('ofB').disabled = !list.length;
-    if (keepB && list.some(u => O.keyOf(u) === keepB)) { $('ofB').value = keepB; show(keepB); }
+    if (!keepB) return;
+    const u = list.find(x => O.keyOf(x) === keepB), on = wantName();
+    /* 주소는 동·지번까지만 맞춤 — 전월세 화면에서 본 이름(on)과 다르면 다른 건물이라 바로 열지 않음(calc #654) */
+    if (u && !(on && BM() && !BM().same(u.n, on, u.j))) { $('ofB').value = keepB; show(keepB); } else missBld(S.g, keepB);
+  }
+  const BM = () => window.JDJ_BMISS, wantName = () => new URLSearchParams(location.search).get('on') || '';
+  function missBld(g, key, lost) {
+    if (!BM()) return;
+    S.key = key; CUR = null; setUrl(g, key);
+    const p = String(key).split('|'), nm = wantName() || (/^#/.test(p[1] || '') ? p[1].slice(1) : ''), jb = /^#/.test(p[1] || '') ? '' : p[1] || '', j = C['u' + g], list = j && S.g === g ? O.inDong(j.units, p[0]) : [];
+    const li = u => ({ key: O.keyOf(u), label: O.nameOf(u), sub: `${u.d} ${u.j || ''} · 최근 3년 매매 ${(u.t || []).length}건` }), rest = list.filter(u => O.keyOf(u) !== key);
+    BM().mount($('ofRes'), { kind: 'o', to: 'sale', name: nm, region: sidoName(g) + ' ' + sggName(g), dong: p[0], jibun: jb, lost,
+      back: `../jeonse/?k=o&g=${encodeURIComponent(g)}&d=${encodeURIComponent([p[0], jb, nm].join('|'))}`, came: new URLSearchParams(location.search).get('from') === 'jeonse',
+      lot: list.filter(u => O.keyOf(u) === key).map(li), near: rest.slice().sort((a, b) => (b.t || []).length - (a.t || []).length).map(li), nearN: rest.length }, k => show(k, { scroll: true }), () => pickSgg(g, key));
   }
   function runSearch() {
     const q = $('ofQ').value.trim(), box = $('ofSres');
@@ -167,9 +183,10 @@
     box.innerHTML = hits.length ? hits.map(u => `<button type="button" data-k="${esc(O.keyOf(u))}"><b>${esc(O.nameOf(u))}</b><small>${esc(sggName(S.g))} ${esc(u.d)} ${esc(u.j)} · 최근 3년 매매 ${(u.t || []).length}건 · 월세 ${(u.wr || []).length}건</small></button>`).join('')
       : `<div class="none">'${esc(q)}' 이름의 오피스텔을 ${esc(sggName(S.g))}에서 찾지 못했어요. 동을 고른 뒤 목록에서 골라 보세요. (최근 3년 매매·전월세 계약이 있었던 건물만 찾을 수 있어요)</div>`;
   }
+  function fromOff() { const u = new URL(location.href); if (u.searchParams.get('from') === 'jeonse' || u.searchParams.has('on')) { ['from', 'on'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u); } }
   function setUrl(g, key) {
     const u = new URL(location.href); u.searchParams.set('t', 'o'); u.searchParams.set('og', g);
-    if (key) u.searchParams.set('ob', key); else u.searchParams.delete('ob');
+    if (key) u.searchParams.set('ob', key); else { ['ob', 'on'].forEach(k => u.searchParams.delete(k)); if (u.searchParams.get('from') === 'jeonse') u.searchParams.delete('from'); }
     history.replaceState(null, '', u);
   }
 
@@ -287,7 +304,8 @@
   }
   function show(key, opt) {
     const j = C['u' + S.g]; if (!j) return;
-    const u = j.units.find(x => O.keyOf(x) === key); if (!u) return;
+    const u = j.units.find(x => O.keyOf(x) === key); if (!u) return missBld(S.g, key);
+    fromOff();
     S.key = key; CUR = { u, j };
     if ($('ofD').value !== u.d) { $('ofD').value = u.d; pickDong(u.d); }
     $('ofB').value = key;
@@ -303,7 +321,7 @@
     const hiBox = (k, h) => h ? `<div><div class="k">${k}</div><div class="v">${won(h[0])}</div><div class="d">${ymL(String(h[1]).slice(0, 6))} · 전용 ${h[2]}㎡${h[3] === 1 ? ' · 직거래' : ''}</div></div>` : '';
     const nTr = tr.length, nDir = tr.filter(t => t.direct).length;   // 최근 3년 매매 수·그중 직거래(대표 12/21 '모든 거래 그대로')
     const sdId = sdOf(S.g);
-    const jeonse = `../jeonse/?k=o&sd=${encodeURIComponent(sdId)}&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([u.d, u.j, u.n].join('|'))}`;
+    const jeonse = `../jeonse/?k=o&sd=${encodeURIComponent(sdId)}&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([u.d, u.j, u.n].join('|'))}&from=mine`;
     const sc = u.sc && pass.filter(h => u.sc[h] != null);
     /* 지도에서 보기(assets/mapjump.js): 건물 좌표(u.xy, 공개 자료에 생기면)가 없으면 지도가 같은 동 가운데를 보여 줌 */
     const MJ = window.JDJ_MAPJ, mjo = { kind: 'o', g: S.g, dong: u.d, jibun: u.j, name: O.nameOf(u), price: last ? last.v : any ? any.v : 0, ll: Array.isArray(u.xy) ? [u.xy[1], u.xy[0]] : null };

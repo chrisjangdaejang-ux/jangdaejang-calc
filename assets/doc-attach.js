@@ -102,6 +102,7 @@ body.dat-lock{overflow:hidden}`;
     loadCss(base + 'assets/diag.css?v=1');
     await loadJs(base + 'assets/guard-core.js?v=8', () => !!root.JDJ_GUARD);
     await loadJs(base + 'assets/diag.js?v=1', () => !!root.JDJ_DIAG);
+    await loadJs(base + 'assets/fees.js?v=1', () => !!root.JDJ_FEES);
     await loadJs(base + 'assets/reg-upload.js?v=5', () => !!root.JDJ_REGUP);
   }
 

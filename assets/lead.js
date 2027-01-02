@@ -136,7 +136,7 @@
       if (!p.ok) { $('ldMsg').textContent = p.err; return; }
       const go = $('ldGo'); go.disabled = true; go.textContent = '보내는 중이에요…';
       A().post(p.body).then(r => {
-        saveMine({ id: r.id, cancel: cancelUrl(r), at: new Date().toISOString().slice(0, 10), place, to: (r.to || []).map(x => x.n) });
+        saveMine({ id: r.id, cancel: cancelUrl(r), at: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), place, to: (r.to || []).map(x => x.n) });
         track('lead_send', { src: ctx.src || '', mode: p.body.mode, n: (r.to || []).length });
         bg.querySelector('.ldf').innerHTML = `<div class="lddone"><b>보냈어요.</b> ${esc((r.to || []).map(x => x.n).join(', '))}에서 연락드릴 거예요.<br>
           문의 번호 ${esc(r.id)} · 연락처는 ${esc(r.keep)}일 뒤 지워져요.<br>마음이 바뀌면 <a href="${esc(cancelUrl(r))}" target="_blank" rel="noopener">문의 취소하고 연락처 지우기</a>를 누르세요(이 기기에도 링크를 저장해 뒀어요).</div>

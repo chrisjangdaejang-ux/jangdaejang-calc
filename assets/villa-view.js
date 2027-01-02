@@ -12,11 +12,11 @@
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};
-  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(u); return r.json(); }).catch(e => { delete C[u]; throw e; }));
+  const getJ = u => C[u] || (C[u] = fetch(DATA + u, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(u), { status: r.status }); return r.json(); }).catch(e => { delete C[u]; throw e; }));
   let M, V, R, VX = null, DOC = null, H = null, RD = null, RH = null, CUR = null, inited = false;
   const S = { si: 0, g: '', d: '', key: '', span: 0 };
   const won = v => M.won(v), ymL = v => M.ymLabel(v), ymK = v => M.ymKo(v);
-  const py = a => a ? (a / 3.305785).toFixed(1) : '';
+  const py = a => a ? (a * 121 / 400).toFixed(1) : '';
   const fmt = n => Number(n).toLocaleString('ko-KR');
   const updown = v => v == null ? '' : v > 0.0005 ? 'up' : v < -0.0005 ? 'dn' : '';
   const sgOf = c => { for (const s of (VX && VX.sido) || []) { const g = s.g.find(x => x.c === c); if (g) return { sido: s.n, name: g.n }; } return { sido: '', name: c }; };
@@ -122,24 +122,24 @@
     const gs = (VX.sido[si] || { g: [] }).g;
     $('vlG').innerHTML = '<option value="">시·군·구 선택</option>' + JDJ_KO.sortBy(gs, g => g.n).map(g => `<option value="${g.c}">${esc(g.n)} (${fmt(g.b)}곳)</option>`).join('');
     if (keepG && gs.some(g => g.c === keepG)) { $('vlG').value = keepG; await pickSgg(keepG, keepB); }
-    else { $('vlD').disabled = $('vlB').disabled = true; $('vlRes').hidden = true; }
+    else { $('vlD').disabled = $('vlB').disabled = true; $('vlRes').hidden = true; if (keepG && keepB) { S.g = ''; missBld(keepG, keepB); } }
   }
   async function pickSgg(g, keepB) {
     S.g = g; CUR = null; DOC = H = RD = RH = null; $('vlSres').innerHTML = '';
     $('vlD').innerHTML = '<option value="">동 선택</option>'; $('vlB').innerHTML = '<option value="">건물 선택</option>';
     $('vlD').disabled = $('vlB').disabled = true; $('vlRes').hidden = true;
     if (!g) return;
-    setUrl(g, '');
+    setUrl(g, keepB || '');
     $('vlMsg').textContent = '건물 목록을 불러오는 중이에요…';
     let d; try { [d, H] = await Promise.all([getJ('villa/' + g + '.json'), getJ('villa/h/' + g + '.json').catch(() => null)]); $('vlMsg').textContent = ''; }
-    catch (e) { $('vlMsg').textContent = '이 시·군·구의 빌라 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
+    catch (e) { $('vlMsg').textContent = '이 시·군·구의 빌라 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; if (keepB && S.g === g) missBld(g, keepB, !(e && e.status === 404)); return; }
     if (S.g !== g) return;
     DOC = d;
     const ds = V.dongs(d.b);
     $('vlD').innerHTML = `<option value="">동 선택 (${ds.length}개)</option>` + ds.map(x => `<option>${esc(x)}</option>`).join('');
     $('vlD').disabled = !ds.length;
     const kd = (keepB || '').split('|')[0];
-    if (kd && ds.includes(kd)) { $('vlD').value = kd; pickDong(kd, keepB); }
+    if (kd && ds.includes(kd)) { $('vlD').value = kd; pickDong(kd, keepB); } else if (keepB) missBld(g, keepB);
     if ($('vlQ').value.trim()) runSearch();
   }
   function pickDong(d, keepB) {
@@ -147,7 +147,20 @@
     const list = V.inDong(DOC.b, d);
     $('vlB').innerHTML = `<option value="">건물 선택 (${list.length}곳)</option>` + list.map(b => `<option value="${esc(V.keyOf(b))}">${esc(V.nameOf(b))} · ${esc(b.j)}</option>`).join('');
     $('vlB').disabled = !list.length;
-    if (keepB && list.some(b => V.keyOf(b) === keepB)) { $('vlB').value = keepB; show(keepB); }
+    if (!keepB) return;
+    const h = BM() ? BM().find(list.map(bmRow), bmWant(keepB)) : { hit: list.some(b => V.keyOf(b) === keepB) ? keepB : null };
+    if (h.hit) { $('vlB').value = h.hit; show(h.hit); } else missBld(S.g, keepB);
+  }
+  /* 넘어온 건물이 이 자료에 없을 때(calc #654): 이름·지역을 지우지 않고 밝힘 — 공용 assets/bld-miss.js */
+  const BM = () => window.JDJ_BMISS, bmRow = b => ({ key: V.keyOf(b), dong: b.d, jibun: b.j, name: b.n || '' }), bmWant = k => { const p = String(k).split('|'); return { key: k, dong: p[0], jibun: p[1] || '', name: p.slice(2).join('|') }; };
+  function missBld(g, key, lost) {
+    if (!BM()) return;
+    S.key = key; CUR = null; setUrl(g, key);
+    const w = bmWant(key), sg = sgOf(g), list = DOC && S.g === g ? V.inDong(DOC.b, w.dong) : [], lot = BM().find(list.map(bmRow), w).lot.map(x => x.key);
+    const li = b => ({ key: V.keyOf(b), label: V.nameOf(b), sub: `${b.d} ${b.j} · 최근 거래 ${ymL(String(b.dt).slice(0, 6))}` }), rest = list.filter(b => !lot.includes(V.keyOf(b)));
+    BM().mount($('vlRes'), { kind: 'v', to: 'sale', name: w.name, region: sg.sido ? sg.sido + ' ' + sg.name : '', dong: w.dong, jibun: w.jibun, lost,
+      back: `../jeonse/?k=v&g=${encodeURIComponent(g)}&d=${encodeURIComponent(key)}`, came: new URLSearchParams(location.search).get('from') === 'jeonse',
+      lot: list.filter(b => lot.includes(V.keyOf(b))).map(li), near: rest.slice().sort((a, b) => String(b.dt).localeCompare(String(a.dt))).map(li), nearN: rest.length }, k => show(k, { scroll: true }), () => pickSgg(g, key));
   }
   const hitBtn = b => `<button type="button" data-k="${esc(V.keyOf(b))}"><b>${esc(V.nameOf(b))}</b><small>${esc(sgOf(S.g).name)} ${esc(b.d)} ${esc(b.j)} · ${esc(b.t || '빌라')}${b.y ? ' · ' + b.y + '년 준공' : ''} · 최근 거래 ${esc(ymL(String(b.dt).slice(0, 6)))}</small></button>`;
   async function runSearch(enter) {
@@ -212,9 +225,11 @@
       const ra = r.find(x => x.road_address) ; if (ra && $('vlRoad') === el && CUR && CUR.b === b) el.textContent = '도로명 ' + ra.road_address.address_name;
     } catch (e) { /* 지도 키가 이 주소에서 안 되면 지번만 보여 줌 */ }
   }
+  /** 다른 건물을 열면 '돌아가기' 표시(from=jeonse)를 지움 */
+  function fromOff() { const u = new URL(location.href); if (u.searchParams.get('from') === 'jeonse') { u.searchParams.delete('from'); history.replaceState(null, '', u); } }
   function setUrl(g, key) {
     const u = new URL(location.href); u.searchParams.set('t', 'v'); u.searchParams.set('vg', g);
-    if (key) u.searchParams.set('vb', key); else u.searchParams.delete('vb');
+    if (key) u.searchParams.set('vb', key); else { u.searchParams.delete('vb'); if (u.searchParams.get('from') === 'jeonse') u.searchParams.delete('from'); }
     history.replaceState(null, '', u);
   }
 
@@ -264,7 +279,7 @@
     return `<div class="panel" id="vlRent">${head}${jrHtml(b)}${lists}
       <p class="basis"><a href="${esc(jeonseHref(b))}" data-track="villa_tab_to_jeonse">이 빌라 전월세 시세 자세히 보기 →</a></p></div>`;
   }
-  const jeonseHref = b => `../jeonse/?k=v&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([b.d, b.j, b.n].join('|'))}`;
+  const jeonseHref = b => `../jeonse/?k=v&g=${encodeURIComponent(S.g)}&d=${encodeURIComponent([b.d, b.j, b.n].join('|'))}&from=mine`;
   const redevHref = b => `../villa/?g=${encodeURIComponent(S.g)}&d=${encodeURIComponent(b.d)}&q=${encodeURIComponent(b.j)}&f=all`;
   function dongPanel(b, few) {
     const s = V.dongSum(DOC, H, b.d), nm = `${b.d} 빌라`;
@@ -281,8 +296,8 @@
   }
   function show(key, opt) {
     if (!DOC) return;
-    const b = DOC.b.find(x => V.keyOf(x) === key); if (!b) return;
-    S.key = key;
+    const b = DOC.b.find(x => V.keyOf(x) === key); if (!b) return missBld(S.g, key);
+    S.key = key; fromOff();
     if ($('vlD').value !== b.d) { $('vlD').value = b.d; pickDong(b.d); }
     $('vlB').value = key; setUrl(S.g, key);
     const to = (H && H.to) || VX.to, tr = V.markHighs(V.tradesOf(b, H)), area = V.repArea(b, tr, to);

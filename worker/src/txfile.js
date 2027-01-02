@@ -6,6 +6,17 @@
      없는 파일도 1시간 캐시 */
 const KEY_RE = /^(tx|silv)\/[A-Za-z0-9_-]+(\/[A-Za-z0-9_-]+){0,3}\.json(\.gz)?$/;
 export const TX_MAX_AGE = 86400;
+/* ?m=지문(색인 yd 의 md5 = R2 ETag): 화면이 기대하는 판 — 캐시 사본이 다르면 버리고 R2 에서 다시 읽음. 지문을 안 적은 예전 화면은 10분만 캐시.
+   엉뚱한 지문으로 R2 읽기를 늘리지 못하게, 방금(1분 안) 읽은 사본은 지문이 달라도 그대로 줌 */
+export const TX_SHORT_AGE = 600, TX_RECHECK = 60;
+const tagOf = h => String((h && h.get('ETag')) || '').replace(/^W\//, '').replace(/"/g, '');
+/** 나가는 답의 캐시 시간 — 지문이 맞으면 하루(주소에 판이 들어 있음), 안 적었으면 10분, 다르면 저장하지 않음 */
+function aged(resp, m) {
+  if (resp.status !== 200) return resp;
+  const h = new Headers(resp.headers); h.delete('X-Tx-At');
+  h.set('Cache-Control', !m ? `public, max-age=${TX_SHORT_AGE}` : tagOf(h) === m ? `public, max-age=${TX_MAX_AGE}` : 'no-store');
+  return new Response(resp.body, { status: resp.status, headers: h });
+}
 
 export function txKey(pathname) {
   let p = String(pathname || '');
@@ -31,23 +42,27 @@ export async function txFile(req, env, ctx, corsH) {
   const bucket = env && env.TXB;
   if (!bucket) return new Response('no store', { status: 503, headers: Object.assign({ 'Cache-Control': 'no-store' }, corsH) });
   const cache = (typeof caches !== 'undefined' && caches.default) || null;
+  const m = (/^[0-9a-f]{32}$/.exec(url.searchParams.get('m') || '') || [''])[0];
   const ck = new Request(url.origin + '/' + key, { method: 'GET' });       // 주소 뒤 ?… 와 Origin 은 캐시 열쇠에서 뺌
   if (cache) {
     const hit = await cache.match(ck).catch(() => null);
-    if (hit) return withCors(req.method === 'HEAD' ? new Response(null, hit) : hit, corsH);
+    const old = hit && hit.status === 200 && m && tagOf(hit.headers) !== m && Date.now() - (+hit.headers.get('X-Tx-At') || 0) > TX_RECHECK * 1000;
+    const gone = hit && hit.status === 404 && m && Date.now() - (+hit.headers.get('X-Tx-At') || 0) > TX_RECHECK * 1000;
+    if (hit && !old && !gone) { const a = aged(hit, m); return withCors(req.method === 'HEAD' ? new Response(null, a) : a, corsH); }
   }
   const obj = await bucket.get(key);
   let resp;
   if (!obj) {
-    resp = new Response('not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
+    resp = new Response('not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600', 'X-Tx-At': String(Date.now()) } });
   } else {
     const h = new Headers();
     h.set('Content-Type', key.endsWith('.gz') ? 'application/octet-stream' : 'application/json; charset=utf-8');   // gzip 은 화면이 직접 풂(DecompressionStream) — Content-Encoding 안 붙임
     h.set('Cache-Control', `public, max-age=${TX_MAX_AGE}`);
+    h.set('X-Tx-At', String(Date.now()));
     if (obj.httpEtag) h.set('ETag', obj.httpEtag);
     if (obj.size != null) h.set('Content-Length', String(obj.size));
     resp = new Response(obj.body, { status: 200, headers: h });
   }
   if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(ck, resp.clone()).catch(() => null));
-  return withCors(req.method === 'HEAD' ? new Response(null, resp) : resp, corsH);
+  const a = aged(resp, m); return withCors(req.method === 'HEAD' ? new Response(null, a) : a, corsH);
 }

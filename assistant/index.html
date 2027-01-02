@@ -72,6 +72,7 @@
 <script src="../assets/rank-core.js?v=11"></script>
 <script src="../assets/guide-redev.js?v=6"></script>
 <script src="../assets/guide-budget.js?v=4"></script>
+<script src="../assets/fees.js?v=1"></script>
 <script src="../assets/guide-core.js?v=82"></script>
 <script src="../assets/guide.js?v=166"></script>
 <script src="../assets/asst-facts.js?v=1"></script>
@@ -477,6 +478,12 @@ html,body{overflow-x:clip}
 #chat .hy-tw .hy-t td{padding:8px 10px;font-variant-numeric:tabular-nums;border-bottom:1px solid var(--line);vertical-align:top;white-space:nowrap}
 #chat .hy-tw .hy-t tbody tr:last-child td,#chat .hy-tw .hy-t tbody tr:last-child th{border-bottom:0}
 #chat .hy-tw .hy-t tbody td:first-child,#chat .hy-tw .hy-t tbody th[scope=row]{font-weight:800;color:var(--a-tx);white-space:normal;word-break:keep-all;min-width:6.5em}
+#chat .hy-tw .hy-t tbody th[scope=row]{padding:8px 10px}
+/* 글이 긴 칸(순위 표 '값·기준'처럼 한 문장)은 칸 안에서 줄바꿈 — 한 줄로 1,300px 까지 늘어나 금액이 화면 밖 끝에 있던 것(tvDecorate 가 표시). 숫자 칸은 그대로 한 줄 */
+#chat .hy-tw .hy-t td.tv-long{white-space:normal;word-break:keep-all;overflow-wrap:break-word;min-width:13em}
+/* PC: 칸 안 줄바꿈(대표 12/26 '세대수·준공 칸이 잘림' — answer-render 규칙이 위 #chat 한 줄 규칙에 져서 안 먹던 것) */
+@media (min-width:1024px){#chat .hy-tw .hy-t td,#chat .hy-tw .hy-t thead th,#chat .hy-tw .hy-t td .tl-sub{white-space:normal;word-break:keep-all}#chat .hy-tw-x .hy-t td,#chat .hy-tw-x .hy-t thead th,#chat .hy-tw-x .hy-t tbody th[scope=row]{padding-left:6px;padding-right:6px}}
+#chat .hy-tw.jtf::before{padding:6px 10px 4px}
 #chat .hy-tw .hy-t td.tv-up{color:var(--up);font-weight:800}#chat .hy-tw .hy-t td.tv-dn{color:var(--down);font-weight:800}
 #chat .hy-tw .hy-t td.tv-up:not(.tv-ar)::before{content:'▲ ';font-size:.8em}#chat .hy-tw .hy-t td.tv-dn:not(.tv-ar)::before{content:'▼ ';font-size:.8em}
 .arow .qs2{display:flex;flex-wrap:wrap;gap:6px;margin-top:2px}
@@ -759,7 +766,10 @@ html body.gchat-on .jtab{display:flex!important}
   var OPS = preview() && (function () { try { if (/[?&]ops=1(?:&|#|$)/.test(location.search)) st.set('jdj_ops', '1'); if (/[?&]ops=0(?:&|#|$)/.test(location.search)) st.set('jdj_ops', ''); return st.get('jdj_ops') === '1'; } catch (e) { return false; } })();
   if (OPS) document.getElementById('pv').hidden = false;
   /* 휴대폰 알림(웹 푸시) 일반 공개는 서버 PUSH_OPEN·개인정보처리방침 승인 뒤(config PUSH_OPEN). 그 전엔 미리 보기 기기만 알림 신청 — 일반 방문자는 '준비 중' */
+  /* 앱 안: 서버가 앱 알림을 열기 전에는 '준비 중'으로(누르면 실패하는 단추를 보이지 않게). 열려 있는지는 앱 도우미가 확인해 알려 줌(ZyApp.pushReady → true/false) */
+  var ZA = window.ZyApp && window.ZyApp.isApp ? window.ZyApp : null, ZPUSH = !!(ZA && ZA.pushReady);
   var PUSH_OK = preview() || !!betaTok() || CFG.PUSH_OPEN === true;   // 12/18 지인 베타 링크 기기도 알림 켜기(공용 원고 대상, 대표 화면은 그대로 숨김)
+  if (ZPUSH && !ZA.push) PUSH_OK = false;
   document.documentElement.setAttribute('data-no-ai-top', '1');   // 이 화면의 대화창 하나로 묻고 답해요(맨 위 질문 칸·옆 상담 창 없음)
 
   var $ = function (id) { return document.getElementById(id); }, esc = A.esc;
@@ -768,7 +778,8 @@ html body.gchat-on .jtab{display:flex!important}
   var prefs = A.loadPrefs(st), plans = A.loadPlans(st), draft = null;
   var IX = null, QA = null, M = null, NEWS = null, MSGS = null, LOADERR = false;
   var T = function (n, p) { try { window.JDJ && JDJ.track && JDJ.track(n, p || {}); } catch (e) {} };
-  function J(u) { return fetch(u, { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); }
+  var JST = {};   // 공개 자료 파일마다 읽은 상태: ok · none(404 = 파일 없음) · lost(못 받음) — 비서 도구가 '없음'과 '못 받음'을 가르게(#1040 과 같은 뜻)
+  function J(u) { var k = String(u).replace(/^.*\/data\//, '').replace(/\.json.*$/, ''); return fetch(u, { cache: 'no-cache' }).then(function (r) { JST[k] = r.ok ? 'ok' : r.status === 404 ? 'none' : 'lost'; return r.ok ? r.json() : null; }).catch(function () { JST[k] = 'lost'; return null; }); }
   function warnSave(ok) { if (!ok) $('stwarn').hidden = false; }
   function consent() { return MEM.consent(LSO); }
   function watchAll() { if (!WC) return []; try { return WC.parse(LSO ? LSO.getItem(WC.KEY) : '[]'); } catch (e) { return []; } }
@@ -968,6 +979,7 @@ html body.gchat-on .jtab{display:flex!important}
       findDanji: function (name) { var AK = window.JDJ_ASK; return AK ? (AK.find || AK.ask)(name).then(function (r) { var s0 = r && r.segs && (r.segs.filter(function (x) { return x.pick || (x.cands || []).length; })[0] || null); return s0 ? { pick: s0.pick, cands: s0.cands, dominant: s0.dominant, loose: !!s0.loose } : null; }).catch(function () { return null; }) : Promise.resolve(null); },
       gongsi: window.JDJ_GONGSI || null,   // 종부세 공시가격 자동 조회(국토교통부 공동주택 공시가격 — engine #162)
       bjd: function () { return UNITS.bjd || (UNITS.bjd = J(SITE + 'assets/bjd.json?v=1')); },   /* 법정동 사전 — 도구가 동 이름(상계동)을 구+동으로(대표 12/24 10:51) */
+      stOf: function (p) { return JST[String(p)]; },
       loadSido: function (sid) { return /^s\d\d$/.test(String(sid)) ? (UNITS['sd' + sid] || (UNITS['sd' + sid] = J(RAW + sid + '.json').then(function (j) { if (!(j && Array.isArray(j.units) && j.units.length)) delete UNITS['sd' + sid]; return (j && j.units) || []; }))) : Promise.resolve([]); },   /* 지역 순위(region_rank) */
       loadNR: function (f, code) { var k = 'nr' + f + code; return /^(comm|bmap|land|offi|villa|house|rent|rent\/v|rent\/o|rent\/d)$/.test(String(f)) && /^(\d{5}|index)$/.test(String(code)) ? (UNITS[k] || (UNITS[k] = J(RAW + f + '/' + code + '.json').then(function (j) { if (!j) delete UNITS[k]; return j || null; }))) : Promise.resolve(null); },   /* 비주거 순위(nonres_rank — 58 문서 3순위) */
       forget: function (p) { p = String(p); delete UNITS['ax' + p]; delete UNITS['sd' + p]; var i = p.lastIndexOf('/'); if (i > 0) delete UNITS['nr' + p.slice(0, i) + p.slice(i + 1)]; },   /* 개수가 색인과 다른 파일은 기억을 버리고 다음에 다시 받음 */
@@ -1414,7 +1426,7 @@ html body.gchat-on .jtab{display:flex!important}
     var om = omRow(); if (!om || !ams.length) return;
     var mr = omMore();
     if (mr) { ams.forEach(function (x, k) { var id = ids[k]; if (id && mr.ids.indexOf(id) < 0) { mr.more.push(x); mr.ids.push(id); } }); CHAT.repaint(true); bump(); }
-    else { CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 1 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것
+    else { CHAT.push([{ who: 'bot', omm: 1, more: ams, ids: ids, id: 'more:' + TODAY + ':om', at: +om.at + 0.5 }], true); if (CHAT.sortByTime) { CHAT.sortByTime(); CHAT.repaint(true); } }   // 12/20 운영 확인: '소식 n개 더 보기'가 원고 바로 아래가 아니라 오늘 질문·답 뒤 맨 아래에 붙던 것 · 1/1: 늦게 온 원고는 첫 질문 1ms 앞이라 +1 이면 질문과 같은 시각 → 질문과 답 사이에 끼던 것(+0.5)
   }
   /* v97(engine #132·#234 — 대표 12/9 08:48): v2 원고는 서버가 이 기기로 보낸 그 원고일 때만(sent = 서비스 워커가 남긴 [오늘, id, 해시], h = 이 화면이 다시 계산한 글 해시).
      날짜 지난 원고·다른 id·글자가 바뀐 원고는 보이지 않아요. 보인 뒤 서버에 '이 기기가 실제로 보여 준 원고 id·해시'를 한 번 남겨요(다음 날 아침 점검: 원고·발송·표시 일치) */
@@ -1768,6 +1780,8 @@ html body.gchat-on .jtab{display:flex!important}
   /* ---------- 맞춤 소식(찾아본 단지·지역 챙기기 + 휴대폰 알림) — 버튼 하나 ---------- */
   var WHY = { support: '이 브라우저는 휴대폰 알림을 받을 수 없어요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', ios: '아이폰은 사파리 아래 공유 → 홈 화면에 추가 뒤 그 아이콘으로 열면 휴대폰 알림도 받을 수 있어요.',
     denied: '휴대폰 알림이 막혀 있어요. 브라우저 주소창 왼쪽 자물쇠 → 알림 → 허용으로 바꾸면 알림도 받을 수 있어요.', nokey: '휴대폰 알림은 아직 준비 중이에요. 새 소식은 이 대화창에 먼저 쌓아 둘게요.', server: '휴대폰 알림 신청이 잠시 안 됐어요. 조금 뒤 [알림 설정]에서 다시 눌러 주세요.' };
+  if (ZA) WHY.denied = '휴대폰 알림이 꺼져 있어요. 휴대폰 설정에서 이 앱의 알림을 켜면 알림도 받을 수 있어요.';   // 앱에는 주소창이 없음
+  if (ZPUSH) ZA.pushReady.then(function (ok) { var was = PUSH_OK; PUSH_OK = !!ok && (preview() || !!betaTok() || CFG.PUSH_OPEN === true); if (was !== PUSH_OK) drawPush(); }).catch(function () {});
   function within(p, ms) { return Promise.race([p, new Promise(function (res) { setTimeout(function () { res({ ok: false, why: 'server' }); }, ms); })]); }
   function pushSub() { return within(PUSH.subscribe({ morning: true, urgent: $('pushU').checked, codes: prefs.areas.map(function (a) { return a.g; }) }, preview() || !!betaTok()), 10000); }
   function subOn() {
@@ -2031,7 +2045,7 @@ html body.gchat-on .jtab{display:flex!important}
     $('pcons2').hidden = $('pushOn').hidden || !PUSH_OK;
     /* 12/18 21:13 대표 휴대폰: 화면은 '받는 중'인데 크롬 알림 허용이 꺼져 있었음(2주 오류의 원인) → 허용이 꺼졌으면 그대로 알리고 다시 켜기 단추 */
     var permOff = s.on && s.support && s.perm !== 'granted';
-    if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
+    if (permOff) { $('pushSt').textContent = '휴대폰 알림 허용이 꺼져 있어서 알림이 오지 않아요. 아래 [휴대폰 알림 다시 켜기]를 누르고 [허용]을 눌러 주세요.' + (s.perm === 'denied' ? ZA ? ' 허용 창이 안 뜨면 휴대폰 설정에서 이 앱의 알림을 켜 주세요.' : ' 허용 창이 안 뜨면 크롬 주소창 왼쪽 아이콘 → 권한 → 알림을 [허용]으로 바꿔 주세요.' : ''); $('pushOn').hidden = false; $('pushOn').textContent = '휴대폰 알림 다시 켜기'; }
     /* 일반 방문자: 알림 켜기 단추는 '준비 중'(누를 수 없음) · 시험 알림·중요 소식 선택·시험 발송 기기 정보는 없음 */
     $('pushOn').disabled = !PUSH_OK; $('pushOn').textContent = PUSH_OK ? (permOff ? '휴대폰 알림 다시 켜기' : ph === 'bad' ? '휴대폰 알림 다시 연결' : ph === 'noam' ? '아침 알림도 켜기' : '휴대폰 알림 켜기') : '휴대폰 알림 켜기 · 준비 중';
     $('pushTest').hidden = !PUSH_OK; $('pushU').closest('label').hidden = !PUSH_OK;
@@ -2820,6 +2834,8 @@ html body.gchat-on .jtab{display:flex!important}
   function tvDecorate() {
     try { Array.prototype.forEach.call(document.querySelectorAll('#chat .hy-tw td:not([data-tv])'), function (td) {
       td.setAttribute('data-tv', '1'); var t = (td.textContent || '').trim();
+      if (Array.prototype.some.call(td.childNodes, function (c) { return (c.textContent || '').trim().length > 28; })) td.className += ' tv-long';   // 한 덩이 글이 28자를 넘으면 칸 안 줄바꿈
+      if (document.documentElement.clientWidth >= 1024) Array.prototype.forEach.call(td.childNodes, function (c) { if (c.nodeType === 3 && /[억만] 원/.test(c.nodeValue)) c.nodeValue = c.nodeValue.replace(/([억만]) 원/g, '$1\u00a0원'); });   // PC 칸 안 줄바꿈에서 '원'만 다음 줄로 떨어지지 않게
       var tb = td.closest('table'), ths = tb ? tb.querySelectorAll('thead th') : [], ix = td.cellIndex;
       if (ths.length >= 3 && ths[ix]) { td.setAttribute('data-th', (ths[ix].textContent || '').trim()); tb.classList.add('tv-stack'); }   // 휴대폰: 줄마다 카드로(칸 이름 + 값)
       if (/^(▲|\+\s?\d)/.test(t)) td.className += ' tv-up' + (/^▲/.test(t) ? ' tv-ar' : '');

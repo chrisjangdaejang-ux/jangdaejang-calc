@@ -143,7 +143,7 @@
     const S = root.JDJ_STN || (typeof require === 'function' ? require('./station-near.js') : null);
     const [b, P, E, a] = await Promise.all([bus(xy, o.g, base), S && sd ? S.load(base, sd, u => get(u)) : null, exits(base), air(xy, base)]);
     const st = (P && S ? S.nearest(P, xy, { n: 2 }) : []).map(x => Object.assign({}, x, { ex: exitOf(E, x.n) }));
-    return { prec, xy, n, sd, bus: b, st, stAsOf: P && S ? S.asOf(P) : '', air: a, exAt: E ? E.at : '' };
+    return { prec, xy, n, sd, bus: b, st, stLost: !(P && S), stAsOf: P && S ? S.asOf(P) : '', air: a, exAt: E ? E.at : '' };
   }
   /** 빌라·오피스텔·건물 상세 칸 — '주변 교통(지하철·버스)' */
   function html(r, label) {
@@ -153,6 +153,7 @@
     const rows = [], dg = r.prec === 'dong';     // 동 가운데 어림이면 거리를 100m 단위 '약'으로(건물 위치가 아니라서 10m 단위는 지나치게 정확해 보임)
     const dm = m => dg ? `약 ${m >= 1000 ? (m / 1000).toFixed(1) + 'km' : Math.max(100, Math.round(m / 100) * 100) + 'm'}` : mTxt(m);
     if (r.st && r.st.length) rows.push(['가까운 지하철역', r.st.map(x => `${x.n}${x.ln ? `(${x.ln})` : ''} 직선 ${dm(x.m)} · 걸어서 약 ${walkEst(dg ? Math.max(100, Math.round(x.m / 100) * 100) : x.m)}분(추정)${x.ex ? ' · ' + exitLine(x.ex) : ''}`).join('<br>')]);
+    else if (r.stLost) rows.push(['가까운 지하철역', '역 위치 자료를 불러오지 못했어요. 역이 없다는 뜻이 아니에요']);
     else if (r.sd) rows.push(['가까운 지하철역', `직선 1.5km 안에 지하철역이 없어요`]);
     if (r.bus) rows.push(['버스정류장', esc(dg && r.bus.m != null && !r.bus.miss ? `직선 500m 안 ${r.bus.n5}곳 · 가장 가까운 정류장 직선 ${dm(r.bus.m)}(추정)` : busLine(r.bus))]);
     const rl = routeLine(r.bus);

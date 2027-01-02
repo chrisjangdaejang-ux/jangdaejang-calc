@@ -7,7 +7,7 @@
    window.JDJ_BMAPC */
 (function (root) {
   'use strict';
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const TYPES = {
     c: { id: 'c', name: '구분상가·사무실', short: '구분상가', color: '#7B3FC4', area: '전용' },
     g: { id: 'g', name: '통건물', short: '통건물', color: '#1F4E8C', area: '연면적' },
@@ -84,14 +84,17 @@
   const plain = d => !(d.flag & 2);
 
   /* ---------- 글자 ---------- */
+  const lt1 = m => { const w = Math.round(m * 1e4); return w >= 1000 ? `${Math.round(w / 1000)}천 원` : `${w.toLocaleString('ko-KR')}원`; };   // 1만 원이 안 되는 값(땅 3.3㎡당 3천 원 등)을 0원으로 만들지 않음 — 거래 목록·지도·비서가 같은 글자
   /** 만원 → 지도 말풍선용 짧은 금액: 125000 → '12.5억', 9500 → '9,500만' */
   function shortWon(man) {
+    if (+man > 0 && +man < 0.95) return lt1(+man).replace(' 원', '');
     man = Math.round(+man || 0);
     if (man >= 10000) { const e = man / 10000; return (e >= 100 ? Math.round(e).toLocaleString('ko-KR') : (Math.round(e * 10) / 10).toString()) + '억'; }
     return man.toLocaleString('ko-KR') + '만';
   }
   /** 만원 → '12억 3,400만 원' */
   function won(man) {
+    if (+man > 0 && +man < 0.95) return lt1(+man);
     man = Math.round(+man || 0); const e = Math.floor(man / 10000), r = man % 10000;
     return man ? (e ? e.toLocaleString('ko-KR') + '억' : '') + (r ? (e ? ' ' : '') + r.toLocaleString('ko-KR') + '만' : '') + ' 원' : '0원';
   }
@@ -186,14 +189,16 @@
   /** 토지 원자료 줄 → 시·군·구 마지막 계약일(YYYYMMDD 숫자) */
   function landLastDay(rows) { let m = 0; for (const r of rows || []) { const d = +String((r && r.date) || '').replace(/\D/g, '').slice(0, 8); if (d > m) m = d; } return m; }
   /** 토지 원자료 줄 → 읍·면·동(·지목)별 대표 3.3㎡당 — {end, rows:[{dong, jimok, lead, m3, y1, label, why, v(만원/3.3㎡ | null), n}]} (값 큰 순, 값 없는 곳은 뒤)
+      opt.from 이 있으면(작년·작년 상반기처럼 말한 달력 기간) 3개월·1년 대신 그 기간(from~end) 전체 거래의 가운데값(3건부터)
       opt.dong · opt.jimok 으로 좁힘, opt.byJimok 이면 동 × 지목마다, 아니면 동마다(모든 지목) */
   function landRecent(rows, opt) {
-    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = +periodFrom(end, 12) || 0, G = new Map();
+    opt = opt || {}; const end = opt.end || landLastDay(rows), f12 = opt.from ? +opt.from : +periodFrom(end, 12) || 0, G = new Map();
+    const all = L => { const x = { months: 0, from: String(f12), to: String(end), n: unitRows(L, 'p', 'l').length, cnt: L.length, v: stat(L, 'p', 'l') }; return { lead: x.v != null ? x : null, m3: null, y1: x, label: x.v != null ? '물어보신 기간' : '', why: '' }; };
     for (const r of rows || []) { const d = landDeal(r); if (!d.date || d.date < f12 || d.date > end || !(d.area > 0) || !(d.amt > 0)) continue;
       if (opt.dong && d.dong !== opt.dong) continue; if (opt.jimok && d.jimok !== opt.jimok) continue;
       const k = d.dong + (opt.byJimok ? '|' + d.jimok : ''); (G.get(k) || G.set(k, []).get(k)).push(d); }
     const out = [];
-    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = recent(L, end, 'p', 'l');
+    for (const [k, L] of G) { const [dong, jm] = k.split('|'), r = opt.from ? all(L) : recent(L, end, 'p', 'l');
       out.push({ dong, jimok: opt.byJimok ? jm : (opt.jimok || ''), lead: r.lead, m3: r.m3, y1: r.y1, label: r.label, why: r.why, v: r.lead ? r.lead.v : null, n: r.lead ? r.lead.n : r.y1.n }); }
     out.sort((a, b) => (b.v == null ? -1 : b.v) - (a.v == null ? -1 : a.v) || b.n - a.n);
     return { end, rows: out };
@@ -323,6 +328,7 @@
   /** 원자료(tx) 받아 이어 붙이기 — TL = trade-list(JDJ_TLIST). 받지 못하면 bmap 그대로 */
   async function withRecent(doc, g, TL, o) {
     const from = recentFrom(doc); if (!doc || !from || !TL || !TL.loadTx) return doc;
+    if (TL.loadAll) { const A = await TL.loadAll(['comm', 'bldg', 'indu'], g, Object.assign({ from }, o || {})); return A ? mergeTx(doc, A) : doc; }   // 하나라도 못 받으면 붙이지 않음(1/2)
     const kinds = ['comm', 'bldg', 'indu'], parts = await Promise.all(kinds.map(k => TL.loadTx(k, g, Object.assign({ from }, o || {})).catch(() => null)));
     const tx = {}; kinds.forEach((k, i) => { tx[k] = parts[i] || []; });
     return mergeTx(doc, tx);

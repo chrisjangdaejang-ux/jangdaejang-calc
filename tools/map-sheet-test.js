@@ -6,7 +6,7 @@
    playwright 가 없으면 ②는 건너뜀(0으로 끝남). MAP_SHEET_SHOTS=폴더 를 주면 단계별 캡처를 남김. */
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), FIX = path.join(__dirname, 'fixtures', 'map-sheet');
-let pass = 0, fail = 0;
+let pass = 0, fail = 0; const LATER = [];   // LATER: 기다려야 하는 코드 확인(끝나기 전에 통과로 세지 않음)
 function check(name, ok, got) { if (ok) pass++; else { fail++; console.log('  실패:', name, got === undefined ? '' : JSON.stringify(got)); } }
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const map = read('map/index.html'), sw = read('sw.js');
@@ -40,6 +40,30 @@ check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그
   const bad = []; for (const k of ['o', 'v', 'd']) for (const dl of ['s', 'j', 'w']) { const a = KSR(L, dl, k, '202612'), b = KSR(L.concat(mk('20261205')), dl, k, '202612'); if (a.months[a.months.length - 1] !== '202612' || last6(a) || !last6(b) || a.real.filter(v => v > 0).length !== 2) bad.push(k + dl); }
   check('[6개월]은 자료 기준 달부터 거꾸로 — 마지막 거래가 오래된 건물이 옛 6개월을 보여 주지 않음(#1019, 3종×매매·전세·월세)', !bad.length, bad);
   check('기준 달을 모르면 예전처럼 마지막 거래 달까지', KSR(L, 's', 'o').months.slice(-1)[0] === '202501'); }
+{ /* 1/2 구분상가 건물 카드도 같은 규칙: 마지막 거래가 2025.10 인 건물의 [6개월]은 옛 6개월이 아니라 '거래 없음', [3년]·[전체]는 자료 기준 달까지 */
+  const s3 = /function cbChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], MC2 = require('../assets/mine-core.js'), CB0 = require('../assets/comm-bldg.js'), got = (span, add) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; } }, el = { innerHTML: '', querySelector: () => box, querySelectorAll: () => [] };
+    const D0 = { to: '202512', hm: '202507', units: [{ d: '가동', j: '1', s: [0, 0, 0, 0, 248, 248, 248], t: [[20251028, 50, 1, 12400, 0, 0]] }] }, doc = add ? CB0.mergeTx(D0, add) : D0, u = doc.units[0]; let sp = null;
+    new Function('M', 'window', '$', 'CBC', 'CF', 'IX', 'esc', 'manK', s3 + ';cbChart();')(MC2, { JDJ_CBLD: CB0, JDJ_PRICE: { mount: (b, o) => { sp = o; }, tipFn: o => o } }, () => el, { b: { code: '26350', u, st: { last: 20251028 } }, span }, { 26350: { doc } }, { months: ['202611', '202612'] }, x => String(x), v => v);
+    return { box, sp }; };
+  const g6 = got(6), g36 = got(36), g0 = got(0);
+  check('구분상가 카드 [6개월]은 자료 기준 달부터 거꾸로 — 옛 거래를 최근 6개월처럼 안 보임', !g6.sp && /이 기간엔 매매 거래가 없었어요/.test(g6.box.innerHTML), g6.sp && g6.sp.months);
+  check('구분상가 카드 [3년]·[전체]: 마지막 달 = 자료 기준 달 · 만든 값 없음(실제 거래 1달만)', [g36, g0].every(g => g.sp && g.sp.months.slice(-1)[0] === '202612' && g.sp.lines[0].a.filter(v => v > 0).length === 1) && CB0.series({ u: { s: [0, 0, 0, 0, 248, 248, 248], t: [[20251028, 50, 1, 12400, 0, 0]] } }, '202507').months.length === 6, g0.sp && g0.sp.months);
+  const nw = (o) => [Object.assign({ date: '20261215', dong: '가동', jibun: '1', amt: 60000, area: 50 }, o)], n6 = got(6, nw()), n36 = got(36, nw()), want = Math.round(60000 / 50 * 400 / 121), at = g => g.sp && g.sp.lines[0].a[g.sp.months.indexOf('202612')];
+  check('구분상가 카드: 공개 파일 뒤에 새로 붙은 거래도 [6개월]·[3년]에 실제 값으로(ChatGPT #1034)', at(n6) === want && at(n36) === want && n6.sp.tip.cnt.get('202612') === 1, [at(n6), at(n36), want, n6.box.innerHTML]);
+  const only = CB0.series({ u: { t: [[20261215, 50, 1, 60000, 0, 0]] } }, '202507', '202612'); check('월별 값이 아직 없는 새 건물도 실제 거래로', only && only.a.slice(-1)[0] === want && only.months.slice(-1)[0] === '202612', only);
+  const sh = got(6, nw({ share: 1 })), sh36 = got(36, nw({ share: 1 })); check('구분상가 카드: 지분 거래뿐이면 거래 없음이 아니라 값을 낼 수 없다고', !sh.sp && /매매 신고가 1건 있지만/.test(sh.box.innerHTML) && sh36.sp && sh36.sp.lines[0].unk[sh36.sp.months.indexOf('202612')] === true && at(sh36) === 0, sh.box.innerHTML); }
+{ /* 토지 거래 목록(blLoad→blRows→blDraw 실제 코드): 못 받음·일부만 받음·정말 없음을 가름(ChatGPT #1034) */
+  const fn = n => new RegExp('function ' + n + '\\(\\)\\{[\\s\\S]*?\\n\\}').exec(map)[0], MBx = require('../assets/map-bld.js'), BCx = require('../assets/bldmap-core.js'), R = (o, fail) => Object.assign(o, { tx: { fail: fail || [] } }), row = (d, dong) => ({ date: d, dong: dong || '가동', sub: '대', amt: 10000, area: 100 });
+  const run = async load => { const el = { innerHTML: '' }; await new Function('window', 'MB', '$', 'esc', 'BL', 'KSEL', 'setTimeout', 'BF', 'CF', 'manK', fn('blRows') + fn('blLoad') + fn('blDraw') + ';blDraw(); return new Promise(r => setTimeout(r, 20));')({ JDJ_TLIST: { loadTx: load }, JDJ_BMAPC: BCx }, MBx, () => el, x => String(x), { it: { kind: 'land', code: '50110', dong: '가동', to: '202612', pj: {} }, y: 3, share: true, ty: '', jm: '', shown: 20 }, null, setTimeout, {}, {}, v => v); return el.innerHTML; };
+  LATER.push((async () => { const none = /이 조건에 맞는 거래가 없어요/, h = {};
+    for (const [k, f] of [['빈', async () => R([])], ['한 건', async () => R([row('20261101')])], ['null', async () => null], ['예외', async () => { throw new Error('x'); }], ['빈+누락', async () => R([], ['2026'])], ['다른 동+누락', async () => R([row('20261101', '나동')], ['2026'])], ['한 건+누락', async () => R([row('20261101')], ['2025'])]]) h[k] = await run(f);
+    check('토지 목록: 정말 없을 때만 거래 없음', none.test(h['빈']) && ['한 건', 'null', '예외', '빈+누락', '다른 동+누락', '한 건+누락'].every(k => !none.test(h[k])), h);
+    check('토지 목록: 못 받음 · 일부 연도 못 받음을 밝히고 받은 것은 보여 줌', /불러오지 못했어요/.test(h['null']) && /불러오지 못했어요/.test(h['예외']) && /2026년 거래 자료를 받지 못해/.test(h['빈+누락']) && /2026년 거래 자료를 받지 못해/.test(h['다른 동+누락']) && /2025년 거래 자료를 받지 못해, 아래는/.test(h['한 건+누락']) && /<b>1건<\/b>/.test(h['한 건+누락']) && !/받지 못/.test(h['한 건']), h); })()); }
+{ /* 토지 카드: 연도 파일을 못 받았을 때 '거래가 없어요'가 아니라 '불러오지 못했어요' · 긴 제목 줄바꿈 · 빈 날짜 없음(1/2) */
+  const s4 = /function ltEnsure\(g\)\{[\s\S]*?\n\}/.exec(map)[0]; const run = async r => { const LT = {}; await new Function('window', 'LT', 'BF', 'MB', 'render', 'KSEL', 'lrDraw', s4 + ';return ltEnsure("50110");')({ JDJ_TLIST: { loadTx: async () => r }, JDJ_BMAPC: { landRecent: 1 } }, LT, {}, {}, () => {}, null, () => {}); return LT['50110'].rows; };
+  const miss = Object.assign([], { tx: { fail: ['2026'] } }), part = Object.assign([{ date: '20250101' }], { tx: { fail: ['2026'] } }), good = Object.assign([{ date: '20261230' }], { tx: { fail: [] } });
+  LATER.push(Promise.all([run(miss), run(part), run(null), run(good)]).then(x => check('토지: 자료를 못 받으면 거래 없음으로 말하지 않음(전부·일부·색인 실패) · 받으면 그대로', x[0] === null && x[1] === null && x[2] === null && x[3] && x[3].length === 1, x)).catch(e => check('토지 자료 실패 처리', false, e.message)));
+  check('토지 카드 긴 제목은 줄바꿈 · 월별 시세 달을 모르면 글을 빼기', (map.match(/<b class="wr">지목 /g) || []).length === 2 && /sb\.dataset\.at \? ` · 월별 시세/.test(map) && !/[^{?] · 월별 시세\(\$\{esc\(ym3Span/.test(map.replace(/\$\{b\.at \? ` · 월별 시세/g, ''))); }
 { /* 기간 단추가 빈 화면에서도 눌리는지: 실제 kindSeries·kindChart 를 모의 화면으로 실행(#1019) */
   const s1 = /function kindSeries\(list, deal, kind, end\)\{[\s\S]*?\n\}/.exec(map)[0], s2 = /function kindChart\(\)\{[\s\S]*?\n\}/.exec(map)[0], M1 = require('../assets/mine-core.js'), PS = require('../assets/price-sheet.js'), bad = [];
   const run = (kind, deal, list, span) => { const box = { innerHTML: '', insertAdjacentHTML(w, h) { this.innerHTML += h; }, querySelectorAll: () => [] }, el = { innerHTML: '', onclick: null, querySelector: () => box }, it = { kind, dong: 'x동' }, KG = { it, deal, list, span };
@@ -55,11 +79,9 @@ check('카드 그래프: 실제 계약 수를 아는 달이 전부일 때만 그
   const na = run('o', 's', [mk('20261205', { area: 0 }), ...old], 6).box.innerHTML; check('면적이 없어 값을 못 내는 계약은 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(na) && !/계약이 없었어요/.test(na), na.slice(0, 120));
   const nb = run('o', 's', [mk('20261205', { area: 0 })], 36).box.innerHTML; check('계약이 모두 면적 없음이어도 계약 없음이라고 하지 않음', /면적 정보가 없어/.test(nb), nb.slice(0, 120)); }
 check('시험용 자료 있음', ['index.json', 's00.json', 's00_xy.json', 'price/11140.json'].every(f => fs.existsSync(path.join(FIX, f))));
-console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 
 /* ---------- ② 화면 ---------- */
 let pw = null; try { pw = require('playwright'); } catch (e) {}
-if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
 const OUT = process.env.MAP_SHEET_SHOTS || '';
 if (OUT) fs.mkdirSync(OUT, { recursive: true });
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -73,6 +95,8 @@ const srv = http.createServer((q, r) => {
 });
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 (async () => {
+  await Promise.all(LATER); console.log(`지도 단지 카드 코드 확인: ${pass}개 통과, ${fail}개 실패`);
+  if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
   await new Promise(ok => srv.listen(0, '127.0.0.1', ok));
   const base = `http://127.0.0.1:${srv.address().port}/jangdaejang-calc/map/?lat=37.56045&lng=127.01673&z=17`;
   const br = await pw.chromium.launch();

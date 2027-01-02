@@ -1,0 +1,18 @@
+/* 순위 결과 연결(#1028 밑바탕): 아파트 순위 표의 계약일·전체 거래 수(deals), 임대수익률 순위(region_lease mode yield) — 실행: node tools/rank-wire-test.js */
+'use strict';
+const fs = require('fs'), path = require('path'), IX0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owner-seq', 'index.json'), 'utf8')), AT = require('../assets/assistant-tools.js'), F = require('../assets/asst-facts.js'), M = require('../assets/mine-core.js');
+global.fetch = async () => ({ ok: false, json: async () => null }); let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패 ' + n, JSON.stringify(d || '').slice(0, 500)); } };
+const MS = []; for (let i = 35; i >= 0; i--) { const t = 2026 * 12 + 11 - i; MS.push(String(Math.floor(t / 12)) + String(t % 12 + 1).padStart(2, '0')); }
+const IX = Object.assign({}, IX0, { months: MS, sgg: Object.fromEntries(Object.entries(IX0.sgg).map(([c, g]) => [c, Object.assign({}, g, { s: [] })])) }), unit = (g, apt, area, L) => { const c = Array(36).fill(0); L.forEach(t => { c[MS.indexOf(String(t[0]).slice(0, 6))]++; }); return [g, '가동', apt, '84㎡대', area, L.length, MS.map(() => Math.round(L[0][3] * 400 / 121 / area)), c.map(x => String.fromCharCode(48 + x)).join(''), '1', 0, null, L]; };
+(async () => {
+  for (const g of Object.keys(IX.sgg).filter((c, i) => i % 23 === 0 && IX.sgg[c].sido !== '세종특별자치시')) { const U = [0, 1, 2, 3, 4, 5].map(a => unit(g, '단지' + a, 84.9, [[20261220, 84.9, 5 + a, 50000 + a * 1000, 0, 0], [20261105, 84.9, 2, 51000 + a * 1000, 1, 0]])), E = { ix: IX, M, today: '2027-01-01', loadSido: async () => [], loadAux: async p => (p === 'price/' + g ? { units: U } : null) };
+    for (const m of ['hi', 'lo', 'pp']) { const r = await AT.run({ tool: 'region_rank', args: { region: `${IX.sgg[g].sido} ${IX.sgg[g].name}`, metric: m } }, E), t = r.tbl && r.tbl.rows[0], want = m === 'lo' ? 50000 : 56000;
+      check(`${IX.sgg[g].name} ${m}: 표에 실제 계약일·약 없음`, t && !/약/.test(t[2]) && F.moneyAt(F.flatMoney(t[2]))[0].v === want && (m === 'lo' ? /^2026\.12\.20 계약 5층/ : /^2026\.11\.05 계약 2층 직거래/).test(t[4]), t || r);
+      check(`${IX.sgg[g].name} ${m}: 전체 신고 거래 수와 단지 수`, r.value.deals === 12 && r.value.total === 6 && /단지 수/.test(r.value.total_is) && F.factsOf('region_rank', r).filter(x => /전체 신고 거래 수/.test(x.t) && x.v === '12건').length === 1, r.value); } }
+  const S = (d, n, a) => [1, 2, 3].map(i => ({ date: '2026120' + i, dong: d, name: n, area: 50, amt: a })), W = (d, n, j, m) => [1, 2, 3].map(i => ({ date: '2026110' + i, dong: d, name: n, area: 50, dep: j, mon: 0, renew: '신규' })).concat([4, 5, 6].map(i => ({ date: '2026110' + i, dong: d, name: n, area: 50, dep: 1000, mon: m, renew: '신규' })));
+  for (const kind of ['apt', 'villa', 'offi']) { const E = { ix: IX, M, today: '2027-01-01', tradesFor: async k => ({ all: [{ date: '20261230' }], rows: /rent/.test(k) ? W('가동', '높은전세', 29000, 50).concat(W('나동', '높은월세', 15000, 160)) : S('가동', '높은전세', 30000).concat(S('나동', '높은월세', 30000)), gu: '강남구', sd: '서울특별시', dong: '' }), loadAux: async () => null };
+    const y = await AT.run({ tool: 'region_lease', args: { kind, region: '서울 강남구', mode: 'yield' } }, E), r = await AT.run({ tool: 'region_lease', args: { kind, region: '서울 강남구', mode: 'rank' } }, E);
+    check(`${kind} 수익률 순위`, y.ok && /나동|높은월세/.test(y.value.rows[0]) && /임대수익률 연 6\.6%/.test(y.value.rows[0]) && /수익률 높은 순/.test(y.tbl.sort_basis) && !/전세가율/.test(y.value.rows.join()), y.value || y);
+    check(`${kind} 전세가율 순위는 그대로`, r.ok && /가동|높은전세/.test(r.value.rows[0]) && r.value.sort_basis === '전세가율 높은 순' && /임대수익률 순위 아님/.test(r.value.head), r.value || r); }
+  console.log(`rank-wire: ${ok} 통과 · ${bad} 실패`); if (bad) process.exitCode = 1;
+})();

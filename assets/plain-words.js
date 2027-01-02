@@ -394,6 +394,7 @@
   }
   /* 짧은 표기(표 칸·배지): '과거 4번 중 4번 맞음' · '과거 8번 중 2번만 맞음 · 참고만' */
   function hzLabel(m) {
+    if (!m) return '과거 결과 확인 못 함 · 참고만';   // 성적 자료를 못 받음 — '과거 결과 없음'과 다름(1/2)
     const n = ((m && m.oos_all) || []).length, hit = trackHit(m) || 0;
     if (VOK(m)) return `과거 ${n}번 중 ${hit}번 맞음`;
     if (n === 0) return '과거 결과 없음 · 참고만';
