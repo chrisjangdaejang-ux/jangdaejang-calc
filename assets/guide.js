@@ -1026,7 +1026,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
     const tb = (c.tables || [])[0], ki = tb ? (tb.head.indexOf('판정') >= 0 ? tb.head.indexOf('판정') : tb.head.length - 1) : 0, cv = x => x && typeof x === 'object' ? x.t : (x == null ? '' : x);
     const rows = tb ? tb.rows.slice(0, 4).map(r => `<li>${esc(cv(r[0]))}<span>${esc(cv(r[ki]))}</span></li>`).join('') : '';
     /* stack: 줄마다 이름 위·값 아래(지역 순위 — 대표 12/12 09:55 휴대폰에서 값이 카드 밖으로 넘치던 것), 5줄까지 */
-    const PLk = root.JDJ_PLINK, nmOf = (r, i) => { const l = PLk && Array.isArray(c.places) && c.places.length === c.ex2.length ? PLk.linkOf(c.places[i]) : null; return l && l.href ? `<a class="hy-tgo" href="${esc(BASE + l.href)}"${l.paddr ? ` data-paddr="${esc(l.paddr)}"` : ''} data-track="guide_card_go">${esc(r[0])} ›</a>` : esc(r[0]); };   // 줄의 부동산 → 상세 화면
+    const PLk = root.JDJ_PLINK, nmOf = (r, i) => { const l = PLk && Array.isArray(c.places) && c.places.length === c.ex2.length ? PLk.linkOf(c.places[i]) : null; return l && l.href ? `<a class="hy-tgo" href="${esc(BASE + l.href)}"${l.paddr ? ` data-paddr="${esc(l.paddr)}"` : ''} data-track="guide_card_go">${esc(r[0])}\u00a0›</a>` : esc(r[0]); };   // 줄의 부동산 → 상세 화면
     const ex = (c.ex2 || []).slice(0, c.stack ? 5 : 4).map((r, i) => c.stack ? `<li class="st"><b>${nmOf(r, i)}</b><span>${esc(r[1])}</span></li>` : `<li>${nmOf(r, i)}<span>${esc(r[1])}</span></li>`).join('');
     /* 답 끝 '알아 두면 좋은 개념' 한 줄(아이디어 ⑦ — assets/asst-concept.js 가 고른 것만) */
     const tip = c.tip && c.tip.n && c.tip.t ? `<p class="mtip"><b>알아 두면 좋은 개념</b>${esc(c.tip.n)} — ${esc(c.tip.t)}</p>` : '';

@@ -78,15 +78,30 @@
   function wrap(html, p, e, href) {
     const re = new RegExp(`(^|[^${W}])(${rx(e(p.n || p.j))})(?![${W}＊*])`); let done = false;
     return String(html).split(/(<[^>]+>)/).map(s => { if (done || s[0] === '<') return s; const m = re.exec(s); if (!m) return s; done = true; const i = m.index + m[1].length;
-      return s.slice(0, i) + `<a class="hy-tgo" href="${e(href ? href(p.u) : p.u)}"${p.pa ? ` data-paddr="${e(p.pa)}"` : ''} data-track="asst_md_go">${m[2]} ›</a>` + s.slice(i + m[2].length); }).join('');
+      return s.slice(0, i) + `<a class="hy-tgo" href="${e(href ? href(p.u) : p.u)}"${p.pa ? ` data-paddr="${e(p.pa)}"` : ''} data-track="asst_md_go">${m[2]}\u00a0›</a>` + s.slice(i + m[2].length); }).join('');
   }
   /** 표 첫 칸(이름): 주소가 있으면 링크, 특정할 수 없으면 까닭 + [동네 거래 보기] — 규칙 답 표(trade-list foldHtml)용. 비서 답은 answer-render tblH 가 같은 규칙 */
   function nameCell(T, k, inner, e, href) {
     const at = (x, n) => S(Array.isArray(x) ? x[n] : ''), u = at(T.hrefs, k), pa = u === 'parcel/' ? at(T.paddrs, k) : '', w = at(T.whys, k), ar = at(T.areas, k), H = href || (x => x);
-    if (u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u)) return `<a class="hy-tgo" href="${e(H(u))}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${inner} ›</a>`;
+    if (u && (u !== 'parcel/' || pa) && /^[a-z][a-z0-9_%.\/-]*\/(\?[^"<>\s]*)?$/i.test(u)) return `<a class="hy-tgo" href="${e(H(u))}"${pa ? ` data-paddr="${e(pa)}"` : ''} data-track="asst_tbl_go">${inner}\u00a0›</a>`;
     return inner + (w ? `<small class="tl-sub">${e(w)}</small>` : '') + (/^trades\/\?[^"<>\s]*$/.test(ar) ? `<a class="hy-area" href="${e(H(ar))}" data-track="asst_tbl_area">동네 거래 보기</a>` : '');
   }
-  const API = { nameCell, linkOf, wire, compact, match, wrap, masked };
+  /* 이름을 눌러 상세로 갔다가 돌아오면 보던 줄로(뒤로 가기·'내 비서로' 단추 모두) — 누른 주소와 화면 안 높이를 이 탭에만 잠깐 기억하고 한 번 쓰고 지움 */
+  const BACK = 'jdj_pl_back';
+  function backMount(doc, sel) {
+    const W = doc.defaultView; let ss = null; try { ss = W.sessionStorage; } catch (e) { return; }
+    const links = () => Array.prototype.slice.call(doc.querySelectorAll(sel + ' a.hy-tgo, ' + sel + ' a.hy-area'));
+    doc.addEventListener('click', ev => { const a = ev.target.closest && ev.target.closest('a.hy-tgo,a.hy-area'); if (!a || !a.closest(sel)) return; const L = links(), h = a.getAttribute('href'), same = L.filter(x => x.getAttribute('href') === h && x.textContent === a.textContent);
+      try { ss.setItem(BACK, JSON.stringify({ h, t: a.textContent, i: same.indexOf(a), top: Math.round(a.getBoundingClientRect().top), at: Date.now() })); } catch (e) { /* 저장 막힘 */ } }, true);
+    let B = null; try { B = JSON.parse(ss.getItem(BACK) || 'null'); ss.removeItem(BACK); } catch (e) { B = null; }
+    if (!B || Date.now() - B.at > 36e5) return;
+    let n = 0, used = false; const stop = () => { used = true; }; ['wheel', 'touchstart', 'keydown', 'pointerdown'].forEach(k => W.addEventListener(k, stop, { once: true, passive: true }));
+    const go = () => { if (used || n++ > 40) return; const same = links().filter(x => x.getAttribute('href') === B.h && x.textContent === B.t), a = same[Math.min(Math.max(0, B.i), same.length - 1)];
+      if (a) { const d = a.getBoundingClientRect().top - Math.min(Math.max(80, B.top), W.innerHeight - 160); if (Math.abs(d) > 4) W.scrollBy(0, d); }   // 대화가 늦게 그려지며 맨 아래로 내려가는 동안 몇 번 더 맞춤(사람이 움직이면 그만)
+      W.setTimeout(go, 150); };
+    go();
+  }
+  const API = { backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
