@@ -134,6 +134,8 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
     check('구독이 이미 사라진 뒤 누른 그만 받기도 지킴 · 직접 다시 켜면 계속 받음', n0 === 0 && !on0 && pg.P.state().on, [n0, on0, pg.calls]); }
   { pg = mkPage({ server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = Date.now() - 1000; const z = await pg.P.subscribe({ morning: true }, false); await pg.P.tend();
     check('그만 받기 뒤 같은 주소로 직접 다시 켜면 계속 받음(구독 해지가 실패했던 기기)', z.ok && pg.P.state().on && pg.calls.unsub === 0, [z, pg.calls]); }
+  /* 8296266656: 표시를 읽지 못하면 '안 눌렀다'고 보지 않음 — 이번에는 다시 연결하지 않고 다음에 열 때 다시 봄 */
+  { pg = mkPage({ noSub: true, server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = Date.now(); pg.kv.bad = 1; await pg.P.tend(); const n = pg.calls.sub, p0 = pg.calls.posts.filter(b => b.action === 'pushSub').length; pg.kv.bad = 0; await pg.P.tend(); check('그만 받기 표시를 못 읽는 동안에는 다시 구독하지 않음 · 읽히면 그만 받기를 지킴', n === 0 && p0 === 0 && pg.calls.sub === 0 && !pg.P.state().on, [n, p0, pg.calls]); }
   pg = mkPage({ server: b => ({ ok: true, id: sha(b.e), k: 1 }) }); pg.kv.pstop = Date.now() - 5000; { const z = JSON.parse(pg.store.jdj_apush); z.on = Date.now(); pg.store.jdj_apush = JSON.stringify(z); } await pg.P.tend();
   check('예전에 그만 받기를 눌렀어도 그 뒤 다시 켠 기기는 계속 받음', pg.P.state().on && pg.calls.unsub === 0 && pg.calls.posts.some(b => b.action === 'pushSub'), pg.calls);
   /* (3) 서버가 만료(gone) → 한 번 새로 구독 */

@@ -267,7 +267,6 @@ export async function dailyMorning(env, now, deps) {
   const bad = await checkDaily(dy, day);
   if (bad) return { act: 'skip', why: 'msg_' + bad };
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now)), textNa = JSON.stringify(Object.assign(dailyPayloadOf(dy, now), { na: 1 }));   // na: 로그인 표식이 없는 기기 → 알림에 [여기서는 그만 받기] 단추(#1017)
- 
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:30~08:59 · 한 실행 240초
   let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
@@ -399,7 +398,7 @@ export async function secondMorning(env, now, deps) {
   const open = () => phaseOf(clock()) === 'send' && clock() - now <= DAILY_MS, max = deps.maxReq || Number(env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, unk: 0, bad: 0, late: 0 };
   const om = 'om' in deps ? deps.om : await fetchJson(RAW, now), dy = 'dy' in deps ? deps.dy : await fetchJson(RAW_DAILY, now), text = {}, msg = {};
   if (!await checkMsg(om, day)) { msg.om = { mid: om.id, msha: om.sha256 }; text.om = JSON.stringify(payloadOf(om, 'r', now)); }
-  if (!await checkDaily(dy, day)) { msg.dy = { mid: dy.id, msha: dy.sha256 }; text.dy = JSON.stringify(dailyPayloadOf(dy, now)); }
+  if (!await checkDaily(dy, day)) { msg.dy = { mid: dy.id, msha: dy.sha256 }; text.dy = JSON.stringify(dailyPayloadOf(dy, now)); text.dyNa = JSON.stringify(Object.assign(dailyPayloadOf(dy, now), { na: 1 })); }
   if (!msg.om && !msg.dy) return { act: 'skip', why: 'msg' };
   let used = 2, req = deps.pend || dailyRid(), why = '', more = false, recorded = true, pend = '';
   while (open() && used + 17 <= max) {   // 17 = 최악 셈: 묻기 세 번 6 + 5대 5 + 결과 세 번 6
@@ -410,7 +409,7 @@ export async function secondMorning(env, now, deps) {
     /* 보내기 직전에 '이 번호로 시작함'을 저장소에 먼저 남김(begin) — 도중에 꺼졌다 같은 번호로 되살아나도 다시 보내지 않음. 못 남기면 보내지 않음(#1067 지적 2) */
     if (L.length && deps.begin) { try { await deps.begin(req); } catch (e) { why = 'begin'; pend = req; break; } }
     const res = await Promise.all(L.map(async t => { let out = false; const net = (u, o) => { if (!open()) throw Error('late'); out = true; return (deps.fetch || fetch)(u, o); };
-      try { if (!open()) return [t.id, 'late']; const r = await (deps.sendOne || sendOne)(t, text[t.kind], env, now, net, OM_TOPIC, SECOND_TTL), k = sendClass(r); return [t.id, k === 'ok' ? 'accepted' : k === 'rej' ? 'failed' : 'unknown']; } catch (e) { return [t.id, out ? 'unknown' : 'late']; } }));
+      try { if (!open()) return [t.id, 'late']; const r = await (deps.sendOne || sendOne)(t, t.kind === 'dy' && t.na === 1 ? text.dyNa : text[t.kind], env, now, net, OM_TOPIC, SECOND_TTL), k = sendClass(r); return [t.id, k === 'ok' ? 'accepted' : k === 'rej' ? 'failed' : 'unknown']; } catch (e) { return [t.id, out ? 'unknown' : 'late']; } }));
     used += L.length; res.forEach(x => { sum.n++; sum[{ accepted: 'okN', unknown: 'unk', failed: 'bad', late: 'late' }[x[1]]]++; });
     if (L.length) { let d = null; for (let i = 0; i < 3 && !(d && d.ok); i++) { d = await call({ action: 'pushSecond', step: 'done', req, res }, 40000); used += 2; } if (!d || !d.ok) { recorded = false; why = 'ledger'; break; } }
     if (!more) break; req = dailyRid();
