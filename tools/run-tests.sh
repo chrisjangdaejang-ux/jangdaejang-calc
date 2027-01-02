@@ -3,6 +3,8 @@
 # 쓰는 법: tools/run-tests.sh <칸 번호 1..N> <칸 수 N>   (칸 수 1 이면 전체)
 # 시험 기준은 그대로(같은 파일·같은 300초 제한). 이름 순서로 번갈아 나눠 모든 시험이 꼭 한 칸에서 돌아요.
 set -u
+# 시험이 운영 서버(원자료 /tx 포함)를 부르면 보내지 않고 그 시험을 실패시킴(2027-01-02 하루 한도를 시험이 다 쓴 일)
+export NODE_OPTIONS="--require $(pwd)/tools/e2e/no-prod.js ${NODE_OPTIONS:-}"
 shard=${1:-1}; total=${2:-1}
 fails=0; n=0; log=$(mktemp); times=$(mktemp)
 i=0
