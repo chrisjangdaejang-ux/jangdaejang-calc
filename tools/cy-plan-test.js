@@ -4,6 +4,7 @@
    ③ 평형별 분양가 비교·전매제한·실거주의무·재당첨 제한·입지 거리
    ④ 입주 가격: 검증을 마친 기간이 없으면 가격 범위 숫자를 내지 않음(요인 카드만)
    ⑤ 유료 미리 보기: 실제 자료 한 줄 + '자세히 보기 (유료)' + 결제 닫힘 안내, 화면 문구 원칙 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -196,7 +197,8 @@ check('버전: cy-plan.js 가 화면·sw 에서 같음', ver(pg, 'cy-plan.js') &
 check('버전: cy-price.js 가 모든 곳에서 같음', new Set(['chungyak/price/index.html', 'chungyak/index.html', 'premium/view/index.html', 'bunyang/index.html', 'sw.js'].map(f => ver(read(f), 'cy-price.js'))).size === 1);
 
 /* 실제 공개 자료(선택): node tools/cy-plan-test.js /path/to/data </dev/null — chungyak/price/*.json·notices.json·scores·poi·devmap·bunyang/notices.json 으로 모든 공고를 그려 오류·금지 단어 확인 */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['chungyak/notices.json', 'chungyak/price.json', 'bunyang/notices.json', 'devmap.json', 'chungyak/index.json'], rd => { const p = Object.keys((rd('chungyak/price.json') || { rows: {} }).rows), s = ((rd('chungyak/index.json') || {}).scores || { sido: [] }).sido;
+  return p.map(n => `chungyak/price/${n}.json`).concat(s.map(x => `chungyak/scores/${x.f}.json`), Array.from({ length: 16 }, (_, i) => `poi/s${String(i).padStart(2, '0')}.json`)); });
 if (dir && fs.existsSync(path.join(dir, 'chungyak/notices.json'))) {
   const J = f => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { return null; } };
   const NS = J('chungyak/notices.json').rows, BJ = (J('bunyang/notices.json') || {}).rows || [], DM = J('devmap.json'), IX = J('chungyak/index.json');

@@ -1,6 +1,7 @@
 /* 내 비서 읽던 자리 유지·'맨 아래로' 단추·가로 흔들림 없음 — 실행: node tools/asst-scroll-keep-test.js </dev/null
    대표 12/17 17:32(삼성 휴대폰 360px 캡처): ① 글을 읽다 보면 갑자기 위로 올라감(답 아래 웹 매물 칸이 늦게 붙으며 대화 전체를 다시 그릴 때
    펼쳐 둔 '설명 더 보기'가 접혀 화면이 튐) ② 맨 아래로 내리는 단추가 있어야 함 ③ 좌우로 화면이 조금씩 움직임(머리줄 [←][●][오늘 톡 8개][⚙][검색][공유]가 36px 넘침). */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;

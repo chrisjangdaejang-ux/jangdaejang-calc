@@ -1,5 +1,6 @@
 /* 휴대폰에서 ⚙ 설정이 눈에 보이고 눌리는지 — 실행: node tools/setjump-visible-test.js (12/28 화면 정리 때 머리줄 묶음을 통째로 숨겨 설정·알림 켜기에 갈 수 없던 것) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
 let PW; try { PW = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 const MT = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml' };

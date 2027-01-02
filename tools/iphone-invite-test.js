@@ -1,6 +1,7 @@
 /* 지인 아이폰 알림(대표 12/29 09:49 '알림 설정 했는데 아예 안 왔다') — 실제 화면을 띄우고 눌러서 확인 · 실행: node tools/iphone-invite-test.js
    브라우저 알림 기능·서버 답만 모의(실제 아이폰·Apple 서버 아님). 맨 위 줄·알림 설정 글·단추가 누른 직후 같은 상태인지 봄 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..'), TOK = 'abcdefghij0123456789zz';
 let PW; try { PW = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { try { PW = require('playwright-core'); } catch (e2) { console.log('playwright 없음 — 건너뜀'); process.exit(0); } }
 let ok = 0, bad = 0; const check = (n, c, g) => { if (c) ok++; else { bad++; console.log('  실패:', n, JSON.stringify(g)); } };

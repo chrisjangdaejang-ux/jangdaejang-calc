@@ -1,6 +1,7 @@
 /* 등기부 점검 확장(대표 2026-12-12 11:22·11:23) 시험 — assets/reg-insight.js · doc-attach 연결
    실행: node tools/reg-insight-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), rd = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 let pass = 0, fail = 0;

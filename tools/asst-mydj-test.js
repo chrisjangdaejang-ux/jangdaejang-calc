@@ -1,6 +1,7 @@
 /* 내 단지 블록 1차(대표 12/13 08:45) 회귀 — node tools/asst-mydj-test.js
    기기 안에서만 계산(관심 단지를 서버로 보내지 않음) · 이번 주(지난 7일 공개분) 매매·전월세 · 없으면 '이번 주 새 거래 없음' · 기록은 기기 안 키 하나(7일) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), A = require('../assets/assistant-core.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 400) : ''); } };
 const D1 = { code: '11650', dong: '반포동', apt: '가단지', band: '84' }, D2 = { code: '11680', dong: '대치동', apt: '나단지', band: '' };

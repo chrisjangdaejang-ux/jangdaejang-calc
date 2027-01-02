@@ -7,6 +7,7 @@
    검사: 화면보다 넓은 요소 없음(가로 스크롤 없음) · 카드가 규칙 폴백 문구 아님 · 제목 곳 수 = 줄 수 · 총액/3.3㎡당 순서가 기준대로(내림차순) · 84㎡만 = 전용 76~92㎡ · 구만 = 그 구 단지만 ·
          순위 카드로 답할 수 없는 말('왜 이렇게 비싸요?')은 실제 AI 요청(action=llm)으로. 화면 사진: /tmp/owner-seq/*.png */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 let pw = null; try { pw = require('playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 시험 건너뜀'); process.exit(0); }

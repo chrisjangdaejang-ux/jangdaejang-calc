@@ -7,6 +7,7 @@
    ④ 화면 연결: guide.js·assistant/index.html 이 조각 받기(loadRentDj)를 넘기고, 주제 말 문장은 단지 찾기·되짚기(dnames)를 건너뜀
    실제 자료(../jangdaejang-data 또는 JDJ_DATA_DIR)가 있으면 전국 단지 이름 7만여 개로 ②·③을 한 번 더 확인 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
 const read = f => fs.readFileSync(path.join(root, f), 'utf8');
@@ -83,7 +84,7 @@ const check = (name, cond, got) => { if (cond) ok++; else { bad++; console.log('
   check('오타 찾기 편집 거리 계산 횟수 ≤ 단지 수의 10%', AC.fzStat() - e0 <= SM.size * 2 * 0.1, AC.fzStat() - e0);
 
   /* 실제 자료가 있으면: 전국 단지 이름으로 ②(이름이 주제 말로 잘못 분류되지 않음)·③(시간·계산 횟수) */
-  const DD = process.env.JDJ_DATA_DIR || path.join(root, '..', 'jangdaejang-data');
+  const DD = path.join(require('./verdict.js').real(Array.from({ length: 16 }, (_, i) => `price/s${String(i).padStart(2, '0')}.json`)), '..');
   if (fs.existsSync(path.join(DD, 'data', 'price', 's00.json'))) {
     const RG = new Map(); let names = 0; const wrong = new Set();
     for (let i = 0; i < 16; i++) {

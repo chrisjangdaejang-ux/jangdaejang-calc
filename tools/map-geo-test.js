@@ -8,6 +8,7 @@
       + 예전 코드(46910 신안) · 나뉜 코드(28110 인천 중구 → 인천 가운데) · 없는 코드(99999 → 안내 카드)
    ④는 tools/e2e/server.js(이 저장소 + 공개 데이터 gh-pages 한 판)로 띄워요. */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const rd = f => JSON.parse(fs.readFileSync(path.join(ROOT, f), 'utf8'));
@@ -170,7 +171,7 @@ async function e2e() {
     if (f && fs.existsSync(f)) ix = JSON.parse(fs.readFileSync(f, 'utf8'));
     else ix = await fetch('https://raw.githubusercontent.com/chrisjangdaejang-ux/jangdaejang-data/gh-pages/data/index.json', { signal: AbortSignal.timeout(20000) }).then(r => r.ok ? r.json() : null).catch(() => null);
     staticChecks(ix && ix.sgg);
-    console.log('화면 시험(④)은 건너뜀 — 직접 실행: node tools/map-geo-test.js');
+    require('./verdict.js').unknown('browser', '화면 시험(④)은 여기서 안 돌림 — 직접: node tools/map-geo-test.js');
   } else await e2e();
   const bad = rows.filter(r => !r.ok);
   for (const r of rows) console.log(`${r.ok ? '○' : '✗'} ${r.name}${r.ok ? '' : ' — ' + r.why}`);

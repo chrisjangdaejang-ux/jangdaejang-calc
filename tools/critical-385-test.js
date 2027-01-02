@@ -8,6 +8,7 @@
      기존 대출 1년 원리금·매달 납입액·잔액·기존 금리를 새 원금·새 금리로 읽지 않게)
    바깥 호출 없음(가짜 AI), 비용 0원. 실행: node tools/critical-385-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const R = require('./assistant-eval/run.js'), TL = require('../assets/assistant-tools.js'), LLM = require('../assets/llm-gateway.js'), HYB = require('../assets/assistant-hybrid.js'), L = require('../assets/loan-core.js'), DS = require('../assets/asst-deal-scope.js');
 let ok = 0, bad = 0;
 const check = (name, cond, info) => { if (cond) { ok++; console.log('통과 ' + name); } else { bad++; console.log('실패 ' + name + (info !== undefined ? ' ' + JSON.stringify(info).slice(0, 700) : '')); } };

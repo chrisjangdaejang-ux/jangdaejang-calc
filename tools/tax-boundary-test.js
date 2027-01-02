@@ -70,7 +70,7 @@ const rate = r => r && r.value && r.value.total != null && r.value.price ? r.val
 (async () => {
   const HB = require('../assets/assistant-hybrid.js');
   const g = HB._groundArgs ? HB._groundArgs('transfer_tax', { acq: '2024-12', acqp: 100000, salep: 150000, hh: 1, live: 'acq' }, ['10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주 양도세?'], [], { today: '2026-12-25' }) : null;
-  if (!g) { console.log('tax-boundary(v1): groundArgs 내보내기 없음 — 건너뜀'); return; }
+  if (!g) { console.log('FAIL tax-boundary(v1): groundArgs 내보내기 없음'); process.exit(1); }
   const ok1 = g.args.hold_months === 24 && g.args.rs_months === 24 && g.args.acq == null;
   const g2 = HB._groundArgs('transfer_tax', { acq: '2023-12', acqp: 100000, salep: 150000, hh: 1, rs_months: 24 }, ['3년 보유면?', '10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주'], [], { today: '2026-12-25', utexts: ['3년 보유면?', '10억에 사서 15억에 팔아, 1주택이고 2년 보유 2년 거주'] });
   const ok2 = g2.args.hold_months === 36 && g2.args.rs_months === 24;

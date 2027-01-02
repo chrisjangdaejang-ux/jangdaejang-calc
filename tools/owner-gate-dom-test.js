@@ -1,6 +1,7 @@
 /* 보내기 전 관문 — 내 단지 줄을 '보이는 화면 글자'로 읽는지(12/28 ChatGPT 독립 QA #900 차단 2 반례) + 묶음 줄 단지·평형·링크(차단 1 반례)
    실행: node tools/owner-gate-dom-test.js — 실제 화면 그리기 함수(assistant/index.html mydjItems)와 관문 읽기(owner-gate-oracle liRead)를 크로미움에서 그대로 돌림 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), A = require('../assets/assistant-core.js'), O = require('./owner-gate-oracle.js'), TL = require('../assets/assistant-tools.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('  실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 500) : ''); } };
 const page = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');

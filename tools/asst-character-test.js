@@ -5,6 +5,7 @@
       · 움직임 끄기·동작 줄이기·화면 밖·백그라운드에서 애니메이션 멈춤 · 입력줄·키보드 자리 간섭 없음 · 첫 화면 표시 시간(캐릭터 있음/없음 비교)
    ASST_CHAR_URL=https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/ 를 주면 배포 주소에서 같은 화면 시험. */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const H = read('assistant/index.html'), JS = read('assets/asst-bot.js'), SW = read('sw.js');

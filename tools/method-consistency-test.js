@@ -7,6 +7,7 @@
         개수 합 불일치, 빠질 항목 표시, 한 줄 이유에 숫자 기준·가중치·금지 단어)
    1부: 만든 자료로 규칙 확인(항상)  2부: 실제 공개 자료(excluded.json·evidence.json)로 화면과 같은 계산 — 받지 못하면 건너뜀(실패 아님) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), https = require('https');
 const T = require('../assets/track-core.js');
 const NAR = require('../assets/narrative.js');

@@ -2,6 +2,7 @@
    클릭하면 다음 설명으로 자연스럽게') — 실행: node tools/asst-ask-choices-test.js </dev/null
    ① 뽑기(순수 함수): 'A이신가요, B이신가요?' · 'A인가요 B인가요?' · 'A, B, C 중 어느…' · 'A와 B 중에서…' · 열린 질문은 단추 없음
    ② 화면(360·390·412·1280): 답 바로 아래 [실거주 목적] [투자 목적] · 굵은 글자 속 같은 말도 눌림 · 누르면 '투자 목적이에요'가 내 말로 · 고른 것 ✓ 표시(다시 그려도) · 화면 밖으로 안 넘침 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  실패:', n, got === undefined ? '' : JSON.stringify(got).slice(0, 300)); } };

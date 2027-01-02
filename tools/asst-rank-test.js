@@ -4,6 +4,7 @@
    ③ 이름 충돌: '가장동·제일동·신동·중동' 단지 질문, 단지 안 평형 비교는 순위 의도 아님
    ④ 순위 계산(공개 실거래 일부 tools/fixtures/asst-rank.json): 대구 1위·지역 밖 단지 없음 ⑤ 화면 연결(guide.js 가 단지 찾기 전에 순위·후보를 말한 지역으로 좁힘) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const R = require('../assets/asst-rank.js'), M = require('../assets/mine-core.js');
 const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'asst-rank.json'), 'utf8'));

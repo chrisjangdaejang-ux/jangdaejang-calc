@@ -1,6 +1,7 @@
 /* 지도 점 층(미세먼지 측정소 · 지하철역 승하차) 시험 — 공개 자료(data/air/now.json · data/subway/ride.json · data/poi/*.json)를 그대로 읽어 확인해요.
    실제 측정소·역 이름이나 숫자를 시험 파일에 적지 않아요(공개 파일에서 꺼내 비교). 공개 자료를 받지 못하면(네트워크 없음) 그 부분만 건너뛰어요. */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const DATA = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/';

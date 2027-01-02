@@ -29,7 +29,7 @@ const AGE = [
     ['두 사람 모두 정정', ['배우자 대출 1년 원리금은 500만 원으로 정정할게요', '제 대출 1년 원리금은 200만 원으로 정정할게요'], '700만 원/년'],
   ];
   const r0 = await converse(BASE, envOf(), null), a0 = r0.text.slice(r0.per.at(-1).start);
-  if (!/900만 원\/년/.test(a0)) { console.log('SKIP 원리금: 시작 대화가 합산 900만 원으로 계산되지 않음(시나리오 문장 확인 필요)\n  ' + a0.slice(0, 200)); }
+  if (!/900만 원\/년/.test(a0)) { n++; console.log('FAIL 원리금: 시작 대화가 합산 900만 원으로 계산되지 않음\n  ' + a0.slice(0, 200)); }
   else for (const [id, turns, want] of ANN) {
     n++; const r = await converse([...BASE, ...turns], envOf(), null), a = r.text.slice(r.per.at(-1).start);
     const pass = a.includes('다른 대출 원리금 ' + want) && /살 수 있어요/.test(a);

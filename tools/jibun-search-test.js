@@ -4,6 +4,7 @@
    ③ 실제 건물은 공개 자료(villa/index.json → villa/{구}.json)에서 그때그때 골라 씀 — 시험에 실제 지번을 적지 않음(받지 못하면 그 부분만 건너뜀)
    node tools/jibun-search-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..'), read = p => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const V = require('../assets/villa-core.js'), O = require('../assets/offi-core.js'), R = require('../assets/rent-core.js');

@@ -2,6 +2,7 @@
    assets/rank-core.js 의 구별 시세 변동률·상승/하락/보합 수·거래 적은 곳 빼기·등수, 구별 미래가치 실제 등수·검증 통과 여부,
    점수 변화 자료(rank.json) 읽기와 주소·표시 형식을 손으로 계산한 값과 맞춰 본다.
    자료 폴더를 주면 실제 index.json·sNN.json 으로 '숫자를 지어내지 않는지'(평당가 = 자료 값, 변동률 = 두 달 자료 비율)도 확인한다. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const R = require('../assets/rank-core.js');
 const rows = [];
@@ -82,7 +83,7 @@ check('스파크라인 값 2개 미만이면 없음', R.spark([0, 5], 56, 24), '
 }
 
 /* ---------- 실제 자료 ---------- */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json', 'evidence.json', 'model.json'], rd => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json']));
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const X = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   let bad = 0, n = 0;
@@ -100,7 +101,8 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   if (fs.existsSync(s0)) {
     const gm = R.gsFromUnits(JSON.parse(fs.readFileSync(s0, 'utf8')).units);
     const f = R.future(X, '서울특별시', gm);
-    check('실제 자료: 서울 구별 미래가치 25개 구, 등수 1~25', [f.n, f.rows[0].r, f.rows[f.n - 1].r], [25, 1, 25], 's00.json fx.gs');
+    /* 구 점수를 공개하지 않는 동안(C-21)은 볼 것이 원래 없음 — 다시 공개되면 저절로 확인 */
+    if (!Object.keys(gm).length) require('./verdict.js').na('구 미래가치 점수 비공개'); else check('실제 자료: 서울 구별 미래가치 25개 구, 등수 1~25', [f.n, f.rows[0].r, f.rows[f.n - 1].r], [25, 1, 25], 's00.json fx.gs');
     check('실제 자료: 점수 = 단지 자료 gs', f.rows.every(x => x.gs === gm[x.code]), true, '');
   }
   /* 등수 통일: 순위 화면(future)·지도·내 집 시세·리포트(plain-words regionPlace) 가 모든 시·도에서 같은 'N곳 중 N위' */
@@ -129,7 +131,7 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
       }
     }
     check('실제 자료: 구 이유 문장 순서(사실 → 비교 → 과거 사례 → 그래서), 사례 없으면 그래서 없음', bad2, 0, ex2);
-    check('실제 자료: 과거 사례 문장이 붙은 구가 있음', wp > 0, true, 'evidence.json region');
+    if (Object.keys(gm).length) check('실제 자료: 과거 사례 문장이 붙은 구가 있음', wp > 0, true, 'evidence.json region');
     const sdb = Object.keys(X.sgg).find(k => X.sgg[k].name === '도봉구' && X.sgg[k].sido === '서울특별시');
     const wd = sdb && gm[sdb] != null ? NR.guWhy({ IX: X, code: sdb, gs: gm[sdb], EV, PL: P }) : null;
     if (wd && wd.k === 'mom' && wd.past) check('실제 자료: 도봉구 문장 = 사실·비교·과거 사례·그래서', /^도봉구 전체 시세가 최근 1년 .+%로 (내렸어요|올랐어요)\. 서울 구 중간값\(.+\)보다 .+%p (낮아요|높아요)\. 과거 서울에서 1년 상승률이 .+였던 구는 이후 2년 서울 평균보다 평균 .+%p (더|덜) 올랐어요\(사례 \d+건 중 \d+건\)\. 그래서 도봉구 점수를 (높게|낮게) 봤어요\.$/.test(wd.text), true, wd.text);

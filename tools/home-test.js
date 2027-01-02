@@ -2,6 +2,7 @@
    assets/home-core.js(하락·신고가 레이스 읽기, 시세 정확도 한 줄, 처음 지역), rank-core.js danji·vcheck(첫 화면 TOP 3 = /rank/ 단지별 같은 파일·같은 등수),
    src-box.js(쓴 자료만 출처로, 기준일은 공개 index.json 값만)를 손으로 계산한 값과 맞춰 본다.
    자료 폴더에 home/sNN.json 이 있으면 '숫자를 지어내지 않는지'(레이스 숫자 = price/{구}.json 실거래로 다시 계산한 값)도 확인한다. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const HC = require('../assets/home-core.js'), R = require('../assets/rank-core.js'), SRC = require('../assets/src-box.js');
 const rows = [];
@@ -95,7 +96,7 @@ check('표 HTML: 접는 상자·세 칸', /<details class="jsrc"><summary>데이
 }
 
 /* ---------- 실제 자료 ---------- */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json', 'home/s00.json', 's00.json'], rd => Object.keys((rd('index.json') || { sgg: {} }).sgg).filter(c => c.startsWith('11')).map(c => `price/${c}.json`));
 if (dir && fs.existsSync(path.join(dir, 'home', 's00.json'))) {
   const X = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const Hs = JSON.parse(fs.readFileSync(path.join(dir, 'home', 's00.json'), 'utf8'));

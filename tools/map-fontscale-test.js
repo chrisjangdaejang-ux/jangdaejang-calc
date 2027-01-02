@@ -4,6 +4,7 @@
    ② 아파트 지도(map/index.html) 말풍선 자리 어림(gpBox·djBox)과 상가·건물 지도(assets/bldmap.js declutter)가 이 배율을 씀
    실제 지도 화면 겹침은 tools/screen-fit-test.js ⑤(자료가 있을 때 JD_GIT)로 봄 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 let ok = 0, bad = 0; const t = (c, m, x) => { if (c) ok++; else { bad++; console.log('실패', m, x === undefined ? '' : JSON.stringify(x)); } };

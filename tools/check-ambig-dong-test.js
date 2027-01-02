@@ -3,6 +3,7 @@
    → 이름 찾기가 서울 단지만 줘서 서울 양천구 목동 쪽을 골라 '최근 거래보다 약 92% 낮은 편'. 고침: 글에 시·군·구·시·도가 없고 동만 있으면
    전국 가벼운 단지 목록에서도 같은 동·이름 단지를 찾아 후보에 넣어요(그 동에 같은 이름이 둘 이상이면 바로 고르지 않고 후보를 보여 줌).
    ① 코드 확인  ② (JD_GIT=<jangdaejang-data gh-pages 저장소> 가 있으면) 실제 화면에서 대전 중구 목동 평화를 찾는지 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
 const ROOT = path.join(__dirname, '..'), JD = process.env.JD_GIT || '';
 let pass = 0, fail = 0;
@@ -14,7 +15,7 @@ check('그 동 안 이름 맞는 단지가 하나 또는 글과 똑같은 이름
 check('오피스텔·빌라 글: 시·군·구 없이 동만 쓰면 그 동이 있는 시·군·구를 찾음(12/21)', /if \(!g && p\.dong\) \{ fd = await sggFromDong\(p\.dong, text\); g = fd\.g; \}/.test(html));
 console.log(`동만 쓴 글 지역 찾기 코드 확인: ${pass}개 통과, ${fail}개 실패`);
 let pw = null; try { pw = require('playwright'); } catch (e) {}
-if (!JD || !pw) { console.log(JD ? 'playwright 없음' : 'JD_GIT 없음 — 실제 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
+if (!JD || !pw) { require('./verdict.js').unknown('browser', JD ? 'playwright 없음' : '실제 화면 확인에 쓸 자료 저장소(JD_GIT) 없음'); process.exit(fail ? 1 : 0); }
 const gs = f => { for (const ref of ['FETCH_HEAD', 'HEAD']) { try { return execFileSync('git', ['-C', JD, 'show', ref + ':' + f], { maxBuffer: 1 << 30, stdio: ['ignore', 'pipe', 'ignore'] }); } catch (e) {} } return null; };
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
 const srv = http.createServer((q, r) => {

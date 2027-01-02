@@ -4,6 +4,7 @@
    ③ 사라·팔라는 말, 경쟁 서비스 이름, 비공개 경계값이 화면 글자에 없는지
    ④ 화면들이 같은 버전(?v=)으로 불러오고 서비스 워커 목록과 맞는지 */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const T = require('../assets/temp-core.js');
@@ -100,7 +101,7 @@ try {
 } catch (e) { ok('길잡이 계산 불러오기', false, String(e).slice(0, 200)); }
 
 /* 실제 자료(선택) */
-const dir = process.argv[2];
+const dir = path.join(require('./verdict.js').real(['temp/index.json']), 'temp');
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const R = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const gs = Object.keys(R.g || {});

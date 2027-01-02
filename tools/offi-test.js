@@ -1,6 +1,7 @@
 /* 오피스텔 탭 계산 규칙 자동 검증 — 실행: node tools/offi-test.js [자료 폴더(선택, 예: /tmp/dchk/data)]
    assets/offi-core.js(시계열 해독·수익률 공식·순위 문구·금리 스프레드·검색·지표 행·검증 문장)와 tax/offi-tax.js(오피스텔 취득세 4.6%),
    (자료 폴더를 주면) 공개 자료 offi/index.json 모양과 가중치·임계값이 없는지. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MINE = require('../assets/mine-core.js');
 const O = require('../assets/offi-core.js'), T = require('../tax/offi-tax.js');
@@ -61,7 +62,7 @@ check('오피스텔 취득세 2억: 4% + 0.4% + 0.2%', [tx.acq, tx.edu, tx.rural
 check('합계 세율 4.6%', Math.round(tx.rate * 1000) / 1000, 0.046);
 
 /* 공개 자료 모양(선택) */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['offi/index.json']);
 if (dir && fs.existsSync(path.join(dir, 'offi', 'index.json'))) {
   const raw = fs.readFileSync(path.join(dir, 'offi', 'index.json'), 'utf8'), j = JSON.parse(raw);
   check('공개 index: 상태·검증·출처', ['status', 'bt', 'src', 'sgg'].every(k => k in j), true);

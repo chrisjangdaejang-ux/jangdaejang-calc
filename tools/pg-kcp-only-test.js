@@ -4,6 +4,7 @@
    ③ 서버: 예전 결제대행사 주소·키 참조 없음, pgCall·pgBill 은 외부 호출 없이 '준비 중'·'자동결제 미제공'
    ④ 결제 잠금 그대로(PAID_OPEN·BILLING_OPEN=false) ⑤ 사업자 바닥글·결제 방법 표 '결제대행: NHN KCP' */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let ok = 0, bad = 0;

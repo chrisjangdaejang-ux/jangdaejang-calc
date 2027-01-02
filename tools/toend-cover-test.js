@@ -1,5 +1,6 @@
 /* '맨 아래로' 화살표가 대화 글을 가리지 않는지(대표 12/29 11:43 ④) — 실제 크로미움에서 단추 자리와 겹치는 글자가 0인지 잼. 실행: PLAYWRIGHT_PATH=… node tools/toend-cover-test.js */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const http = require('http'), fs = require('fs'), path = require('path'), R = path.join(__dirname, '..');
 let pw; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 const T = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };

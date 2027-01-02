@@ -1,6 +1,7 @@
 /* 대출 한도 PC 화면(입력 | 결과 두 칸) — 핵심 숫자 줄이 한 줄 세 칸(assets/result.css)이면 결과 칸 466px 안에서 한 칸 150px 라
    '연소득 +1억 2,200만 원'(금액은 줄바꿈 안 되는 칸)이 칸 밖으로 나가 화면이 옆으로 6px 밀림 — 12/24 화면 실사용 시험(tools/page-sweep/loan-sweep.js L38)
    서울 15억 · 연소득 2,900만 · 다른 대출 480만 · 5.5% → 1280px 에서 가로 넘침 없어야 함.  실행: node tools/loan-keys-fit-test.js */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http'), assert = require('assert');
 const ROOT = path.join(__dirname, '..');
 const page = fs.readFileSync(path.join(ROOT, 'loan', 'index.html'), 'utf8');

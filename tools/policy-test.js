@@ -1,4 +1,5 @@
 /* 정책 칸(assets/policy-view.js) 검증: 지역 판정·단계 배지·가격 조건·전월세 모드. node tools/policy-test.js [policy.json] */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = {window: {}, document: {getElementById: () => true, createElement: () => ({}), head: {appendChild(){}}}, fetch: () => Promise.reject(new Error('x'))};
 vm.createContext(ctx);
@@ -39,7 +40,7 @@ t('HTML 이스케이프', P.html({policies: [{id: 'x', name: '<b>', date: '2026-
 t('자료 없음 안내', P.html(null, {mode: 'mine', codes: []}).includes('불러오지 못했어요'), true);
 
 /* 실제 공개 자료(있으면): 모든 정책에 쉬운 말·출처, 미확정 법안은 confirmed=false, 정치 평가 단어 없음 */
-const f = process.argv[2] || '/tmp/site/jangdaejang-data/data/policy.json';
+const f = require('path').join(require('./verdict.js').real(['policy.json']), 'policy.json');
 if (fs.existsSync(f)) {
   const R = JSON.parse(fs.readFileSync(f, 'utf8'));
   t('실자료: 쉬운 말 대상', R.policies.every(p => p.plain), true);

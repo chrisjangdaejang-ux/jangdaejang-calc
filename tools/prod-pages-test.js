@@ -1,7 +1,8 @@
 /* 운영 사이트 화면 점검(engine #381 첫 운영 점검 2026-12-20): 홈·통계·AI 비서(규칙 길잡이)·서비스 워커
    실행: NODE_USE_ENV_PROXY=1 node tools/prod-pages-test.js  (BASE=운영 주소, 기본 github.io)
    쓰기·신청·결제·유료 AI 호출은 모두 가짜 응답으로 막음(운영 기록·AI 비용 0) — 읽기(공개 자료·지도)만 진짜 */
-if (process.env.CI && process.env.PROD_E2E !== '1') { console.log('운영 화면 점검: CI 에서는 건너뜀(직접 실행: node tools/prod-pages-test.js)'); process.exit(0); }
+if (process.env.CI && process.env.PROD_E2E !== '1') { require('./verdict.js').unknown('browser', 'CI 에서는 안 돌림 — 직접: node tools/prod-pages-test.js'); process.exit(0); }
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); }
 const L = require('./e2e/lib');
 const fs = require('fs');

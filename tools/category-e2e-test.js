@@ -27,6 +27,7 @@
 /* 합치기 전 전체 시험(pr-test.yml: tools/*-test.js 를 5분 안에 하나씩)에서는 '한 벌'만(12/26): 11종 × 412×915 × 서울 강남구, 네트워크·응답 지연으로 결과가 안 나온 경우만 최대 2번 다시(사이 4·8초 기다림, 늦거나 실패한 공개 자료 요청은 로그에) — 화면 오류·숫자 불일치는 다시 하지 않음 — 약 1~2분.
    전체(11종 × 화면 4 × 지역 4)는 20분쯤이라 직접 실행(또는 CAT_E2E=1)으로. CI 에 브라우저(playwright·chromium)가 없으면 건너뜀(워크플로는 그대로) */
 const CI_SMOKE = !!process.env.CI && process.env.CAT_E2E !== '1';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 let chromium;
 try { ({ chromium } = require('playwright')); } catch (e) { try { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); } catch (e2) { chromium = null; } }

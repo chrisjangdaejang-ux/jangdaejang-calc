@@ -1,6 +1,7 @@
 /* 홈 '이번 주 가장 많이 오른 단지' 한 줄(.h2-top) — 12/24 화면 잘림 검사: 360px 보통 글자에서 '대우월드마크마포 114㎡대'의 면적이 … 로 잘림.
    원인: 이름 칸(.nm)이 한 줄 고정(nowrap + ellipsis). → 두 줄 허용, 면적(small)은 한 덩어리로.
    실행: node tools/home-top-fit-test.js */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), assert = require('assert');
 const css = fs.readFileSync(path.join(__dirname, '..', 'assets', 'home2.css'), 'utf8');
 const m = /\.h2-top \.nm \{([^}]*)\}/.exec(css);

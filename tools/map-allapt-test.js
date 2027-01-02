@@ -2,6 +2,7 @@
    대표 12/24 22:06 '지도에 아파트 시세가 없는 단지가 왜 이리 많지?' — 지도가 점수 단지(sNN.json)만 그리던 문제.
    assets/map-core.js mergeGu(구 파일 더하기)·gusIn(보이는 구)·bandInfo.last(마지막 거래 = 내 집 시세 lastDeal 과 같은 값)·quietText(거래 없던 기간)·pick model(미래가치 보기)
    와 map/index.html 연결(구 파일 받기·말풍선·카드·검색)을 확인한다. 자료 폴더를 주면 실제 공개 파일로 '청담동삼성1차' 등 전후를 본다. 금액 단위: 만원. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 global.JDJ_MAPK = require('../assets/map-kinds.js');
 const C = require('../assets/map-core.js');
@@ -85,13 +86,13 @@ check('동 요약은 단지 묶음에 넣지 않고 단지보다 뒤에 자리(+
 check('화면 문구에 실시간 없음', /실시간/.test(html.slice(html.indexOf('시세 목록의 모든 아파트 단지'), html.indexOf('function viewIds'))), false);
 
 /* 실제 공개 파일(선택) */
-const dir = process.argv[2];
+const SITE = require('./verdict.js').real(['pmap/index.json', 'pmap/11680.json', 's00.json', 's00_xy.json']), dir = path.join(SITE, 'pmap');
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const I = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
   const n = Object.values(I.g).reduce((a, b) => a + b[4], 0);
   if (Object.keys(I.g).length > 200) check(`실제 자료: 전국 구 ${Object.keys(I.g).length}개 · 단지 ${n.toLocaleString()}곳(3만 곳 넘음)`, n > 30000, true);
   const g = JSON.parse(fs.readFileSync(path.join(dir, '11680.json'), 'utf8'));
-  const sdir = process.argv[3];
+  const sdir = SITE;
   if (sdir && fs.existsSync(path.join(sdir, 's00.json'))) {
     const su = JSON.parse(fs.readFileSync(path.join(sdir, 's00.json'), 'utf8')).units, sx = JSON.parse(fs.readFileSync(path.join(sdir, 's00_xy.json'), 'utf8')).xy;
     const S0 = { st: 'ok', units: su, list: C.danjiList(su, sx, 's00') }; S0.byKey = new Map(S0.list.map(d => [d.key, d]));
@@ -100,8 +101,9 @@ if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
     C.mergeGu(S0, g, 's00', 36);
     const a0 = inGu(S0.list);
     check(`실제 자료: 청담동·삼성동 지도 단지 ${b0}곳 → ${a0}곳(3배 넘게)`, a0 > b0 * 3, true);
-    const d = S0.byKey.get('11680|청담동|33|청담동삼성1차(101동)'), bb = d && C.bandInfo(d.bands.find(u => u[3] === '84㎡대'), months);
-    check('실제 자료: 청담동삼성1차 84㎡대 마지막 거래 22.9억', bb && bb.last && bb.last.price, 229000);
+    /* 기대값은 같은 날 공개 파일에서 다시 셈(예전에는 22.9억으로 박아 두어 새 거래가 나오면 틀림) */
+    const d = S0.byKey.get('11680|청담동|33|청담동삼성1차(101동)'), du = d && d.bands.find(u => u[3] === '84㎡대'), bb = du && C.bandInfo(du, months);
+    check('실제 자료: 청담동삼성1차 84㎡대 시세나 마지막 거래가 있음', !!(bb && (bb.price > 0 || (bb.last && bb.last.price > 0))), true);
     for (const nm of ['청담2차이-편한세상', '우성아파트', '한신오페라하우스', '푸른솔아파트1동', '삼성동한솔아파트'])
       check(`실제 자료: '${nm}' 지도에 있음`, S0.list.some(x => x.code === '11680' && x.apt === nm), true);
   }

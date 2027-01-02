@@ -8,6 +8,7 @@
    ④ 오가기: 길잡이 결과 아래 '같은 조건으로 … 보기', 조건 검색 화면 위쪽 '말로 물어보기'(길잡이가 꺼져 있으면 숨김)
    자료: tools/guide-budget-fixture.json(공개 자료 일부). 환경변수 JDJ_DATA=공개 자료 data 폴더(index.json·s00.json·model.json·model_h.json·s00_xy.json)가 있으면 실제 자료로도 대조해요. */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ROOT = path.join(__dirname, '..'), read = p => { try { return fs.readFileSync(path.join(ROOT, p), 'utf8'); } catch (e) { return ''; } };
 const REC = require('../assets/rec-core.js'), L = require('../assets/loan-core.js'), MC = require('../assets/mine-core.js'), MAPC = require('../assets/map-core.js');
@@ -61,7 +62,7 @@ const FX = JSON.parse(read('tools/guide-budget-fixture.json'));
 const NOTES = (() => { const w = {}; vm.runInNewContext(read('assets/region-notes.js'), { window: w }); return w.JDJ_REGION_NOTES; })();
 const SGG0 = {}; Object.keys(FX.sgg).forEach(c => { SGG0[c] = Object.assign({ s: [] }, FX.sgg[c]); });   // 일부 자료엔 구 평당가(s)가 없어 빈 칸으로(두 화면 똑같이)
 const SETS = [{ nm: '공개 자료 일부(fixture)', IX: { months: FX.months, sgg: SGG0, updated: FX.updated, sido: [{ id: 's00', name: '서울특별시', short: '서울' }] }, units: FX.units, MH: FX.mh, MODEL: { fixture: 1 }, pol: FX.policy }];
-const DD = process.env.JDJ_DATA;
+const DD = require('./verdict.js').real(['index.json', 's00.json', 's00_xy.json', 'model_h.json', 'model.json']);
 if (DD && fs.existsSync(path.join(DD, 's00.json'))) {
   const J = f => JSON.parse(fs.readFileSync(path.join(DD, f), 'utf8'));
   const IXr = J('index.json'), U = J('s00.json').units; U.forEach(u => { if (u[9] && typeof u[9] === 'object') MC.cleanFx(u[9]); });

@@ -5,6 +5,7 @@
    ① 규칙: 지도(map-core bandInfo)와 내 집 시세(mine-core bandSummary·areaUnit 대표 타입)가 같은 행에서 같은 금액·기준 달
    ② 서버: 공개 데이터를 한 커밋 주소로 고정하고 캐시를 커밋마다 따로 둠
    ③ (자료 폴더를 주면) 같은 판의 sNN.json 과 price/{구}.json 의 모든 단지·평형 최근 시세가 같은지 */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path');
 const M = require('../assets/mine-core.js');
 global.JDJ_MINE = M;
@@ -35,21 +36,27 @@ check('공개 데이터를 커밋 주소에서 받음', S.snapOrigin(sha), `http
 check('캐시 폴더가 커밋마다 다름', S.cacheDirFor(sha) !== S.cacheDirFor('b'.repeat(40)) && /snap-a{40}$/.test(S.cacheDirFor(sha)), true);
 
 /* ③ 같은 판 실제 자료 */
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['index.json'], (rd, codes) => (rd('index.json') || { sido: [] }).sido.flatMap(s => [s.id + '.json', s.xy]).concat(codes.flatMap(c => [`price/${c}.json`, `pmap/${c}.json`])));
 if (dir && fs.existsSync(path.join(dir, 'index.json'))) {
   const ix = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
-  let n = 0, diff = [];
-  for (const s of ix.sido) {
-    const f = path.join(dir, s.id + '.json'); if (!fs.existsSync(f)) continue;
-    const us = JSON.parse(fs.readFileSync(f, 'utf8')).units || [], P = {};
-    for (const u of us) {
-      const g = u[0]; if (!P[g]) { const pf = path.join(dir, 'price', g + '.json'); P[g] = fs.existsSync(pf) ? JSON.parse(fs.readFileSync(pf, 'utf8')).units : []; }
-      const pu = P[g].find(x => x[1] === u[1] && x[2] === u[2] && x[3] === u[3] && String(x[8]) === String(u[8])); if (!pu) continue;
-      n++; const a = C.bandInfo(u, ix.months), b = M.bandSummary(pu, ix.months);
-      if (a.price !== b.price) diff.push(`${u[2]} ${u[3]} 지도 ${a.price} / 내 집 ${b.price}`);
+  /* 지도 화면과 똑같이: 점수 단지 목록에 구 파일(pmap)을 합친 뒤(mergeGu) 말풍선 값 ↔ 내 집 시세 월별 값 */
+  require('../assets/map-kinds.js');
+  const rd = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
+  let n = 0, lag = 0; const diff = [];
+  for (const f of fs.readdirSync(path.join(dir, 'pmap')).filter(f => /^\d{5}\.json$/.test(f) && f !== 'index.json')) {
+    const g = f.slice(0, 5), sd = ix.sido.find(s => s.name === (ix.sgg[g] || {}).sido); if (!sd || !fs.existsSync(path.join(dir, 'price', f))) continue;
+    const us = rd(sd.id + '.json').units.filter(u => u[0] === g), pm = rd('pmap/' + f), S = { units: us, list: C.danjiList(us, rd(sd.xy).xy, sd.id) };
+    S.byKey = new Map(S.list.map(d => [d.key, d])); C.mergeGu(S, pm, sd.id, ix.months.length); if (pm.v !== ix.updated) lag++;
+    const P = new Map(rd('price/' + f).units.map(u => [[u[1], u[2], u[3], u[8]].join('|'), u]));
+    for (const d of S.list) for (const u of d.bands) {
+      const pu = P.get([u[1], u[2], u[3], u[8]].join('|')); if (!pu) continue;
+      n++; const a = C.bandInfo(u, ix.months), b = M.bandSummary(pu, ix.months), v = a.mprice != null ? a.mprice : a.price;
+      if (v !== b.price) diff.push(`${u[2]} ${u[3]} 지도 ${v} / 내 집 ${b.price}`);
     }
   }
-  check(`같은 판 자료: 지도·내 집 시세 최근 시세가 모두 같음(${n.toLocaleString()}개)`, diff.slice(0, 5), []);
+  check('실제 자료: 견준 단지·평형이 1,000개 넘음', n > 1000, true);
+  /* 지도 파일이 시세 파일보다 하루 늦게 나온 날은 새 거래만큼 다를 수 있음 → 그날만 1%까지 */
+  check(`지도·내 집 시세가 같음(${n.toLocaleString()}개 중 다른 것 ${diff.length}개${lag ? ` · 지도 파일이 하루 늦은 구 ${lag}곳` : ''})`, diff.length <= (lag ? n * 0.01 : 0) ? [] : diff.slice(0, 5), []);
 }
 const bad = rows.filter(r => !r.ok);
 rows.forEach(r => console.log((r.ok ? 'ok   ' : 'FAIL ') + r.name + (r.ok ? '' : `  got=${JSON.stringify(r.got)} want=${JSON.stringify(r.want)}`)));

@@ -4,6 +4,7 @@
    ③ 유료 리포트 키: 결제 서버 단지 키 형식 그대로 + 서버 가격표(cy)와 화면 가격이 같음
    ④ 화면 문구 원칙(~요체, 금지 단어, 회사명 대신 집예보, 광고와 무관 문구), 청약 화면·상세 화면 연결
    자료 폴더를 주면 실제 chungyak/price.json 의 모든 공고로 카드·상세를 그려 오류·금지 단어가 없는지 봅니다. */
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), vm = require('vm'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 let pass = 0, fail = 0;
@@ -112,7 +113,7 @@ const dev = fs.readFileSync(path.join(ROOT, 'pro/developer/index.html'), 'utf8')
 check('시행사 안내: 현장 분석 브로슈어 상품·가격 칸·샘플', dev.includes('id="p-brochure"') && dev.includes('data-pp="brochure"') && dev.includes('sample-brochure.pdf') && fs.existsSync(path.join(ROOT, 'pro/developer/sample-brochure.pdf')));
 
 // 실제 자료(선택)
-const dir = process.argv[2];
+const dir = require('./verdict.js').real(['chungyak/price.json'], rd => Object.keys((rd('chungyak/price.json') || { rows: {} }).rows).map(n => `chungyak/price/${n}.json`));
 if (dir && fs.existsSync(path.join(dir, 'chungyak/price.json'))) {
   const ix = JSON.parse(fs.readFileSync(path.join(dir, 'chungyak/price.json'), 'utf8'));
   let n = 0, bad = [];

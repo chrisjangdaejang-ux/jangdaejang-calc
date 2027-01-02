@@ -4,6 +4,7 @@
       누르면 '틀린 정보 알리기'·'원하는 기능 요청' 두 가지, 처음 한 번만 안내 말풍선. 내 비서: 👎 → 그 답이 붙은 '틀린 정보 알리기'.
    실행: node tools/report-tab-layout-test.js  (화면 사진: RPT_TAB_SHOTS=폴더) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const fs = require('fs'), path = require('path'), http = require('http');
 const ROOT = path.join(__dirname, '..'), rd = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 let pass = 0, fail = 0;

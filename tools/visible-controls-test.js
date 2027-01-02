@@ -3,6 +3,7 @@
    주요 화면을 휴대폰(360·412)과 PC(1280)로 띄워, 눈에 보이고 가려지지 않아 실제로 눌리는 단추·링크·입력칸 목록을 저장본(tools/visible-controls.json)과 비교. 하나라도 없어지면 실패.
    바깥 자료는 막고 띄워 날마다 바뀌는 내용에 흔들리지 않게 함(고정된 단추·메뉴만 봄) */
 'use strict';
+require('./verdict.js');   // 못 받음·브라우저 없음을 통과로 세지 않음
 const http = require('http'), fs = require('fs'), path = require('path');
 const ROOT = process.env.VC_ROOT || path.join(__dirname, '..'), BASE = process.env.VC_BASE || path.join(__dirname, 'visible-controls.json'), UP = process.argv.includes('--update');
 let PW; try { PW = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) { console.log('playwright 없음 — 건너뜀(화면 시험은 e2e 칸에서 실행)'); process.exit(0); }
