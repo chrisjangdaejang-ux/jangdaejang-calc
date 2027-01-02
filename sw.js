@@ -311,11 +311,13 @@ function asstOpen(u0) {
    주소가 바뀌는 중이면 예전 주소의 서버 줄(kv/pset)도 먼저 지움 — 늦게 도착한 '옮기기'는 예전 줄이 없으면 서버가 받지 않음. 그 줄을 못 지웠으면 구독 해지가 됐을 때만 껐다고 함.
    다른 일(다시 연결·주소 바뀜)이 25초 안에 안 끝나면 아무것도 바꾸지 않고 못 껐다고 함 */
 async function stopHere() {
-  const r = await pushOne(25000, stopDo), off = !!(r && r.v);
-  return self.registration.showNotification('집예보 비서', { body: off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
+  const at = Date.now(), r = await pushOne(25000, () => stopDo(at)), off = !!(r && r.v === true), on = !!(r && r.v === 'on');   // at: 차례가 온 때가 아니라 누른 때
+  return self.registration.showNotification('집예보 비서', { body: on ? '그 뒤에 내 비서에서 알림을 다시 켜셔서 계속 받아요.' : off ? '이 브라우저로는 이제 아침 소식을 보내지 않아요. 다시 받으려면 내 비서의 알림 설정에서 켜 주세요.' : '지금은 끄지 못했어요. 내 비서의 알림 설정에서 꺼 주세요.', tag: 'jdj-asst', icon: BASE + 'assets/icons/zy-icon-192.png', badge: BASE + 'assets/icons/zy-badge-96.png', data: { u: ASST_URL, id: '' } }).catch(() => null);
 }
-async function stopDo() {
-  const at = Date.now(), put = async (k, v) => (await kvWait(asstPut(k, v), 1500).catch(() => null)) === true && (await kvWait(kvGet(k), 1500).catch(() => null)) === v;
+async function stopDo(t) {
+  const rd = k => kvWait(kvGet(k), 1500).catch(() => null), on = +(await rd('pon')) || 0, was0 = +(await rd('pstop')) || 0, tk = +(await rd('ptk')) || 0;
+  if (on > t && on < Date.now() + 1000) return 'on';   // 누르고 기다리는 사이 화면에서 다시 켰음 → 나중에 누른 켜기가 이김
+  const at = Math.max(t, on + 1, was0 + 1, tk + 1), put = async (k, v) => (await kvWait(asstPut(k, v), 1500).catch(() => null)) === true && (await kvWait(kvGet(k), 1500).catch(() => null)) === v;
   let off = false;
   try {
     if (await put('pstop', at) && await put('poff', 1)) {
@@ -336,7 +338,7 @@ async function stopDo() {
       }
     }
   } catch (err) {}
-  if (!off) { await put('pstop', 0); await put('poff', null); }
+  if (!off) { await put('pstop', was0); await put('poff', null); }
   return off;
 }
 self.addEventListener('notificationclick', e => {

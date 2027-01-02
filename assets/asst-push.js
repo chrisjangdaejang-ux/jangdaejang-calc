@@ -80,7 +80,12 @@
       job.then(ok, function (e) { if (!gone) no(e); });
     });
   }
-  /** 이 시각 뒤에 (이 브라우저의 어느 창에서든) 끄기를 눌렀나 */
+  /* 누른 차례(1/3 8311529324): 켜기·끄기를 누를 때마다 번호표(jdj_apush_tick)를 하나씩 — 시각을 쓰되 앞 번호보다 반드시 큼(같은 1/1000초에 눌러도, 휴대폰 시계를 뒤로 돌려도 차례가 섞이지 않음).
+     끄기 = jdj_apush_want 와 kv/pstop 두 곳에 번호(한 곳을 못 적어도 다른 곳으로 앎) · 켜기 = 기록의 on 과 kv/pon(서비스 워커가 봄). 번호를 지우는 일은 없음 — 늦게 끝난 지우기가 새 번호를 없애지 않게, 크기만 견줌 */
+  var TICK = 'jdj_apush_tick', tk = 0;
+  function tick() { tk = Math.max(Date.now(), tk + 1, +(ls.get(TICK) || 0) + 1, +(ls.get(WANT) || 0) + 1); ls.set(TICK, String(tk)); return tk; }
+  function kvPut(k, v) { try { var T = root.JDJ_ATHREAD; return T && T.kvSet ? Promise.race([Promise.resolve(T.kvSet(k, v)), new Promise(function (y) { setTimeout(function () { y(false); }, 1500); })]).then(function (r) { return r === true; }).catch(function () { return false; }) : Promise.resolve(false); } catch (e) { return Promise.resolve(false); } }
+  /** 이 번호 뒤에 (이 브라우저의 어느 창에서든) 끄기를 눌렀나 */
   function wantOff(since) { return +(ls.get(WANT) || 0) > since; }
 
   /* ---------- 서비스 워커·열쇠 ---------- */
@@ -135,16 +140,16 @@
   }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
-    var t0 = Date.now();   // 누른 바로 그때(허용 창을 오래 띄워 둔 사이 껐으면 끄기가 이김)
-    if (!support()) return subscribe1(opt, pv, t0);
-    return Notification.requestPermission().then(function () { return one(function () { return subscribe1(opt, pv, t0); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
+    var t0 = tick(), p0 = peekOf('pstop'); kvPut('ptk', t0);   // ptk: 서비스 워커의 번호도 이보다 크게. 누른 바로 그때(허용 창을 오래 띄워 둔 사이 껐으면 끄기가 이김)
+    if (!support()) return subscribe1(opt, pv, t0, p0);
+    return Notification.requestPermission().then(function (g) { if (g === 'granted') kvPut('pon', t0); return one(function () { return subscribe1(opt, pv, t0, p0); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
   }
   /* t0 = 켜기를 누른 시각. 그 뒤에 끄기를 눌렀으면 등록이 늦게 끝나도 켜지지 않음(나중에 누른 쪽이 이김) */
-  function subscribe1(opt, pv, t0) {
+  function subscribe1(opt, pv, t0, p0) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
     return Notification.requestPermission().then(function (perm) {
       if (perm !== 'granted') return { ok: false, why: 'denied' };
-      return stopSince(t0).then(function (h0) { if (h0) return { ok: false, why: h0 };   // 껐다는 표시를 지우기 전에 봄
+      return stopSince(t0, p0).then(function (h0) { if (h0) return { ok: false, why: h0 };   // 껐다는 표시를 지우기 전에 봄
       return key().then(function (k) {
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
@@ -155,9 +160,9 @@
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
-                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: t0 || Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: on1(t0), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 offFlush({ e: String(sub.endpoint || ''), id: res.id });
-                return stopSince(t0).then(function (h) { if (h) return late(h); ls.del(WANT); stopClear(); return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 }; });
+                return stopSince(t0, p0).then(function (h) { if (h) return late(h); return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 }; });
               });
             });
         });
@@ -193,8 +198,8 @@
   }
   /** 알림 끄기: 이 기기에서 바로 끊고 서버에서도 지움 → {ok, srv, later} — srv: 서버가 모두 지웠다고 답함 · later: 아직이지만 다음에 앱을 열 때 저절로 다시 함 */
   function unsubscribe() {
-    ls.set(WANT, String(Date.now())); offMark(1);   // 뜻을 먼저 적음
-    return one(unsub1, function () {   // 차례가 아직 — 이 브라우저의 구독만 먼저 끊어 보고(되살아나면 앞의 일이 위의 뜻을 보고 다시 끔), 나머지는 차례가 오면
+    var at = tick(), put; ls.set(WANT, String(at)); put = kvPut('pstop', at); offMark(1);   // 뜻을 먼저 두 곳에 적음
+    return one(function () { return unsub1().then(function (r) { return put.then(function (w) { return w || wantOff(at - 1) ? r : { ok: r.ok, srv: false, later: false }; }); }); }, function () {   // 두 곳 모두 못 적었으면 다 껐다고 하지 않음(먼저 시작한 켜기가 모르고 이을 수 있음). 차례가 아직 — 이 브라우저의 구독만 먼저 끊어 보고(되살아나면 앞의 일이 위의 뜻을 보고 다시 끔), 나머지는 차례가 오면
       reg().then(function (r) { return r ? r.pushManager.getSubscription() : null; }).then(function (x) { if (x) return x.unsubscribe(); }).catch(function () {});
       return { ok: true, srv: false, later: true };
     }, true);
@@ -241,9 +246,11 @@
   /** 알림의 [여기서는 그만 받기](kv/pstop = 누른 시각)를 따라야 하나: 'stop' 눌렀음 · 'unknown' 표시를 읽지 못함('안 눌렀다'고 보지 않음) · '' 아님. 누른 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음.
       자물쇠가 있으면 그사이 눌릴 수 없음. 자물쇠 없는 브라우저를 위해 다시 연결하는 길(heal)은 구독 직전·서버에 올리기 직전·올린 뒤에도 이 하나로 다시 봄 */
   function halted() { if (wantOff(+load().on || 0)) return Promise.resolve('stop'); return peekOf('pstop').then(function (t) { return t === undefined ? 'unknown' : +t > (+load().on || 0) ? 'stop' : ''; }); }
-  /** 켜기를 누른(t0) 뒤에 껐나(다른 창의 끄기 · 알림의 그만 받기) → 'off' · '' 아님 · 'server' 읽지 못함(한 번 더 읽어 보고, 그래도 모르면 켜졌다고 하지 않음) */
-  function stopSince(t0) { if (wantOff(t0)) return Promise.resolve('off'); return peekOf('pstop').then(function (t) { return t === undefined ? peekOf('pstop') : t; }).then(function (t) { return wantOff(t0) || +t > t0 ? 'off' : t === undefined ? 'server' : ''; }); }
-  function stopClear() { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pstop', null); } catch (e) {} }   // 직접 다시 켰음
+  /** 켜기를 누른(t0) 뒤에 껐나(다른 창의 끄기 · 알림의 그만 받기) → 'off' · '' 아님 · 'server' 읽지 못함(한 번 더 읽어 보고, 그래도 모르면 켜졌다고 하지 않음).
+      p0 = 누를 때 이미 있던 그만 받기 번호: 그대로면 번호가 커도(시계를 뒤로 돌린 휴대폰) 누르기 전 일 */
+  var seen0 = 0;
+  function stopSince(t0, p0) { if (wantOff(t0)) return Promise.resolve('off'); return Promise.all([peekOf('pstop').then(function (t) { return t === undefined ? peekOf('pstop') : t; }), p0]).then(function (v) { var t = v[0]; if (wantOff(t0) || +t > t0 && t !== v[1]) return 'off'; if (t === undefined) return 'server'; seen0 = +t || 0; return ''; }); }
+  function on1(t0) { return Math.max(t0 || Date.now(), seen0); }
   /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
   function heal(force, renew) { return one(function () { return heal1(force, renew); }, function () { return { ok: false, act: 'none', why: 'busy' }; }).catch(function () { return { ok: false, act: 'none', why: 'error' }; }); }
   function heal1(force, renew) {
