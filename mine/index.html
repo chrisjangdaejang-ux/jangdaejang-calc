@@ -740,6 +740,8 @@ function render(d, map, units){
   /* 다른 평형 전세가율(세입자 보호): 80% 이상 평형은 맨 위에 그 평형 이름으로, 차트 아래 '다른 평형' 줄마다 표시 */
   const RJ = window.JDJ_RENT;   // 다른 평형 전세가율도 jrRecent(같은 기준) — fillJr 가 받은 뒤 #jrTop·#jrOther 에 채움
   const HI = M.highs(u0, hist, sm.price || (last ? last.price : 0));
+  /* 글 속 '동 대장 단지(이름)' → 그 단지 상세. 같은 동에서 그 이름이 한 곳(지번 하나)일 때만 */
+  const lnA = t => { const L = f.ln && f.ln !== d.apt ? [...new Map(units.filter(x => x[0] === u[0] && x[1] === u[1] && x[2] === f.ln).map(x => [String(x[8] || ''), x])).values()] : []; if (L.length !== 1) return t; const n = esc(f.ln), b = units.find(x => x[0] === u[0] && x[1] === u[1] && x[2] === f.ln && x[3] === u[3]) || L[0]; return t.replace(`(${n})`, `(<a href="./?d=${encodeURIComponent([u[0], u[1], L[0][8] || '', f.ln].join('|'))}&amp;b=${encodeURIComponent(b[3])}" data-track="mine_lead_name" style="color:inherit;display:inline-block;padding:10px 0;text-underline-offset:3px">${n}</a>)`); };
   const dp = M.dongPosition(units, u), gp = M.sggPosition(sgg, u, IX.months), vol = M.volume(u0);
   const sv = sgg && sgg.c ? M.volumeCounts(sgg.c) : null;
   const arTxt = ALT ? '' : ` (${esc(BN(S.band))})`, arD = ALT ? `전용 ${u[4]}㎡ · ` : '';
@@ -867,7 +869,7 @@ function render(d, map, units){
         <p class="basis">${ym(gp.at)} 기준 이 집 ${M.manS(gp.me)} / ${esc(sggName(d.code))} 전체 ${M.manS(gp.sggPpy)} (구 안 모든 아파트 3개월 실거래 3.3㎡당 가격 중간값)</p>`
         : '<p class="basis">같은 달 구 자료가 없어 비교하지 못했어요.</p>'}</div>
     </div>
-    ${f.lg != null ? `<p class="basis" style="margin-top:10px">${esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || '')}</p>` : ''}
+    ${f.lg != null ? `<p class="basis" style="margin-top:10px">${lnA(esc((M.reasons({lg:f.lg, ln:f.ln}, {apt:d.apt, dong:d.dong})[0]) || ''))}</p>` : ''}
   </div>
 
   ${FV ? `<div class="panel" id="fvSec">
