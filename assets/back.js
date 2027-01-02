@@ -11,6 +11,8 @@
 (function (root) {
   'use strict';
   var HAS_DOC = typeof document !== 'undefined' && typeof window !== 'undefined';
+  /* 글꼴 Pretendard: 모든 화면에 있는 이 파일이 불러옴 — 프로그램이 넣는 모양 줄은 화면을 붙잡지 않아, 글꼴 서버가 답이 없어도 단추·지도가 바로 나옴 */
+  try { if (HAS_DOC && document.head && !document.getElementById('jdjFont')) { var FL = document.createElement('link'); FL.id = 'jdjFont'; FL.rel = 'stylesheet'; FL.href = 'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css'; document.head.appendChild(FL); } } catch (e) {}
   var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { var g = p.indexOf('/jangdaejang-calc/') === 0, b = { SITE: g ? '/jangdaejang-calc/' : '/', DATA: g ? '/jangdaejang-data/' : 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/' }; if (typeof window !== 'undefined') window.JDJ_BASE = b; return b; })((typeof location !== 'undefined' && location.pathname) || '/jangdaejang-calc/');
 
   /* 화면 이름표: 사이트 안 경로 → [이름, 카테고리(위 단계) 경로] */

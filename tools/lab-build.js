@@ -84,7 +84,7 @@ ${MARK}
 <script src="../../../assets/lab-core.js?v=${v('assets/lab-core.js')}"></script>
 <script src="../../../assets/tabbar.js?v=${v('assets/tabbar.js')}" defer></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <link rel="stylesheet" href="../../../assets/aplus.css?v=${v('assets/aplus.css')}">
 ${(tpl.match(/<style>[\s\S]*?<\/style>/) || [''])[0]}
 <script src="../../../assets/back.js?v=${v('assets/back.js')}" defer></script>
