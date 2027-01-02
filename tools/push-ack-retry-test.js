@@ -19,15 +19,15 @@ function mkSW(opt) {
   const ctx = {
     self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout,
     location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'),
-    importScripts() {}, caches: { open: async () => ({ put() {}, match: async () => null }), keys: async () => [] },
+    importScripts(u) { if (/ack-queue/.test(u)) vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), ctx); }, caches: { open: async () => ({ put() {}, match: async () => null }), keys: async () => [] },
     indexedDB: fakeIDB(store),
     fetch: async (u, o) => {
       if (/agents\.js$/.test(String(u))) { if (!net.agents) throw new TypeError('Failed to fetch'); return { text: async () => "const API = '" + API + "';" }; }
-      if (String(u) === API) { const b = JSON.parse(o.body); if (!net.ok) { posts.push({ fail: true, b }); throw new TypeError('Failed to fetch'); } posts.push({ b }); return { ok: true, json: async () => ({ ok: true }) }; }
+      if (String(u) === API) { const b = JSON.parse(o.body); if (!net.ok) { posts.push({ fail: true, b }); throw new TypeError('Failed to fetch'); } const bad = net.body && net.body(b); posts.push(bad ? { fail: true, b } : { b }); return { ok: true, json: async () => { if (bad === 'html') throw new SyntaxError('<html>'); return bad || { ok: true }; } }; }   // net.body: HTTP 200 이지만 서버가 못 적었다고 답함
       return { ok: true, clone() { return this; } };
     }
   };
-  ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
+  ctx.self = { JDJ_ACK_WAIT: opt.wait || [], location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { if (opt.showFail) throw new TypeError('no permission'); shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
     clients: { claim() {}, matchAll: async () => [], openWindow: async () => null }, skipWaiting() {} };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ctx);
   const wait = async (fire) => { const ws = []; fire(x => ws.push(x)); await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null))); };
@@ -40,6 +40,12 @@ function mkSW(opt) {
 }
 
 (async () => {
+  /* 1/2: 깨어난 순간만 통신이 안 되면, 앱을 열지 않아도 같은 알림 처리 안에서 다시 보냄(1/1 08:35 표시 → 08:41 보고) */
+  { const om = { t: 'om', mid: 'owner-20270101-v1', msha: 'a'.repeat(64), day: '2027-01-01', ti: '제목입니다', bd: '둘째 줄입니다', sq: 'a', st: 29000000 }, n = { ok: false, agents: true }, w = mkSW({ net: n, wait: [20, 40, 60] }); setTimeout(() => { n.ok = true; }, 45);
+    await w.push(om); const done = w.posts.filter(p => !p.fail).map(p => p.b.t); check('⓪ 통신이 곧 돌아오면 그 자리에서 도착·수신 확인 둘 다 한 번씩 · 남은 기록 0 · 알림 한 번', done.sort().join() === 'om,rx' && w.store.ackq.length === 0 && w.shows.length === 1, [done, w.store.ackq, w.shows.length]);
+    const w2 = mkSW({ net: { ok: false, agents: true }, wait: [5, 5, 5] }); await w2.push(om); check('⓪ 끝내 안 되면 세 번만 더 해 보고 기기에 남김', w2.posts.length === 5 && w2.store.ackq.length === 2 && w2.shows.length === 1, [w2.posts.length, w2.store.ackq]);
+    const w3 = mkSW({ net: { ok: true, agents: true }, wait: [60000] }), t0 = Date.now(); await w3.push(om); check('⓪ 처음에 됐으면 기다리지 않음', Date.now() - t0 < 2000 && w3.posts.length === 2, w3.posts.length);
+    const w4 = mkSW({ net: { ok: true, agents: true } }); check('⓪ 실제 기다림은 모두 31초(알림 처리 시간 안)', /WAIT = \[3000, 8000, 20000\]/.test(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8')) && !!w4); }
   const omt = { t: 'omt', day: '2026-12-27', ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', req: 1798362240000 };
   /* ① 12/27 17:14 재현: 통신 실패 → 알림은 뜨지만 서버 기록 0 */
   const net = { ok: false, agents: false };
@@ -86,6 +92,51 @@ function mkSW(opt) {
   await w6.nav();
   check('다시 보내기도 실패하면 지우지 않고 남김', w6.store.ackq.length === 1, w6.store.ackq);
 
+  /* 1/2 #1074 지적 3: HTTP 200 이어도 본문이 ok 가 아니면 보낸 것이 아님 */
+  { const om = { t: 'om', mid: 'owner-20270102-v1', msha: 'a'.repeat(64), day: '2027-01-02', ti: '제목입니다', bd: '둘째 줄입니다', sq: 'a', st: 29000000 };
+    for (const [nm, v] of [["{ok:false, err:'server'}(잠금 실패)", { ok: false, err: 'server' }], ['오류 쪽(HTML)', 'html'], ['ok 없는 답', {}]]) {
+      const n = { ok: true, agents: true, body: () => v }, w = mkSW({ net: n }); await w.push(om);
+      check('③ 200 + ' + nm + ' → 도착·표시 둘 다 기기에 남김(이유 srv)', w.store.ackq.length === 2 && w.store.ackq.every(x => x.fe === 'srv') && w.store.ackq.map(x => x.b.t).sort().join() === 'om,rx', w.store.ackq);
+      const w1 = mkSW({ net: n, store: w.store }); await w1.nav(); check('③ 다시 보내도 또 ' + nm + ' → 지우지 않음', w.store.ackq.length === 2, w.store.ackq);
+      n.body = null; const w2 = mkSW({ net: n, store: w.store }); await w2.nav(); check('③ 서버가 돌아오면 둘 다 한 번씩 · 저장소 비움(' + nm + ')', w2.posts.map(p => p.b.t).sort().join() === 'om,rx' && w.store.ackq.length === 0, w2.posts); }
+    { const n = { ok: true, agents: true, body: b => b.t === 'rx' ? { ok: false, err: 'server' } : null }, w = mkSW({ net: n, store: { ackq: [{ b: { action: 'pushAck', t: 'rx', k: 'om', id: 'a'.repeat(32) }, at: Date.now() - 60000, fe: 'net' }, { b: { action: 'pushAck', t: 'om', id: 'a'.repeat(32), mid: om.mid, msha: om.msha }, at: Date.now() - 60000, fe: 'net' }] } }); await w.nav();
+      check('③ 하나를 서버가 못 적어도 뒤의 기록은 보냄 · 못 적은 것만 남음', w.store.ackq.length === 1 && w.store.ackq[0].b.t === 'rx', w.store.ackq); }
+    /* 알림 띄우기 실패 + 도착 보고 통신 실패 → 통신이 돌아오면 도착만 다시, 표시 확인은 0 */
+    { const n = { ok: false, agents: true }, w = mkSW({ net: n, wait: [20, 40, 60], showFail: true }); setTimeout(() => { n.ok = true; }, 45); await w.push(om); const done = w.posts.filter(p => !p.fail).map(p => p.b);
+      check('③ 띄우기 실패 + 통신 실패 → 그 자리에서 도착(rx)만 다시 보냄 · 표시 확인 0', done.length === 1 && done[0].t === 'rx' && !w.posts.some(p => p.b.t === 'om') && !w.store.ackq.length && !w.shows.length, [w.posts.map(p => [p.b.t, !!p.fail]), w.store.ackq]);
+      const n2 = { ok: false, agents: true }, w2 = mkSW({ net: n2, wait: [5], showFail: true }); await w2.push(om); n2.ok = true; const w3 = mkSW({ net: n2, store: w2.store }); await w3.nav(); check('③ 끝내 안 되면 남겼다가 다음에 도착(rx)만', w3.posts.length === 1 && w3.posts[0].b.t === 'rx', w3.posts); } }
+
+  /* 1/2 #1074 8299335728: 화면 '봤음' 보고도 같은 대기 줄 — 실제 화면 함수(omShown) + 실제 ack-queue.js + 실제 서버 */
+  { const HT = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8'), fsrc = HT.slice(HT.indexOf('  function pvSess()'), HT.indexOf('  // #132: 이미 등록된 기기의 당일 발송')), AQ = fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), D0 = Date.parse('2026-12-27T08:35:00+09:00'), TH = JSON.stringify;
+    const page = async o => { const SIMx = require('./owner-server-sim.js'), T = { t: D0 }, sv = o.sv || SIMx.make({ now: () => T.t }), cfg = { id: 'owner-20261227-v1', sha256: 'a'.repeat(64) }, posts = [], store = o.store || {}, dev = { ok: sv.devId, other: 'f'.repeat(32), none: '' }[o.dev];
+      if (!o.sv) sv.setLedger([{ request: 'c', sha: 'cf', at: D0 - 300000, day: '2026-12-27', mid: cfg.id, msha: cfg.sha256, status: 'accepted', to: [sv.devId] }]); let nowMs = o.at || D0, sess = o.sess || ''; const c = { down: o.down || 0 };
+      class FD extends Date { constructor(...a) { if (a.length) super(...a); else super(nowMs); } static now() { return nowMs; } } const ctx = vm.createContext({ console, crypto: crypto.webcrypto, TextEncoder, AbortSignal, setTimeout, clearTimeout, URL, Date: FD, indexedDB: fakeIDB(store), OMSRC: 'today', PUSH: { STORE: 'jdj_apush' }, LSO: { getItem: () => TH({ id: dev }) }, st: { get: () => null }, preview: () => true, morningTarget: () => ({ querySelector: () => 1 }), document: { addEventListener() {} },
+        fetch: async (u, q) => { const b = JSON.parse(q.body); T.t = nowMs; if (c.down > 0) { c.down--; posts.push([b, 'fail']); return { ok: true, json: async () => ({ ok: false, err: 'server' }) }; } const r = sv.post(b); posts.push([b, r.saved]); return { ok: true, json: async () => r }; } });
+      ctx.window = ctx.self = ctx; ctx.addEventListener = () => {}; ctx.location = new URL('https://x.test/jangdaejang-calc/assistant/'); ctx.JDJ_AGENTS = { api: API }; ctx.JDJ_AUTH = { sessTok: () => sess }; ctx.JDJ_ACK_WAIT = o.wait || [10, 10, 10];
+      vm.runInContext(AQ + '\n(function () {' + fsrc.replace('setTimeout(function () { JDJ_ACKQ.flush(); }, 4000);', '') + '\nthis.omShown = omShown; }).call(this);', ctx); if (!o.noShow) ctx.omShown(cfg); for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 12));   // 흉내 서버가 무거워 시간이 아니라 차례로 기다림
+      return { sv, store, posts, ctx, left: () => (store.ackq || []).length, seen: () => sv.seen()[0], set: (k, v) => { if (k === 'at') nowMs = v; else if (k === 'sess') sess = v; else c[k] = v; } }; };
+    const S0 = require('./owner-server-sim.js').make({ now: () => D0 }).session, GUEST = 'd'.repeat(64);
+    let p = await page({ dev: 'ok' }); check('④ 알림 기기: 한 번 보고 · 줄 비움', p.posts.length === 1 && p.seen().shown === D0 && !p.left(), p.posts);
+    p = await page({ dev: 'ok', down: 2 }); check('④ 서버가 두 번 못 적음(ok:false) → 화면이 스스로 다시 보내 저장 · 줄 비움', p.posts.length === 3 && p.posts[2][1] === true && p.seen().shown === D0 && !p.left(), p.posts);
+    p = await page({ dev: 'none', sess: S0, down: 1 }); check('④ 로그인 화면: 못 적으면 다시 보내 저장(pv) · 저장소에 세션 값이 없음', p.posts.length === 2 && p.seen().shownBy === 'pv' && !p.left(), p.posts);
+    p = await page({ dev: 'other', sess: S0, down: 1 }); check('④ 다른 알림 번호의 화면: 기기 번호는 대상 아님 → 로그인 화면 보고로 저장', p.posts.map(x => x[1]).join() === 'fail,false,true' && p.seen().shownBy === 'pv' && !p.left(), p.posts);
+    p = await page({ dev: 'none' }); check('④ 구독도 로그인도 없는 화면은 보고하지 않음', !p.posts.length && !p.left() && !p.seen().shown, p.posts);
+    p = await page({ dev: 'none', sess: S0, down: 99, wait: [5] }); const kept = p.store.ackq; check('④ 끝내 안 되면 기기에 남김 · 원래 시각·원고 · 세션 값은 적지 않음', kept.length === 1 && kept[0].at === D0 && kept[0].b.mid === 'owner-20261227-v1' && !TH(kept).includes(S0) && kept[0].sg.length === 16, kept);
+    const at0 = kept[0].at; p.store.ackq[0].at = Date.now(); const w = mkSW({ net: { ok: true, agents: true }, store: p.store }); await w.nav(); check('④ 서비스 워커는 로그인 화면 보고를 건드리지 않음', !w.posts.length && p.store.ackq.length === 1 && p.store.ackq[0].n === kept[0].n, w.posts); p.store.ackq[0].at = at0;
+    const keep1 = JSON.stringify(p.store.ackq), n1 = p.posts.length; p.set('down', 0); p.set('at', D0 + 30 * 60000); p.set('sess', ''); await p.ctx.JDJ_ACKQ.flush(); check('④ 그사이 로그아웃 → 보내지 않고 남김', p.store.ackq.length === 1 && p.posts.length === n1); p.set('sess', GUEST); await p.ctx.JDJ_ACKQ.flush(); check('④ 그사이 다른 사람이 로그인 → 보내지 않고 지움', !p.left() && p.posts.length === n1 && !p.seen().shown, p.store.ackq);
+    p.store.ackq = JSON.parse(keep1); p.set('sess', S0); await p.ctx.JDJ_ACKQ.flush(); check('④ 같은 로그인으로 돌아오면 원래 본 시각으로 저장', !p.left() && p.seen().shown === D0, [p.seen(), p.posts.slice(-1)]);
+    p = await page({ dev: 'ok', down: 99, wait: [1, 1, 1] }); for (let i = 0; i < 30; i++) await p.ctx.JDJ_ACKQ.flush(); check('④ 다시 보내기는 모두 12번까지', p.posts.length === 12 && !p.left(), [p.posts.length, p.store.ackq]);
+    p = await page({ dev: 'ok', down: 99, wait: [1] }); p.store.ackq[0].at = Date.now() - 5 * 60000; const m = mkSW({ net: { ok: true, agents: true }, store: p.store }); await m.nav(); check('④ 알림 기기의 화면 보고는 서비스 워커도 이어서 보냄(같은 줄)', m.posts.length === 1 && m.posts[0].b.action === 'pushTestShown' && Math.abs(m.posts[0].b.late - 5) < .05 && !p.store.ackq.length, m.posts); }
+
+  /* 1/2 8300033599-3: 화면과 서비스 워커가 같은 줄을 동시에 · 지난 줄 · 보내는 사이 로그인이 바뀜 */
+  { const AQ = fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), serial = store => { let q = Promise.resolve(); const base = fakeIDB(store); return { open() { const rq = {}; q = q.then(() => new Promise(done => { const r0 = base.open(); r0.onsuccess = () => { const db = r0.result, t0 = db.transaction; rq.result = { close() {}, transaction: (...a) => { const tx = t0(...a), so = tx.objectStore, out = {}; out.objectStore = n => { const o = so(n); return { get: k => { const g = o.get(k), w = {}; g.onsuccess = () => { w.result = g.result; w.onsuccess && w.onsuccess(); if (!out.put) done(); }; return w; }, put: (v, k) => { out.put = 1; o.put(v, k); } }; }; tx.oncomplete = () => { out.oncomplete && out.oncomplete(); done(); }; return out; } }; rq.onsuccess(); }; })); return rq; } }; },
+      mk = (store, post, o) => { const c = vm.createContext(Object.assign({ console, crypto: crypto.webcrypto, TextEncoder, AbortSignal, setTimeout, clearTimeout, URL, Date, JDJ_AGENTS: { api: API }, fetch: async (u, q) => ({ ok: true, json: async () => post(JSON.parse(q.body)) }) }, o)); c.indexedDB = store.idb = store.idb || serial(store.s); vm.runInContext(AQ, c); return c.JDJ_ACKQ; }, rec = x => Object.assign({ b: { action: 'pushAck', t: 'rx', k: 'om', id: 'a'.repeat(32), mid: 'owner-20270102-v1' }, at: Date.now() - 60000, n: 10, fe: 'net' }, x), zz = ms => new Promise(r => setTimeout(r, ms));
+    let st = { s: { ackq: [rec()] } }, n = 0, a = mk(st, async () => { n++; await zz(20); return { ok: true, saved: true }; }), b = mk(st, async () => { n++; await zz(60); return { ok: false }; }); await Promise.all([a.flush(), b.flush()]); check('⑤ 화면과 서비스 워커가 같은 줄을 동시에 → 한쪽만 보냄 · 되살아나지 않음', n === 1 && !(st.s.ackq.length && n && st.s.ackq[0].n !== 11), [n, st.s.ackq]);
+    st = { s: { ackq: [rec()] } }; b = mk(st, async () => { st.s.ackq = []; return { ok: false }; }); await b.flush(); check('⑤ 보내는 사이 다른 쪽이 지운 줄은 실패해도 되살리지 않음', st.s.ackq.length === 0, st.s.ackq);
+    st = { s: { ackq: [rec({ c: Date.now() + 30000 })] } }; n = 0; a = mk(st, async () => { n++; return { ok: true }; }); await a.flush(); const held = n; st.s.ackq[0].c = Date.now() - 1; await a.flush(); check('⑤ 다른 쪽이 잡은 줄은 건너뛰고, 잡은 채 꺼졌으면 시간이 지나 다시 보냄', held === 0 && n === 1 && !st.s.ackq.length, [held, n]);
+    st = { s: { ackq: [rec({ at: Date.now() - 25 * 36e5 })] } }; n = 0; a = mk(st, async () => { n++; return { ok: true }; }); await a.flush(); check('⑤ 24시간 지난 줄: 보내지 않고 저장소에서 지움', n === 0 && st.s.ackq.length === 0, [n, st.s.ackq]);
+    for (const [nm, hook] of [['서버 주소를 기다리는 사이', 'api'], ['세션 해시를 셈하는 사이', 'hash']]) { let sess = 'A'.repeat(64); st = { s: {} }; n = 0; const wc = crypto.webcrypto, slow = { subtle: { digest: async (...q) => { const r = await wc.subtle.digest(...q); if (hook === 'hash' && armed) sess = 'B'.repeat(64); return r; } } }; let armed = false; a = mk(st, async () => { n++; return { ok: true, saved: true }; }, { crypto: slow }); a.sess = () => sess; const tag = await a.tag(sess); armed = true; if (hook === 'api') { const f = a.api; a.api = async () => { const v = await f(); sess = 'B'.repeat(64); return v; }; } await a.send({ action: 'pushTestShown', pv: 1 }, { sg: tag }); check('⑤ ' + nm + ' 다른 사람이 로그인 → 보내지 않고 지움', n === 0 && !(st.s.ackq || []).length, [n, st.s.ackq]); } }
+
   /* ② 서버(실제 doPost) */
   const SIM = require('./owner-server-sim.js');
   let now = Date.parse('2026-12-27T08:30:00Z');   // 17:30 KST
@@ -94,19 +145,16 @@ function mkSW(opt) {
   s.setProp('OM_TEST', JSON.stringify({ day: '2026-12-27', n: 1, req, taken: sent, toId: s.devId, to: s.devId.slice(0, 6), done: sent, r: { n: 1, okN: 1 } }));
   const a1 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 16, fe: 'net' });
   const a2 = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req, late: 16, fe: 'net' });
-  const st = JSON.parse(s.prop('OM_TEST')), rx = JSON.parse(s.prop('PUSH_RX') || '{}')[s.devId.slice(0, 6)];
-  check('서버: 늦게 온 시험 알림 수신 확인 → 요청·기기에 묶임 · 수신 시각 = 지금 − 16분(17:14)', a2.ok && a2.bound === true && st.ack === now - 16 * 60000, [a2, st.ack, now - 16 * 60000]);
+  const st = s.post({ action: 'pushTestStatus', tok: s.token }).omt, rx = s.fn('pushRxGet')()[s.devId];
+  check('서버: 늦게 온 시험 알림 수신 확인 → 요청·기기에 묶임 · 수신 시각 = 지금 − 16분(17:14)', a2.ok && st.ackOk === 1 && st.ack === now - 16 * 60000, [a2, st.ack, now - 16 * 60000]);
   check('서버: 늦게 온 도착(rx)도 실제 시각으로', a1.ok && Array.isArray(rx) && rx[0] === now - 16 * 60000, rx);
-  check('서버: 늦게 온 시험 알림 수신 확인 → ackLate 16분(화면 \'도착 확인(16분 늦게 기록됨)\')', st.ackLate === 16, st);
-  const gsrc = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
-  check('서버: omTestStatus 가 ackLate 를 화면에 줌', /function omTestStatus[\s\S]{0,600}ackLate: Math\.max\(0, Math\.floor\(\+st\.ackLate/.test(gsrc));
   const H = fs.readFileSync(path.join(ROOT, 'assistant', 'index.html'), 'utf8');
   check('화면: 기록이 없을 때 \'떴다면 정상 · 안 떴을 때만 설정 확인\' 순서(대표 12/27 21:36)', /휴대폰에 알림이 떴다면 정상이에요/.test(H) && /알림이 뜨지 않았을 때만 휴대폰 설정/.test(H) && !/아직 휴대폰의 수신 확인은 없어요 — 알림이 오지 않았다면/.test(H));
-  check('화면: 늦게 들어온 기록은 \'도착 확인 … N분 늦게 들어왔어요\'', /도착 확인: 휴대폰이 시험 알림을 받았어요/.test(H) && /분 늦게 들어왔어요/.test(H) && (H.match(/show\(r\.r, r\.ack, r\.ackLate\)/g) || []).length === 2);
+  check('화면: 도착 확인에 실제로 띄운 시각을 보여 줌', /도착 확인: 휴대폰이 시험 알림을 받았어요/.test(H) && (H.match(/show\(r\.r, r\.ack\)/g) || []).length === 2);
   const log = JSON.parse(s.prop('OWNER_SEND_LOG') || '[]').map(e => e.result);
   check('서버: 운영 기록에 late 한 줄(기기 앞 6자·종류·분·이유)', log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':rx/omt:+16m:net') && log.some(x => x === 'late:' + s.devId.slice(0, 6) + ':omt:+16m:net'), log);
   const a3 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 99999, fe: 'evil<script>' });
-  check('서버: late 는 하루(1,440분)까지 · 모르는 이유는 버림', a3.ok && JSON.parse(s.prop('OWNER_SEND_LOG')).pop().result === 'late:' + s.devId.slice(0, 6) + ':rx/omt:+1440m', JSON.parse(s.prop('OWNER_SEND_LOG')).pop());
+  check('서버: 하루(1,440분)가 지난 보고는 만료로 받지 않음(시각을 지어내지 않음)', a3.ok && !a3.saved && a3.old === 1 && !/99999|evil/.test(s.prop('OWNER_SEND_LOG')), JSON.parse(s.prop('OWNER_SEND_LOG')).pop());
   const ps = s.post({ action: 'pushTestStatus', tok: s.token });
   check('상태: 시험 알림 수신 확인 묶임(ackOk)·안 맞는 것(acksU) 보임', ps && ps.omt && ps.omt.ack === now - 16 * 60000 && ps.omt.ackOk === 1 && Array.isArray(ps.omt.acksU), ps && ps.omt);
   const s2 = SIM.make({ now: () => now });
