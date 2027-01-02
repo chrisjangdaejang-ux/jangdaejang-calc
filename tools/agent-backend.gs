@@ -15767,11 +15767,11 @@ function pushTraceDrop(id) {
 /* 1/2 알림 켜기가 어느 단계에서 멈췄는지 — 날짜·길(아이폰/그 밖)·단계별 '숫자만'. 기기 번호·주소·계정·시각은 받지도 적지도 않음. 최근 14일.
    누구인지 모르니 같은 사람이 여러 번 셀 수 있고 누가 일부러 늘릴 수도 있음 → 기기 수가 아니라 '확인되지 않은 건수'. 어느 단계가 많은지 견주는 데만 씀 */
 const PUSH_STEPS = ['add', 'old', 'no', 'perm', 'deny', 'reg', 'on'];
-function pushStepGet() { const j = parseJ(PropertiesService.getScriptProperties().getProperty('PUSH_STEP'), {}); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; }
+function pushStepGet() { const j = parseJ(PropertiesService.getScriptProperties().getProperty('PUSH_STEP'), {}); const o = {}, cut = ymd(new Date(Date.now() - 13 * 864e5)); if (j && typeof j === 'object' && !Array.isArray(j)) Object.keys(j).forEach(x => { if (x >= cut) o[x] = j[x]; }); return o; }   // 읽을 때도 날짜 기준 최근 14일만
 function pushStep(b) {
   const w = b.w === 'ios' ? 'ios' : 'etc', s = String(b.s || ''); if (PUSH_STEPS.indexOf(s) < 0) return { ok: false, err: 'bad' };
   const d = ymd(new Date()), j = pushStepGet(), k = w + ':' + s, t = j[d] = j[d] || {}; t[k] = Math.min(99999, (+t[k] || 0) + 1);
-  const o = {}; Object.keys(j).sort().slice(-14).forEach(x => { o[x] = j[x]; }); PropertiesService.getScriptProperties().setProperty('PUSH_STEP', JSON.stringify(o)); return { ok: true };
+  const o = {}; const cut = ymd(new Date(Date.now() - 13 * 864e5)); Object.keys(j).sort().forEach(x => { if (x >= cut && x <= d) o[x] = j[x]; });   /* 오늘까지 14일(날짜 기준) */ PropertiesService.getScriptProperties().setProperty('PUSH_STEP', JSON.stringify(o)); return { ok: true };
 }
 /** 앱을 열었다는 표시(하루 한 번) — 기기 번호만 */
 function pushOpen(b) {

@@ -61,7 +61,7 @@
   function step(isIos, s) { return post(stepBody(isIos, s)); }
   function post(body) {
     if (!api()) return Promise.resolve({ ok: false, err: 'noapi' });
-    return fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.json(); }).catch(function () { return { ok: false, err: 'net' }; });
+    return fetch(api(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) }).then(function (r) { return r.ok === false ? { ok: false, err: 'http' } : r.json(); }).catch(function () { return { ok: false, err: 'net' }; });
   }
 
   /* ---------- 서비스 워커·열쇠 ---------- */
