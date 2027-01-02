@@ -2,30 +2,35 @@
 /* 밝은 화면만(대표 12/7 '밝은색 바탕으로') — 휴대폰 어두운 모드·브라우저 강제 어둡게(삼성 인터넷 등)에도 밝게 */
 :root{color-scheme:only light}
 /* 집예보 공통 디자인 — 진한 민트(#087F60) 브랜드 토큰 + [data-theme="blue"] 1줄 복원 테마
+   2027-01-02 합격한 디자인 v5 2단계(홈·공통 v02.3) 값으로 맞춤: 선·보조 글자·의미색·모서리. 이름(변수·class)은 그대로라 화면 코드는 바뀌지 않음.
    - 흰색·밝은 회색 바탕 위 진한 민트(#087F60)로 선명한 대비, #E5F5EF 보조 배경 위 글씨는 #096F55(5.46:1) 또는 #192D32 사용.
    - 가격 상승(--up)·하락(--down)·경고(--warn) 의미색과 금색 장식(--gold)은 기존 의미를 그대로 보존. */
 :root, [data-theme="mint"]{
   --brand:#087F60;        /* 메인 브랜드: 로고·주요 버튼·검색 테두리·지도 선택 마커 (흰 글씨 대비 4.98:1 PASS) */
   --brand-strong:#096F55; /* 선택 메뉴·강조·호버 (흰 글씨 6.15:1 / #E5F5EF 위 5.46:1 PASS) */
   --brand-soft:#E5F5EF;   /* 보조 배경: 제한적 사용(선택 메뉴, 오늘의 비서톡, 핵심 통계 강조 카드 등) */
-  --brand-line:#B8DDD0;   /* 브랜드 얇은 구분선 */
+  --brand-line:#B3DEC9;   /* 브랜드 얇은 구분선 */
   --bg:#F7F9F8;           /* 전체 배경 */
   --surface:#FFFFFF;      /* 카드·헤더·입력창·하단바 배경 */
   --surface-muted:#F1F5F3;/* 중립 보조 표면 */
-  --line:#E1E8E5;         /* 최소 헤어라인 */
+  --line:#DCE5E1;         /* 구분선 */
+  --line-strong:#C1D1CB;  /* 보조 단추·입력칸 테두리 */
   --line2:#EDF2F0;
   --text:#192D32;         /* 본문 글씨 (#FFFFFF 14.36:1 / #F7F9F8 13.58:1 PASS) */
-  --text-sub:#4A5E63;     /* 보조 설명·placeholder (#FFFFFF 6.84:1 / #F7F9F8 6.46:1 PASS) */
-  --up:#C92A2A;           /* 가격 상승 의미색 유지 (#FFFFFF 5.46:1 PASS) */
-  --down:#1D4ED8;         /* 가격 하락 의미색 유지 (#FFFFFF 6.70:1 PASS) */
-  --warn:#B45309;         /* 주의·경고 의미색 유지 (#FFFFFF 5.02:1 PASS) */
+  --text-sub:#53686C;     /* 보조 설명·placeholder (명암비는 tools/design-v5-common-test.js 가 계산) */
+  --up:#C93B32;           /* 가격 상승 */
+  --down:#2563EB;         /* 가격 하락 */
+  --warn:#92400E;         /* 주의·경고 */
+  --danger:#B91C1C; --danger-l:#FEE2E2;   /* 입력 오류 */
+  --r-card:14px; --r-btn:10px;            /* 모서리: 카드 · 단추 */
+  --shadow-sm:0 2px 6px rgba(25,45,50,.05); --shadow-md:0 8px 24px rgba(25,45,50,.11);
   /* 기존 화면 호환 변수 매핑 */
-  --sub:#32464B; --sub2:#4A5E63; --sub3:#53686D;
+  --sub:#32464B; --sub2:#53686C; --sub3:#5A6F73;
   --gray:#F1F5F3; --gray2:#F7F9F8;
   --blue:var(--brand); --blue-d:var(--brand-strong); --blue-l:var(--brand-soft);
   --gold:#B8942A; --creamc:#FBF8EF; --creamb:#EFE6CC;
-  --neg:#C92A2A; --neg-l:#FDECE4; --pos:#096F55; --pos-l:#E5F5EF;
-  --up-l:#FDECEE; --down-l:#E8F0FD; --warn-l:#FEF3C7;
+  --neg:#C93B32; --neg-l:#FDECE4; --pos:#096F55; --pos-l:#E5F5EF;
+  --up-l:#FDECEA; --down-l:#EFF6FF; --warn-l:#FEF3C7;
   /* 예전 이름 → 새 색 */
   --cream:#FFFFFF; --cream2:#F1F5F3; --olive:var(--brand); --olive2:var(--brand-strong);
   --gold2:var(--brand-soft); --ink:var(--text); --muted:var(--text-sub);
@@ -37,20 +42,21 @@
 
 /* 기존 파란색 디자인 복원용 테마 — 1줄 전환(<html data-theme="blue">)으로 즉시 롤백 */
 [data-theme="blue"]{
-  --brand:#1D4ED8;
-  --brand-strong:#1E40AF;
-  --brand-soft:#EFF6FF;
-  --brand-line:#BFDBFE;
-  --bg:#F6F8FC;
+  --brand:#1B56B8;
+  --brand-strong:#16469A;
+  --brand-soft:#EAF1FC;
+  --brand-line:#BDD2F3;
+  --bg:#F5F7FA;
   --surface:#FFFFFF;
-  --surface-muted:#F1F5F9;
-  --line:#E2E8F0;
+  --surface-muted:#EEF2F7;
+  --line:#D7E0EC;
+  --line-strong:#BCC9DC;
   --line2:#EEF2F6;
   --text:#182230;
   --text-sub:#475569;
   --sub:#334155; --sub2:#475569; --sub3:#64748B;
   --gray:#F1F5F9; --gray2:#F8FAFC;
-  --focus-ring:rgba(29,78,216,.38); --focus-soft:rgba(29,78,216,.15);
+  --focus-ring:rgba(27,86,184,.38); --focus-soft:rgba(27,86,184,.15);
 }
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
@@ -60,7 +66,7 @@ a{color:var(--brand-strong)}
 
 /* 헤더 */
 .top{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.97);backdrop-filter:saturate(1.4) blur(8px);color:var(--text);border-bottom:1px solid var(--line);padding:12px 20px;min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px}
-.brand{font-weight:900;font-size:19px;letter-spacing:-.5px;white-space:nowrap;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;gap:7px;min-height:44px}
+.brand{font-weight:900;font-size:19px;letter-spacing:-.5px;white-space:nowrap;color:var(--brand);text-decoration:none;display:inline-flex;align-items:center;gap:7px;min-height:44px}
 .brand .bi{width:24px;height:24px;flex:none;display:block}
 .brand .bi [fill="#4338CA"]{fill:var(--brand)}
 .brand .star{color:var(--gold)}
@@ -84,31 +90,31 @@ h1 em{font-style:normal;color:var(--brand-strong)}
 .lead{color:var(--sub)}
 
 /* 버튼 */
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;background:var(--gray);color:var(--text);text-decoration:none;font-weight:700;font-size:16px;padding:0 18px;border-radius:14px;border:0;cursor:pointer;font-family:inherit;box-shadow:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:48px;background:var(--gray);color:var(--text);text-decoration:none;font-weight:700;font-size:16px;padding:0 18px;border-radius:var(--r-btn);border:0;cursor:pointer;font-family:inherit;box-shadow:none}
 .btn:hover{filter:brightness(.97)}
 .btn.primary,.btn.blue{background:var(--brand);color:#fff;box-shadow:none}
 .btn.primary:hover,.btn.blue:hover{background:var(--brand-strong);filter:none}
-.btn.gold{background:var(--brand-soft);color:var(--brand-strong)}
-.btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--line)}
+.btn.gold{background:var(--brand-soft);color:var(--brand-strong);border:1px solid var(--brand-line)}
+.btn.ghost{background:var(--surface);color:var(--text);border:1px solid var(--line-strong)}
 .btn.done{background:var(--pos);color:#fff}
-.btn.big{min-height:56px;border-radius:16px;font-size:17px;width:100%}
+.btn.big{min-height:56px;border-radius:12px;font-size:17px;width:100%}
 .btns{display:flex;gap:8px;flex-wrap:wrap}
 
 /* 카드·패널 */
-.panel{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:22px 20px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:22px 20px}
 .panel h2{font-size:18px;font-weight:900;letter-spacing:-.4px;margin:0 0 16px;display:block}
 .panel h2:before{display:none}
 
 /* 입력 */
 .field label{color:var(--text);font-size:15px;font-weight:700}
 .field .hint,.hint{color:var(--sub2)}
-.inp{background:var(--surface);border:1px solid var(--line);border-radius:14px;min-height:52px}
+.inp{background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-btn);min-height:52px}
 .inp:focus-within{border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
 .inp input{font-size:17px;padding:13px 14px;color:var(--text)}
 .inp .unit{color:var(--sub);font-weight:700;font-size:15px}
-select,.field input,.field select{min-height:48px;border:1px solid var(--line);border-radius:12px;background-color:var(--surface);color:var(--text)}
+select,.field input,.field select{min-height:48px;border:1px solid var(--line-strong);border-radius:var(--r-btn);background-color:var(--surface);color:var(--text)}
 select:focus,.field input:focus,.field select:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px var(--focus-soft)}
-.seg button{min-height:48px;border:1px solid var(--line);background:var(--surface);color:var(--sub);border-radius:12px}
+.seg button{min-height:48px;border:1px solid var(--line);background:var(--surface);color:var(--sub);border-radius:var(--r-btn)}
 .seg button small{color:var(--sub3)}
 .seg button.on{background:var(--brand-soft);border-color:var(--brand);color:var(--brand-strong)}
 .seg button.on small{color:var(--brand-strong)}
@@ -135,7 +141,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .stat.key .k,.stat.key .d{color:var(--brand-strong)}
 
 /* 결과 강조 카드 (크림) */
-.result{background:var(--creamc);color:var(--text);border:1px solid var(--creamb);border-radius:20px}
+.result{background:var(--creamc);color:var(--text);border:1px solid var(--creamb);border-radius:var(--r-card)}
 .result:after{display:none}
 .result .lbl{color:var(--sub2);font-weight:500;letter-spacing:0}
 .result .sub{color:var(--sub)}
@@ -145,10 +151,10 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 /* 안내 상자 */
 .tip{border-left:0;background:var(--gray2);border:1px solid var(--line);border-radius:14px;padding:13px 15px}
 .tip.warn{background:var(--neg-l);border-color:#F8D3C2}
-.cta{background:var(--gray);border-radius:20px;color:var(--text)}
+.cta{background:var(--gray);border-radius:var(--r-card);color:var(--text)}
 .cta p{color:var(--text)}
 .cta p small{color:var(--sub)}
-.premium{border:1px solid var(--creamb);background:var(--creamc);border-radius:20px}
+.premium{border:1px solid var(--creamb);background:var(--creamc);border-radius:var(--r-card)}
 .premium .pt{color:var(--gold)}
 .premium p small{color:var(--sub)}
 .xlink{background:var(--brand-soft,#E5F5EF)!important;border:2px solid var(--brand,#087F60)!important;color:var(--text)!important;border-radius:16px!important;font-weight:700;min-height:64px;display:flex!important;align-items:center;justify-content:flex-start;gap:12px;text-align:left!important;padding:16px 18px!important;text-decoration:none;box-shadow:0 4px 14px var(--focus-soft)}
@@ -179,9 +185,9 @@ table td{border-bottom:1px solid var(--line2)}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 @media print{.top{position:static;backdrop-filter:none}}
 .inp input,.field .inp input{border:0;box-shadow:none;min-height:0;background:transparent}
-/* 계산기 입력 칸 통일(#49 ⑧) — 칸 모양(모서리 14px·높이 52px)을 계산기마다 같게, 숫자 칸은 칸 높이 전체를 눌러도 입력되게.
+/* 계산기 입력 칸 통일(#49 ⑧) — 칸 모양(모서리 10px·높이 52px)을 계산기마다 같게, 숫자 칸은 칸 높이 전체를 눌러도 입력되게.
    div.inp.inp 처럼 두 번 써서 화면별 <style> 순서와 상관없이 적용(입력창 자체에 .inp 를 쓰는 브리핑 화면은 제외). */
-div.inp.inp{border-radius:14px;min-height:52px;cursor:text}
+div.inp.inp{border-radius:var(--r-btn);min-height:52px;cursor:text}
 div.inp.inp>input{align-self:stretch}
 
 /* 사업자 정보 바닥글 (assets/biz.js) */

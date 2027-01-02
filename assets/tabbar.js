@@ -1,11 +1,11 @@
 /* 집예보 하단 탭(휴대폰·PC 공통): 홈 · 지도 · [내 비서] · 내 집 · 전체 (5개를 넘기지 않음)
-   대표 결정(2026-12-07 18:35 'AI 비서 톡을 찾기 어렵다 → 홈페이지 안에 두되 어디서든 한 번에'): 가운데 칸을 '내 비서'로 고정(보라 동그라미로 살짝 강조) +
+   대표 결정(2026-12-07 18:35 'AI 비서 톡을 찾기 어렵다 → 홈페이지 안에 두되 어디서든 한 번에'): 가운데 칸을 '내 비서'로 고정(2027-01-02 합격 디자인부터 다른 칸과 같은 모양) +
    오늘 안 읽은 비서 톡 수 빨간 배지(이 기기 안 기록 기준 — 서버로 보내지 않음, 0이면 없음). '미래가치'는 '전체'(all/) 맨 위 큰 칸·홈 바로가기 첫 줄로 옮김
    (단지 상세·비교 화면의 미래가치 링크는 그대로 — tools/tabbar-test.js 가 미래가치로 가는 길 3곳 이상을 확인).
    내 비서는 아직 일반 공개 전(assets/config.js ASSISTANT_ENABLED=false — 공개는 대표 승인): 켜졌거나 이 기기 미리 보기(jdj_assistant_preview)일 때만
    가운데가 '내 비서'이고, 그 전에는 가운데가 예전처럼 '미래가치'(value/ 모음 화면)예요 — 준비 중 화면으로 가는 칸을 모두에게 보이지 않게.
    UI/UX 1차 개편(대표 승인 2026-11-30, engine #49 계획서 4장): '고민 찾기'는 모든 화면 머리줄 오른쪽 '찾기' 버튼(돋보기)으로 — 누르면 첫 화면 찾기 칸(./#q, 길잡이가 켜지면 solve/)으로.
-   <script src="assets/tabbar.js?v=11" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 보라).
+   <script src="assets/tabbar.js?v=11" defer></script> 만 넣으면 휴대폰은 화면 맨 아래, PC(1024px 이상)는 왼쪽 세로 메뉴가 된다(지금 화면 탭은 민트).
    PC 세로 메뉴(#49 ③, 계획서 '왼쪽 세로 메뉴(접기 가능)'): 1024~1279px은 좁은 줄(그림 위 글자, 76px), 1280px 이상은 넓은 메뉴(200px)이고
    맨 아래 '메뉴 접기'로 좁은 줄로 바꿀 수 있다(이 기기에만 기억 — localStorage jdj_side_c). 본문은 body 왼쪽 여백만큼 오른쪽으로 비켜난다.
    머리줄 '찾기'는 PC에서 검색창 모양(돋보기 + '단지·고민 찾기')으로 넓힌다 — 누르면 휴대폰과 같은 곳으로 간다.
@@ -34,14 +34,14 @@
   /* 내 비서 켜짐: assets/config.js ASSISTANT_ENABLED 와 같은 값(tools/tabbar-test.js 가 대조) 또는 이 기기 미리 보기(운영자 미리 보기 주소로 한 번 열면 켜짐) */
   var ASSIST_LIVE = true;
   function aon() { try { var S = window.JDJ_SITE; return (S ? S.ASSISTANT_ENABLED === true : ASSIST_LIVE) || localStorage.getItem('jdj_assistant_preview') === '1'; } catch (e) { return ASSIST_LIVE; } }
-  var MID_ASST = ['assistant/', '내 비서', '<path d="M5 4.5h14a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-6.5L8 20.5V17H5a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z"/><path d="m12 7.6.95 2.15 2.15.95-2.15.95-.95 2.15-.95-2.15-2.15-.95 2.15-.95z"/>', 'tab_asst'];
+  var MID_ASST = ['assistant/', '내 비서', '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>', 'tab_asst'];
   var MID_VALUE = ['value/', '미래가치', '<path d="M3.5 17.5 9 12l3.5 3.5L20 8"/><path d="M14.5 8H20v5.5"/>', 'tab_value'];
   var T = [
-    ['', '홈', '<path d="M3.5 11 12 4l8.5 7"/><path d="M5.5 9.5V20h13V9.5"/><path d="M10 20v-5h4v5"/>', 'tab_home'],
-    ['map/', '지도', '<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>', 'tab_map'],
+    ['', '홈', '<path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>', 'tab_home'],
+    ['map/', '지도', '<path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15"/>', 'tab_map'],
     MID_VALUE,   // 가운데 칸 — start() 에서 내 비서가 켜져 있으면 MID_ASST 로 바꿔요
-    ['mine/', '내 집', '<path d="M6.5 4h11a1.5 1.5 0 0 1 1.5 1.5V20l-7-3.6L5 20V5.5A1.5 1.5 0 0 1 6.5 4z"/><path d="M12 13s-2.4-1.5-2.4-3a1.3 1.3 0 0 1 2.4-.6 1.3 1.3 0 0 1 2.4.6c0 1.5-2.4 3-2.4 3z"/>', 'tab_mine'],
-    ['all/', '전체', '<rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/>', 'tab_all']
+    ['mine/', '내 집', '<rect x="4" y="4" width="16" height="17" rx="1"/><path d="M9 8h1m4 0h1M9 12h1m4 0h1M10 21v-5h4v5"/>', 'tab_mine'],
+    ['all/', '전체', '<path d="M4 6h16M4 12h16M4 18h16"/>', 'tab_all']
   ];
   /* '내 비서' 새 소식 배지 — 오늘(한국 시각) 비서 톡 중 아직 안 본 것의 수. 이 기기 안 기록만 봐요(서버 전송 없음):
      ① 대화 줄(localStorage jdj_asst_thread)에 오늘 쌓인 비서 메시지 중 마지막으로 내 비서를 본 때(jdj_asst_seen) 뒤의 것
@@ -100,17 +100,14 @@
     if (!cur && /^ask\//.test(rel)) cur = 'all/';   // 단지 비교는 '전체' 안의 화면
     if (!cur && p !== B) cur = '-';
     var st = document.createElement('style');
-    st.textContent = '.jtab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:rgba(255,255,255,.97);border-top:1px solid var(--line,#E1E8E5);padding:0 0 env(safe-area-inset-bottom);backdrop-filter:saturate(1.4) blur(8px)}' +
+    st.textContent = '.jtab{position:fixed;left:0;right:0;bottom:0;z-index:60;display:flex;justify-content:center;background:rgba(255,255,255,.97);border-top:1px solid var(--line,#DCE5E1);padding:0 0 env(safe-area-inset-bottom);backdrop-filter:saturate(1.4) blur(8px)}' +
       '.jtab nav{display:flex;width:100%;max-width:560px}' +
-      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:var(--text-sub,#4A5E63);text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px;border-radius:10px}' +
-      '.jtab a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
-      '.jtab a.on{color:var(--brand-strong,#096F55)}.jtab a.on svg{stroke:var(--brand,#087F60);stroke-width:2.3}' +
-      /* 가운데 '내 비서': 브랜드 진한 민트 동그라미(CSS 변수 전환 지원) + 안 읽은 톡 수 배지 */
-      '.jtab a.jt-c{justify-content:flex-end;padding-bottom:8px}.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center;width:48px;height:48px;margin-top:-22px;border-radius:50%;background:#4338CA;background:var(--jtab-acc,var(--brand,#087F60));box-shadow:0 0 0 4px #fff,0 6px 14px rgba(8,127,96,.28)}' +
-      '.jtab .jt-o svg{width:25px;height:25px;stroke:#fff;stroke-width:2}.jtab a.jt-c.on .jt-o svg{stroke:#fff}.jtab a.jt-c.on .jt-o{background:var(--brand-strong,#096F55);box-shadow:0 0 0 4px #fff,0 0 0 6px var(--brand-line,#B8DDD0),0 6px 14px rgba(8,127,96,.28)}.jtab a.jt-c:active .jt-o{transform:scale(.95)}' +
-      /* 내 비서 화면 안(jt-here): 이미 와 있으니 동그라미를 줄 안에 납작하게 — 바로 위 입력 칸을 가리지 않게 */
-      '@media(max-width:1023px){.jtab.jt-here .jt-o{width:31px;height:31px;margin-top:0;box-shadow:none}.jtab.jt-here a.jt-c.on .jt-o{box-shadow:0 0 0 3px var(--brand-line,#B8DDD0)}.jtab.jt-here .jt-o svg{width:19px;height:19px}}' +
-      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;background:var(--up,#C92A2A);color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
+      '.jtab a{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;color:var(--text-sub,#53686C);text-decoration:none;font-size:12.5px;font-weight:700;white-space:nowrap}.jtab a:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px;border-radius:10px}' +
+      '.jtab a svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}' +
+      '.jtab a.on{color:var(--brand,#087F60);font-weight:800}.jtab a.on svg{stroke:currentColor}' +
+      /* 가운데 '내 비서': 합격 디자인 v5 2단계 — 다른 네 칸과 같은 높이·같은 선 그림(떠 있는 동그라미 없음) + 안 읽은 톡 수 배지 */
+      '.jtab .jt-o{position:relative;display:flex;align-items:center;justify-content:center}' +
+      '.jtab .jt-b{position:absolute;top:-5px;right:-9px;box-sizing:border-box;min-width:21px;height:21px;padding:0 5px;border:2px solid #fff;border-radius:11px;background:#E5484D;background:var(--up,#C93B32);color:#fff;font-size:12px;font-style:normal;font-weight:800;line-height:17px;text-align:center;letter-spacing:-.2px}.jtab .jt-b[hidden]{display:none}' +
       'body.jtab-pad{padding-bottom:calc(58px + env(safe-area-inset-bottom))}' +
       '.jdjpwa{bottom:calc(70px + env(safe-area-inset-bottom))!important}' +
       '.jside-t{display:none}@media print{.jtab{display:none}}' +
@@ -119,19 +116,18 @@
       '.jsrch svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}.jsrch span{position:absolute;left:-9999px}.jsrch:hover{background:var(--surface-muted,#F1F5F3)}.jsrch:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px}' +
       '@media(max-width:400px){.jtop-s{gap:8px}.jtop-s .jdj-right{gap:4px}}@media(min-width:1024px){.jsrch{margin-right:0;padding:0 14px;background:var(--surface-muted,#F1F5F3)}.jsrch span{position:static}.jsrch svg{width:18px;height:18px}}@media print{.jsrch{display:none}}' +
       /* PC(1024px 이상): 아래 탭 대신 왼쪽 세로 메뉴. --jsw = 메뉴 폭(본문 왼쪽 여백과 같음) */
-      '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:var(--surface,#fff);border-top:0;border-right:1px solid var(--line,#E1E8E5);backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
+      '@media(min-width:1024px){:root{--jsw:76px}.jtab{top:0;bottom:0;right:auto;width:var(--jsw);flex-direction:column;justify-content:flex-start;padding:12px 8px;background:var(--surface,#fff);border-top:0;border-right:1px solid var(--line,#DCE5E1);backdrop-filter:none;z-index:45;overflow-y:auto;overscroll-behavior:contain}' +
       '.jtab nav{flex-direction:column;max-width:none;gap:4px}.jtab a{flex:none;min-height:60px;padding:6px 2px;border-radius:12px;font-size:12.5px;gap:4px}' +
-      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:var(--surface-muted,#F1F5F3)}.jtab a.on{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);box-shadow:inset 3px 0 0 var(--brand,#087F60)}' +
-      '.jtab a.jt-c{justify-content:center;padding-bottom:6px}.jtab .jt-o{width:34px;height:34px;margin:0;box-shadow:none}.jtab a.jt-c.on .jt-o{box-shadow:none}.jtab .jt-o svg{width:20px;height:20px}.jtab .jt-b{top:-6px;right:-10px}' +
+      '.jtab a svg{width:22px;height:22px}.jtab a:hover{background:var(--surface-muted,#F1F5F3)}.jtab a.on{background:var(--brand-soft,#E5F5EF);color:var(--brand-strong,#096F55);font-weight:800}' +
+      '.jtab .jt-b{top:-6px;right:-10px}' +
             'body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:var(--jsw)}.jdjpwa{bottom:16px!important}' +
-      '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid var(--line,#E1E8E5);border-radius:999px;background:var(--surface-muted,#F1F5F3);color:var(--text-sub,#4A5E63);font-weight:500}.jsrch:hover{background:var(--brand-soft,#E5F5EF);border-color:var(--brand-line,#B8DDD0)}}' +
+      '.jsrch{min-width:240px;justify-content:flex-start;gap:8px;padding:0 16px;border:1px solid var(--line,#DCE5E1);border-radius:999px;background:var(--surface-muted,#F1F5F3);color:var(--text-sub,#53686C);font-weight:500}.jsrch:hover{background:var(--brand-soft,#E5F5EF);border-color:var(--brand-line,#B3DEC9)}}' +
       '@media(min-width:1280px){:root{--jsw:200px}.jtab{padding:12px}.jtab a{flex-direction:row;justify-content:flex-start;min-height:48px;padding:0 14px;gap:12px;font-size:15.5px}' +
-      '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--text-sub,#4A5E63);font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
+      '.jside-t{display:flex;align-items:center;gap:10px;margin-top:auto;min-height:44px;padding:0 14px;border:0;border-radius:12px;background:none;color:var(--text-sub,#53686C);font:inherit;font-size:14px;font-weight:700;cursor:pointer;text-align:left}' +
       '.jside-t:hover{background:var(--surface-muted,#F1F5F3)}.jside-t:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:-3px}.jside-t svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}' +
-      '.jtab a.jt-c{justify-content:flex-start;padding:0 8px}.jtab .jt-o{width:32px;height:32px}' +
-      'html.jside-c .jtab a.jt-c{justify-content:center;padding:6px 2px}html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
+      'html.jside-c{--jsw:76px}html.jside-c .jtab{padding:12px 8px}html.jside-c .jtab a{flex-direction:column;justify-content:center;min-height:60px;padding:6px 2px;gap:4px;font-size:12.5px}' +
       'html.jside-c .jside-t{justify-content:center;padding:0}html.jside-c .jside-t span{position:absolute;left:-9999px}html.jside-c .jside-t svg{transform:scaleX(-1)}}' +
-      '.jtab a.jt-pc{display:none}@media(min-width:1024px){.jtab a.jt-pc{display:flex}}' +
+      '.jtab .jt-sep{display:none}.jtab a.jt-pc{display:none}@media(min-width:1024px){.jtab a.jt-pc{display:flex}.jtab .jt-sep{display:block;flex:none;height:1px;margin:8px 6px;background:var(--line,#DCE5E1)}}' +
       '@media print{.jtab{display:none}body.jtab-pad,body.jm-full{padding-bottom:0;padding-left:0}}';
     document.head.appendChild(st);
     var w = document.createElement('div'); w.className = 'jtab' + (ASST && cur === MID_ASST[0] ? ' jt-here' : '');
@@ -141,10 +137,21 @@
     }).join('') + '</nav>' +
       '<button type="button" class="jside-t" data-track="side_toggle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 7-5 5 5 5"/><path d="M19 5v14"/></svg><span>메뉴 접기</span></button>';
     document.body.appendChild(w);
-    /* PC 옆 메뉴(1024px 이상)에만 '통계' — 집예보 통계 모음(대표 12/24 22:18 '모든 통계를 눈에 잘 띄게'). 휴대폰 아래 탭은 5칸 그대로(통계는 홈·'전체' 맨 위 큰 칸) */
-    try { var nv = w.querySelector('nav'), al = nv && nv.querySelector('a[href="' + B + 'all/"]');
-      if (al) { var sa = document.createElement('a'), son = /^stats\//.test(rel); sa.href = B + 'stats/'; sa.className = 'jt-pc' + (son ? ' on' : ''); sa.setAttribute('data-track', 'tab_stats'); if (son) sa.setAttribute('aria-current', 'page');
-        sa.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M21 20H3"/></svg>통계'; nv.insertBefore(sa, al); } } catch (e) {}
+    /* PC 옆 메뉴(1024px 이상)에만 '통계'(대표 12/24 22:18 '모든 통계를 눈에 잘 띄게') · 가름줄 · '세금 계산'·'대출 계산'(합격 디자인 v5 2단계 왼쪽 메뉴). 휴대폰 아래 탭은 5칸 그대로 */
+    try {
+      var nv = w.querySelector('nav'), al = nv && nv.querySelector('a[href="' + B + 'all/"]');
+      if (al) [
+        ['stats/', '통계', '<path d="M3 3v18h18M8 17v-5M13 17V7M18 17v-8"/>', 'tab_stats'],
+        null,
+        ['tax/', '세금 계산', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h1m6 0h1M8 15h1m6 0h1M8 18h1m6 0h1"/>', 'tab_tax'],
+        ['loan/', '대출 계산', '<path d="M3 10h18M5 6h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"/><path d="M7 14h4"/>', 'tab_loan']
+      ].forEach(function (x) {
+        var e, on;
+        if (!x) { e = document.createElement('i'); e.className = 'jt-pc jt-sep'; e.setAttribute('aria-hidden', 'true'); nv.insertBefore(e, al); return; }
+        on = rel.indexOf(x[0]) === 0; e = document.createElement('a'); e.href = B + x[0]; e.className = 'jt-pc' + (on ? ' on' : ''); e.setAttribute('data-track', x[3]); if (on) e.setAttribute('aria-current', 'page');
+        e.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + x[2] + '</svg>' + x[1]; nv.insertBefore(e, al);
+      });
+    } catch (e) {}
     if (ASST) badge(w.querySelector('a.jt-c'), cur === MID_ASST[0]);
     /* PC 넓은 화면: 메뉴 접기·펼치기(이 기기에만 기억) */
     var R = document.documentElement, tg = w.querySelector('.jside-t');
@@ -173,16 +180,16 @@
     var map = document.body.classList.contains('jm-full'), sb = hd && hd.querySelector('.jsrch');
     var st = document.createElement('style');
     st.textContent = '.jai{display:flex;align-items:center;gap:8px;max-width:960px;margin:10px auto 0;padding:0 16px}' +
-      '.jai form{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 4px 4px 14px;border:1.5px solid var(--brand-line,#B8DDD0);border-radius:16px;background:var(--surface,#fff);box-shadow:0 2px 10px rgba(8,127,96,.06)}' +
+      '.jai form{flex:1;display:flex;align-items:center;gap:8px;min-width:0;min-height:52px;padding:4px 4px 4px 14px;border:1.5px solid var(--brand-line,#B3DEC9);border-radius:16px;background:var(--surface,#fff);box-shadow:0 2px 10px rgba(8,127,96,.06)}' +
       '.jai form:focus-within{border-color:var(--brand,#087F60)}.jai svg{flex:none;width:20px;height:20px;stroke:var(--brand,#087F60);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}' +
-      '.jai input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:var(--text,#192D32);background:none}.jai input::placeholder{color:var(--text-sub,#4A5E63)}' +
+      '.jai input{flex:1;min-width:0;min-height:44px;border:0;outline:0;font:inherit;font-size:16px;color:var(--text,#192D32);background:none}.jai input::placeholder{color:var(--text-sub,#53686C)}' +
       '.jai button{flex:none;min-height:44px;min-width:44px;padding:0 16px;border:0;border-radius:12px;background:var(--brand,#087F60);color:#fff;font:inherit;font-size:15px;font-weight:800;cursor:pointer}.jai button:hover{background:var(--brand-strong,#096F55)}.jai button:focus-visible,.jaip-x:focus-visible{outline:3px solid var(--brand,#087F60);outline-offset:2px}' +
       '@media(max-width:400px){.jai{padding:0 12px}.jai button{padding:0 12px}}@media print{.jai,.jaip{display:none!important}}' +
       '.jaip{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;background:var(--surface,#fff)}.jaip[hidden]{display:none}' +
-      '.jaip-h{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid var(--line,#E1E8E5);padding-top:env(safe-area-inset-top)}.jaip-h b{flex:1;font-size:16px;font-weight:900;color:var(--text,#192D32)}' +
+      '.jaip-h{flex:none;display:flex;align-items:center;gap:8px;min-height:52px;padding:0 6px 0 16px;border-bottom:1px solid var(--line,#DCE5E1);padding-top:env(safe-area-inset-top)}.jaip-h b{flex:1;font-size:16px;font-weight:900;color:var(--text,#192D32)}' +
       '.jaip-x{min-width:44px;min-height:44px;border:0;border-radius:12px;background:none;color:var(--sub,#32464B);font-size:24px;line-height:1;cursor:pointer}.jaip-x:hover{background:var(--surface-muted,#F1F5F3)}' +
       '.jaip iframe{flex:1;width:100%;border:0}.jai-bg{display:none}html.jai-lock,html.jai-lock body{overflow:hidden}' +
-      '@media(min-width:1024px){.jaip{left:auto;width:440px;border-left:1px solid var(--line,#E1E8E5);box-shadow:-8px 0 30px rgba(25,45,50,.12)}html.jai-lock,html.jai-lock body{overflow:auto}}';
+      '@media(min-width:1024px){.jaip{left:auto;width:440px;border-left:1px solid var(--line,#DCE5E1);box-shadow:-8px 0 30px rgba(25,45,50,.12)}html.jai-lock,html.jai-lock body{overflow:auto}}';
     document.head.appendChild(st);
     var P = null, fr = null;
     function close(back) { if (!P || P.hidden) return; P.hidden = true; document.documentElement.classList.remove('jai-lock'); if (back !== false && history.state && history.state.jai) { P._ign = true; history.back(); } if (P._from && P._from.focus) try { P._from.focus({ preventScroll: true }); } catch (e) {} }   // 닫아도 보던 자리 그대로(스크롤 이동 없음)
