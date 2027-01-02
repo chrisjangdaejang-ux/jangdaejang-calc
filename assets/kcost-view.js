@@ -1,6 +1,6 @@
 /* 단지 관리비 — 지도 단지 카드·내 집 시세·내 비서가 같이 쓰는 표시(engine 44 문서 78번, 대표 12/7 19:52 활용신청).
    자료: 공개 data/kcost/{시·도 id}.json (엔진 scripts/newapis.py build_cost) =
-     { ym: 'YYYYMM', src, note, g: { 시군구 코드: { 부과 달 YYYYMM: [㎡당 가운데값, 단지 수] } } — 같은 달 단지가 5곳 이상일 때만,
+     { ym: 'YYYYMM', src, note, g: { 시군구 코드: { 부과 달 YYYYMM: [㎡당 가운데값, 단지 수] } } — 같은 달 단지가 5곳 이상일 때만, d: { '시군구|동': 같은 모양 },
        u: { '시군구|동|지번'(한 지번에 단지가 여럿이면 '…|단지명'): [㎡당 월 관리비(공용+개별), 공용, 개별, 장기수선충당금 ㎡당, 기준 연월, 전용면적 합, [[큰 항목, ㎡당]…], K-apt 이름] } }
    숫자는 관리사무소가 K-apt 에 공개한 단지 전체 금액 ÷ 전용면적 합(원). 집마다 면적·사용량에 따라 달라요 — '어림'으로만 말함.
    계산은 곱하기·나누기만(새 점수·판정 없음). 자료가 없으면 칸을 숨김.
@@ -31,20 +31,20 @@
   /* 대표 12/26 13:03: 3.3㎡당으로(㎡당 × 3.305785, 원 단위는 백 원 단위 반올림 — assets/unit-py.js wonText 와 같은 규칙), K-apt 공식 ㎡당은 괄호 */
   const py = w => { const v = Math.round((+w || 0) * 3.305785 / 100) * 100; return v >= 1e4 ? `${Math.floor(v / 1e4).toLocaleString('ko-KR')}만${v % 1e4 ? ' ' + (v % 1e4).toLocaleString('ko-KR') : ''}원` : `${v.toLocaleString('ko-KR')}원`; };
   function est(o, area) { const a = +area > 10 && +area < 400 ? +area : 84; return { a: Math.round(a), w: o.t * a, l: o.l ? o.l * a : null }; }
-  /* 같은 지역, 같은 부과 달 단지들의 가운데값과 비교 → '2026년 10월에 부과된 송파구 단지 40곳의 가운데값…' | null.
-     달마다 난방·전기 요금이 달라 다른 달과는 비교하지 않음(engine #316). 그 달 단지가 5곳이 안 되거나, 달을 나누지 않은 예전 파일이면 비교를 보여 주지 않음 */
+  /* 비교 기준은 엔진이 K-apt 단지 번호로 센 값(F.g 시·군·구, F.d '시군구|동')만 씀. 화면에서 u 를 세지 않음 — 한 단지가 지번 여러 개로 실려 있어 단지 수와 가운데값이 틀림(#1086).
+     { 부과 달: [가운데값, 단지 수] } 에서 그 달 것만. 달이 아니거나 5곳이 안 되거나, 달을 나누지 않은 예전 파일이면 null */
+  const YM = /^20\d\d(0[1-9]|1[0-2])$/;
+  function group(G, ym) { const g = G && !Array.isArray(G) && typeof G === 'object' && YM.test(String(ym)) ? G[ym] : null; return Array.isArray(g) && Number.isInteger(g[1]) && g[1] >= 5 && g[0] > 0 ? g : null; }
+  /* 같은 지역, 같은 부과 달 단지들의 가운데값과 비교 → '2026년 10월에 부과된 송파구 단지 40곳의 가운데값…' | null. 달마다 난방·전기 요금이 달라 다른 달과는 비교하지 않음(engine #316) */
   function cmp(o, F, gu) {
-    const G = F && F.g && F.g[o.code], g = G && !Array.isArray(G) && typeof G === 'object' ? G[o.ym] : null; if (!Array.isArray(g) || !(+g[1] >= 5) || !(g[0] > 0)) return null;
+    const g = group(F && F.g && F.g[o.code], o.ym); if (!g) return null;
     const p = Math.round((o.t / g[0] - 1) * 100), who = `${ymKo(o.ym)}에 부과된 ${gu || '이 지역'} 단지 ${n0(g[1])}곳의 가운데값(3.3㎡당 ${py(g[0])})`;
     return { med: g[0], n: +g[1], ym: o.ym, p, t: Math.abs(p) < 5 ? `${who}과 비슷해요` : `${who}보다 ${Math.abs(p)}% ${p > 0 ? '높아요' : '낮아요'}` };
   }
-  /* 자료가 없는 단지의 어림 기준: 같은 동, 없으면 같은 지역. 둘 다 '같은 달 단지 5곳 이상'일 때만, 가장 최근 달로 → { per, n, ym, dong } | null */
+  /* 자료가 없는 단지의 어림 기준: 같은 동, 없으면 같은 시·군·구. 같은 달 단지 5곳 이상일 때만, 가장 최근 달로 → { per, n, ym, dong } | null */
   function around(F, code, dong) {
-    const by = {}, pre = `${code}|${dong}|`, med = a => { const x = a.slice().sort((p, q) => p - q), k = x.length; return k % 2 ? x[(k - 1) / 2] : Math.round((x[k / 2 - 1] + x[k / 2]) / 2); };
-    Object.keys(F && F.u || {}).forEach(k => { const r = F.u[k]; if (k.indexOf(pre) === 0 && r && r[0] > 0 && /^\d{6}$/.test(String(r[4]))) (by[r[4]] = by[r[4]] || []).push(r[0]); });
-    const d = Object.keys(by).filter(m => by[m].length >= 5).sort().pop(); if (d) return { per: med(by[d]), n: by[d].length, ym: d, dong: 1 };
-    const G = F && F.g && F.g[code]; if (!G || Array.isArray(G) || typeof G !== 'object') return null;
-    const m = Object.keys(G).filter(x => /^\d{6}$/.test(x) && Array.isArray(G[x]) && +G[x][1] >= 5 && G[x][0] > 0).sort().pop(); return m ? { per: G[m][0], n: +G[m][1], ym: m, dong: 0 } : null;
+    const pick = (G, d) => { const m = Object.keys(G && typeof G === 'object' && !Array.isArray(G) ? G : {}).filter(x => group(G, x)).sort().pop(); return m ? { per: G[m][0], n: G[m][1], ym: m, dong: d } : null; };
+    return pick(F && F.d && F.d[`${code}|${dong}`], 1) || pick(F && F.g && F.g[code], 0);
   }
   const winter = ym => /(11|12|01|02|03)$/.test(String(ym || ''));
   /* 카드 한 줄: { v: '전용 84㎡ 월 약 23만 원', s: '㎡당 2,750원 · 2026년 10월 · K-apt' } */
