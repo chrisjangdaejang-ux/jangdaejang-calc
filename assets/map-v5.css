@@ -1,0 +1,35 @@
+/* 지도 — 합격 디자인 v5 3단계(지도 v01.2, 2027-01-02) 모양. map/index.html 의 화면 스타일 뒤에 실려 겉모습만 덮어요.
+   지도 엔진·핀 값 계산·자료 읽기·id·이벤트·칸 위치 계산(--mt·--mb·--ml)은 건드리지 않음. 색·모서리는 assets/aplus.css 공통 변수.
+   모든 선택자는 body.jm-full(지도 화면)로 한정 — tools/design-v5-map-test.js 가 확인. */
+/* 찾기 */
+body.jm-full .srch .box { border-color: var(--brand, #087F60); border-radius: 10px; }
+body.jm-full .srch .box > svg { stroke: var(--brand, #087F60); }
+body.jm-full .srch input::placeholder { color: var(--text-sub, #53686C); opacity: 1; }
+body.jm-full .srch .clr { border-radius: 8px; font-weight: 700; }
+body.jm-full .srch .clr:hover { background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); }
+body.jm-full .sres { border: 1.5px solid var(--brand-line, #B3DEC9); border-radius: 12px; padding: 4px; box-shadow: 0 14px 38px rgba(25,45,50,.16); }
+body.jm-full .sres button { border-radius: 9px; }
+body.jm-full .sres li + li button { border-top: 1px solid var(--line2, #EDF2F0); }
+body.jm-full .mfil { border-color: var(--line-strong, #C1D1CB); border-radius: 999px; font-weight: 800; }
+body.jm-full .mfil.on, body.jm-full .mfil[aria-expanded="true"] { border-color: var(--brand, #087F60); }
+/* 종류·거래·조건 */
+body.jm-full .chip { border-color: var(--line-strong, #C1D1CB); color: var(--text, #192D32); }
+body.jm-full .chip.on { background-color: var(--brand-soft, #E5F5EF); border-color: var(--brand, #087F60); color: var(--brand-strong, #096F55); font-weight: 800; }
+body.jm-full #krow .dgrp .chip.dc.on { background: var(--brand, #087F60); border-color: var(--brand, #087F60); color: #FFFFFF; }
+body.jm-full .seg { border: 1px solid var(--line, #DCE5E1); }
+body.jm-full .mtool-btn { border-color: var(--line-strong, #C1D1CB); border-radius: 999px; font-weight: 800; }
+/* 지도 위 단추·설명 */
+body.jm-full .fab { border-color: var(--line-strong, #C1D1CB); border-radius: 10px; box-shadow: var(--shadow-sm, 0 2px 6px rgba(25,45,50,.05)); }
+body.jm-full .mside { gap: 6px; }
+body.jm-full .legend:not(.fold) { border: 1px solid var(--line, #DCE5E1); border-radius: 14px; box-shadow: var(--shadow-sm, 0 2px 6px rgba(25,45,50,.05)); }
+body.jm-full .legend .lgpill { font-weight: 700; }
+/* 건물 카드(아래에서 올라오는 창 · PC 왼쪽 칸)와 목록 */
+body.jm-full .sheet { border-top: 1.5px solid var(--line-strong, #C1D1CB); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(25,45,50,.18); }
+body.jm-full .sheet .grab::before { width: 36px; background: var(--line-strong, #C1D1CB); }
+body.jm-full .sheet h2 { font-weight: 850; letter-spacing: -.02em; }
+body.jm-full .sheet .bands button, body.jm-full .mlist-sort button { border-color: var(--line-strong, #C1D1CB); }
+body.jm-full .sheet .bands button.on, body.jm-full .mlist-sort button[aria-pressed="true"] { border-color: var(--brand, #087F60); font-weight: 800; }
+body.jm-full .sheet .chg > div { border: 1px solid var(--line, #DCE5E1); border-radius: 9px; background: var(--surface, #FFFFFF); }
+body.jm-full .sheet .bl-list li { border-bottom-color: #E6ECE9; }
+body.jm-full .mlist-hd b { font-weight: 850; }
+@media (min-width: 1024px) { body.jm-full.lay-split .sheet { border-top: 0; } }

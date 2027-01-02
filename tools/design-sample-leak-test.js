@@ -7,7 +7,7 @@ const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..');
 const S = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures/design-v5-sample.json'), 'utf8'));
 /* 디자인을 입힌 파일 — 새로 입히면 여기에 더하기 */
-const DESIGNED = ['index.html', 'map/index.html', 'assets/aplus.css', 'assets/layout.css', 'assets/tabbar.js', 'assets/home2.js', 'assets/home2.css', 'assets/map-engine.js', 'assets/map-kinds.js', 'assets/map-bld.js', 'assets/map-stats.js', 'assets/bldmap.js', 'assets/bldmap-core.js'];
+const DESIGNED = ['index.html', 'map/index.html', 'assets/aplus.css', 'assets/layout.css', 'assets/tabbar.js', 'assets/home2.js', 'assets/home2.css', 'assets/map-engine.js', 'assets/map-kinds.js', 'assets/map-bld.js', 'assets/map-stats.js', 'assets/bldmap.js', 'assets/bldmap-core.js', 'assets/map-v5.css'];
 const ids = new RegExp(S.ids);
 const findPlaces = t => S.places.filter(x => t.includes(x)).concat((ids.exec(t) || []).slice(0, 1));
 /* 숫자는 앞뒤가 숫자가 아닐 때만(1,280㎡ 가 11,280㎡ 에 걸리지 않게) */
