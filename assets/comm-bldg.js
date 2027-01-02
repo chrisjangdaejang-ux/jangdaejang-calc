@@ -3,15 +3,15 @@
    자료: 공개 comm/{구}.json units(엔진 commercial.py — 국토교통부 상업업무용 매매 중 '집합'(구분상가·사무실), 국토교통부가 지번을 그대로 공개하는 거래만,
          해제 거래 뺌, 최근 3년 거래 t = [계약일, 전용㎡, 층, 금액(만원), 신고가 1|0, 직거래 1 | 지분 2], s = 달별 ㎡당 3개월 이동 가운데값(만원, [시작 칸, 값…] — 칸 0 = hm 달)).
    통건물·공장·토지는 국토교통부가 지번을 가려 여기 들어오지 않아요(동 요약 그대로) — 두 종류를 섞지 않아요.
-   건물 위치: 엔진 bldxy(행안부 주소 좌표)가 units[].xy 를 채우면 그 값(약 100m, 소수 셋째 자리) — 그 전에는 같은 지번에 이미 공개된 오피스텔·아파트 건물 점(pmap/o·pmap/{구})만,
-   그것도 소수 셋째 자리로 맞춰 씀. 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만.
+   건물 위치: 엔진 bldxy가 units[].xy 를 채우면 그 값(문서 ex 1 = 그 지번에 실제로 선 건물 안의 점, 국토교통부 건물 자료. ex 없으면 소수 셋째 자리) — 그 전에는 같은 지번에 이미 공개된 오피스텔·아파트 건물 점(pmap/o·pmap/{구})만,
+   그것도 ex 가 없는 예전 자료는 소수 셋째 자리로 맞춰 씀. 위치가 없는 건물은 지도 점 없이 동 카드 '구분상가 건물별' 목록에만.
    계산(지도 동 말풍선·내 비서 comm_price 와 같은 규칙): 3.3㎡당 = 금액 ÷ 전용㎡ × 3.305785, 지분 거래 뺀 일반 거래(직거래 포함), 3건 미만이면 값 없음.
    대표 시세(st.rp, 12/26 기간 하나 규칙 — bldmap-core recent 와 같음): 이 구 마지막 계약일부터 최근 3개월(5건부터), 모자라면 최근 1년. 3년 값(st.um)은 흐름·대조용.
    브라우저 window.JDJ_CBLD · node require(시험: node tools/comm-bldg-test.js) */
 (function (root) {
   'use strict';
   const PY = 3.305785;
-  const r3 = v => Math.round(v * 1000) / 1000;
+  const near = (doc, v) => doc && doc.ex === 1 ? v : Math.round(v * 1000) / 1000;      // 자릿수를 줄이는 곳은 여기 하나
   const med = a => { const q = a.filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = q.length; return !n ? null : n % 2 ? q[n >> 1] : (q[n / 2 - 1] + q[n / 2]) / 2; };
   const keyOf = (d, j) => String(d || '').trim() + '|' + String(j || '').trim();
   const dot = v => { const s = String(v || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s; };
@@ -19,8 +19,8 @@
   /** 같은 지번에 이미 공개된 건물 점 → Map('동|지번' → {lng, lat, name, src}) — 오피스텔(pmap/o b: [동, 지번, 이름, 준공, 면적, 경도, 위도…]) 먼저, 아파트(pmap/{구} d: [동, 이름, 지번, 경도, 위도…]) */
   function xyIndex(offi, apt) {
     const m = new Map();
-    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (!m.has(k)) m.set(k, { lng: r3(+r[5]), lat: r3(+r[6]), name: r[2] || '', src: 'o' }); }
-    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (!m.has(k)) m.set(k, { lng: r3(+r[3]), lat: r3(+r[4]), name: r[1] || '', src: 'a' }); }
+    for (const r of (offi && offi.b) || []) if (Array.isArray(r) && r[5] && r[6]) { const k = keyOf(r[0], r[1]); if (!m.has(k)) m.set(k, { lng: near(offi, +r[5]), lat: near(offi, +r[6]), ex: offi.ex === 1, name: r[2] || '', src: 'o' }); }
+    for (const r of (apt && apt.d) || []) if (Array.isArray(r) && r[3] && r[4]) { const k = keyOf(r[0], r[2]); if (!m.has(k)) m.set(k, { lng: near(apt, +r[3]), lat: near(apt, +r[4]), ex: apt.ex === 1, name: r[1] || '', src: 'a' }); }
     return m;
   }
 
@@ -90,10 +90,10 @@
     const out = [], end = lastDay(doc);   // 기간 하나 규칙: 시·군·구(이 구 구분상가) 마지막 계약일 하나로 모든 건물을
     for (const u of (doc && doc.units) || []) {
       if (!u || !u.d || !u.j) continue;
-      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: r3(+u.xy[0]), lat: r3(+u.xy[1]), name: '', src: 'p' } : null, p = own || (xy && xy.get(k)) || null;
+      const k = keyOf(u.d, u.j), own = Array.isArray(u.xy) && u.xy[0] && u.xy[1] ? { lng: near(doc, +u.xy[0]), lat: near(doc, +u.xy[1]), ex: doc.ex === 1, name: '', src: 'p' } : null, p = own || (xy && xy.get(k)) || null;
       const st = stat(u, end); if (!st.n) continue;
       out.push({ kind: 'bld', cb: true, zone: false, key: 'cb|' + g + '|' + k, code: g, dong: u.d, jibun: String(u.j), name: (p && p.name) || u.nm || '', lat: p ? p.lat : null, lng: p ? p.lng : null,
-        xySrc: p ? p.src : '', use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
+        xySrc: p ? p.src : '', ex: !!(p && p.ex), many: +((doc.pn || {})[k + '|']) || 0, use: u.u || '', zone_t: u.lu || '', by: u.by || null, n: st.n, st, u });
     }
     return out.sort((a, b) => b.n - a.n || (a.dong + a.jibun).localeCompare(b.dong + b.jibun, 'ko'));
   }

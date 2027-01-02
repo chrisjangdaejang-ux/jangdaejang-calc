@@ -79,6 +79,11 @@
     return u;
   }
 
+  /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
+     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 정해지지 않아 가장 큰 건물에 찍은 곳 */
+  const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0 } : null;
+  /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
+  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.many.toLocaleString('ko-KR')}동 있어요. 어느 건물인지 공개 자료로 확인되지 않아 가장 큰 건물 자리에 표시했어요.` : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
@@ -86,7 +91,7 @@
     const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }), sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
     const rmeta = { m0: doc.m0, to: doc.rto || doc.to, pr: prOk(doc.rpr) ? doc.rpr : null };   // rpr = 전월세 구 마지막 계약일 기준 기간(engine #569, 평형 9번째 칸 신규 계약용)
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
-      lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
+      lng: r[5], lat: r[6], pos: posOf(doc, r[0], r[1], r[2]), n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
   }
 
   /* ---------- 빌라 동(pmap/v/{구}.json) · 단독·다가구 동(pmap/d/{구}.json) ---------- */
@@ -115,7 +120,7 @@
     const V0 = V(), nm = V0 && V0.nameOf ? V0.nameOf({ n: r[2], d: r[0], j: r[1] }) : (r[2] || `${r[0]} ${r[1]}`);
     const L = lastOf({ s: r[5], j: r[7], w: r[8] });
     return { kind: 'v', bld: true, code, key: 'vb|' + code + '|' + r[0] + '|' + r[1] + '|' + (r[2] || ''), vkey: `${r[0]}|${r[1]}|${r[2] || ''}`, name: nm, dong: r[0], jibun: r[1], bname: r[2] || '',
-      lng: r[3], lat: r[4], n: r[6] || 0, to: doc.to, rto: doc.rto || doc.to, last: L };
+      lng: r[3], lat: r[4], pos: posOf(doc, r[0], r[1], r[2]), n: r[6] || 0, to: doc.to, rto: doc.rto || doc.to, last: L };
   }
   /** 단독·다가구 동 한 줄 → {kind:'d', zone:true, key, name, dong, lat, lng, e(house e: t12·p36·pp36), rent:[{band, area, nj, nw, j, wd, wr, jOld, wOld}]}
       전월세 면적대 행: J 는 기준 rm, WD·WR 는 기준 m0(rent/d 설명) — rent-core latest 와 같은 규칙(끝 3칸) + 마지막 값 참고 */
@@ -352,7 +357,7 @@
     return '';
   }
 
-  const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { posOf, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;

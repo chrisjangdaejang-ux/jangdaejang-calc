@@ -83,6 +83,9 @@ check('단독 동: 3년 가운데값이 없으면 마지막 매매 + 날짜', [K
 check('단독 동: 전월세 면적대 없으면 마지막 계약', K.valueOf(hNo, 'w').old, '500만/45만');
 const oOld = K.offiItem(['라동', '999-9', '가짜오피스텔', 2001, 30, 127, 37.5, [0, 1000], 2, []], { hm: '201101', to: '202611', m0: '202312' }, '11111');
 check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 말풍선(예전엔 숨김)', [K.valueOf(oOld, 's').main, K.valueOf(oOld, 's').old !== '', K.valueOf(oOld, 's').at], ['', true, '11.1월']);
+{ const D = { to: '202612', ex: 1, pn: { '마동|999-9|가짜빌라': 3 } }, r = ['마동', '999-9', '가짜빌라', 127.001234, 37.501234, null, 4, null, null], a = K.villaBld(r, D, '11111'), b = K.villaBld(r.slice(0, 2).concat('', r.slice(3)), D, '11111'), c = K.villaBld(r, { to: '202612' }, '11111');
+  const ok3 = a.pos.many === 3 && /3동 있어요.*가장 큰 건물/.test(K.posNote(a.pos)) && b.pos.many === 0 && /실제로 서 있는 건물 자리/.test(K.posNote(b.pos)) && c.pos === null && K.posNote(c.pos, '예전') === '예전' && a.lng === 127.001234;
+  if (!ok3) { console.error('실패: 핀 자리 안내', a.pos, b.pos, c.pos); process.exit(1); } console.log('통과: 핀 자리 안내(실제 건물 · 주 건물 · 예전 자료)'); }
 const vb = K.villaBld(['마동', '999-9', '가짜빌라', 127.001, 37.501, [20260905, 35000, 40.1, '2'], 4, [20231001, 20000, 40.1], null], { to: '202612', rto: '202612' }, '11111');
 check('빌라 건물: 공공 좌표 건물별 항목 · 이름 · 주소(vb)', [vb.kind, vb.bld, vb.name, vb.jibun, /vb=%EB%A7%88%EB%8F%99%7C999-9%7C/.test(K.pageUrl(vb))], ['v', true, '가짜빌라', '999-9', true]);
 check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10.01', '']);

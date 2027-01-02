@@ -18,6 +18,7 @@ const A = L.find(b => b.jibun === '9901-1'), Bb = L.find(b => b.jibun === '9902'
 t(A.cb && A.kind === 'bld' && A.key === 'cb|11680|가나동|9901-1', '건물 항목: 구분상가 표시·키', A.key);
 t(A.name === '시험타워' && A.xySrc === 'o' && A.lng === 127.05 && A.lat === 37.501, '같은 지번 오피스텔 이름·자리(소수 셋째 자리, 약 100m)', [A.name, A.lng, A.lat]);
 t(Bb.name === '시험아파트' && Bb.xySrc === 'a', '같은 지번 아파트 이름·자리', Bb.name);
+{ const q = CB.buildings(Object.assign({}, doc, { ex: 1, pn: { '다라동|9903-4|': 4 } }), '11680', CB.xyIndex(Object.assign({}, offi, { ex: 1 }), apt)), c = q.find(b => b.jibun === '9903-4'); t(c.lng === 127.1234567 && c.lat === 37.5432109 && c.ex && c.many === 4, '실제 건물 자리 자료(ex)는 자릿수를 줄이지 않음 · 주 건물 동 수', c); }
 t(Cc.xySrc === 'p' && Cc.lng === 127.123 && Cc.lat === 37.543, '엔진이 넣은 건물 좌표(units.xy)가 있으면 그것 먼저 · 소수 셋째 자리', [Cc.lng, Cc.lat]);
 const st = A.st;
 t(st.n === 5 && st.np === 4, '건수: 전체 5건 · 지분 뺀 일반 거래 4건', st);
