@@ -33,6 +33,7 @@ function look() {
   const srv = await SV.start(0), base = `http://127.0.0.1:${srv.address().port}${L.SITE}`, b = await chromium.launch(), TX = new Map();
   const ix = await (await fetch(base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + 'data/index.json')).json(), sd0 = arg('sd', '제주'), SD = sd0[0] === 'all' ? ix.sido.map(s => s.short) : sd0, KS = arg('kinds', Object.keys(KINDS).join(',')), Q = [], out = [];
   for (const sd of SD) for (const k of KS) for (const dv of arg('dev', 'phone,pc')) Q.push({ sd, k, dv });
+  if (sd0[0] === '제주' && KS.length === Object.keys(KINDS).length) for (const [sd, k] of [['서울', 'building'], ['서울', 'land'], ['서울', 'redev'], ['세종', 'building'], ['세종', 'redev'], ['인천', 'factory']]) Q.push({ sd, k, dv: 'phone' });   // 1/2 전국 누르기 384회에서 그래프가 비었던 곳(거래가 드문 동·코드 없는 구역)은 늘 함께
   Q.splice(0, +arg('skip', '0')[0] || 0);   // 나눠 돌릴 때 앞에서 이미 한 것
   const total = Q.length;
   async function one(j) {
