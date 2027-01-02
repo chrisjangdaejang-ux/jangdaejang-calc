@@ -455,6 +455,7 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   Object.keys(data || {}).forEach(k => { if (/^[a-z]{1,8}$/.test(k) && data[k] != null) d[k] = String(data[k]).slice(0, k === 'c' ? FCM_MAX : 700); });
   const android = { priority: 'HIGH', ttl: Math.max(0, Math.min(2419200, (opt && opt.ttl) || 4 * 3600)) + 's' };
   if (opt && opt.collapse) android.collapse_key = String(opt.collapse).slice(0, 60);
+  if (opt && opt.notice) android.notification = { title: opt.notice.title, body: opt.notice.body, channel_id: 'asst', tag: 'jdj-asst', icon: 'ic_stat_zy', notification_priority: 'PRIORITY_HIGH' };
   const r = await (fetchF || fetch)('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(a.pid) + '/messages:send', {
     method: 'POST', headers: { Authorization: 'Bearer ' + a.tok, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: { token, data: d, android } }), signal: AbortSignal.timeout(15000)
@@ -470,12 +471,21 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   return { ok: false, code: 'bad', why: st || String(r.status) };
 }
 
+/** 알림형(변수 FCM_FORM='notice' 일 때만, 기본은 데이터형): 앱이 깨어나지 못해도 휴대폰이 바로 띄움. 대신 제목·글이 구글을 지나고, 앱이 안 깨면 '도착' 확인이 없음(누르면 확인됨).
+    그래서 사이트에 이미 공개된 아침 원고(om·dy)와 시험 알림(omt)에만 씀. 사람마다 다른 소식(제보 회신·중요 소식)은 늘 잠근 데이터형 */
+export function noticeOf(text, env) {
+  if (!env || env.FCM_FORM !== 'notice') return null;
+  let o; try { o = JSON.parse(text); } catch (e) { return null; }
+  if (!o || !/^(om|dy|omt)$/.test(String(o.t))) return null;
+  const cut = (v, n) => String(v || '').slice(0, n);
+  return { title: o.t === 'omt' ? cut(o.ti, 60) || '집예보 비서 시험 알림' : '집예보 비서', body: cut(o.bd, 160) || cut(o.ti, 60) || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.' };
+}
 /** morning.js 가 아는 결과 모양 {ok, gone, code(번호)} 로 — 안 나간 것이 확실하면 429(다시 해도 됨)·host(보낼 수 없음), 갔을 수도 있으면 예외(불명) */
 export async function sendApp(t, text, env, now, fetchF, ttl) {
   if (env && env.FCM_SA_JSON && fcmResting(now || Date.now())) return { ok: false, code: 'rest' };
   let c = '';
   if (env && env.FCM_SA_JSON) { try { c = b64u(await encryptPayload(text, t.p, t.a)); } catch (e) {} if (!c || c.length > FCM_MAX) return { ok: false, code: 400 }; }   // 잠그지 못하거나 너무 길면 보내지 않음(내용을 그대로 내보내지 않음)
-  const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), { v: '1', c }, { ttl }, fetchF, now);
+  const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), { v: '1', c }, { ttl, notice: noticeOf(text, env) }, fetchF, now);
   if (r.code === 'net') throw Error('fcm_net');
   const code = { ok: 200, gone: 404, bad: 400, auth: 'rest', nokey: 'rest' }[r.code];
   return { ok: r.ok, gone: r.code === 'gone', code: code !== undefined ? code : r.why === '429' || r.why === 'QUOTA_EXCEEDED' || r.why === 'RESOURCE_EXHAUSTED' ? 429 : 503 };

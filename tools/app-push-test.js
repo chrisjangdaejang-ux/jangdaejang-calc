@@ -71,5 +71,14 @@ const fn = n => { const m = new RegExp('^(?:function|const|var) ' + n + '\\b[\\s
   { const t = (wac, aac) => S.pushDailyTargetsPlan([row(W, k1, { 9: wac }), row(ep(1), k2, { 9: aac })], '', [], '', '', opt).items.length;
     check('⑧ 앱·웹 모두 로그인 → 한 대', t(AC, AC) === 1); check('⑧ 앱만 로그인·웹은 로그인 전 → 두 대(#1017 에서 [여기서는 그만 받기]로 다룸)', t('', AC) === 2); check('⑧ 다른 계정은 각각 한 대', t('h' + 'b'.repeat(24), AC) === 2); }
 
+  /* ⑨ 알림형(FCM_FORM='notice') — 앱이 깨어나지 않아도 휴대폰이 바로 띄움. 공개된 아침 원고·시험 알림에만 */
+  { const J = (t, x) => JSON.stringify(Object.assign({ t, ti: '첫 줄', bd: '둘째 줄' }, x)), N = { FCM_FORM: 'notice' };
+    check('⑨ 기본(변수 없음)은 데이터형', M.noticeOf(J('dy'), {}) === null && M.noticeOf(J('om'), { FCM_FORM: 'data' }) === null);
+    check('⑨ 아침 원고·시험 알림은 제목·글을 실음', M.noticeOf(J('dy'), N).body === '둘째 줄' && M.noticeOf(J('om'), N).title === '집예보 비서' && M.noticeOf(J('omt'), N).title === '첫 줄');
+    check('⑨ 사람마다 다른 소식(제보 회신·중요 소식)은 늘 잠근 데이터형', ['rp', 'ur', 'x', ''].every(t => M.noticeOf(J(t, { re: '개인 답' }), N) === null) && M.noticeOf('깨진 글', N) === null);
+    check('⑨ 글이 비어도 빈 알림이 아님', /소식/.test(M.noticeOf('{"t":"dy"}', N).body));
+    M.fcmReset(); const out = [], f = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify(/oauth2/.test(u) ? { access_token: 'x', expires_in: 3600 } : { name: 'p/m/1' }), { status: 200 }); }, r = await M.sendApp({ e: ep(1), p: k1.p, a: k1.a }, J('dy', { mid: 'daily-20270102-v1' }), Object.assign({}, env, N), Date.now(), f, 14400), m = JSON.parse(out[1][1].body).message;
+    check('⑨ 실제 보내는 모양: HIGH · 알림 종류·자리 이름이 앱과 같음 · 잠근 내용도 함께(누르면 앱이 열어 원고로)', r.ok && m.android.priority === 'HIGH' && m.android.notification.channel_id === 'asst' && m.android.notification.tag === 'jdj-asst' && m.data.v === '1' && m.data.c.length > 50, m); M.fcmReset(); }
+
   console.log('안드로이드 앱 알림: ' + pass + '개 통과, ' + fail + '개 실패'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
