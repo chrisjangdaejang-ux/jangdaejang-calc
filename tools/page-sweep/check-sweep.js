@@ -6,6 +6,7 @@
               ⑤ 결과 없음 ⑥ 화면 가로 넘침 ⑦ 같은 낱말 두 번('매매 매매') ⑧ 페이지 오류
    자료: JD_GIT 저장소의 FETCH_HEAD(없으면 HEAD) — git show 로 읽어요(이 환경은 github.io 가 막혀 있음). 결과: /tmp/page-sweep/check-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 40), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -132,7 +133,7 @@ srv.listen(0, '127.0.0.1', async () => {
       }
     } catch (e) { rec.fails.push('시험 오류: ' + e.message.slice(0, 120)); }
     if (errs.length) rec.fails.push('⑧ 페이지 오류: ' + errs[0].slice(0, 120));
-    out.push(rec); await p.close();
+    await bigFit(p, 360, rec, 'check'); out.push(rec); await p.close();
     process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
   }
   await br.close(); srv.close();

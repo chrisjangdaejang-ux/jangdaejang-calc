@@ -10,6 +10,7 @@
    주의(실패 아님): 목록 21번째 이후(더 보기 눌러야 보임) · 조건 맞는 구역 0곳 안내
    결과 원문: /tmp/page-sweep/redev-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const N = +(process.argv[2] || 30), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 if (!JD) { console.log('JD_GIT 이 없어 건너뜀(jangdaejang-data 저장소 경로)'); process.exit(0); }
@@ -91,9 +92,9 @@ srv.listen(0, '127.0.0.1', async () => {
         await p.waitForFunction(() => { const l = document.getElementById('list'); return l && (l.querySelector('.zc') || l.querySelector('.empty')); }, null, { timeout: 20000 });
         if (x.mode === 'search') { await p.fill('#fQm', x.q); await p.dispatchEvent('#fQm', 'input'); await sleep(700); }
         await sleep(300);
-        /* 그 구역 카드 찾기(없으면 '더 보기'를 최대 10번) */
+        /* 그 구역 카드 찾기(없으면 '더 보기'를 끝까지 — 12/31: 10번(220곳)만 눌러 대구 291곳 중 뒤쪽 구역을 '없음'으로 오판) */
         let pos = -1;
-        for (let k = 0; k < 11; k++) {
+        for (let k = 0; k < 80; k++) {
           pos = await p.evaluate(id => [...document.querySelectorAll('#list .zc')].findIndex(e => e.id === 'z-' + id), x.id);
           if (pos >= 0) break;
           const more = await p.$('#moreList'); if (!more) break; await more.click(); await sleep(250);
@@ -142,7 +143,7 @@ srv.listen(0, '127.0.0.1', async () => {
         if (ov.sw > ov.W + 1 || ov.over) rec.fails.push('⑦ 화면 가로 넘침 ' + ov.sw + 'px > ' + ov.W + (ov.over ? ' — ' + ov.over : ''));
       } catch (e) { if (e !== 0) rec.fails.push('시험 오류: ' + String(e && e.message || e).slice(0, 120)); }
       if (errs.length) rec.fails.push('⑧ 페이지 오류: ' + errs[0].slice(0, 120));
-      out.push(rec); await p.close();
+      await bigFit(p, w, rec, rec.kind || 'x'); out.push(rec); await p.close();
       process.stdout.write(rec.fails.length ? '✗' : rec.warns.length ? '·' : '✓');
     }
     await ctx.close();

@@ -15,6 +15,7 @@
    ④ 단지 이름 찾기에서 그 단지가 안 나오거나 채운 집값이 엉뚱함 ⑤ undefined·NaN·null·[object 같은 깨진 글 ⑥ 화면 가로 넘침 ⑦ 페이지 오류 ⑧ 결과가 안 나옴 ⑨ 잘못된 값을 받아 계산함
    결과 원문: /tmp/page-sweep/loan-<씨앗>.json */
 const fs = require('fs'), path = require('path'), http = require('http'), { execFileSync } = require('child_process');
+const { bigFit } = require('./fit');
 const ROOT = path.join(__dirname, '..', '..'), JD = process.env.JD_GIT || '';
 const ID = require('./identity.js');
 const N = +(process.argv[2] || 40), SEED = process.argv[3] || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -125,7 +126,7 @@ srv.listen(0, '127.0.0.1', async () => {
     await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     await ctx.addInitScript(() => { try { localStorage.clear(); sessionStorage.clear(); } catch (e) {} });
     const open = async (q) => { const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto(base + (q || ''), { waitUntil: 'load' }); await p.waitForFunction(() => document.querySelectorAll('#sido option').length > 3, null, { timeout: 8000 }).catch(() => {}); await sleep(150); return { p, errs }; };
-    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.skip ? '?' : rec.warns.length ? '·' : '✓'); };
+    const done = async (rec, p, errs) => { if (errs.length) rec.fails.push('⑦ 페이지 오류: ' + errs[0].slice(0, 120)); await bigFit(p, w, rec, rec.kind); out.push(rec); await p.close(); process.stdout.write(rec.fails.length ? '✗' : rec.skip ? '?' : rec.warns.length ? '·' : '✓'); };
     const region = async (p, code) => { await p.selectOption('#sido', { label: IX.sgg[code].sido }); await sleep(80); await p.selectOption('#sgg', code); await sleep(120); };
     const readRes = p => p.evaluate(() => { const r = document.getElementById('res'), q = s => (r.querySelector(s) || {}).innerText || '';
       const stat = k => { const s = [...r.querySelectorAll('.stat')].find(x => (x.querySelector('.k') || {}).innerText === k); return s ? (s.querySelector('.v') || {}).innerText || '' : ''; };
