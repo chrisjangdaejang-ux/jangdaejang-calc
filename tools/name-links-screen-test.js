@@ -225,7 +225,7 @@ const LIST = process.argv.includes('--list');   // 계획만 적고 끝(브라�
   else if (sd0[0] === 'sgg' || /^\d{5}$/.test(sd0[0])) { let i = 0; (sd0[0] === 'sgg' ? [...NMS.keys()].sort() : sd0).forEach(g => KS.forEach(k => dvs(i++ + (+g % 2)).forEach(dv => Q.push({ rg: g, sd: gOf(g).name, r: `${shortOf(gOf(g).sido)} ${gOf(g).name}`, k, dv })))); }
   else { (sd0[0] === 'all' ? ix.sido.map(s => s.short) : sd0).forEach(sd => KS.forEach((k, i) => dvs(i).forEach(dv => Q.push({ sd, k, dv }))));
     /* 전국 누르기에서 그래프가 비었던 곳(거래가 드문 동·코드 없는 구역)과 공장 호실은 기본 시험에 늘 함께 */
-    if (sd0.join() === '제주' && KS.length === Object.keys(KINDS).length) DV.forEach(dv => { [['서울', 'building'], ['서울', 'land'], ['서울', 'redev'], ['세종', 'building'], ['세종', 'redev']].forEach(([sd, k]) => Q.push({ sd, k, dv })); ['28200', '11530'].forEach((g, i) => Q.push({ g, last: !!i, dv })); }); }
+    if (sd0.join() === '제주' && KS.length === Object.keys(KINDS).length) { [['서울', 'building'], ['서울', 'land'], ['서울', 'redev'], ['세종', 'building'], ['세종', 'redev']].forEach(([sd, k], i) => dvs(i).forEach(dv => Q.push({ sd, k, dv }))); ['28200', '11530'].forEach((g, i) => dvs(i).forEach(dv => Q.push({ g, last: !!i, dv }))); } }
   Q.splice(0, +arg('skip', '0')[0] || 0);
   { const [i, n] = arg('part', '1/1')[0].split('/').map(Number); if (n > 1) { const K2 = Q.filter((x, k) => k % n === i - 1); Q.splice(0, Q.length, ...K2); } }   /* 여러 칸으로 나눠 돌리기(합치면 빠짐·겹침 없음) */
   Q.forEach((j, i) => { j.id = i + 1; }); const total = Q.length, IDS = Q.map(j => j.id);
