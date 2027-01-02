@@ -15179,7 +15179,7 @@ function pushDispatch(b) {
       if (b.action === 'pushUnsub') return pushUnsub(b);
       if (b.action === 'pushOpen') return pushOpen(b);
       if (b.action === 'pushStep') return pushStep(b);   // 인증 없음: 숫자 하나만 더함
-      if (b.action === 'pushStepStat') return pushTok(b) ? { ok: true, days: pushStepGet() } : { ok: false, err: 'auth' };
+      if (b.action === 'pushStepStat') return pushTok(b) ? { ok: true, unit: '확인되지 않은 건수(기기 수 아님)', days: pushStepGet() } : { ok: false, err: 'auth' };
       if (b.action === 'pushDone') return pushTok(b) ? pushDone(b) : { ok: false, err: 'auth' };
       if (b.action === 'pushTestPeek') return pushTestPeek(b);   // 인증 없음: 기기 번호만 받고 '방금 이 기기로 시험을 보냈나' 참/거짓만(주소·기록 내용은 안 줌)
       if (b.action === 'ownerToday') return ownerToday();   // v135 인증 없음: 오늘 접수된 대표 원고의 id·해시만(원고 자체가 사이트에 공개된 파일) — 알림 구독 없는 미리 보기 화면(브라우저 탭)도 원고 표시
@@ -15764,7 +15764,8 @@ function pushTraceDrop(id) {
   ['PUSH_DG', 'PUSH_RX', 'PUSH_LAT'].forEach(n => { try { const m = parseJ(P.getProperty(n), null); if (m && typeof m === 'object' && !Array.isArray(m) && m[k]) { delete m[k]; P.setProperty(n, JSON.stringify(m)); } } catch (x) { ok = false; } });
   return ok;
 }
-/* 1/2 알림 켜기가 어느 단계에서 멈췄는지 — 날짜·길(아이폰/그 밖)·단계별 '숫자만'. 기기 번호·주소·계정·시각은 받지도 적지도 않음. 최근 14일 */
+/* 1/2 알림 켜기가 어느 단계에서 멈췄는지 — 날짜·길(아이폰/그 밖)·단계별 '숫자만'. 기기 번호·주소·계정·시각은 받지도 적지도 않음. 최근 14일.
+   누구인지 모르니 같은 사람이 여러 번 셀 수 있고 누가 일부러 늘릴 수도 있음 → 기기 수가 아니라 '확인되지 않은 건수'. 어느 단계가 많은지 견주는 데만 씀 */
 const PUSH_STEPS = ['add', 'old', 'no', 'perm', 'deny', 'reg', 'on'];
 function pushStepGet() { const j = parseJ(PropertiesService.getScriptProperties().getProperty('PUSH_STEP'), {}); return j && typeof j === 'object' && !Array.isArray(j) ? j : {}; }
 function pushStep(b) {

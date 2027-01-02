@@ -1823,12 +1823,15 @@ html body.gchat-on .jtab{display:flex!important}
       perm: '바로 아래 [휴대폰 알림 켜기]를 누르고, 묻는 창이 뜨면 [허용]을 눌러 주세요.', deny: '알림이 허용되지 않았어요. 아이폰 설정 → 알림 → 이 앱 이름 → 알림 허용을 켠 뒤 다시 열어 주세요.', reg: '허용은 됐는데 등록이 끝나지 않았어요. 바로 아래 [휴대폰 알림 켜기]를 한 번 더 눌러 주세요.' }[p];
     $('isGo').hidden = p !== 'perm' && p !== 'reg';
   }
-  /* 어느 단계에 몇 대가 있는지 숫자만(기기 번호·주소·계정 없음, 이 기기에서 하루에 단계마다 한 번) */
+  /* 어느 단계 화면이 떴는지 횟수만(기기 번호·주소·계정 없음). 서버가 받았다고 답한 뒤에만 '오늘 이 단계는 보냄'으로 적어, 통신이 끊기면 다음에 다시 보냄(#1070 지적).
+     누구인지 모르므로 '기기 수'가 아니라 어림 건수 */
+  var stepBusy = {};
   function stepCount(p) {
     var s = PUSH.state(); if (!p || !PUSH.step) return;
-    var k = TODAY + ':' + p, old = ''; try { old = LSO.getItem('jdj_pstep') || ''; } catch (e) { return; } var L = old.indexOf(TODAY + ':') === 0 ? old.split(',') : []; if (L.indexOf(k) >= 0) return;
-    try { LSO.setItem('jdj_pstep', L.concat(k).join(',')); if (LSO.getItem('jdj_pstep') !== L.concat(k).join(',')) return; } catch (e) { return; }
-    PUSH.step(s.ios, p);
+    var k = TODAY + ':' + p, read = function () { var o = LSO.getItem('jdj_pstep') || ''; return o.indexOf(TODAY + ':') === 0 ? o.split(',') : []; };
+    try { if (stepBusy[k] || read().indexOf(k) >= 0) return; } catch (e) { return; }
+    stepBusy[k] = 1;
+    PUSH.step(s.ios, p).then(function (r) { if (r && r.ok) { try { LSO.setItem('jdj_pstep', read().concat(k).join(',')); } catch (e) {} } else delete stepBusy[k]; });
   }
   function drawTop() {
     var on = consent() === 'on', add = { on: '', bad: ' · 휴대폰 알림 다시 연결 필요', noam: ' · 아침 알림 꺼짐', off: ' · 휴대폰 알림 꺼짐', deny: ' · 휴대폰 알림 꺼짐', home: ' · 휴대폰 알림은 아직 안 켜짐(홈 화면에 추가 필요)', no: ' · 이 화면은 휴대폰 알림 안 됨', soon: ' · 휴대폰 알림은 준비 중' };
