@@ -80,7 +80,7 @@
   }
 
   /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
-     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 그중 하나에 찍은 곳, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치.
+     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 필지 안에 찍은 지번 위치, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치.
      exd = 그 건물 자료의 기준일, late 1 = 새 자리 표를 못 받아 예전에 검증한 자리를 쓰거나(ex 1 과 함께) 핀 없이 나온 문서(ex 없음) */
   const fixed = doc => !!doc && (doc.ex === 1 || doc.late === 1);      // 자리를 공공 자료로만 정한 문서 — 못 찾은 곳을 지도 서비스에 하나씩 묻지 않음
   /** 기준일과 늦어짐 한 줄 | '' */
@@ -101,7 +101,7 @@
       if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
   const posNote = (p, was) => !p ? was || '' : p.none ? '이 지번의 위치를 공식 자료로 확인하지 못해 지도에는 표시하지 않았어요. 신고된 거래는 그대로 볼 수 있어요.' : posSay(p) + posDay(p);
-  const posSay = p => p.many > 1 ? `이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
+  const posSay = p => p.many > 1 ? `이 지번의 땅 안에 표시한 지번 위치예요. 이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있고, 어느 건물의 거래인지는 공개 자료로 확인되지 않아요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
@@ -245,7 +245,7 @@
         d = { key, sd, code, dong: r[0], apt: r[1], jibun: r[2], lng: r[3], lat: r[4], bands: [], n: 0, by: null, hh: null, sub: null, subs: '', x: true, ro: true };
         s.list.push(d); s.byKey.set(key, d); n++;
       }
-      putPos(d, j, r[3], r[4], 'r'); if (d.ro && (d.lat == null || d.lng == null || fixed(j) || s.fix && s.fix.has(code))) noSpot(d);      // 자리를 모르는 전월세 단지도 거래는 남김
+      putPos(d, j, r[3], r[4], 'r'); if (fixed(j) || d.ro && (d.lat == null || d.lng == null || s.fix && s.fix.has(code))) noSpot(d);      // 자리를 모르는 전월세 단지도 거래는 남김
       d.rent = r[5].map(rb => rentOf(rb, meta, r[0], r[1], r[2]));
       d.rmeta = meta;
       if (d.ro) d.n = d.rent.reduce((a, x) => a + x.nj + x.nw, 0);
