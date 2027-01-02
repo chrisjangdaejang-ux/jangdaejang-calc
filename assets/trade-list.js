@@ -371,7 +371,7 @@
     const live = i => i.years.filter(y => y && (+y.n > 0)), inY = i => live(i).map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
     /* 색인 판 = 색인 내용 전부(그 해 줄·단지 사전·해제 수·만든 날). 판이 같을 때만 외워 둔 줄을 쓰고, 지문이 없는 동안은 10분까지만(같은 날 금액만 정정되면 색인으로는 알 수 없음).
        engine presale.py: n = 그 해 공개 파일의 줄 수(해제 포함), raw = 금액·면적이 빈 원자료까지 센 수 → 맞는지는 n 으로만 봄(1/2 ChatGPT #1064) · md5 = 그 해 파일 지문(있으면) */
-    const mark = v => { const u = JSON.stringify(v); let h = u.length; for (let k = 0; k < u.length; k++) h = (h * 31 + u.charCodeAt(k)) | 0; return h; };
+    const mark = v => md5(new TextEncoder().encode(JSON.stringify(v)));
     const good = j => !!j && Array.isArray(j.rows), sigI = new Map(), sigOf = i => { if (!sigI.has(i)) sigI.set(i, mark(i)); return sigI.get(i); };
     const bytes = (y, again) => (typeof fetch === 'function' ? fetch(base + y + '.json', again ? { cache: 'reload' } : undefined).then(r => r.ok ? r.arrayBuffer() : null).then(b => (b ? { j: JSON.parse(new TextDecoder().decode(b)), sum: md5(b) } : null)).catch(() => null) : Promise.resolve(null));
     const before = {};
@@ -383,7 +383,7 @@
       if (sum) { let B = await bytes(y); if (!B || B.sum !== sum) B = await bytes(y, true) || B; if (B && good(B.j)) { j = B.j; sure = B.sum === sum; } }
       if (!j) { j = (await read1('silv/' + g + '/' + y, o.getJ)).j || null; sure = good(j) && !sum && j.rows.length === +yi.n; }
       /* 지문이 없고 전에 읽은 적이 있으면: 색인은 바뀌었는데 내용이 그대로일 때 캐시를 건너뛰고 다시 받음. 그래도 그대로거나 못 받으면 정정이 아직 안 온 것일 수 있어 완전하다고 하지 않음(다음에 다시 물어봄) */
-      if (!sum && anew && good(j) && (!sure || (old && old.sig !== s && mark(j.rows) === old.mark))) { const j2 = await anew(y); if (good(j2)) j = j2; sure = good(j2) && j.rows.length === +yi.n && !(old && old.sig !== s && mark(j.rows) === old.mark); }
+      if (!sum && anew && good(j) && (!sure || old)) { const j2 = await anew(y); if (good(j2)) j = j2; sure = good(j2) && j.rows.length === +yi.n && !(old && old.sig !== s && mark(j.rows) === old.mark); }
       if (!sure && re) await re();
       if (!good(j)) return null;
       const C = {}; for (const c of Array.isArray(i.c) ? i.c : []) if (c && c.id != null) C[c.id] = c;
@@ -406,7 +406,9 @@
     if (stale.length) out.stale = stale;
     const ds = (Array.isArray(ix.c) ? ix.c : []).map(c => [c.first, c.last]);
     const first = ds.map(x => ymd(x[0])).filter(Boolean).sort()[0] || '', last = ds.map(x => ymd(x[1])).filter(Boolean).sort().pop() || '';
-    out.tx = { idx: { from: first, to: last, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail, stale, pub: null, first, last, older: 0 };
+    const gap = ix.years.filter(y => y && +y.bad > 0 && !(+y.n > 0) && (!f || String(y.y) >= f.slice(0, 4)) && (!t || String(y.y) <= t.slice(0, 4))).map(y => String(y.y));   // 원자료는 있는데 금액·면적이 비어 한 줄도 못 낸 해: 0건이 아니라 모름
+    if (gap.length) out.miss = (out.miss || []).concat(gap).sort();
+    out.tx = { idx: { from: first, to: last, whole: 1, y: Object.fromEntries(all.map(y => [String(y.y), +y.n])) }, years: ys.filter(y => fail.indexOf(y) < 0), fail: fail.concat(gap), stale, pub: null, first, last, older: 0 };
     return { st: 'ok', rows: out };
   }
   /* 옛 공개 파일에 그 종류 거래 칸이 실제로 있는지 — {} 같은 엉뚱한 내용을 '거래 0건'으로 읽지 않게(#1040). 칸은 rowsOf 가 읽는 칸과 같음 */
@@ -440,7 +442,7 @@
     const mm = (Array.isArray(idx.miss) ? idx.miss : []).map(String).filter(m => /^\d{6}$/.test(m) && (!f || m >= f.slice(0, 6)) && (!t || m <= t.slice(0, 6)) && fail.indexOf(m.slice(0, 4)) < 0);
     if (fail.length || mm.length) out.miss = fail.concat(mm).sort();
     if (stale.length) out.stale = stale;
-    out.tx = { idx, years: ys.filter(y => fail.indexOf(y) < 0), fail, stale, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
+    out.tx = { idx, was: Object.keys((X.j && X.j.y) || {}), years: ys.filter(y => fail.indexOf(y) < 0), fail, stale, pub: idx.pub || null, first: idx.from || '', last: idx.to || '',
       older: Object.keys(idx.all || {}).filter(y => idx.pub && y < idx.pub).reduce((s, y) => s + (+idx.all[y] || 0), 0) };
     return { st: 'ok', rows: out };
   }
@@ -462,7 +464,8 @@
     if (A.st === 'ok') {
       let R = rowsOf(kind, A.j, B.j || null, g) || [];
       /* 새 색인이 덮는 해(공개 시작 연도~끝 연도)는 색인 말이 맞음: 거기 없다는 해의 거래를 옛 파일에서 되살리지 않음(1/2 ChatGPT #1064). 못 받은 해와 색인 시작 전만 옛 파일로 */
-      if (tx) { const I = tx.tx.idx || {}, a0 = String(I.pub || I.from || '').slice(0, 4), b0 = String(I.to || '').slice(0, 4), ms0 = (tx.miss || []).map(m => String(m).slice(0, 4)); if (/^\d{4}$/.test(a0) && b0 >= a0) R = R.filter(r => { const y = r.date.slice(0, 4); return y < a0 || y > b0 || ms0.indexOf(y) >= 0; }); }
+/* 색인이 덮는 시작: 공개 시작 연도(pub)만 믿음 — from 은 '그 지역 첫 거래일'이라 정정·삭제로 움직여 경계가 못 됨. pub 이 없는 예전 색인은 바뀌기 전 색인까지 합쳐 가장 이른 해, 분양권(whole)은 전체 기간을 덮음 */
+      if (tx) { const I = tx.tx.idx || {}, a0 = /^\d{4}/.test(String(I.pub || '')) ? String(I.pub).slice(0, 4) : I.whole ? '' : Object.keys(I.y || {}).concat(tx.tx.was || []).sort()[0] || '', ms0 = (tx.miss || []).map(m => String(m).slice(0, 4)); R = R.filter(r => { const y = r.date.slice(0, 4); return (a0 && y < a0) || ms0.indexOf(y) >= 0; }); }
       const y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
       if (!R.length && tx && !tx.miss) return tx;             // 색인이 '거래 없음'이라고 확인해 준 지역
       const newer = S.st === 'lost' || !!(tx && tx.miss), up = newer ? coverEnd(A.j, R) : '';   // 더 새 연도별 파일이 있어야 하는데 못 받음
