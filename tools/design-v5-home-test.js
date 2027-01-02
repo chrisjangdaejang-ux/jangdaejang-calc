@@ -141,6 +141,13 @@ const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if
       else check(`상태 — ${n}: ${want}`, g.k === want && (want === 'none') === /새 소식이 없어요/.test(g.t) && (want === 'none' || g.re), g);
       await c.close();
     }
+    /* 집값 소식: 시각(새벽 1시·낮 1시) × 두 파일의 날짜(오늘·어제·없음) × 0건 — '오늘 거래 없음'은 0건인 파일의 날짜가 오늘일 때만 */
+    for (const h of [1, 13]) for (const dt of ['오늘', '어제', '없음']) for (const dm of ['오늘', '어제', '없음']) {
+      const D = { 오늘: KST, 어제: Y }, c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }), js = j => r => j ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }) : r.fulfill({ status: 503, body: '' }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
+      await c.route(/data\/brief\/market\.json/, js(D[dm] && Object.assign({}, M0, { date: D[dm], at: D[dm] + 'T07:00:00+09:00' }))); await c.route(/data\/today\/index\.json/, js(D[dt] && { v: 1, date: D[dt], at: D[dt] + 'T05:00:00+09:00', by: { all: { n: 0, nhi: 0, ndrop: 0, nsus: 0, new: [], hi: [], drop: [] } } }));
+      const p = await c.newPage(); await p.clock.setFixedTime(new Date(Date.parse(KST + 'T00:00:00+09:00') + h * 36e5)); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#h2NB .jst-load'), null, { timeout: 8000 }).catch(() => {});
+      const g = await p.evaluate(() => { const e = document.querySelector('#h2NB .jst'); return [e && e.dataset.state, !!document.querySelector('#h2NB .jst-re')]; }), want = dt === '오늘' || dm === '오늘' ? 'none' : 'fail'; check(`집값 소식 ${h}시 · 거래 파일 ${dt} · 브리핑 ${dm} → ${want}`, g[0] === want && g[1] === (want === 'fail'), g); await c.close();
+    }
     /* 나머지 칸: 모은 자료 · 주간 · 집값 소식을 못 받으면 숨기거나 없음이라 하지 않고 못 불러옴 + 다시 불러오기 */
     const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); let cut = true; await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await c.route(/jangdaejang-data\//, r => cut ? r.fulfill({ status: 503, body: '' }) : r.continue());
     const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#home2 .jst-load'), null, { timeout: 8000 }).catch(() => {});
