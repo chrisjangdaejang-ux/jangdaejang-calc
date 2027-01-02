@@ -383,7 +383,15 @@
       if (sum) { let B = await bytes(y); if (!B || B.sum !== sum) B = await bytes(y, true) || B; if (B && good(B.j)) { j = B.j; sure = B.sum === sum; } }
       if (!j) { j = (await read1('silv/' + g + '/' + y, o.getJ)).j || null; sure = good(j) && !sum && j.rows.length === +yi.n; }
       /* 지문이 없고 전에 읽은 적이 있으면: 색인은 바뀌었는데 내용이 그대로일 때 캐시를 건너뛰고 다시 받음. 그래도 그대로거나 못 받으면 정정이 아직 안 온 것일 수 있어 완전하다고 하지 않음(다음에 다시 물어봄) */
-      if (!sum && anew && good(j) && (!sure || old)) { const j2 = await anew(y); if (good(j2)) j = j2; sure = good(j2) && j.rows.length === +yi.n && !(old && old.sig !== s && mark(j.rows) === old.mark); }
+      if (!sum && anew && good(j) && (!sure || old)) {
+        /* 두 번 받은 것 가운데 어느 쪽이 새것인지: 앞의 것이 외워 둔 것과 같으면 나중 것이 새것. 앞의 것이 이미 달라졌는데 나중 것이 또 다르면(더 옛 사본일 수 있음) 앞의 것을 쓰되 완전하다고 하지 않음(1/2 ChatGPT #1064 4차) */
+        const j2 = await anew(y), n1 = j.rows.length === +yi.n, same2 = good(j2) && mark(j2.rows) === mark(j.rows), isOld = old && mark(j.rows) === old.mark;
+        if (good(j2) && !same2 && (isOld || !n1)) { j = j2; sure = j.rows.length === +yi.n; }
+        else sure = n1 && same2 && (!isOld || old.sig === s);
+      }
+      /* 지문이 없으면 단지 사전(c[].n 살아 있는 수 · nx 해제 수 — 전체 기간)과도 견줌: 그 해의 산 거래·해제가 사전보다 많으면 다른 판 */
+      if (sure && !sum) { const A = {}, Xn = {}; for (const r of j.rows) if (Array.isArray(r)) { const q = r[6] === 1 ? Xn : A; q[r[0]] = (q[r[0]] || 0) + 1; }
+        for (const c of Array.isArray(i.c) ? i.c : []) if (c && ((c.n != null && (A[c.id] || 0) > +c.n) || (c.nx != null && (Xn[c.id] || 0) > +c.nx))) { sure = false; break; } }
       if (!sure && re) await re();
       if (!good(j)) return null;
       const C = {}; for (const c of Array.isArray(i.c) ? i.c : []) if (c && c.id != null) C[c.id] = c;
