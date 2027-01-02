@@ -310,6 +310,9 @@
   /** box = pmap/sum 의 {pr, c}(시·도·구) 또는 동의 {pr, c}, o = {kd, dl, size} → {v(글자), num(정렬용), n, m} | null */
   function sumValue(box, o) {
     const k = o.kd === 'all' ? 'a' : o.kd, kd = k + o.dl, q = box && box.c && box.c[kd] && box.c[kd][o.size || ''], p = box && box.pr && box.pr[kd]; if (!Array.isArray(q) || !Array.isArray(p)) return null;
+    /* 말이 안 되는 칸(건수가 정수가 아님, 3개월이 1년보다 많음, 금액이 0 이하·무한대, 없는 날짜)은 값으로 쓰지 않음 */
+    const nn = v => Number.isInteger(v) && v >= 0, mm = v => typeof v === 'number' && isFinite(v) && v > 0, dd = v => typeof v === 'number' && isFinite(v) && v >= 0, W = REP().window(p[0]);
+    if (!W || !REP().real(p[0]) || String(p[1]) !== W.f3 || String(p[2]) !== W.f12 || !nn(q[0]) || !nn(q[1]) || q[0] > q[1] || (q[0] > 0 && !mm(q[2])) || (q[1] > 0 && !mm(q[3])) || (o.dl === 'w' && ((q[0] > 0 && !dd(q[4])) || (q[1] > 0 && !dd(q[5]))))) return null;
     const R = REP(), w = (n, v, d, f) => ({ n: +n || 0, med: +v || 0, dep: d, from: f, to: p[0] }), r = R.choose(w(q[0], q[2], q[4], p[1]), w(q[1], q[3], q[5], p[2])); if (!r) return null;
     return { v: o.dl === 'w' ? `월세 ${eokShort(r.dep) || 0}/${r.med.toLocaleString('ko-KR')}만` : (o.dl === 'j' ? '전세 ' : '') + ppyText(r.med), num: r.med, n: r.n, m: r.m };
   }

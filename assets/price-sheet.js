@@ -937,7 +937,7 @@
   }
   function body(u, ix, q, g) {
     const isPrice = !!(g && g.price);
-    const m = M(), months = ix.months, sm = m.bandSummary(u, months, g && g.units), last = m.lastDeal(u, months), few = m.isFew(u);
+    const m = M(), months = ix.months, sm = m.bandSummary(u, months, g && g.units), last0 = m.lastDeal(u, months), last = last0 && last0.real ? last0 : null, few = m.isFew(u);
     const pct = c => c ? `<span style="color:${c.pct > 0.0005 ? '#C2410C' : c.pct < -0.0005 ? '#1D63D8' : 'inherit'}">${m.pctTxt(c.pct)}</span>` : '<span style="font-size:13px;font-weight:600;color:#6B7684">비교 거래 없음</span>';
     let k = '최근 시세', v = sm.price ? m.won(sm.price) : '-', d = sm.basis;
     if (sm.price) { /* 대표값(내 집·지도와 같은 값) — 거래가 적으면 basis 에 참고용이라고 적힘 */ }

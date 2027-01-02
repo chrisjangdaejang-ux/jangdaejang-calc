@@ -43,8 +43,20 @@ KS = ('apt', 'rent', 'offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm'
 
 
 def tx(k, g, E):
-    ix = get(f'tx/{k}/{g}.json')
-    if not ix or not ix.get('to'): return None
+    """공개가 막 바뀌는 중이면 색인과 연도 파일이 잠깐 어긋남 → 색인부터 두 번 더 받아 봄"""
+    for i in range(3):
+        try: return tx1(k, g, E)
+        except Mismatch as e:
+            if i == 2: raise SystemExit(str(e))
+            time.sleep(45)
+
+
+class Mismatch(Exception): pass
+
+
+def tx1(k, g, E):
+    ix = get(f'tx/{k}/{g}.json?t={int(time.time())}')
+    if not ix or not ix.get('to'): NOTE.append([k, g, 0, '거래 파일 없음']); return None
     SHA.update(json.dumps(ix, sort_keys=True).encode()); L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
     if str(ix.get('k')) != k or str(ix.get('g')) != g: raise SystemExit(f'다른 종류·지역의 색인: {k} {g}')
     Y = ix.get('y') or {}
@@ -54,13 +66,16 @@ def tx(k, g, E):
         if not n:
             if (ix.get('raw') or {}).get(str(y)): NOTE.append([k, g, y, '원자료 줄은 있는데 모두 해제 등으로 빠짐'])
             continue
-        j = get(f'tx/{k}/{g}/{y}.json.gz', TXB if ix.get('at') == 'r2' else PUB, False)
-        if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise SystemExit(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
+        j = get(f'tx/{k}/{g}/{y}.json.gz?t={int(time.time())}', TXB if ix.get('at') == 'r2' else PUB, False)
+        if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise Mismatch(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
         for r in j['r']:      # 줄 하나하나: 칸 수가 색인의 칸 이름 수와 같고, 달력에 있는 날짜이고, 금액·보증금이 음수가 아님
             if not isinstance(r, list) or len(r) != NF(k): raise SystemExit(f'칸 수가 다른 줄: {k} {g} {y} ({len(r) if isinstance(r, list) else 0}칸, 약속 {NF(k)}칸)')
             try: datetime.datetime.strptime(str(r[0]), '%Y%m%d')
             except ValueError: raise SystemExit(f'달력에 없는 날짜: {k} {g} {y} {r[0]}')
-            if any(isinstance(r[c], (int, float)) and r[c] < 0 for c in MONEY[k]): raise SystemExit(f'음수 금액: {k} {g} {y} {r[0]}')
+            if not (isinstance(r[0], int) and len(str(r[0])) == 8) and not re.fullmatch(r'\d{8}', str(r[0])): raise SystemExit(f'8자리가 아닌 날짜: {k} {g} {y} {r[0]}')
+            if any(type(r[c]) not in (int, float) or not 0 <= r[c] < 1e9 for c in MONEY[k]): raise SystemExit(f'금액이 아닌 값: {k} {g} {y} {r[0]}')
+            if str(r[0]) > L: raise SystemExit(f'색인의 마지막 날보다 늦은 계약: {k} {g} {y} {r[0]} > {L}')
+        SHA.update(json.dumps(j['r'], ensure_ascii=False).encode())
         if any(str(r[0])[:4] != str(y) for r in j['r']): raise SystemExit(f'다른 해의 계약이 섞임: {k} {g} {y}')
         R += j['r']
     return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
@@ -96,7 +111,7 @@ def one(g, E):
     with ThreadPoolExecutor(8) as T:
         F = {k: T.submit(tx, k, g, E[k]) for k in KS}; D = {k: T.submit(get, f) for k, f in {'p': f'price/{g}.json', 'rc': f'price_recent/{g}.json', 'r': f'rent/{g}.json'}.items()}
         X = {k: v.result() for k, v in F.items()}; p, rc, rt = (D[k].result() for k in ('p', 'rc', 'r'))
-    A = {}; bk = lambda r: '|'.join([str(r[1]), jb(r[2]) or '#' + str(r[3]).strip()]); dong = lambda r: r[1]; new = lambda r: r[-1] != 1
+    A = {}; bk = lambda r: '|'.join([str(r[1]), jb(r[2]) or '#' + str(r[3]).strip()]); dong = lambda r: r[1]; new = lambda r: r[-1] == 0
     A['offi sale'] = rep(X['offi'], bk, lambda r: [r[6]], lambda r: (r[4] or 0) > 0)
     A['villa sale'] = rep(X['villa'], dong, lambda r: [r[7]], lambda r: (r[4] or 0) > 0); A['house sale'] = rep(X['house'], dong, lambda r: [r[7]])
     for t, k, i in (('villa', 'vrent', 6), ('house', 'hrent', 4)):
@@ -106,7 +121,7 @@ def one(g, E):
     vh, rv = get(f'villa/h/{g}.json') or {}, get(f'rent/v/{g}.json') or {}; nd = lambda s: ' '.join(str(s or '').split()); RI = {}
     vs = [[int(str(t[0])[:8]), nd(k.split('|')[0]), t[1], t[3]] for k, L in (vh.get('ta') or {}).items() for t in L or [] if isinstance(t, list) and len(t) > 3 and t[3]]
     vr = [[int(t[0]), nd(u[0]), t[1], t[3] or 0, t[4] or 0, t[5]] for u in rv.get('units') or [] for t in u[10] or []]
-    for t, k, R, v, ok in (('sale', 'villa', vs, lambda r: [r[3]], lambda r: True), ('jeonse', 'vrent', vr, lambda r: [r[3]], lambda r: r[5] != 1 and r[4] == 0 and r[3] > 0), ('wolse', 'vrent', vr, lambda r: [r[4], r[3]], lambda r: r[5] != 1 and r[4] > 0)):
+    for t, k, R, v, ok in (('sale', 'villa', vs, lambda r: [r[3]], lambda r: True), ('jeonse', 'vrent', vr, lambda r: [r[3]], lambda r: r[5] == 0 and r[4] == 0 and r[3] > 0), ('wolse', 'vrent', vr, lambda r: [r[4], r[3]], lambda r: r[5] == 0 and r[4] > 0)):
         if X[k]: RI[t] = {a: b for a, b in rep(dict(X[k], rows=[r for r in R if back(X[k]['end'], 12) <= str(r[0]) <= X[k]['end']]), dong, v, ok).items() if ' ' in a}
     n = {k: len({r[1] for r in (X[k] or {}).get('rows', [])}) for k in ('comm', 'bldg', 'indu', 'land')}
     apt = []; to = ''
@@ -118,7 +133,7 @@ def one(g, E):
         for u in (rt or {}).get('units') or []: R[(u[0], u[1], u[2], str(u[3]))] += u[10] or []
         for u in p['units']:
             S = [(str(t[0]), t[3], t[1]) for t in u[11] or []] + [(str(t[0]), t[3], t[1]) for t in U.get(f'{u[1]}|{u[8]}|{u[2]}', []) if t[6] != 1 and t[5] == u[3] and str(t[0]) > cut]
-            Q = [(str(t[0]), t[3], t[4], t[1]) for t in R[(u[1], u[2], u[3], str(u[8]))] if t[5] != 1]
+            Q = [(str(t[0]), t[3], t[4], t[1]) for t in R[(u[1], u[2], u[3], str(u[8]))] if t[5] == 0]
             s, y = ([z[1] for z in S if back(to, m) <= z[0] <= to and z[2] and z[2] > 0] for m in (3, 12)); s, y = [z for z in s if z and z > 0], [z for z in y if z and z > 0]; v = [up(st.median(s)), 3, len(s)] if len(s) >= 5 else [up(st.median(y)), 12, len(y)] if y else None
             apt.append([[u[1], str(u[8]), u[2], u[3]], v] + pairs(S, Q, to))
     return {'g': g, 'A': A, 'apt': apt, 'to': to, 'n': n, 'X': X, 'ri': RI, 'vs': vs, 'vr': vr}
@@ -127,5 +142,12 @@ def one(g, E):
 if __name__ == '__main__':
     T, want = sys.argv[1], sys.argv[2:]; IX = get('index.json'); K = get('tx/index.json')['kinds']; codes = want or sorted(set(IX['sgg']) | {str(c) for c in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'assets', 'bjd.json'), encoding='utf-8'))['g']})      # 분모 = 법정동 목록의 시군구 256곳(공개 색인에서 빠진 영양군·옹진군도 대상)
     bad = [c for c in codes if c not in IX['sgg']]; near = {c[:2]: v for c, v in IX['sgg'].items()}   # 색인에 이름이 없는 시군구: 같은 앞 두 자리의 시·도로
-    for c in codes: json.dump(one(c, {k: K[k]['last'] for k in KS}), open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
-    json.dump({'asof': IX['updated'], 'codes': codes, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': SHA.hexdigest()[:12], 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    skip = []
+    for c in codes:
+        NOTE.clear()
+        try: o = one(c, {k: K[k]['last'] for k in KS})
+        except SystemExit as e: skip.append([c, str(e)]); print('확인 못 함', c, e, file=sys.stderr); continue      # 한 곳 때문에 전국이 멈추지 않게 — 끝 코드와 결과에 확인 못 한 곳으로 남음
+        o['absent'] = sorted({z[0] for z in NOTE if z[3] == '거래 파일 없음'}); json.dump(o, open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    codes = [c for c in codes if c not in {z[0] for z in skip}]
+    if not codes: raise SystemExit('확인한 시군구가 없음')
+    json.dump({'asof': IX['updated'], 'codes': codes, 'skip': skip, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': SHA.hexdigest()[:12], 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)

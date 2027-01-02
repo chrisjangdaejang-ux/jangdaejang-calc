@@ -43,7 +43,7 @@ check('④ 불러온 자료보다 긴 기간은 "O부터 센 값"을 밝힘(모�
 const sp = rows.filter(r => r.date < '20260801'), ssp = L.statsTable('apt', sp, { to: '20261130', gu: '강남구', dong: '역삼동' });
 check('② 1개월·3개월 0건이면 처음 거래가 있는 6개월까지 펼침(빈 줄만 보이지 않게)', ssp.rows[0][1] === '0건' && ssp.rows[1][1] === '0건' && ssp.fold === 3 && ssp.foldLabel === '다른 기간 보기(1년)' && ssp.pick.opts[0][0] === '^q:강남구 역삼동 아파트 최근 3개월 거래', [ssp.rows.map(r => r[1]), ssp.fold, ssp.foldLabel]);
 check('③ 단지 하나(지역 이름 없음) 답에는 기간 단추 없음 · 접기는 그대로', L.statsTable('apt', rows, { dong: '역삼동', name: '테스트' }).pick === null && L.statsTable('apt', rows, { dong: '역삼동', name: '테스트' }).fold === 1);
-const rent = L.statsTable('rent', [{ date: '20261130', dep: 50000, mon: 0, area: 84 }, { date: '20261001', dep: 10000, mon: 200, area: 59 }], { gu: '강남구' });
+const rent = L.statsTable('rent', [{ date: '20261130', dep: 50000, mon: 0, area: 84, renew: '신규' }, { date: '20261001', dep: 10000, mon: 200, area: 59, renew: '신규' }], { gu: '강남구' });
 check('⑤ 전월세 표도 같은 순서·두 줄(보증금 · 월세 / N건 기준) · 단추 "강남구 아파트 전월세 최근 3개월 거래"', rent.rows[0][0].startsWith('최근 1개월') && /\n1건 기준$/.test(rent.rows[3][3]) && rent.pick.opts[0][0] === '^q:강남구 아파트 전월세 최근 3개월 거래', [rent.rows, rent.pick]);
 const land = L.statsTable('house', [{ date: '20261115', amt: 200000, area: 300, land: 150, direct: 1 }], { gu: '강남구' });
 check('⑤ 단독·다가구(땅 기준 먼저) 표도 같은 순서·두 줄', land.rows[0][0].startsWith('최근 1개월') && land.rows[0][1] === '1건\n직거래 1건 포함' && land.rows.length === 4, land.rows);

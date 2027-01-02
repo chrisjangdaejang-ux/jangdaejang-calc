@@ -17,7 +17,7 @@ def answer(k, g):
             z = 's' if a < 60 else 'm' if a <= 85 else 'l'
             if dl == 's': w = ('s', r[AM[kind]] / a * P, 0) if r[AM[kind]] else None
             else:
-                i = 4 if kind == 'hrent' else 6; w = None if r[i + 2] == 1 else ('w', r[i + 1], r[i]) if r[i + 1] > 0 else ('j', r[i] / a * P, 0) if r[i] > 0 else None
+                i = 4 if kind == 'hrent' else 6; w = None if r[i + 2] != 0 else ('w', r[i + 1], r[i]) if r[i + 1] > 0 else ('j', r[i] / a * P, 0) if r[i] > 0 else None
             if w:
                 for d in ('', r[1]):
                     for q in ('', z): B[(d, w[0], q)].append((str(r[0]), w[1], w[2]))
@@ -41,4 +41,6 @@ T2 = defaultdict(Counter)
 for (lv, k, d, z, r), n in R.items(): T2[(lv, k, d, z)][r] += n
 for x in sorted(T2): print(*x, dict(T2[x]))
 print('합계', dict(Counter({r: sum(n for q, n in R.items() if q[4] == r) for r in {q[4] for q in R}})))
-json.dump(bad, open(os.path.join(T, 'sum_bad.json'), 'w', encoding='utf-8'), ensure_ascii=False); sys.exit(1 if bad else 0)
+json.dump(bad, open(os.path.join(T, 'sum_bad.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+if not sum(R.values()) or any(not any(q[1] == k for q in R) for k in K): print('견준 칸이 없는 종류가 있음'); sys.exit(2)
+sys.exit(1 if bad else 0)

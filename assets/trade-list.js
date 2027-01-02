@@ -293,7 +293,7 @@
     if (K.rent) {
       /* 전세·월세 대표값 = 신규 계약(갱신 아닌 계약 — 2021.6 이전 구분 칸 없는 계약은 신규로, assets/rep-core.js rentRep 과 같은 규칙, 메인 12/27).
          갱신 포함 값은 참고 칸(jnA·jmedA·wnA·wdepA·wmonA) — 지도 말풍선·AI region_lease 와 같은 정의 */
-      const ja = rows.filter(r => r.mon === 0 && r.dep > 0), wa = rows.filter(r => r.mon > 0), nw = r => r.renew !== '갱신';
+      const ja = rows.filter(r => r.mon === 0 && r.dep > 0), wa = rows.filter(r => r.mon > 0), nw = r => r.renew === '신규';
       const j = ja.filter(nw), w = wa.filter(nw);
       return { n: rows.length, jn: j.length, jmed: med(j.map(r => r.dep)), wn: w.length, wdep: med(w.map(r => r.dep)), wmon: med(w.map(r => r.mon)), basis: '신규 계약',
         jnA: ja.length, jmedA: med(ja.map(r => r.dep)), wnA: wa.length, wdepA: med(wa.map(r => r.dep)), wmonA: med(wa.map(r => r.mon)), from: rows.length ? rows[rows.length - 1].date : '', to: rows.length ? rows[0].date : '', latest: rows.slice(0, LATEST) };

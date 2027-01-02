@@ -1007,6 +1007,8 @@ const guReady = code => { const G = GU[code]; return !PMI || PMI === 'err' || (P
 /* ---------- 오피스텔·빌라 동·단독·다가구 동·아파트 전월세(pmap/{o,v,d,r}/{구}.json — 엔진 scripts/pmap.py, assets/map-kinds.js) ----------
    보여 줄 종류의 '화면에 보이는 구' 파일만 받아요. 빌라·단독·다가구는 건물별 위치가 공개되지 않아 동 위치에 '동 시세 요약'으로 보여요. */
 const KX = { o: {}, v: {}, d: {}, r: {} }, KXI = {}, KXP = {};
+/** 카드의 대표 전월세도 말풍선과 같은 평형에서: 평형을 골랐으면 그 평형 줄만(없으면 전체) */
+const rentSz = L => { const q = S.size ? (L || []).filter(r => C.sizeOf(r.area) === S.size) : []; return q.length ? q : L || []; };
 let KSEL = null;                                                   // 열린 종류 카드 항목
 const KTAG = k => (K && K.KINDS.find(x => x.id === k)) || {};
 function kIndex(k){
@@ -1317,7 +1319,7 @@ $('mlist').addEventListener('click', e => {
 
 /* 시·도·구·동 요약(엔진 pmap/sum): 고른 거래·종류·평형마다 따로 센 값. 파일이 없으면(404) 값을 비우고 까닭을 적음 */
 const SUMF = {};
-function sumFile(k){ if (!SUMF[k]) { SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = j && (j.g || j.d) ? { st: 'ok', j } : { st: 'err' }; render(); }).catch(() => { SUMF[k] = { st: 'err' }; render(); }); } return SUMF[k]; }
+function sumFile(k){ if (!SUMF[k] || (SUMF[k].st === 'err' && Date.now() - SUMF[k].t > 60000)) {   /* 실패는 1분 뒤 다시 받음 */ SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = j && (j.g || j.d) ? { st: 'ok', j } : { st: 'err', t: Date.now() }; render(); }).catch(() => { SUMF[k] = { st: 'err', t: Date.now() }; render(); }); } return SUMF[k]; }
 const sumO = () => ({ mode: S.mode, kd: S.kd, dl: S.dl, size: S.size, price: S.price, age: S.age, hh: S.hh, jg: S.jg, stn: S.stn, hq: HQQ });
 const SUM_T = { s: '매매 3.3㎡당', j: '전세 보증금 3.3㎡당', w: '월세(보증금/월)' };
 
@@ -2293,7 +2295,7 @@ function openKindCard(it){
       : it.sale ? `<b>${esc(wonM(it.sale.v))}</b><small><span id="oSaleAt">${esc(ym3Span(it.sale.at) || ymL(it.sale.at) + ' 기준')}</span> · 최근 3개월 실거래 전용 면적당 가운데값 × 대표 전용 ${esc(String(it.area))}㎡ · 3년 거래 ${it.n.toLocaleString()}건</small>`
       : it.lastS ? `최근 1년 매매가 없어요<small>참고: 마지막 매매 ${esc(ymdK(it.lastS.d))} 계약 ${esc(wonM(it.lastS.v))}${it.lastS.area > 0 ? ` · 전용 ${esc(String(it.lastS.area))}㎡` : ''}</small>`
       : it.saleOld ? `최근 3개월 매매가 없어요<small>참고: 마지막 시세 ${esc(ym3Span(it.saleOld.at) || ymL(it.saleOld.at))} ${esc(wonM(it.saleOld.v))}</small>` : '최근 매매 자료가 없어요';
-    const rj = K.rentPick(it.rent, 'j'), rw = K.rentPick(it.rent, 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+    const rj = K.rentPick(rentSz(it.rent), 'j'), rw = K.rentPick(rentSz(it.rent), 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
     rows = [['매매', sale], ['전세', j], ['월세', w]];
     note = '건물 위치는 공개 주소 좌표를 약 100m 단위로 줄여 보여 드려요.';
   } else if (it.kind === 'v' && it.bld) {
@@ -2362,7 +2364,7 @@ function kdEmpty(it, deal, src){
   let ref = '';
   if (it.kind === 'o') {
     if (deal === 's') { const x = it.sale || it.saleOld; if (x) ref = `${ymL(x.at)} 시세 ${wonM(x.v)}`; }
-    else { const r = K.rentPick(it.rent || [], deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
+    else { const r = K.rentPick(rentSz(it.rent), deal), x = r && (deal === 'j' ? (r.j || r.jOld) : (r.wr ? { at: r.wr.at, dep: r.wd.v, rent: r.wr.v } : r.wOld)); if (x) ref = deal === 'j' ? `${ymL(x.at)} 시세 ${wonM(x.v)}` : `${ymL(x.at)} 시세 보증금 ${wonM(x.dep)} · 월 ${wonM(x.rent)}`; }
   } else if (it.last && it.last[deal]) { const L = it.last[deal]; ref = `${ymdK(L.d)} 계약 ${deal === 'w' ? `보증금 ${wonM(L.dep)} · 월 ${wonM(L.rent)}` : wonM(L.v)}`; }
   return `이 ${dl} 목록${scope ? `(${scope})` : ''}에는 계약이 없어요.${ref ? ` 참고로 마지막 ${dl}는 ${ref}이에요.` : ' 거래가 없었거나 아직 모으지 못한 것일 수 있어요.'}`;
 }
@@ -2387,6 +2389,7 @@ async function kindDeals(it, deal){
       extra = ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.';
     }
   } catch (e) { list = null; }
+  if (S.size && it.kind !== 'd' && Array.isArray(list)) { const sz = C.SIZES.find(z => z.id === S.size) || {}, all = list; list = list.filter(x => C.sizeOf(+x.area) === S.size); if (list.length) extra += ` 고른 평형(${sz.t}) 거래만 보여요. 위 그래프는 모든 평형이에요.`; else { list = all; extra += ` 고른 평형(${sz.t}) 거래가 없어 모든 평형을 보여요.`; } }   // 말풍선·대표값과 같은 평형(ChatGPT #1091)
   if (!alive()) return;
   if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   box().innerHTML = list.length
@@ -2656,7 +2659,7 @@ $('sheet').addEventListener('click', e => {
 /** 전세·월세만 있는 아파트 단지(매매 거래 3년 없음) 카드 */
 function openRentCard(d){
   SEL = { d, band: '' }; KSEL = null; render();
-  const rj = K.rentPick(d.rent || [], 'j'), rw = K.rentPick(d.rent || [], 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
+  const rj = K.rentPick(rentSz(d.rent), 'j'), rw = K.rentPick(rentSz(d.rent), 'w'), [j] = rentDd(rj, rj ? `${rj.band} 최근 3개월 가운데값` : ''), [, w] = rentDd(rw, rw ? `${rw.band} 최근 3개월 가운데값` : '');
   $('sheet').innerHTML = `<div class="grab"></div><div class="hd"><h2>${esc(d.apt)}</h2><button type="button" class="x" aria-label="닫기">×</button></div>
     <p class="meta">${esc(`${sggName(d.code)} ${d.dong} · 아파트`)}</p>
     <dl class="kv"><dt>매매</dt><dd>최근 3년 매매 거래가 없어요<small>전세·월세 계약만 있는 단지예요</small></dd>${kvRows([['전세', j], ['월세', w]])}</dl>
@@ -2912,16 +2915,17 @@ const sidoPt = code => { const id = sdOfCode(code), g = id && GEO && GEO.sido[id
 async function focusInit(){
   if (!F.on || !MJ) return null;
   const sds = F.items.length ? [...new Set(F.items.map(x => x.sd))] : (F.g && sdOfCode(F.g) ? [sdOfCode(F.g)] : []);
-  const XY = {};
+  const XY = {}, XYN = {};   // XYN = 단지 이름까지 맞춘 위치(한 지번에 단지가 여럿이면 지번만으로는 다른 단지 자리가 됨)
   await Promise.all(sds.map(id => { const sd = IX.sido.find(s => s.id === id); return sd ? J(DATA + (sd.xy || id + '_xy.json')).then(x => { XY[id] = (x && x.xy) || {}; }) : null; }));
   /* 점수 단지가 아니어서 sNN_xy 에 없는 단지: 그 구의 시세 목록 단지 좌표(pmap/{구}.json, 공개 주소 좌표)로 — 예전엔 '동 가운데'로만 열렸어요 */
   const guNeed = [...new Set(F.items.filter(it => !(XY[it.sd] || {})[xyKey(it.d)]).map(it => String(it.d).split('|')[0]).concat(F.g && !F.ll ? [String(F.g)] : []))].filter(g => /^\d{5}$/.test(g));
-  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), xy = {}; for (const r of j.d) if (isFinite(r[3]) && isFinite(r[4]) && r[3] && r[4]) xy[[g, r[0], r[2]].join('|')] = [r[3], r[4]]; XY[id] = Object.assign(xy, XY[id] || {}); }).catch(() => null)));   // 위치는 단지 줄 d 의 4·5번째 칸(예전에는 없는 칸 xy 를 기다려 전국 2만 2천여 단지의 위치를 못 썼음, 1/2)
+  const L00 = {}; F.items.forEach(it => { L00[it.d] = (XY[it.sd] || {})[xyKey(it.d)] || null; });   // 점수 자료의 지번 위치(아래에서 구 파일의 지번 위치를 더하기 전 값)
+  if (guNeed.length) await Promise.all(guNeed.map(g => guFile(g).then(j => { if (!j || !Array.isArray(j.d)) return; ensureGu([g]); const id = sdOfCode(g), xy = {}, two = new Set(); for (const r of j.d) { if (!(r[3] > 124 && r[3] < 132 && r[4] > 32 && r[4] < 39.5)) continue; XYN[[g, r[0], r[2], r[1]].join('|')] = [r[3], r[4]]; const k = [g, r[0], r[2]].join('|'), o = xy[k]; if (o && (o[0] !== r[3] || o[1] !== r[4])) two.add(k); xy[k] = [r[3], r[4]]; } for (const k of two) delete xy[k]; XY[id] = Object.assign(xy, XY[id] || {}); }).catch(() => null)));   // 위치는 단지 줄 d 의 4·5번째 칸(예전에는 없는 칸 xy 를 기다려 전국 2만 2천여 단지의 위치를 못 썼음, 1/2)
   FOC = { keys: new Set(), want: [], pt: null, miss: [] };
   const pts = [];
   if (F.items.length) {
     for (const it of F.items) {
-      const p = (XY[it.sd] || {})[xyKey(it.d)], k = String(it.d).split('|');
+      const k = String(it.d).split('|'), p = XYN[String(it.d)] || L00[it.d];   // 구 파일에서는 단지 이름까지 같은 줄의 자리만 씀(같은 지번의 다른 단지 자리를 쓰지 않음)
       FOC.keys.add(fkey(it.sd, it.d)); FOC.want.push(it);
       if (Array.isArray(p)) pts.push([p[1], p[0]]);
       else FOC.miss.push({ it, code: k[0], dong: k[1], apt: k[3] || F.name || '' });

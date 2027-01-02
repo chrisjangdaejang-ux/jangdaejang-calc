@@ -36,7 +36,8 @@
   function window_(to) { const t = ymd(to); return t ? { to: t, f3: periodFrom(t, 3), f12: periodFrom(t, 12), f36: periodFrom(t, 36) } : null; }
   /** 기간의 끝 날(1/2 확정, 순위·시세·지도·내 집 공통 — trade-list periodEnd 와 같은 값). L = 그 시·군·구·종류의 마지막 계약일, E = 그 종류 전국 마지막 계약일.
       L 이 E 에서 3개월 안이면 L, 더 오래됐으면 E(몇 해 전 거래를 '최근'이라고 하지 않게) */
-  function periodEnd(L, E) { const l = ymd(L), e = [l, ymd(E)].sort().pop(); return l && l >= periodFrom(e, 3) ? l : e; }
+  /* 규칙이 있는 곳은 trade-list periodEnd 하나(#1069) — 그 파일이 실린 화면은 그것을 부르고, 안 실린 화면만 같은 식을 씀(rep-same-test 가 둘이 같은지 봄) */
+  function periodEnd(L, E) { const T = root.JDJ_TLIST, x = T && typeof T.periodEnd === 'function' ? T.periodEnd(L, E) : null; if (x && x.to !== undefined) return ymd(x.to); const l = ymd(L), e = [l, ymd(E)].sort().pop(); return l && l >= periodFrom(e, 3) ? l : e; }
   function inWin(rows, from, to) { const f = ymd(from), t = ymd(to); return (rows || []).filter(r => { const d = ymd(r && r.date); return d && (!f || d >= f) && (!t || d <= t); }); }
   function median(a) {
     const s = (a || []).filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = s.length;
@@ -85,7 +86,7 @@
       renew 표시가 없는 예전 자료(renew '')는 신규로 봐요(국토교통부 2021.6 이전 계약은 구분 칸이 없음) */
   function rentRep(rows, win, opt) {
     opt = opt || {};
-    const isJ = r => +r.mon === 0 && pos(r.dep), isW = r => pos(r.mon), isNew = r => r.renew !== '갱신';
+    const isJ = r => +r.mon === 0 && pos(r.dep), isW = r => pos(r.mon), isNew = r => r.renew === '신규' || r.renew === 0;
     const J = (rows || []).filter(isJ), W = (rows || []).filter(isW);
     const jv = r => +r.dep, wv = r => +r.mon, amt0 = () => false;
     const j = pick(J.filter(isNew), win, Object.assign({}, opt, { val: jv, amtOk: amt0 })), jr = pick(J, win, Object.assign({}, opt, { val: jv, amtOk: amt0 }));
@@ -93,8 +94,8 @@
     const depOf = (p, list) => p && p.lead ? median(inWin(list, p.from, p.to).map(r => +r.dep).filter(v => isFinite(v))) : null;
     if (j) j.ref = jr;
     if (w) { w.dep = depOf(w, W.filter(isNew)); w.ref = wr; if (wr) wr.dep = depOf(wr, W); }
-    /* 신규 계약이 3개월에 없지만 갱신 계약은 있으면 '거래가 없어'가 아니라 그대로 밝힘(#927 독립 QA) */
-    for (const [p, r] of [[j, jr], [w, wr]]) if (p && p.why && p.m3 && !p.m3.n && r && r.m3 && r.m3.n) p.why = `최근 3개월은 신규 계약이 없어(갱신 ${r.m3.n}건) 최근 1년 값이에요`;
+    /* 신규 계약이 3개월에 없지만 갱신·구분이 안 적힌 계약은 있으면 '거래가 없어'가 아니라 그대로 밝힘(#927 독립 QA) */
+    for (const [p, r, L] of [[j, jr, J], [w, wr, W]]) if (p && p.why && p.m3 && !p.m3.n && r && r.m3 && r.m3.n) { const q = inWin(L, r.m3.from, r.m3.to), o = q.filter(x => x.renew === '갱신' || x.renew === 1).length, u = q.filter(x => !isNew(x)).length - o; p.why = `최근 3개월은 신규 계약이 없어(${[o ? `갱신 ${o}건` : '', u ? `신규인지 갱신인지 안 적힌 ${u}건` : ''].filter(Boolean).join(', ')}) 최근 1년 값이에요`; }
     return { j, w, basis: '신규 계약' };
   }
   /** 면적 기준 글자(늘 함께 보이기) — '전용 3.3㎡당'·'대지 3.3㎡당'·'연면적 3.3㎡당'·'토지 3.3㎡당'·'신규 계약' */
@@ -105,9 +106,11 @@
   /** 개별 거래 [[계약일, 전용, 층, 금액, …]…] 의 최근 months 개월(끝 날 to = 시·군·구 마지막 계약일, 양 끝 포함) → { n, from, to, med, ppy, lo, hi } | null(끝 날을 모름) */
   function dealWin(deals, to, months) {
     const t = ymd(to); if (!t) return null;
-    const from = periodFrom(t, months), R = (deals || []).filter(x => Array.isArray(x) && ymd(x[0]) >= from && ymd(x[0]) <= t && +x[3] > 0 && !(+x[1] <= 0)), amts = R.map(x => +x[3]), P = R.filter(x => +x[1] > 0);
+    const from = periodFrom(t, months), R = (deals || []).filter(x => Array.isArray(x) && ymd(x[0]) >= from && ymd(x[0]) <= t && goodRow(x)), amts = R.map(x => +x[3]), P = R.filter(x => +x[1] > 0);
     return { n: R.length, from, to: t, med: R.length ? Math.round(median(amts)) : 0, ppy: P.length ? Math.round(median(P.map(x => +x[3] / +x[1] * PY))) : 0, lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };
   }
+  /** 셀 수 있는 거래 줄: 달력에 있는 날짜, 금액과 면적이 0보다 큰 숫자 */
+  function goodRow(x) { const a = +x[1], p = +x[3]; return real(x[0]) && isFinite(p) && p > 0 && isFinite(a) && a > 0; }
   /** 3개월 창 r3 과 1년 창 → 대표값 { …창, m(3|12), lab, why, few, n3 } | null. 3개월 5건부터 3개월, 아니면 1년(이름·까닭을 붙여), 1년에도 없으면 null. y 는 값이나 함수(필요할 때만 셈) */
   function choose(r3, y) {
     if (!r3) return null;
@@ -130,7 +133,7 @@
     if (!price || !Array.isArray(price.units)) return null;
     const ms = price.months || [], rec = recent && recent.u ? recent : { u: {} }, a = mEnd(ms[ms.length - 1]), b = mEnd(rec.to), cut = a > b ? a : b;
     let last = ymd(rec.last);
-    for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11] : [])) { const d = ymd(t[0]); if (d > last) last = d; }
+    for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11] : [])) { const d = ymd(t[0]); if (d > last && goodRow(t)) last = d; }
     /* E = 아파트 전국 마지막 계약일(엔진이 price_recent 에 적음). 없는 예전 파일이면 자료 마지막 달의 말일 */
     const W = last ? window_(periodEnd(last, rec.E || cut)) : null; if (!W) return null;
     const r = {};
@@ -180,15 +183,16 @@
   }
   /* ---------- 단지·평형 한 줄 → 대표값: 모든 화면·도구가 이 함수 하나(mine-core bandSummary 도 이것을 부름) ----------
      RECS[구] = 이번 달 신고분(price_recent/{구}) · ENDS = 구 전체 거래의 마지막 계약일. 시세 파일을 직접 받는 곳은 withRec 으로 감싸 둘을 채움 */
-  const RECS = {}, ENDG = {}, ENDW = typeof WeakMap === 'function' ? new WeakMap() : null;
+  const RECM = {}, RECS = {}, ENDG = {}, ENDW = typeof WeakMap === 'function' ? new WeakMap() : null;
   function endOf(g, units) {
-    g = String(g || ''); const c = ENDW && Array.isArray(units) ? ENDW.get(units) : null; if (c && c.n === units.length) return c.d;
-    let m = ''; for (const u of units || []) if (u && String(u[0]) === g) for (const t of Array.isArray(u[11]) ? u[11] : []) { const d = ymd(t[0]); if (d > m) m = d; }
-    if (ENDW && Array.isArray(units)) ENDW.set(units, { n: units.length, d: m }); return m;
+    g = String(g || ''); const c = ENDW && Array.isArray(units) ? ENDW.get(units) : null; if (c && c.n === units.length && c.d[g] !== undefined) return c.d[g];
+    let m = ''; for (const u of units || []) if (u && String(u[0]) === g) for (const t of Array.isArray(u[11]) ? u[11] : []) { const d = ymd(t[0]); if (d > m && goodRow(t)) m = d; }
+    if (ENDW && Array.isArray(units)) ENDW.set(units, { n: units.length, d: Object.assign({}, c && c.n === units.length ? c.d : null, { [g]: m }) }); return m;
   }
   /** 시세 파일(price/{구}) 받기에 이번 달 신고분을 함께: withRec(구, 시세 파일 약속, getJ) → 시세 파일(그대로). 이번 달 파일이 없거나 못 받으면 시세 파일만으로 */
   function withRec(g, price, getJ) {
-    return Promise.all([price, RECS[g] ? null : Promise.resolve().then(() => getJ('price_recent/' + g + '.json')).then(j => { if (j && j.u) RECS[g] = j; }).catch(() => null)]).then(([p]) => { const U = Array.isArray(p) ? p : p && p.units; if (Array.isArray(U)) { const e = endOf(g, U); if (e) ENDG[g] = e; } return p; });
+    /* 부를 때마다 새로 받음(고쳐진 신고분이 다시 올라온 것을 놓치지 않게). 404 = 이번 달 파일이 없음, 그 밖의 실패 = 못 받음(RECM) → 값 옆에 '이번 달 신고분은 빠져 있음'을 적음 */
+    return Promise.all([price, Promise.resolve().then(() => getJ('price_recent/' + g + '.json')).then(j => { if (!j || !j.u) throw new Error('recent ' + g); RECS[g] = j; delete RECM[g]; }).catch(e => { if (e && e.status === 404) delete RECM[g]; else if (!RECS[g]) RECM[g] = 1; })]).then(([p]) => { const U = Array.isArray(p) ? p : p && p.units; if (Array.isArray(U)) { const e = endOf(g, U); if (e) ENDG[g] = e; } return p; });
   }
   /** u = 시세·점수 파일의 한 줄. 붙여 둔 값(u.rep — attach)이 있으면 그것, 개별 거래(u[11])가 있으면 거기서 셈, 둘 다 없으면 null(추정으로 메우지 않음).
       units = 그 구의 모든 줄(기간 끝 날을 정함, 없으면 전에 받은 구 파일의 것) · months = 자료 달 목록 */
@@ -197,10 +201,10 @@
     const g = String(u[0]), TL = root.JDJ_TLIST, rec = RECS[g] || (TL && TL.REC && TL.REC[g]) || null, mo = mEnd((months || [])[(months || []).length - 1]), rc = rec ? mEnd(rec.to) : '', cut = mo > rc ? mo : rc;
     let L = (Array.isArray(units) && units.length > 1 ? endOf(g, units) : '') || ENDG[g] || endOf(g, [u.base || u]); const rl = rec ? ymd(rec.last) : ''; if (rl > L) L = rl; if (!L) return null;
     const A = rec && rec.u ? rec.u[unitKey(u)] : null, add = (Array.isArray(A) ? A : []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && ymd(t[0]) > cut && +t[3] > 0 && +t[1] > 0 && (u.ar === undefined || Math.abs(+t[1] - +u.ar) < 0.5));
-    const D = add.length ? add.concat(u[11]) : u[11], to = periodEnd(L, (rec && rec.E) || cut); return choose(dealWin(D, to, 3), () => dealWin(D, to, 12));
+    const D = add.length ? add.concat(u[11]) : u[11], to = periodEnd(L, (rec && rec.E) || cut); const c0 = choose(dealWin(D, to, 3), () => dealWin(D, to, 12)); return c0 && RECM[g] ? Object.assign(c0, { part: true }) : c0;
   }
   /** 대표값 근거 한 줄: '최근 3개월(2026.09.30~12.29 계약) 10건 가운데값' · 1년이면 까닭, 5건보다 적으면 '거래가 적어 참고용' */
-  const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}` : '';
+  const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}${r.part ? ' · 이번 달 신고분은 받지 못해 빠져 있음' : ''}` : '';
   /** 공개 자료 주소에서 JSON 받기(attach·loadGu 에 넘길 것) — 404 는 status 404 로 던짐 */
   const webJ = base => p => fetch(base + p, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(p), { status: r.status }); return r.json(); });
   /** 단지 행들(units: 시세·점수 파일 행)에 대표값을 붙임 u.rep = 대표값 | null(1년 안 거래 없음). codes 의 구만. getJ(경로) → Promise(JSON, 404 는 status 404 로 던짐). 한 번에 6곳씩
@@ -248,7 +252,7 @@
     return { gap, yld };
   }
   const _reset = () => { EDP = null; for (const o of [GU, SDF, RAW]) for (const k in o) delete o[k]; };   // 시험용: 받은 것 잊기
-  const API = { RECS, ENDG, endOf, withRec, repOf, _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, attachE, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { RECS, ENDG, endOf, withRec, repOf, _reset, keySum, gapOf, SRC_TXT, periodEnd, fromCell, dealWin, choose, fromBand, cellsOf, freshMap, attach, attachE, real, goodRow, RECM, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
-})(typeof self !== 'undefined' ? self : this);
+})(typeof self !== 'undefined' ? self : globalThis);
