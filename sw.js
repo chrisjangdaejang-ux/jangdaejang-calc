@@ -243,6 +243,15 @@ function ackFlush() {
   })();
   return ackFlushing;
 }
+/* 1/2: 휴대폰이 절전에서 막 깨어난 순간에는 알림은 떠도 통신이 안 됨(12/27 17:14 · 1/1 08:35 — 보고는 앱을 연 08:41 에야 감). 같은 알림 처리 안에서 3·8·20초 뒤 다시 보냄(남은 기록이 없으면 바로 끝).
+   그래도 안 되면 지금처럼 기기에 남겨 다음 알림·누름·앱 열기 때. 알림 띄우기를 기다리게 하지 않음 */
+const ACK_WAIT = [3000, 8000, 20000];
+async function ackSoon() {
+  for (const ms of self.JDJ_ACK_WAIT || ACK_WAIT) {
+    await ackQChain; const q = await kvWait(asstGet('ackq'), 800).catch(() => null); if (!Array.isArray(q) || !q.length) return;
+    await new Promise(r => setTimeout(r, ms)); await ackFlush().catch(() => 0);
+  }
+}
 async function pushAckSend(o, stage, se) {
   try {
     if (!o || (o.t !== 'om' && o.t !== 'omt' && o.t !== 'dy')) return;
@@ -322,7 +331,7 @@ self.addEventListener('push', e => {
   const rx = om ? pushAckSend(om, 'rx') : Promise.resolve();
   e.waitUntil(Promise.all([ackFlush().catch(() => 0), rx, (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
     .then(t => pushShow(t))
-    .then(se => pushAckSend(om, '', se))]));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
+    .then(se => pushAckSend(om, '', se))]).then(() => om ? ackSoon().catch(() => 0) : 0));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
    예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요

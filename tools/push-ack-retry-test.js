@@ -27,7 +27,7 @@ function mkSW(opt) {
       return { ok: true, clone() { return this; } };
     }
   };
-  ctx.self = { location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
+  ctx.self = { JDJ_ACK_WAIT: opt.wait || [], location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
     clients: { claim() {}, matchAll: async () => [], openWindow: async () => null }, skipWaiting() {} };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ctx);
   const wait = async (fire) => { const ws = []; fire(x => ws.push(x)); await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null))); };
@@ -40,6 +40,12 @@ function mkSW(opt) {
 }
 
 (async () => {
+  /* 1/2: 깨어난 순간만 통신이 안 되면, 앱을 열지 않아도 같은 알림 처리 안에서 다시 보냄(1/1 08:35 표시 → 08:41 보고) */
+  { const om = { t: 'om', mid: 'owner-20270101-v1', msha: 'a'.repeat(64), day: '2027-01-01', ti: '제목입니다', bd: '둘째 줄입니다', sq: 'a', st: 29000000 }, n = { ok: false, agents: true }, w = mkSW({ net: n, wait: [20, 40, 60] }); setTimeout(() => { n.ok = true; }, 45);
+    await w.push(om); const done = w.posts.filter(p => !p.fail).map(p => p.b.t); check('⓪ 통신이 곧 돌아오면 그 자리에서 도착·수신 확인 둘 다 한 번씩 · 남은 기록 0 · 알림 한 번', done.sort().join() === 'om,rx' && w.store.ackq.length === 0 && w.shows.length === 1, [done, w.store.ackq, w.shows.length]);
+    const w2 = mkSW({ net: { ok: false, agents: true }, wait: [5, 5, 5] }); await w2.push(om); check('⓪ 끝내 안 되면 세 번만 더 해 보고 기기에 남김', w2.posts.length === 5 && w2.store.ackq.length === 2 && w2.shows.length === 1, [w2.posts.length, w2.store.ackq]);
+    const w3 = mkSW({ net: { ok: true, agents: true }, wait: [60000] }), t0 = Date.now(); await w3.push(om); check('⓪ 처음에 됐으면 기다리지 않음', Date.now() - t0 < 2000 && w3.posts.length === 2, w3.posts.length);
+    const w4 = mkSW({ net: { ok: true, agents: true } }); check('⓪ 실제 기다림은 모두 31초(알림 처리 시간 안)', /const ACK_WAIT = \[3000, 8000, 20000\]/.test(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8')) && !!w4); }
   const omt = { t: 'omt', day: '2026-12-27', ti: '집예보 비서 시험 알림', bd: '내일 아침 8시 비서톡이 이 휴대폰으로 갑니다', req: 1798362240000 };
   /* ① 12/27 17:14 재현: 통신 실패 → 알림은 뜨지만 서버 기록 0 */
   const net = { ok: false, agents: false };
