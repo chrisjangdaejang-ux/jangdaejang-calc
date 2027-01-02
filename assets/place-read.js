@@ -19,7 +19,8 @@
     const sd = Object.entries(b.sd || {}).map(([c, L]) => [c, [...new Set([].concat(L, [].concat(L).filter(n => /^(서울|부산|대구|인천|광주|대전|울산|세종)$/.test(n)).map(n => n + '시')))].map(N).sort((x, y) => y.length - x.length)]);
     const gu = Object.entries(b.g || {}).map(([c, n]) => { const P = String(n).split(/\s+/), last = P[P.length - 1], city = P.length > 1 ? P[0] : ''; const stem = x => x.replace(/[시군구]$/, '');
       return { c, full: N(n), names: [...new Set([N(n), last].concat(city ? [city, stem(city) + last] : []))], bare: [stem(last), stem(city)].filter(x => x.length >= 2) }; });
-    BC = { b, r, sd, gu, at: {} }; IXC = new Map(); return BC;
+    const gi = new Map(); for (const g of gu) for (const [L, bare] of [[g.names, false], [g.bare, true]]) for (const n of L) { if (!gi.has(n[0])) gi.set(n[0], []); gi.get(n[0]).push([n, g.c, bare]); }   // 첫 글자로 묶은 시·군·구 이름(낱말마다 256곳을 모두 견주지 않게)
+    BC = { b, r, sd, gu, gi, at: {} }; IXC = new Map(); return BC;
   }
   /** 시·군·구 하나의 읍·면·동 이름(긴 것 먼저)과 리 이름 */
   const emds = (D, c) => D.at[c] || (D.at[c] = [...new Set([].concat(D.b.d[c] || [], Object.keys(D.r[c] || {})))].sort((x, y) => y.length - x.length).map(e => ({ e, ri: D.r[c] && D.r[c][e] ? String(D.r[c][e]).split(' ').map(x => x + '리').sort((x, y) => y.length - x.length) : [] })));
@@ -32,7 +33,7 @@
       const heads = [[p, null, false]]; for (const [c, L] of D.sd) for (const n of L) if (s.startsWith(n, p)) { heads.push([p + n.length, c, true]); break; }
       for (const [q, sd] of heads) {
         if (sd && ok(q)) put({ codes: [], sido: sd, gu: '', emd: '', ri: '', b: q });
-        const G = new Map(); for (const g of D.gu) { if (sd && g.c.slice(0, 2) !== sd) continue; for (const n of g.names) if (s.startsWith(n, q)) { const k = q + n.length; if (!G.has(k)) G.set(k, { L: [], bare: false }); G.get(k).L.push(g.c); } for (const n of g.bare) if (s.startsWith(n, q)) { const k = q + n.length; if (!G.has(k)) G.set(k, { L: [], bare: true }); G.get(k).L.push(g.c); } }
+        const G = new Map(); for (const [n, c, bare] of D.gi.get(s[q]) || []) { if ((sd && c.slice(0, 2) !== sd) || !s.startsWith(n, q)) continue; const k = q + n.length; if (!G.has(k)) G.set(k, { L: [], bare }); G.get(k).L.push(c); }
         if (sd === '36') G.set(q, { L: ['36110'], bare: false });
         for (const [k, { L, bare }] of G) { const cs = [...new Set(L)], hit = new Map(); if (!bare && k > q) put({ codes: cs, sido: sd || '', gu: s.slice(q, k), emd: '', ri: '', b: k });
           for (const c of cs) for (const { e, ri } of emds(D, c)) { if (!s.startsWith(e, k)) continue; const k2 = k + e.length, r = ri.find(x => s.startsWith(x, k2) && ok(k2 + x.length)); for (const [kk, rr] of [[k2, '']].concat(r ? [[k2 + r.length, r]] : [])) { const id = kk + '|' + e + '|' + rr; if (!hit.has(id)) hit.set(id, { codes: [], sido: sd || '', gu: s.slice(q, k) || '세종', emd: e, ri: rr, b: kk }); hit.get(id).codes.push(c); } }

@@ -66,7 +66,8 @@ const E = { T, ADJ, today: '2026-12-26' }, base = { kind: 'land', acqp: 20000, s
   { const GC = require('../assets/guide-core.js'), SG = [{ code: '28185', name: '연수구', sido: '인천광역시', short: '인천' }, { code: '29170', name: '북구', sido: '광주광역시', short: '광주' }], SD = [{ name: '인천광역시', short: '인천', id: 's03' }, { name: '광주광역시', short: '광주', id: 's05' }];
     const rg = q => { const e = GC.extract(q, { sgg: SG, sido: SD }); return e && e.region ? e.region.name : ''; };
     t(rg('연 수익률 계산식만 설명') === '' && rg('연수익 얼마야') === '' && rg('연 수입 5천이면') === '', "'연 수익률·연수익·연 수입' → 연수구 아님");
-    t(rg('연수구 아파트 시세') === '연수구' && rg('인천 연수 아파트') === '연수구' && rg('연수동 빌라 시세') === '연수구', '연수구·인천 연수·연수동은 그대로 연수구');
+    t(rg('연수구 아파트 시세') === '연수구' && rg('인천 연수 아파트') === '연수구' && rg('인천 연수동 빌라 시세') === '연수구', '연수구·인천 연수·인천 연수동은 그대로 연수구');
+    t(rg('연수동 빌라 시세') !== '충주시' && !/^연수구$/.test(rg('연수동 빌라 시세')), '연수동만 말하면 한 곳으로 정하지 않음(인천 연수구·충북 충주시, 2027-01-02)', rg('연수동 빌라 시세'));
     const RL0 = AT.TOOLS.region_lease.run, CC0 = AT.TOOLS.calc_card.run;
     AT.TOOLS.region_lease.run = async () => ({ ok: true, value: { head: '광주광역시 단독·다가구 월세 — 구·군별 가운데값', rows: ['북구 — 월세 보증금 300만 원 · 월 38만 원 (234건) · 건물 총수익률 연 8.3%'] }, basis: ['b'] });
     AT.TOOLS.calc_card.run = async () => ({ ok: false, why: 'nomatch' });
