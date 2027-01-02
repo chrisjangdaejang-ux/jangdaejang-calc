@@ -141,7 +141,7 @@
   var APX = /아파트|맨션|맨숀|재건축|정비사업|정비구역|\s|[()\-.]/g, nj = function (x) { return String(x || '').replace(/\s+/g, ''); };
   var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)(?=\d)/g, '$1-').replace(/(\d+)(단지|차)/g, '$1'); };   // '1차2단지'는 '1-2' — 번호를 붙여 '12단지'로 만들지 않음
   /* 단지가 여럿인 이름: 번호 사이 이음표('1·2차'·'1/2차'·'1-2차'·'1차 및 제2차'), '차'나 '단지'가 두 번('1차 2차'), 이름 두 개('가람1차와 나람2차') */
-  var MANY = function (n) { n = String(n || '').replace(/제\s*(?=\d)/g, ''); return /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\/+\-]|및|와|과)\s*[가-힣]*\d/.test(n) || /[·,ㆍ&\/]/.test(n) || (n.match(/\d\s*차/g) || []).length > 1 || (n.match(/\d\s*단지/g) || []).length > 1; };
+  var MANY = function (n) { n = String(n || '').replace(/제\s*(?=\d)/g, ''); return /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\/+\-]|및|와|과)\s*[가-힣]*\d/.test(n) || /[가-힣\d](와|과)\s+[가-힣]|\s(및|와|과)\s/.test(n) || /[·,ㆍ&\/]/.test(n) || (n.match(/\d\s*차/g) || []).length > 1 || (n.match(/\d\s*단지/g) || []).length > 1; };
   function aptOf(z, units, umd) {
     if (!z || z.t !== 'rb' || MANY(z.n)) return null;
     var av = String(z.addr && z.addr.v || ''), m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가))\s*((?:산\s*)?\d+(?:-\d+)?)(?:번지)?(?=\s|$|일)/.exec(av), by = {}, L = [];
@@ -152,12 +152,15 @@
     var stems = function (x) { var b = x.d.split(' ').pop().replace(/\d*가$/, ''), o = [b, b.replace(/동$/, ''), b.replace(/[일이삼사오육칠팔]?동$/, '')]; return o.filter(function (q, i) { return q.length >= 2 && o.indexOf(q) === i; }); };
     if (m) {
       var par = (/\(([^)]*)\)/.exec(av) || [])[1] || '', zk = nk(z.n) + ' ' + nk(par), zd = (String(z.n || '').match(/\d+/g) || []);
+      /* 번호는 개수·차례·쓰임(차/단지)까지 같아야 함. 쓰임이 안 적힌 번호('신시가지7')와 번호가 하나뿐일 때('현대3단지' = 대장의 '현대3차', 지번까지 같음)는 숫자만. 괄호 속 지번과 'N동'은 번호가 아님 */
+      var nos = function (s) { var o = [], r = /(\d+)\s*(차|단지)?/g, q; s = String(s || '').replace(/\(\s*산?\s*\d+(-\d+)?\s*\)|\d+\s*동/g, ' '); while ((q = r.exec(s))) o.push([String(+q[1]), q[2] || '']); return o; };
+      var sameNo = function (a, b) { var A = nos(a), B = nos(b); return !A.length || !B.length || A.length === B.length && A.every(function (v, i) { return v[0] === B[i][0] && (A.length === 1 || !v[1] || !B[i][1] || v[1] === B[i][1]); }); };
       /* 이름이 통함 = 동 이름과 숫자를 뺀 뒤 한쪽이 다른 쪽을 통째로 담고(또는 낱말 순서만 다르고), 둘 다 숫자가 있으면 그 숫자도 같음 */
       var near = function (x) { var n = nk(x.n).replace(/\d+/g, ' '), zs = zk.replace(/\d+/g, ' '), nd = String(x.n).match(/\d+/g) || [];
         stems(x).forEach(function (q) { var n2 = n.split(q).join(' ').trim(), z2 = zs.split(q).join(' ').trim(); if (n2.length >= 2 && z2.length >= 2) { n = n2; zs = z2; } });
         /* 구역 이름이 동 이름뿐('하단1')이면 글자로는 근거가 없음 — 번호까지 같을 때만('목동7단지' = '목동신시가지7') */
         if (stems(x).some(function (q) { return zk.replace(/\d+|\s/g, '') === q; }) && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
-        if (zd.length && nd.length && !zd.every(function (v) { return nd.indexOf(v) >= 0; })) return false;   // '1차2단지'와 '1차3단지'는 다른 곳 — 번호가 모두 맞아야
+        if (!sameNo(z.n, x.n)) return false;   // '1차2단지'와 '1차3단지'·'2차1단지'·'1차'는 모두 다른 곳
         var nn = n.replace(/\s/g, ''), srt = function (w) { return w.split('').sort().join(''); }, edge = function (big, sm) { var k = big.indexOf(sm), e = big.lastIndexOf(sm); return k === 0 || (e >= 0 && e + sm.length === big.length); }; if (nn.length < 2) return false;
         return zs.split(/\s+/).concat(zs.replace(/\s/g, '')).some(function (w) { return w.length >= 2 && (edge(nn, w) || edge(w, nn) || srt(w) === srt(nn)); }); };
       var at = L.filter(function (x) { return nj(x.j) === nj(m[2]) && dongOk(x, m[1]); });
