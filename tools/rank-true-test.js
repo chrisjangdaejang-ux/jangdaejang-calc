@@ -55,6 +55,7 @@ const run = (tool, args, E) => AT.run({ id: 't', tool, args }, E), BASE = { 'apt
   r = await run('nonres_rank', { kind: 'jeonse', period: 'm12', region: '제주' }, env(L)); t('전세: 집 종류를 모두 보고 종류를 적음', r.ok && /\(빌라\).*전세 17억 7,200만 원/.test(r.value.rows[0]) && r.value.deals === 3, r.value);
   r = await run('nonres_rank', { kind: 'jeonse', period: 'm12', region: '제주', house_type: 'apt' }, env(L)); t('전세: 아파트만', r.ok && /아파트 전세/.test(r.value.head) && /5억 원/.test(r.value.rows[0]) && r.value.deals === 1, r.value);
   r = await run('nonres_rank', { kind: 'wolse', period: 'm12', region: '제주' }, env(L)); t('월세: 보증금과 월세를 함께', r.ok && /보증금 1억 원 \/ 월 250만 원/.test(r.value.rows[0]), r.value);
+  r = await run('nonres_rank', { kind: 'offi', region: '제주시' }, env({ 'offi/50110': [[20190501, '연동', '1', '옛집', 30, 3, 20000, 0]] })); t('마지막 거래가 몇 해 전이면 그때를 최근 3개월이라 부르지 않음', !r.ok && /2026\.10\.01~2026\.12\.31/.test(r.value.head) && /0건/.test(r.value.head), r);
   /* 기간 · 동 이름 */
   r = await run('region_rank', { region: '제주', metric: 'hi', period: 'ly' }, env({ 'apt/50110': J, 'apt/50130': S })); t('작년(2026년)', r.ok && /작년 2026\.01\.01~2026\.12\.23/.test(r.value.head) && /13억 5,000만/.test(r.value.rows[0]), r.value);
   r = await run('region_rank', { region: '제주', metric: 'hi', period: '언젠가' }, env(BASE)); t('읽지 못한 기간은 다른 기간으로 바꾸지 않음', !r.ok && /기간/.test(r.value.head), r);

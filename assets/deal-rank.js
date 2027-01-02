@@ -31,8 +31,9 @@
   const sq = a => (Math.round(+a * 100) / 100).toLocaleString('ko-KR');
   const med = a => { const v = a.slice().sort((x, y) => x - y), n = v.length; return n ? (n % 2 ? v[(n - 1) / 2] : (v[n / 2 - 1] + v[n / 2]) / 2) : 0; };
   const monthEnd = ym => { ym = S(ym).slice(0, 6); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, '0') : ''; };
-  /** 기간의 끝 날 = 그 지역 공개 자료의 마지막 계약일(지도·내 집·거래 목록과 같은 규칙), 오늘을 넘지 않음. 마지막 계약일을 모르면 자료 마지막 달의 말일 */
-  function endOf(dataTo, lasts, today) { const L = (lasts || []).map(S).filter(x => /^\d{8}$/.test(x)).sort(), e = L.pop() || monthEnd(dataTo), t = S(today).replace(/\D/g, '').slice(0, 8); return e && t.length === 8 && e > t ? t : e; }
+  /** 기간의 끝 날 = 그 지역 공개 자료의 마지막 계약일(지도·내 집·거래 목록과 같은 규칙), 오늘을 넘지 않음.
+      자료 마지막 달에 계약이 없던 곳(또는 마지막 계약일을 모르는 곳)은 그 달 말일 — 몇 해 전 마지막 거래를 '최근 3개월'이라고 부르지 않게 */
+  function endOf(dataTo, lasts, today) { const L = (lasts || []).map(S).filter(x => /^\d{8}$/.test(x)).sort(), l = L.pop() || '', e = l && l.slice(0, 6) >= S(dataTo).slice(0, 6) ? l : monthEnd(dataTo) || l, t = S(today).replace(/\D/g, '').slice(0, 8); return e && t.length === 8 && e > t ? t : e; }
   /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '수성동4가'처럼 가까지 말하면 그 가만. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
   const dBase = s => S(s).trim().split(/\s+/)[0].replace(/\d+가$/, '').replace(/동$/, '');
   function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || (!/\d가$/.test(x) && dBase(d) === dBase(x))); }); }
