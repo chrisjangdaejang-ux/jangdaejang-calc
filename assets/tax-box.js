@@ -209,7 +209,7 @@
       let hold = '';
       if (std > 0) {
         const pt = T.propertyTax({ price: std, one });
-        if (one) { const ct = T.compTax({ prices: [std], one: true, age: 0, years: 0 }); hold = `<span class="big">${krw(pt.total + ct.total)}</span><span class="pl">한 해</span><small>재산세 ${krw(pt.total)} (7월·9월 나눠 냄)${ct.total ? ' + 종합부동산세 ' + krw(ct.total) + ' (12월, 나이·보유기간 공제 전)' : ' · 종부세 없음 (1세대1주택 공시가격 12억 원 이하)'}<br>지방세법 제110조·제111조·제111조의2, 종합부동산세법 제8조·제9조</small>`; }
+        if (one) { const ct = T.compTax({ prices: [std], one: true, age: 0, years: 0 }); hold = `<span class="big">${krw(pt.total + ct.total)}</span><span class="pl">한 해</span><small>재산세 ${krw(pt.total)} (7월·9월 나눠 냄)${ct.total ? ' + ' + ct.year + '년분 종합부동산세' + (ct.expected ? ' 예상 ' : ' ') + krw(ct.total) + ' (12월, 나이·거주기간 공제 전' + (ct.expected ? ' · 안 사는 집 기준 공제 12억 원, 살고 있으면 더 적어요 · 실제 비율은 시행령이 나오면 확정' : '') + ')' : ' · 종부세 없음 (1세대1주택 공시가격 ' + Math.round(ct.line / 1e8) + '억 원 이하)'}<br>지방세법 제110조·제111조·제111조의2, 종합부동산세법 제8조·제9조</small>`; }
         else hold = `<span class="big">${krw(pt.total)}</span><span class="pl">재산세</span><small>다른 집이 있으면 종합부동산세는 가진 집 공시가격을 모두 합쳐 계산해요 → <a href="${hash('cpt', {})}">종부세 계산</a><br>지방세법 제110조·제111조 (공정시장가액비율 60%)</small>`;
       } else hold = '<small style="margin:0">공시가격을 넣으면 재산세·종합부동산세가 바로 나와요.</small>';
       q('[data-o="hold"]').innerHTML = hold;

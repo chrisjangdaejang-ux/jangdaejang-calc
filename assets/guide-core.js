@@ -1584,7 +1584,7 @@
         { k: '가장 많은 순서와 차이', v: wonW(C.worst.total - C.best.total), s: `가장 많은 순서 ${ord(C.worst)} ${wonW(C.worst.total)}${vars.length && lo !== hi ? '(첫 가정 기준)' : ''}` }];
     if (pubs.every(p => p > 0) && T.compTax) {
       const cp = T.compTax({ prices: pubs.map(p => p * 1e4), one: false });
-      nums.push({ k: '올해 종부세(지금 모두 가진 경우)', v: wonW(cp.total), s: `공시가격 합계 ${won(pubs.reduce((s, x) => s + x, 0))} · 공제 9억 원 · 농어촌특별세 포함` });
+      nums.push({ k: `${cp.year}년 종부세${cp.expected ? ' 예상' : ''}(지금 모두 가진 경우)`, v: wonW(cp.total), s: `공시가격 합계 ${won(pubs.reduce((s, x) => s + x, 0))} · 공제 ${won(Math.round(cp.ded / 1e4))}${cp.expected && cp.base > 0 && L.length > 1 ? '(가장 비싼 집에 산다고 봄)' : ''} · 농어촌특별세 포함` });
     }
     /* 결과를 실제로 바꾸는 모르는 값만 말해요(한 값만 바꿔 계산해 순서·금액이 달라지는지) */
     const key0 = r => ord(r.best) + '|' + r.best.total;
@@ -1954,10 +1954,11 @@
 
   S.propTax = (a, E) => {
     const miss = need(a, ['pub', 'one']); if (miss.length) return { need: miss };
-    const one = a.one === 'y', p = E.T.propertyTax({ price: a.pub * 1e4, one }), c = E.T.compTax({ prices: [a.pub * 1e4], one });
-    return { head: `올해 보유세는 재산세 ${wonW(p.total)}${c.total > 0 ? ` + 종부세 ${wonW(c.total)}` : ', 종부세는 없어요'}`,
+    const one = a.one === 'y', p = E.T.propertyTax({ price: a.pub * 1e4, one }), yr = E.T.cptYear(E.today), cOf = (y, rs) => E.T.compTax({ prices: [a.pub * 1e4], one, year: y, resident: rs }), c = cOf(yr, true), c2 = cOf(yr, false), c0 = yr - 1 >= 2026 ? cOf(yr - 1) : null;
+    const two = c2.total !== c.total, ct = two ? `실제로 살면 ${wonW(c.total)} · 안 살면 ${wonW(c2.total)}` : c.total > 0 ? wonW(c.total) : '없음';
+    return { head: `${yr}년 보유세${c.expected ? ' 예상' : ''}은 재산세 ${wonW(p.total)}${two || c.total > 0 ? ` + 종부세(${ct})` : ', 종부세는 없어요'}`,
       nums: [{ k: '재산세(도시지역분·지방교육세 포함)', v: wonW(p.total), s: `7월 ${wonW(p.july)} · 9월 ${wonW(p.sept)}${p.special ? ' · 1세대1주택 특례세율' : ''}` },
-        { k: '종합부동산세(농어촌특별세 포함)', v: wonW(c.total), s: `공제 ${wonW(c.ded)} — 공시가격이 공제보다 낮으면 없어요` }],
+        { k: `${yr}년분 종합부동산세${c.expected ? ' 예상' : ''}(농어촌특별세 포함)`, v: ct, s: c2.base > 0 ? `공제 ${wonW(c.ded)}${c2.ded !== c.ded ? `(안 살면 ${wonW(c2.ded)})` : ''}${c.expected ? ` · 실제 비율(시행령)과 ${yr}년 공시가격이 나오면 달라져요` : ''}` : `공시가격이 ${wonW(c.line)} 이하라 없어요` }].concat(c0 && (c0.total !== c.total || two) ? [{ k: `지난해(${yr - 1}년)분 종합부동산세`, v: c0.total > 0 ? wonW(c0.total) : '없음', s: `공제 ${wonW(c0.ded)}` }] : []),
       warn: ['6월 1일에 집을 가진 사람이 그해 보유세를 내요. 사고팔 때 잔금일을 6월 1일 앞뒤로 살펴보세요.', '종부세 고령자·장기보유 세액공제는 나이·보유 기간을 넣어 세금 계산기에서 확인해 주세요.'],
       note: `공시가격 ${won(a.pub)} · ${one ? '1세대 1주택' : '다른 집도 있음(이 집만 계산)'}`, src: ['prop111', 'comp'] };
   };
@@ -2520,8 +2521,8 @@
       make: () => ({ head: '장기보유특별공제는 2027년이 아니라 2028년 양도분부터 바뀌어요', nums: [{ k: '2027년까지', v: '1주택 보유 연 4% + 거주 연 4%(최대 80%)' }, { k: '2028년', v: '보유 연 2% + 거주 연 6%, 공제 한도 20억 원' }, { k: '2029년부터', v: '보유 공제 없음 · 거주 연 8%, 한도 10억 원' }],
         ex: '없어지는 게 아니라 실제로 산 기간 중심으로 바뀌어요(2026년 12월 2일 국회 통과·공포 전).', src: ['cgt_reform'] }) },
     { id: 'fix_cpt', sc: 'prop_tax', when: f => /(종부세|종합부동산세)/.test(f) && /(폐지|없어진|없어졌|없어지|안내도|안내죠)/.test(f),
-      make: () => ({ head: '종부세는 없어지지 않아요 — 2027년분부터 1주택 공제가 실제로 사는지에 따라 달라져요', nums: [{ k: '2026년분', v: '1세대 1주택 공시가격 12억 원까지 없음' }, { k: '2027년분부터', v: '실제로 살면 14억 원 · 안 살면 12억 원까지 없음' }],
-        ex: '2026년 12월 2일 국회를 통과한 개정(공포 전)이에요. 공시가격이나 단지 이름·평형을 알려 주시면 올해분과 내년분을 나란히 계산해 드려요.', src: ['comp', 'comp_reform'] }) },
+      make: () => ({ head: '종부세는 없어지지 않아요 — 2027년분부터 1주택은 공시가격 14억 원까지 없고, 넘으면 실제로 사는지에 따라 달라져요', nums: [{ k: '2026년분', v: '1세대 1주택 공시가격 12억 원까지 없음' }, { k: '2027년분부터', v: '공시가격 14억 원까지 없음 · 넘으면 실제로 살 때 14억 원, 안 살 때 12억 원 공제' }],
+        ex: '2026년 12월 22일 공포돼 2027년 1월 1일 시행된 법이에요. 공시가격이나 단지 이름·평형을 알려 주시면 2027년분 예상과 2026년분을 나란히 계산해 드려요.', src: ['comp', 'comp_reform'] }) },
     { id: 'fix_reg', sc: 'loan_limit', when: f => /서울/.test(f) && (/(규제지역|규제)/.test(f) && /(아니죠|아니지|풀렸|해제)/.test(f) || /ltv70/i.test(f) && /(되죠|되지|맞죠)/.test(f)),
       make: () => { const LR = root.JDJ_LOAN_RULES || (typeof require === 'function' ? require('./loan-rules.js') : null), v = LR ? Math.round(LR.LTV.reg.none.v * 100) : 40;
         return { head: `서울은 지금도 규제지역이에요 — 무주택 담보 비율(LTV)은 ${v}%예요`, nums: [{ k: '서울', v: '25개 구 전역 투기과열지구·조정대상지역(2025.10.16부터)' }, { k: '담보 비율', v: `무주택·처분 조건 1주택 ${v}% · 생애 첫 집 70%` }, { k: '집값별 최대', v: '15억 원 이하 6억 · 25억 원 이하 4억 · 그 위 2억' }],
@@ -3153,7 +3154,7 @@
     acqp: '판 값에서 산 값을 뺀 차익에 세금이 붙어서, 산 값이 세금을 그대로 정해요',
     salep: '판 값에서 산 값을 뺀 차익에 세금이 붙고, 12억 원이 넘으면 1주택도 넘는 부분만큼 세금이 생겨요',
     pub: '종부세·재산세는 시세가 아니라 공시가격으로 계산해서, 공시가격을 모르면 금액을 낼 수 없어요(짐작해 계산하지 않아요)',
-    one: '1세대 1주택이면 공시가격 12억 원까지 종부세가 없고 나이·보유 공제가 있어요. 여러 채면 모두 합쳐 계산해요',
+    one: '1세대 1주택이면 공시가격 14억 원까지(2026년분은 12억 원까지) 종부세가 없고 나이·보유 공제가 있어요. 여러 채면 모두 합쳐 계산해요',
     price: '집값에 따라 취득세율(1~3%)과 대출 한도(가격대별 최대 금액)가 달라져요',
     region: '규제지역(서울 전역 등)이면 대출 비율(LTV)이 낮고 세금 규칙도 달라져요',
     own: '무주택·생애 첫 집이면 대출 비율이 더 높고, 1주택이면 기존 집을 팔아야 하는 조건이 붙어요',

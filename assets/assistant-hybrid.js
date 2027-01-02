@@ -297,11 +297,11 @@
     if (cr) {
       /* 공제액도 엔진에서(규칙표가 바뀌면 문장도 따라 바뀜) — 만원 */
       const dedOf = (year, resident) => Math.round(E.T.compTax({ prices: [1e4], one: true, year, resident }).ded / 1e4);
-      const dIn = dedOf(cr.from, true), dOut = dedOf(cr.from, false), dNow = dedOf(2026);
-      if (buy > dOut) {
+      const dIn = dedOf(cr.from, true), dOut = dedOf(cr.from, false), dNow = dedOf(2026), yN = +String(E.today || '').slice(0, 4) || E.T.cptYear();
+      if (buy > (yN >= cr.from ? dIn : dOut)) {
         buyV.t = '살 때·가진 동안 세금';
-        buyV.d += ` 가진 동안에는 종부세도 봐야 해요: ${cr.from}년분부터 1주택은 공시가격 기준 실제로 살면 ${won(dIn)}, 안 살고 세를 주면 ${won(dOut)}까지 종부세가 없어요(지금은 ${dNow === dOut ? '둘 다 ' : ''}${won(dNow)}). 사는 가격이 ${won(buy)}이라 공시가격이 ${won(dOut)}을 넘을 수 있어요 — 공시가격을 알려 주시면 ${cr.from - 1}년분·${cr.from}년분을 나란히 계산해 드려요.`;
-        buyV.src += ` · 종합부동산세법 개정(${cr.status === 'passed' ? '국회 통과 2026.12.2 — 공포·시행령으로 다시 확인' : '확정'})`;
+        buyV.d += ` 가진 동안에는 종부세도 봐야 해요: ${cr.from}년분부터 1주택은 공시가격 ${won(dIn)}까지 종부세가 없고, 넘으면 실제로 살 때 ${won(dIn)}, 세를 줄 때 ${won(dOut)}을 빼고 매겨요(${cr.from - 1}년분은 ${won(dNow)}까지 없음). 사는 가격이 ${won(buy)}이라 공시가격이 이 선을 넘을 수 있어요 — 공시가격을 알려 주시면 ${cr.from - 1}년분·${cr.from}년분을 나란히 계산해 드려요.`;
+        buyV.src += ` · 종합부동산세법 제7조·제8조(${E.T.CPT_ACT.no}, 2027.1.1 시행)`;
         cptDue = { d: `${cr.from}-06-01`, t: `종부세 과세기준일 — ${cr.from}년분부터 실거주 1주택 공제 ${won(dIn)}` };
       }
     }
@@ -362,7 +362,9 @@
   /** 종부세(공시가격 1채) — 지금 법 과세 연도와 개정 첫해(CPT_RULES)를 나란히(엔진 #167).
       숫자는 모두 comp_tax(= tax-engine compTax). 공시가격은 사용자가 말한 값만 — 시세로 짐작하지 않음. 실제로 사는지 모르면 두 갈래 모두 */
   async function composeHold(H, E, R, log) {
-    const s = H.slots, msgs = [], y0 = +String(E.today || '').slice(0, 4) || 2026, T = TL();
+    /* 올해분이 먼저(2027-01-02): y1 = 올해, y0 = 지난해. 2026년에는 지금처럼 y0 = 올해, y1 = 바뀐 법 첫해 */
+    const yNow = +String(E.today || '').slice(0, 4) || E.T.cptYear(), isNow = yNow >= 2027;
+    const s = H.slots, msgs = [], y0 = isNow ? yNow - 1 : yNow, T = TL();
     const resKo = { y: '살고 있음', n: '세를 줌(안 살고 있음)' };
     if (s.hh >= 2) {
       msgs.push({ hy: { kind: 'ask', t: '집이 여러 채면 모든 집의 공시가격을 합쳐 계산하고, 1주택 공제·고령·장기보유 세액공제가 없어요. 세금 계산기에서 집마다 공시가격을 넣어 주세요.', why: '이걸 여쭤보는 이유: ' + '여러 채면 공시가격을 모두 합친 금액에서 9억 원만 빼고 세금을 매겨서, 집마다 공시가격이 있어야 금액을 낼 수 있어요' } });
@@ -397,7 +399,7 @@
     };
     if (!base) return askPub(H.nf ? `‘${H.nf}’ 단지를 실거래 자료에서 찾지 못했어요(이름이 다르게 신고됐거나 아파트가 아닐 수 있어요). 동 이름과 함께 다시 적어 주세요. 예: 대치동 은마 34평. ` : '');
     const cr = (E.T.CPT_RULES || []).filter(r => r.from > y0).sort((a, b) => a.from - b.from)[0];
-    const y1 = cr ? cr.from : y0 + 1;
+    const y1 = isNow ? yNow : cr ? cr.from : y0 + 1;
     const call = (id, a) => need1(R, id, { tool: 'comp_tax', args: Object.assign({}, base, { age: s.age, years: s.hold_years }, a) }, E, log);
     const c0 = await call('c0', { year: y0 });
     if (!c0.ok) {
@@ -422,13 +424,15 @@
     if (ys.some(([, r]) => !r.ok)) return null;
     let c2 = null;
     if (s.year && s.year > y1 && s.resident) c2 = await call('c2', { year: s.year, resident: s.resident });
-    const vt = r => r.value.none ? '없음' : `${r.value.lowerBound ? '적어도 ' : ''}${won(r.value.total)}`;
+    const vt = r => r.value.none ? '없음' : `${r.value.expected ? '예상 ' : ''}${won(r.value.total)}`;
     const lab = { y: '실제로 살면', n: '세를 주면(안 살면)' };
     const same1 = ys.length === 2 && ys[0][1].value.total === ys[1][1].value.total;
-    const head = s.resident ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}${ys[0][1].value.none ? '(종부세 없음)' : ''}`
+    const head = isNow ? (s.resident || same1 ? `${y1}년분 ${vt(ys[0][1])} (지난해 ${vt(c0)})` : `${y1}년분은 실제로 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])} (지난해 ${vt(c0)})`)
+      : s.resident ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}${ys[0][1].value.none ? '(종부세 없음)' : ''}`
       : same1 ? `${y0}년분 ${vt(c0)} → ${y1}년분 ${vt(ys[0][1])}`
       : `${y0}년분 ${vt(c0)} · ${y1}년분은 실제로 사는지에 따라 달라요 — 살면 ${vt(ys[0][1])}, 세를 주면 ${vt(ys[1][1])}`;
-    const nums = [N(`${y0}년분(지금 법)`, vt(c0), c0.basis[0])].concat((same1 ? ys.slice(0, 1) : ys).map(([k, r]) => N(`${y1}년분${same1 ? '(바뀌는 법)' : ' · ' + lab[k]}`, vt(r), r.basis[0])));
+    const n1 = (same1 ? ys.slice(0, 1) : ys).map(([k, r]) => N(`${y1}년분${same1 ? (isNow ? '(올해)' : '(바뀌는 법)') : ' · ' + lab[k]}`, vt(r), r.basis[0])), n0 = N(`${y0}년분(${isNow ? '지난해' : '지금 법'})`, vt(c0), c0.basis[0]);
+    const nums = isNow ? n1.concat([n0]) : [n0].concat(n1);
     if (c2 && c2.ok) nums.push(N(`${s.year}년분 · ${lab[s.resident]}`, vt(c2), c2.basis[0]));
     /* 부부 공동명의(engine #168): 각자 1/2 지분으로 9억 원씩 공제한 금액(같은 엔진 compTax) — 1세대 1주택 특례(위 금액)와 둘 중 적은 쪽을 9월에 신청해 고를 수 있어요 */
     let jt = null;
@@ -438,16 +442,16 @@
         const sum = j0.value.none ? 0 : Math.round((j0.value.total_won || 0) * 2 / 1e4);
         R.cjSum = { ok: true, value: { total: sum } };
         jt = { none: !!j0.value.none, sum, per: j0.value.total, basis: j0.basis[0] };
-        nums.splice(1, 0, N(`${y0}년분 · 부부 공동명의(각자 9억 원 공제)`, jt.none ? '없음' : won(sum), `한 사람 ${jt.none ? '없음' : won(jt.per)} × 2명 · 공시가격의 절반씩 계산`));
+        nums.splice(isNow ? nums.length : 1, 0, N(`${y0}년분 · 부부 공동명의(각자 9억 원 공제)`, jt.none ? '없음' : won(sum), `한 사람 ${jt.none ? '없음' : won(jt.per)} × 2명 · 공시가격의 절반씩 계산`));
       }
     }
     if (gs) nums.unshift(N('공시가격(집예보 자료)', won(gs.v), `${gs.band} ${gs.n > 1 ? gs.n.toLocaleString('ko-KR') + '호 ' : ''}중간값 · ${T.isoKo(gs.d)} 기준`));
     const rs = [c0].concat(ys.map(x => x[1]), c2 ? [c2] : []);
-    const card = { kind: 'card', tag: '종부세', head, nums, basis: [c0.basis[1] || '', `${y1}년분부터 1주택 공제가 실제로 사는지에 따라 나뉘어요(종합부동산세법 개정${cr && cr.status === 'passed' ? ' — 국회 통과 2026.12.2, 공포·시행령으로 다시 확인' : ''})`].filter(Boolean),
+    const card = { kind: 'card', tag: '종부세', head, nums, basis: [c0.basis[1] || '', `${y1}년분부터 1주택 공제가 실제로 사는지에 따라 나뉘어요(종합부동산세법 제22153호, 2027.1.1 시행 — 공시가격 14억 원까지는 살든 안 살든 없어요)`].filter(Boolean),
       asOf: asOfAll(rs), assume: assumeAll(rs), src: srcAll(rs) };
     if (H.changed && H.changed.length && H.last) { card.changed = H.changed.map(c => `${c.k}: ${c.from} → ${c.to}`); card.diff = [`${y1}년분 ${H.last.v1} → ${vt(ys[0][1])}`]; }
     if (!s.hh) card.head = `1세대 1주택이라면 ${card.head}`;   // 다른 집을 확인하기 전에는 한 채 금액을 확정처럼 보이지 않게
-    if (jt) card.basis.push(`부부 공동명의는 각자 9억 원 공제(합계 ${jt.none ? '종부세 없음' : won(jt.sum)})와 1세대 1주택 특례(12억 원 공제 + 고령·장기보유 세액공제) 중 하나를 9월 16~30일에 신청해 고를 수 있어요 — ${y1}년분 공동명의 기준은 시행령 확인 전이에요`);
+    if (jt) card.basis.push(`${y0}년분 부부 공동명의는 각자 9억 원 공제(합계 ${jt.none ? '종부세 없음' : won(jt.sum)})와 1세대 1주택 특례(12억 원 공제 + 고령·장기보유 세액공제) 중 하나를 9월 16~30일에 신청해 고를 수 있어요 — ${y1}년분부터는 안 사는 집이면 각자 6억 원 공제예요`);
     if (gs) msgs.push({ hy: { kind: 'lead', t: `공시가격은 ${T.gongsiLine(gs)}으로 계산했어요 — ${T.isoKo(gs.d)} 기준 국토교통부 공동주택 공시가격이에요(같은 평형 여러 호의 중간값이라 우리 집 호별 실제 공시가격과 다를 수 있어요). 정확한 값은 부동산 공시가격 알리미에서 확인하고, 다르면 ‘공시가격 15억’처럼 알려 주세요.` } });
     msgs.push({ hy: card });
     const ask = [];

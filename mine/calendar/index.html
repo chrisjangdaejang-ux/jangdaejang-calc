@@ -231,7 +231,7 @@ async function estimates(list){
   const ks = Object.keys(EST).filter(k => k[0] !== '_');
   if (PRO && PRO.on() && TX.compTax && ks.length) {
     const R = TX.compTax({ prices: ks.map(k => EST[k].v * 10000), one: CAL.n === 1 && ks.length === 1 });
-    EST._comp = { total: R.total, n: ks.length, one: R.one, sum: R.sum };
+    EST._comp = { total: R.total, n: ks.length, one: R.one, sum: R.sum, year: R.year, exp: R.expected, ded: R.ded, line: R.line, base: R.base };
   }
 }
 const wonR = v => { v = Math.round(v / 1000) * 1000; return v >= 10000 ? `${Math.floor(v / 10000).toLocaleString('ko-KR')}만${v % 10000 ? ' ' + (v % 10000).toLocaleString('ko-KR') : ''} 원` : `${v.toLocaleString('ko-KR')}원`; };
@@ -239,7 +239,7 @@ function estHtml(e){
   const owns = homes().filter(h => (CAL.h[hkey(h)] || {}).t === 'own' && EST[hkey(h)]);
   if (owns.length && (e.k === 'compN' || e.k === 'compP') && EST._comp) {
     const x = EST._comp;
-    return `<span class="est"><b>예상 종합부동산세(참고) ${x.total > 0 ? '약 ' + esc(wonR(x.total)) : '내지 않을 가능성이 커요'}</b><br>등록한 자가 ${x.n}곳의 같은 평형 공시가격 중간값 합계 ${esc(G.man(Math.round(x.sum / 10000)))}로 ${x.one ? '1세대 1주택(공제 12억 원)' : '공제 9억 원'} 기준 계산했어요. 나이·보유 기간 공제와 작년 세액 상한은 넣지 않아 실제 고지서와 다를 수 있어요. 이 금액은 이 기기에서만 계산해요.</span>`;
+    return `<span class="est"><b>${x.year}년 예상 종합부동산세(참고) ${x.total > 0 ? '약 ' + esc(wonR(x.total)) : '내지 않을 가능성이 커요'}</b><br>등록한 자가 ${x.n}곳의 같은 평형 공시가격 중간값 합계 ${esc(G.man(Math.round(x.sum / 10000)))}로 ${x.base > 0 ? `${x.one ? '1세대 1주택 · ' : ''}공제 ${esc(G.man(Math.round(x.ded / 10000)))}` : `${x.one ? '1세대 1주택 · ' : ''}과세되는 선 ${esc(G.man(Math.round(x.line / 10000)))}`} 기준으로 계산했어요.${x.exp && x.base > 0 ? (x.one ? ' 안 사는 집으로 본 값이라 살고 있으면 더 적어요.' : ' 가장 비싼 집에 산다고 본 값이에요.') + ' 실제 비율(시행령)과 새 공시가격이 나오면 달라져요.' : ''} 나이·보유 기간 공제와 작년 세액 상한은 넣지 않아 실제 고지서와 다를 수 있어요. 이 금액은 이 기기에서만 계산해요.</span>`;
   }
   if (!owns.length || (e.k !== 'prop1' && e.k !== 'prop2')) return '';
   return owns.map(h => { const x = EST[hkey(h)], amt = e.k === 'prop1' ? x.july : x.sept;

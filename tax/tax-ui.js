@@ -480,41 +480,34 @@
     done(st) {
       const corp = st.owner === 'c', prices = cPrices(), n = prices.length;
       const one = !corp && n === 1 && st.cOne === 'y';
-      const r = T.compTax({ prices, corp, one, age: num($('cAge')), years: num($('cYears')), prevTotal: corp ? 0 : num($('cPrev')) * MAN });
+      /* 올해(한국 날짜) 과세분을 먼저, 지난해분은 아래 칸 — 시행령·공시가격이 안 나온 해는 '예상'. 1주택은 실제로 사는지에 따라 두 금액(2027년분부터) */
+      const yr = T.cptYear(), calcY = (y, rs, pv) => T.compTax({ prices, corp, one, year: y, resident: rs, age: num($('cAge')), years: num($('cYears')), prevTotal: pv ? num($('cPrev')) * MAN : 0 });
+      const r = calcY(yr, one ? true : undefined, !corp), rn = one ? calcY(yr, false, true) : r, two = one && rn.total !== r.total, old = yr - 1 >= 2026 ? calcY(yr - 1) : null, exT = r.expected ? ' 예상' : '';
       const why = [];
-      why.push(corp ? '법인은 기본공제가 없고 ' + (r.heavy ? '3주택 이상 5.0%' : '2주택 이하 2.7%') + ' 단일세율이에요.' : one ? '1세대1주택자라 공시가격에서 12억 원을 빼고 계산해요.' : '1세대1주택자가 아니라 공시가격 합계에서 9억 원을 빼고 계산해요' + (r.heavy ? '. 3주택 이상이라 12억 원 초과 과세표준 구간에 2.0~5.0% 세율이 붙어요.' : '.'));
+      why.push(corp ? '법인은 기본공제가 없고 ' + r.rateText + '세율이에요.' : rn.base <= 0 ? '공시가격 합계가 ' + krw(r.line) + ' 이하면 종부세가 없어요.' : one ? '1세대1주택자라 공시가격에서 ' + krw(r.ded) + (rn.ded !== r.ded ? '(안 살면 ' + krw(rn.ded) + ')' : '') + '을 빼고 계산해요. 아래 표는 실제로 사는 경우예요.' : '공시가격 합계에서 ' + krw(r.ded) + '을 빼고 계산해요' + (r.heavy ? '. 3주택 이상이라 12억 원 초과 과세표준 구간에 2.0~5.0% 세율이 붙어요.' : '.'));
       if (r.base > 0) why.push('재산세와 겹치는 부분 ' + krw(r.propDed) + '은 종부세에서 빼요(올해 재산세 ' + krw(r.propSum) + ' 기준 추정).');
-      if (one) why.push('세액공제: 나이 ' + Math.round(r.ageRate * 100) + '% + 보유 ' + Math.round(r.holdRate * 100) + '% = ' + Math.round(r.creditRate * 100) + '%' + (r.ageRate + r.holdRate > 0.8 ? ' (합계 80% 한도)' : '') + '.');
+      if (one) why.push('세액공제: 나이 ' + Math.round(r.ageRate * 100) + '% + 오래 산(가진) 기간 ' + Math.round(r.holdRate * 100) + '% = ' + Math.round(r.creditRate * 100) + '%' + (r.ageRate + r.holdRate > 0.8 ? ' (합계 80% 한도)' : '') + '.');
       why.push.apply(why, r.notes);
       if (!corp && !(num($('cPrev')) > 0)) why.push('작년 재산세+종부세를 넣지 않아 세부담상한(150%)은 따지지 않았어요.');
       if (r.total > 0) why.push('납부: 12월 1일~15일. 종부세가 250만 원을 넘으면 일부를 6개월 안에 나눠 낼 수 있어요.');
-      /* 2027년분(engine #167): 2026.12.2 국회 통과·공포 전 — 공제·비과세 판정은 확정, 금액은 '적어도'(하한) */
       let nx = '';
-      if (!corp) {
-        const o = { prices, one, age: num($('cAge')), years: num($('cYears')) };
-        const amt = x => x.total > 0 ? '적어도 ' + krw(x.total) : '종부세 없음';
-        const rows = one ? [['실제로 살면 (공제 14억)', T.compTax(Object.assign({ year: 2027, resident: true }, o))], ['안 살면 (공제 12억)', T.compTax(Object.assign({ year: 2027, resident: false }, o))]]
-          : [[n + '주택 (공제 9억)', T.compTax(Object.assign({ year: 2027 }, o))]];
-        nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">2027년 종부세는 이렇게 달라져요 (' + T.REFORM.note.replace('국회 본회의 통과', '국회 통과') + ')</div>' +
-          table(rows.map(([k, x]) => [k, amt(x)])) +
-          ul([one ? '2027년분부터 실제로 사는 1주택은 공시가격 14억 원까지 종부세가 없어요. 안 사는 1주택은 지금처럼 12억 원이에요.' : '다주택 공제(9억 원)가 바뀌는지는 공포 원문으로 확인 중이라 지금 공제로 계산했어요.',
-            '공정시장가액비율이 60%에서 70% 이상으로, 과세표준 6억~12억 원 구간 세율이 1.0%에서 1.3%로 올라요. 1주택 나이·보유 세액공제는 800만 원(2028년부터 600만 원)까지만 돼요.',
-            '실제 비율(시행령)과 12억 원 넘는 구간 세율은 공포 원문이 나오면 바로 고쳐요 — 그래서 금액은 \'적어도 이만큼\'으로만 보여 드려요.']) + '</div>';
-      }
-      $('cRes').innerHTML = (r.base > 0
-        ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 2026년 종부세 (농어촌특별세 포함)</div><div class="big">' + krw(r.total) + '</div>' +
+      if (old) nx = '<div class="nx27" style="margin-top:12px;padding:14px 16px;border:1px solid rgba(127,127,127,.35);border-radius:14px"><div class="lbl" style="margin-bottom:6px">지난해와 견주면</div>' +
+        table([[(yr - 1) + '년분', old.total > 0 ? krw(old.total) : '종부세 없음']].concat(two ? [[yr + '년분' + exT + ' · 실제로 살면', r.total > 0 ? krw(r.total) : '종부세 없음'], [yr + '년분' + exT + ' · 안 살면', krw(rn.total)]] : [[yr + '년분' + exT, r.total > 0 ? krw(r.total) : '종부세 없음']])) +
+        (r.expected ? ul(['공제액·세율·세액공제는 시행 중인 법(종합부동산세법 ' + T.CPT_ACT.no + ')으로 확정된 값이에요.', '아직 정해지지 않은 것: ' + yr + '년 공시가격, 공정시장가액비율(법은 70~100%, 실제 비율은 시행령). 가장 낮은 70%와 넣으신 공시가격으로 계산해서 확정 금액은 달라질 수 있어요.']) : '') + '</div>';
+      $('cRes').innerHTML = (rn.base > 0
+        ? '<div class="lbl">' + (corp ? '법인' : one ? '1세대1주택' : n + '주택') + ' · 공시가격 합계 ' + krw(r.sum) + '의 ' + yr + '년 종부세' + exT + ' (농어촌특별세 포함)</div><div class="big">' + (two ? '살고 있으면 ' + (r.total > 0 ? krw(r.total) : '없음') + '<br>안 살면 ' + krw(rn.total) : krw(r.total)) + '</div>' +
           '<span class="pill ' + (r.heavy || corp ? 'no' : 'mid') + '">세율 ' + r.rateText + '</span>'
-        : '<div class="lbl">공시가격 합계 ' + krw(r.sum) + '</div><div class="big">종부세 없음</div><span class="pill ok">공제액 ' + krw(r.ded) + ' 이하</span>') +
+        : '<div class="lbl">공시가격 합계 ' + krw(r.sum) + '</div><div class="big">종부세 없음</div><span class="pill ok">' + yr + '년 기준 ' + krw(r.line) + ' 이하</span>') +
         '<div class="stats"><div class="stat"><div class="k">과세표준</div><div class="v">' + krw(r.base) + '</div></div>' +
         '<div class="stat"><div class="k">올해 재산세 (추정, 도시지역분·교육세 포함)</div><div class="v">' + krw(r.props.reduce((s, x) => s + x.total, 0)) + '</div></div>' +
         '<div class="stat"><div class="k">세액공제</div><div class="v">' + (one ? Math.round(r.creditRate * 100) + '%' : '해당 없음') + '</div></div>' +
         '<div class="stat"><div class="k">보유세 합계 (재산세+종부세)</div><div class="v">' + krw(r.holdTotal) + '</div></div></div>' +
         '<details class="how"><summary>계산 근거 펼쳐 보기</summary>' + table([
-          ['공시가격 합계 (' + n + '채)', krw(r.sum)], ['공제액', '−' + krw(r.ded)], ['공정시장가액비율', '60%'], ['과세표준', won1(r.base)], ['세율', r.rateText],
+          ['공시가격 합계 (' + n + '채)', krw(r.sum)], ['공제액', '−' + krw(r.ded)], ['공정시장가액비율', Math.round(r.fmr * 100) + '%' + (r.expected ? ' (법의 가장 낮은 값 — 시행령 전)' : '')], ['과세표준', won1(r.base)], ['세율', r.rateText],
           ['산출세액', won1(r.calc)], ['재산세 중복분 공제', '−' + won1(r.propDed)], ['세액공제 ' + Math.round(r.creditRate * 100) + '%', '−' + won1(r.credit)],
           ['세부담상한 초과분', '−' + won1(r.capCut)], ['종합부동산세', won1(r.tax)], ['농어촌특별세 (20%)', won1(r.farm)], ['합계', won1(r.total), 1]
         ]) + ul(why) +
-        '<p class="law">종합부동산세법 제8조(공제 1세대1주택 12억·그 밖 9억·법인 0, 공정시장가액비율 60% — 시행령 제2조의4), 제9조(세율, 재산세 공제 — 시행령 제4조의3, 고령자 20~40%·장기보유 20~50% 합계 80% 한도), 제10조(세부담상한 150%), 농어촌특별세법 제5조(20%). 임대주택 합산배제, 일시적 2주택·상속주택·지방 저가주택 1주택 특례, 부부 공동명의 1주택 특례 신청은 반영하지 않았어요. 2027년분부터 바뀌는 법(2026.12.2 국회 통과·공포 전)은 아래 칸에 따로 보여 드려요.</p></details>' + nx;
+        '<p class="law">종합부동산세법 ' + (r.expected ? T.CPT_ACT.no + '(2027.1.1 시행) ' : '') + '제7조(과세되는 선)·제8조(공제·공정시장가액비율), 제9조(세율, 재산세 공제 — 시행령 제4조의3, 1세대1주택 세액공제 합계 80% 한도), 제10조(세부담상한 150%), 농어촌특별세법 제5조(20%). 임대주택 합산배제, 일시적 2주택·상속주택·지방 저가주택 1주택 특례, 부부 공동명의 1주택 특례 신청은 반영하지 않았어요.</p></details>' + nx;
     }
   });
 

@@ -405,15 +405,18 @@
     const pm = /공시\s*(?:가격|가)?\s*(?:은|는|이|가|도)?\s*(?:약\s*)?(\d+(?:\.\d+)?\s*억(?:\s*\d[\d,]*\s*(?:천\s*)?만)?)/.exec(q);
     const pub = (pm && G.moneys(pm[1])[0] ? G.moneys(pm[1])[0].v : ms.slice().sort((x, y) => y.v - x.v)[0].v) * 1e4;
     const age = (/만?\s*(\d{2})\s*세/.exec(q) || [])[1], yrs = (/(\d{1,2})\s*년\s*(?:동안\s*)?(?:보유|가졌|갖고|살았)/.exec(q) || [])[1];
-    const half = TX.compTax({ prices: [pub / 2], one: false }), one = TX.compTax({ prices: [pub], one: true, age: +age || 0, years: +yrs || 0 });
+    const ym = /(20\d\d)\s*년(?!\s*(?:동안|보유|전|생))/.exec(q), yr = ym ? +ym[1] : /작년|지난\s*해/.test(q) ? TX.cptYear() - 1 : TX.cptYear(), rs = /(안\s*살|세\s*(?:를|놓|줬|주고)|비거주|임대)/.test(q) ? false : /(살고\s*있|실거주|거주\s*중)/.test(q) ? true : undefined;
+    const hOf = y => TX.compTax({ prices: [pub / 2], one: false, joint: true, resident: rs, year: y }), oOf = y => TX.compTax({ prices: [pub], one: true, resident: rs == null ? true : rs, age: +age || 0, years: +yrs || 0, year: y });
+    const half = hOf(yr), one = oOf(yr), old = !ym && yr - 1 >= 2026 && !/작년|지난\s*해/.test(q) ? [hOf(yr - 1), oOf(yr - 1)] : null, dd = x => wonX(Math.round(x.ded / 1e4));
     const sum = half.total * 2, W = x => wonX(Math.round(x / 1e4)), better = sum < one.total ? 'joint' : sum > one.total ? 'one' : 'same';
-    const head = `부부 50:50 공동명의면 종부세는 각자 9억 원 공제로 ${half.base > 0 ? `한 사람 ${W(half.total)} × 2명 = ${W(sum)}` : '두 사람 모두 0원(공제 안)'}이고, 1세대 1주택 특례로 신청하면 ${W(one.total)}이에요 — ${better === 'joint' ? '각자 9억 공제가 더 적어요' : better === 'one' ? '특례 신청이 더 적어요' : '두 방법이 같아요'}`;
+    const head = `부부 50:50 공동명의면 ${yr}년분 종부세${half.expected ? ' 예상' : ''}는 각자 ${dd(half)} 공제로 ${half.base > 0 ? `한 사람 ${W(half.total)} × 2명 = ${W(sum)}` : '두 사람 모두 0원(공제 안)'}이고, 1세대 1주택 특례로 신청하면 ${W(one.total)}이에요 — ${better === 'joint' ? '각자 공제가 더 적어요' : better === 'one' ? '특례 신청이 더 적어요' : '두 방법이 같아요'}`;
     const nums = [
-      { k: '공동명의(각자 9억 공제)', v: half.base > 0 ? W(sum) : '0원', s: `한 사람 공시가격 ${W(pub / 2)} − 공제 9억 원 = ${half.base > 0 ? `과세표준 ${W(half.base)} → ${W(half.total)}(농어촌특별세 포함) × 2명` : '공제 안이라 종부세 없음'}` },
-      { k: '1세대 1주택 특례 신청', v: W(one.total), s: `공시가격 ${W(pub)} − 공제 12억 원${one.credit ? ` · 고령·장기보유 세액공제 ${Math.round(one.creditRate * 100)}%` : ''} (종합부동산세법 제10조의2 — 9월 16~30일 신청)` },
+      { k: `공동명의(각자 ${dd(half)} 공제)`, v: half.base > 0 ? W(sum) : '0원', s: `한 사람 공시가격 ${W(pub / 2)} ${half.base > 0 ? `− 공제 ${dd(half)} → 과세표준 ${W(half.base)} → ${W(half.total)}(농어촌특별세 포함) × 2명` : `— 한 사람 ${W(half.line)} 이하라 종부세 없음`}` },
+      { k: '1세대 1주택 특례 신청', v: W(one.total), s: `공시가격 ${W(pub)} ${one.base > 0 ? `− 공제 ${dd(one)}` : `— ${W(one.line)} 이하라 종부세 없음`}${one.credit ? ` · 고령·장기보유 세액공제 ${Math.round(one.creditRate * 100)}%` : ''} (종합부동산세법 제10조의2 — 9월 16~30일 신청)` },
       { k: '재산세', v: W(one.props.reduce((s2, x) => s2 + x.total, 0)), s: '집 한 채 기준 세액을 지분대로 나눠 내요 — 공동명의로 합계가 줄지 않아요' }
     ];
-    const lines = ['특례는 부부 가운데 한 사람을 납세자로 보고 1세대 1주택처럼 계산해요(나이·보유 기간 세액공제는 그 사람 기준).', /\d{2}\s*세/.test(q) ? '' : '나이(만 60세 이상)·보유 기간(5년 이상)이 길면 특례 쪽 세액공제가 커져 결과가 바뀔 수 있어요.'].filter(Boolean);
+    if (old) nums.push({ k: `지난해(${yr - 1}년)분`, v: `공동명의 ${W(old[0].total * 2)} · 특례 ${W(old[1].total)}`, s: '각자 9억 원 공제 · 특례 12억 원 공제' });
+    const lines = [half.expected ? `${yr}년분은 예상이에요 — 공정시장가액비율(시행령)과 ${yr}년 공시가격이 아직 나오지 않아 70%와 말씀하신 공시가격으로 계산했어요.` : '', half.expected && rs == null ? '실제로 사는 집으로 보고 계산했어요. 안 살면 공동명의는 각자 6억 원, 특례는 12억 원을 빼서 세금이 더 많아요.' : '', '특례는 부부 가운데 한 사람을 납세자로 보고 1세대 1주택처럼 계산해요(나이·보유 기간 세액공제는 그 사람 기준).', /\d{2}\s*세/.test(q) ? '' : '나이(만 60세 이상)·보유 기간(5년 이상)이 길면 특례 쪽 세액공제가 커져 결과가 바뀔 수 있어요.'].filter(Boolean);
     return ok({ head, nums, lines, asOf: `세법 기준일 ${TX.AS_OF || ''}`.trim() }, {}, [{ t: '종합부동산세법 제8·9·10조의2(국가법령정보센터)', url: 'https://www.law.go.kr/법령/종합부동산세법' }]);
   }
 
