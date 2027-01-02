@@ -97,7 +97,7 @@
     /* 끝 날을 먼저 정함: 색인의 마지막 계약일(아파트는 이번 달 신고분 파일) */
     if (!o.rowsFor) await pool(async x => { try {
       if (x.k === 'apt' && !x.tx) { const r = await TL.preRecent(x.g, o.getJ); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; }
-      else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); } } catch (e) { x.ist = 'lost'; } });
+      else { const ix = await TL.loadIdx(x.k, x.g, Object.assign({ tx: x.tx }, io)); x.idx = ix.j; x.ist = ix.st; x.last = S(ix.to); if (x.k === 'apt' && !ix.j) { const r = await TL.preRecent(x.g, o.getJ); x.last = r && /^\d{8}$/.test(S(r.last)) ? S(r.last) : ''; } } } catch (e) { x.ist = 'lost'; } });
     const to0 = o.to ? S(o.to) : '', end = endOf(o.dataTo, jobs.map(x => x.last), o.today), to = to0 && to0 < end ? to0 : end || S(o.today).replace(/\D/g, '').slice(0, 8), mon = +o.months || 12;
     const from = o.from ? S(o.from) : TL.periodFrom(to, mon), yf = TL.periodFrom(to, 12), W = { m: { from, to }, y: { from: from < yf ? from : yf, to } };
     const st = { ok: [], zero: [], none: [], part: [], lost: [], old: [] }, R = [], byG = {};

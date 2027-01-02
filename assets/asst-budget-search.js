@@ -71,7 +71,9 @@
     let rg = AR.regionOf(String(dg && dg.rest != null ? dg.rest : a.region || '').replace(/^seoul$/i, '서울').replace(/^busan$/i, '부산'), ix);
     let aliasDong = '';
     /* 동네·생활권 이름('인천 송도'·'분당'·'잠실')은 시·도로만 잡히면 길잡이 지역 사전(guide-core extract — REGION_ALIAS·PLACE_ALIAS)으로 시·군·구까지(12/26 연속 대화: '송도 3억 5천 아파트'가 인천 전체 517곳으로) */
-    if ((!rg || rg.kind === 'sido') && !(dg && dg.codes.length) && a.region) { const G0 = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = Object.keys(ix.sgg || {}).map(c => { const g = ix.sgg[c], sd = (ix.sido || []).find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; });
+    /* 시·도 이름만 말한 것('제주'·'세종')은 그 시·도 전체 — 사전이 '제주'를 제주시로, '세종'을 세종동으로 좁혀 서귀포·나머지 동이 빠지던 것(1/2) */
+    const onlySido = rg && rg.kind === 'sido' && !String(a.region || '').replace(/\s+/g, '').replace(new RegExp([].concat((ix.sido || []).map(s => [s.name, s.short])).flat().filter(Boolean).sort((x, y) => y.length - x.length).map(x => x.replace(/\s/g, '')).join('|'), 'g'), '').replace(/^(특별자치도|특별자치시|특별시|광역시|도|시)?(전체|전역)?$/, '');
+    if ((!rg || rg.kind === 'sido') && !onlySido && !(dg && dg.codes.length) && a.region) { const G0 = (E && E.G) || root.JDJ_GUIDE_CORE || req('./guide-core.js'), sl = Object.keys(ix.sgg || {}).map(c => { const g = ix.sgg[c], sd = (ix.sido || []).find(x => x.name === g.sido) || {}; return { code: c, name: g.name, sido: g.sido, short: sd.short || '' }; });
       const ex = G0 && G0.extract ? (() => { try { return G0.extract(String(a.region), { sgg: sl, sido: ix.sido || [] }); } catch (e) { return null; } })() : null;
       if (ex && ex.region && ex.region.code && (!rg || ex.region.sido === rg.name)) { const sd = (ix.sido || []).find(x => x.name === ex.region.sido) || {}; rg = { kind: 'sgg', id: sd.id || '', name: `${sd.short || ''} ${ex.region.name}`.trim(), codes: [ex.region.code] };
         /* 생활권 이름이 그 구의 법정동 하나와 같으면(송도 → 송도동) 그 동으로 좁힘(메인 12/26) */
@@ -131,9 +133,15 @@
     const sid = rg.id || sidoOfCode(ix, codes[0]);
     if (!sid || !codes.length) return { ok: false, why: 'nodata' };
     const codeSet = new Set(codes), months = ix.months || [], to = months[months.length - 1] || '';
-    let units = null; try { units = await E.loadSido(sid); } catch (e) { units = null; }
+    /* 후보 단지는 시세 목록 전체(price/{구} — 거래된 모든 단지·평형)에서. 예전에는 점수 단지 파일(sNN)만 봐 거래가 있는 평형의 상당수가 추천에서 말없이 빠졌음(1/2 — 제주 763개 평형 중 682개, 대구 2,973개 중 1,562개).
+       세대수·준공·전세가율 칸은 점수 파일에만 있어 같은 단지·평형이면 옮겨 적음. 못 받은 시·군·구는 밝힘 */
+    const notes = [], assume = []; let units = null, score = null; try { score = await E.loadSido(sid); } catch (e) { score = null; }
+    const UF = AR.unitsFor && E.loadAux ? await AR.unitsFor(Object.assign({}, rg, { kind: 'sgg', codes }), ix, { gu: c => Promise.resolve(E.loadAux('price/' + c)).then(j => j && j.units), sido: null, rec: p => E.loadAux(p) }).catch(() => null) : null;
+    if (UF && UF.src === 'price' && UF.units && UF.units.length) { const X9 = new Map((score || []).map(u => [[u[0], u[1], u[8] || '', u[2], u[3]].join('|'), u[9]]));
+      units = UF.units.map(u => { const x = X9.get([u[0], u[1], u[8] || '', u[2], u[3]].join('|')); if (!x || typeof x !== 'object') return u; const v = u.slice(); v[9] = Object.assign({}, x, u[9] && typeof u[9] === 'object' ? u[9] : {}); return v; });
+      if (UF.miss) notes.push(`${UF.miss}개 시·군·구는 시세 자료를 받지 못해 후보에서 빠졌어요`); }
+    else { units = score; if (units && units.length) notes.push('시세 목록 전체를 받지 못해 일부 단지(점수를 낸 단지)만 봤어요 — 빠진 단지가 있을 수 있어요'); }
     if (!units || !units.length) return { ok: false, why: 'nodata' };
-    const notes = [], assume = [];
     const aMin = +a.area_min > 0 ? +a.area_min : a.area && !(+a.area_max > 0) ? Math.round(a.area * 0.9) : 0, aMax = +a.area_max > 0 ? +a.area_max : a.area ? Math.round(a.area * 1.1) : 0;   // 'N㎡ 이하·이상'(area_max·area_min — #333 HOLD 구미 '전용 30㎡ 이하'에 32.7㎡ 가 들고 23.8㎡ 가 빠지던 것)
     const aux = async p => { try { return E.loadAux ? await E.loadAux(p) : null; } catch (e) { return null; } };
 
@@ -214,7 +222,7 @@
         const s = u[6] || [], c = M.counts(u[7]); let li = -1; for (let i = s.length - 1; i >= 0; i--) if ((c[i] || 0) > 0 && s[i] > 0) { li = i; break; }
         if (li < 0 || li < last - 11) continue;
         const price = M.toPrice(s[li], u[4]); if (!price) continue;
-        const n6 = c.slice(-6).reduce((x, y) => x + y, 0), fresh = li >= last - 2 && n6 >= 2;
+        const from6 = months[Math.max(0, last - 5)] + '01', n6 = Array.isArray(u[11]) && u[11].length ? u[11].filter(t => String(t[0]) >= from6).length : c.slice(-6).reduce((x, y) => x + y, 0), fresh = li >= last - 2 && n6 >= 2;
         /* 1년 가격 흐름(같은 평형 실거래 평당가): li 와 11~13달 앞의 거래 있는 달 — 대표 12/17 '미래가치 2차 출시라도 지금 집예보 통계로 추천' */
         let j1 = -1; for (const off of [12, 11, 13, 10, 14]) { const j = li - off; if (j >= 0 && (c[j] || 0) > 0 && s[j] > 0) { j1 = j; break; } }
         /* 이상값 검사(대표 12/26 공통 규칙 5 — '오 억 대전' 수정타운 +42.6%·공작한양 +49%): 두 달 중 한 달이라도 거래가 3건 미만이면 한 달 가운데값이 튀어 1년 흐름으로 보지 않음 → '거래 적음' */
@@ -227,10 +235,18 @@
         if (+a.gap_max > 0) { if (!(row.jr > 0)) { noGap++; continue; } if (Math.round(price * (1 - row.jr)) > +a.gap_max) continue; }
         if (!fresh) thin++; items.push(row);
       }
+      /* 이번 달에 처음 거래된 단지·평형(시세 목록에 아직 없음): 신고된 계약의 가운데값으로 — 통근·전세가율·갭 조건은 확인할 수 없어 그 조건이 있으면 넣지 않음 */
+      const TLQ = root.JDJ_TLIST || req('./trade-list.js');
+      if (TLQ && TLQ.REC && !F && !nearXY && !(+a.gap_max > 0) && !(+a.jr_min > 0) && !(+a.jr_max > 0)) { const have = new Set(units.map(u => [u[0], u[1], u[8] || '', u[2], u[3]].join('|')));
+        codes.forEach(g => { const R0 = TLQ.REC[g]; Object.keys((R0 && R0.u) || {}).forEach(k0 => { const [dg, jb, ...ns] = k0.split('|'), nm0 = ns.join('|'); if (dongF && dongSet.indexOf(dg) < 0) return; const by = {};
+          (R0.u[k0] || []).forEach(t => { if (Array.isArray(t) && t[6] !== 1 && +t[3] > 0 && +t[1] > 0 && !have.has([g, dg, jb, nm0, t[5]].join('|'))) (by[t[5]] = by[t[5]] || []).push(t); });
+          Object.keys(by).forEach(b0 => { const L = by[b0], ar = +L[0][1], price = med(L.map(t => +t[3])); if ((aMin && ar < aMin) || (aMax && ar > aMax) || (!aMin && !aMax && ar < 40) || (max && price > max) || (min && price < min)) return;
+            const d9 = Math.max(...L.map(t => +t[0])); if (d9 > lastDay) lastDay = d9; if (L.length < 2) thin++; items.push(mk({ code: g, dong: dg, apt: nm0, jibun: jb, hh: 0, by: 0 }, { band: b0, area: ar, price, at: String(d9).slice(0, 6), n: L.length, thin: L.length < 2, chg: null, chgFew: false, jr: 0, rz: '' })); }); }); }); }
     } else {
       /* 전세·월세: 구 전월세 파일의 평형별 값 — 후보가 많은 구부터(개수 제한 없음) */
       const jrOk = d => { if (deal !== 'jeonse' || !d.jr) return true; const top = d.bands.reduce((m, u) => { const s = u[6] || []; const v = s.length ? s[s.length - 1] : 0; return Math.max(m, v ? (E.M || root.JDJ_MINE || req('./mine-core.js')).toPrice(v, u[4]) : 0); }, 0); if (!top) return true; const est = top * d.jr; return (!max || est <= max * 1.35) && (!min || est >= min * 0.6); };
       const byGu = new Map(); for (const d of pass) if (jrOk(d)) byGu.set(d.code, (byGu.get(d.code) || 0) + 1);
+      if (!F && !nearXY) codes.forEach(g => { if (!byGu.has(g)) byGu.set(g, 0); });   // 매매 거래가 없는 구도 전월세 계약은 있을 수 있음
       const gus = [...byGu.entries()].sort((x, y) => y[1] - x[1]).map(x => x[0]); totalGu = gus.length;
       /* 구 개수로 자르지 않음(대표 12/25 — 예전 MAXGU 8곳): 후보가 많은 구부터 6곳씩, 시간 안에 온 구로 먼저 답하고 못 온 구는 '확인 중'으로 밝힘(불러오기는 계속) */
       const LR = E.loadNR ? await loadRentAll(E, gus, +a.wait_ms || 15000) : { docs: {}, pending: [] };
@@ -241,7 +257,12 @@
         const dTo = String(doc.to || to), m0 = String(doc.m0), from6 = ymAdd(dTo, -5) + '01';
         let PU = null; if (deal === 'jeonse' && E.loadUnits && PSX && PSX.jrCalc) { try { PU = await Promise.resolve(E.loadUnits(g)); } catch (e) { PU = null; } }   // 시·군·구 시세 파일(개별 매매 거래 있음 — 시·도 요약 파일에는 없음)
         for (const r of doc.units) {
-          const d = cands.get(keyOf(g, r[0], r[3] || '', r[1])); if (!d || d.drop) continue;
+          let d = cands.get(keyOf(g, r[0], r[3] || '', r[1])); if (d && d.drop) continue;
+          if (!d) {   // 매매 거래가 한 번도 없던 단지(임대·새 아파트)의 전월세 계약도 후보 — 통근·근처 조건은 위치가 확인될 때만
+            if (dongF && dongSet.indexOf(r[0]) < 0) continue; const u0 = [g, r[0], r[1], r[2], r[4], 0, [], '', r[3] || '']; if (!nearOk(u0)) continue;
+            d = { k: keyOf(g, r[0], r[3] || '', r[1]), code: g, dong: r[0], apt: r[1], jibun: r[3] || '', sd: sid, hh: 0, by: 0, jr: 0, bands: [] };
+            if (F) { const xy0 = XY[[g, r[0], r[3] || ''].join('|')], c0 = xy0 ? TR.commuteAt(net, F, xy0) : null; if (!c0 || c0.min > cmax) continue; d.xy = xy0; d.cm = c0; }
+            cands.set(d.k, d); }
           if ((aMin && r[4] < aMin) || (aMax && r[4] > aMax)) continue;
           if (!aMin && !aMax && deal === 'jeonse' && r[4] < 40) continue;
           const cons = (Array.isArray(r[10]) ? r[10] : []).filter(x => x && String(x[0]) >= from6 && (deal === 'jeonse' ? !(x[4] > 0) : x[4] > 0));
