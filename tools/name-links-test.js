@@ -20,6 +20,11 @@ t('동네 평균 땅값은 한 곳이 아니라 잇지 않음', PL.linkOf(Object
 t('기간을 말했으면 동네 거래도 그 기간', /from=20250101&to=20251231/.test(PL.linkOf(Object.assign({}, base, { k: 'house', from: '20250101', to: '20251231' })).area));
 { const T = PL.wire({ ok: true, tbl: { rows: [['제주시 노형동', '9억']] }, places: [Object.assign({ k: 'bldg', j: '1**' }, base)] }).tbl, h = V.body(SC.build({ t: '가', tbl: T }, {}), { esc: e, href: u => '/' + u }); t('화면: 가린 지번 줄에 까닭과 동네 거래 보기', !/hy-tgo/.test(h) && /지번 비공개<\/small>/.test(h) && />동네 거래 보기<\/a>/.test(h) && /특정할 수 없어/.test(h), h); }
 t('지역·종류가 없으면 잇지 않음', !PL.linkOf({ k: 'apt', n: '가' }).href && !PL.linkOf(null).href && !PL.linkOf(Object.assign({}, base, { k: 'rent' })).href);
+/* 정비구역 = 지금 서 있는 단지: 주소나 이름으로 정확히 하나일 때만(실제 전국 자료에서 나온 모양) */
+{ const R0 = A('redev-core.js'), RC = R0.aptOf ? R0 : globalThis.JDJ_REDEV, U = [['41210', '하안동', '주공12', '59㎡대', 59, 9, [], '', '110'], ['50110', '이도이동', '주공1', '59㎡대', 59, 9, [], '', '888'], ['50110', '이도이동', '주공1', '49㎡대', 47, 9, [], '', '888'], ['50110', '이도이동', '주공3', '49㎡대', 47, 9, [], '', '777'], ['11170', '이촌동', '한강맨숀', '84㎡대', 84, 9, [], '', '300-23'], ['30110', '가동', '현대', '84㎡대', 84, 9, [], '', '1'], ['30110', '나동', '현대', '84㎡대', 84, 9, [], '', '2']];
+  const f = (g, n, ad, tt) => { const r = RC.aptOf({ t: tt || 'rb', g, n, addr: ad ? { v: ad } : null }, U, ''); return r && r.n + '|' + r.units.length; };
+  t('구역: 이름이 똑같은 단지', f('50110', '이도주공1단지아파트') === '주공1|2'); t('구역: 대표 지번의 단지', f('11170', '한강맨션아파트', '이촌동 300-23 일대') === '한강맨숀|1'); t('구역: 1·2단지를 12단지로 읽지 않음', f('41210', '하안주공1·2단지') === null); t('구역: 여러 단지·없는 단지는 잇지 않음', f('50110', '이도주공2,3단지아파트') === null && f('30110', '현대아파트') === null);
+  t('구역: 재개발은 단지로 잇지 않음', f('11170', '한강맨션아파트', '이촌동 300-23 일대', 'rd') === null); }
 /* ② 도구가 준 표 */
 (async () => {
   const FX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'name-links-jeju.json'), 'utf8')), mo = FX.months, real = FX.units;
