@@ -142,6 +142,7 @@
     let dong = /^(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면](,(?:[가-힣0-9]{1,8}[읍면] )?[가-힣0-9]{1,10}[동리가로읍면]){0,11}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';
     if (!dong && String(a.dong || '').trim()) return null;   // 읽지 못한 동 이름이면 말없이 시·군·구 전체로 답하지 않음(1/2 '애월읍 하귀1리'가 제주시 전체로 나가던 것)
       // 여러 법정동(행정동을 푼 'a동,b동')도
+    if (dong && L.riFill) all = await L.riFill(hit.k, code, all, dong, getJ).catch(() => all);
     let rows = L.filter(all, { dong }); const dWant = dong, DW = { wide: rows.wide || [], part: rows.part || [] }, riSay = L.dongSay(DW, dWant); if (DW.wide.length) dong = L.dongName(DW, dWant);   // 리를 가를 수 없는 자료: 읍·면 전체로 답하고 그렇게 밝힘
     /* '효자동'처럼 법정동이 '효자동1가·2가…'로 나뉜 곳은 그 이름으로 시작하는 동을 모두(12/26 연속 대화: '전주 효자동 단독' 0건 → 구 전체로 답하던 것) */
     if (dong && !rows.length) { const st = dong.replace(/동$/, ''), ds = [...new Set(all.map(r => r.dong).filter(d => d && st.length >= 2 && String(d).indexOf(st) === 0))]; if (ds.length && ds.length <= 8) rows = L.filter(all, { dong: ds.join(',') }); }
@@ -360,7 +361,9 @@
     const K = L.KINDS[k] || {}, per = m => { const f = L.periodFrom(r.to, m), R = r.rows.filter(x => x.date >= f && x.date <= r.to); return { n: R.length, t: `${L.dateKo(f)}~${L.dateKo(r.to)}`, s: L.summary(k, R) }; }, A = per(3), Y = per(12), won = L.won || (v => v + '만 원');
     const nm = `${r.gu} ${r.dong || a.dong}`.trim(), last = r.rows.length ? r.rows.reduce((m, x) => (x.date > m ? x.date : m), '') : '', first = r.all.length ? r.all.reduce((m, x) => (x.date < m ? x.date : m), '99999999') : '';
     const val = K.rent ? [Y.s.jn ? `전세 가운데값 ${won(Y.s.jmed)}(신규 ${Y.s.jn}건)` : '', Y.s.wn ? `월세 가운데값 보증금 ${won(Y.s.wdep)}·월 ${won(Y.s.wmon)}(신규 ${Y.s.wn}건)` : ''].filter(Boolean).join(' · ') : Y.s.med ? `거래가 가운데값 ${won(Y.s.med)}${Y.s.mn < Y.n ? `(${Y.s.mn}건 기준)` : ''}` : '';
-    const say = `${r.ri ? r.ri + '. ' : ''}${nm} ${K.t}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}.`;
+    /* 리를 알 수 없는 읍·면 거래가 1년 안에 있으면 '0건'이 아니라 '확인된 것만 0건'이라고 밝힘 */
+    const em = new Set(String(a.dong).split(',').map(x => x.trim()).filter(x => x.indexOf(' ') > 0).map(x => x.split(' ')[0])), fy = L.periodFrom(r.to, 12), un = em.size ? r.all.filter(x => x.ri === '' && em.has(String(x.dong).trim()) && x.date >= fy && x.date <= r.to).length : 0;
+    const say = `${r.ri && !un ? r.ri + '. ' : ''}${nm} ${K.t}: 최근 3개월(${A.t}) ${A.n}건 · ${last ? `마지막 거래 ${L.dateKo(last)}` : `${first ? L.dateKo(first) + ' 뒤 ' : ''}공개 자료에서 거래를 찾지 못함`} · 최근 1년(${Y.t}) ${Y.n}건${val ? ', ' + val : ''}${un ? ` — 리까지 확인된 거래만 센 값이에요. 어느 리인지 알 수 없는 ${[...em].join('·')} 거래가 최근 1년에 ${un}건 더 있어요` : ''}.`;
     const zero = { cap: `${nm} · ${K.t} 기간별 거래 수·중간값`, head: ['기간', '거래 수'], months: [3, 12], rows: [[`최근 3개월\n${A.t}`, `${A.n}건`], [`최근 1년\n${Y.t}`, `${Y.n}건`]], note: last ? `마지막 거래는 ${L.dateKo(last)}이에요.` : '공개 자료에서 이 동의 거래를 찾지 못했어요.' };
     return { known: true, n3: A.n, n12: Y.n, last, name: nm, gu: r.gu, say, zero };
   }

@@ -359,6 +359,19 @@
       return j && typeof j === 'object' ? { st: 'ok', j } : { st: 'lost' };
     } catch (e) { return { st: e && e.status === 404 ? 'none' : 'lost' }; }
   }
+  /** 읍·면까지만 적힌 거래 줄에 리 채우기(1/2 — 순위가 '리를 가를 수 없다'면서 결과에는 리를 보여 주던 것): 리까지 적힌 공개 건물 목록에서 읍·면+지번+이름이 모두 같은 곳이 한 리뿐일 때만. 가려진 지번·이름 없는 거래는 채우지 않음.
+      물은 리의 거래를 찾았거나 그 읍·면의 줄을 모두 채웠을 때만 씀 — 일부만 채우고 '그 리는 0건'이라고 하지 않게. 못 채운 줄은 '리 미기재'로 남아 답에 밝혀짐 */
+  const RI_SRC = { apt: 'price/', rent: 'rent/', villa: 'villa/', vrent: 'rent/v/', offi: 'offi/', orent: 'rent/o/' };
+  async function riFill(kind, g, rows, want, getJ) {
+    const W = String(want || '').split(',').map(d1).filter(w => w.indexOf(' ') > 0 && EMD.test(w.split(' ')[0])), E = new Set(W.map(w => w.split(' ')[0])), need = r => r.ri == null && E.has(d1(r.dong));
+    if (!W.length || !RI_SRC[kind] || !Array.isArray(rows) || !rows.some(need)) return rows;
+    const F = (await read1(RI_SRC[kind] + g, getJ)).j, M = new Map(), put = (d, j, n) => { const p = d1(d).split(' '); if (p.length < 2 || !n || !j || /\*/.test(j)) return; const k = [p[0], j, n].join('|'); if (!M.has(k)) M.set(k, new Set()); M.get(k).add(p[1]); }; if (!F) return rows;
+    if (/rent$/.test(kind)) (F.units || []).forEach(u => put(u[0], String(u[3] || ''), u[1])); else if (Array.isArray(F.b)) F.b.forEach(b => put(b.d, String(b.j || ''), b.n)); else (F.units || []).forEach(u => (Array.isArray(u) ? put(u[1], String(u[8] || ''), u[2]) : put(u.d, String(u.j || ''), u.n)));
+    const top = rows.reduce((m, r) => (need(r) && String(r.date) > m ? String(r.date) : m), ''), y1 = top ? periodFrom(top, 12) : '';   // 쓸지 말지는 최근 1년 줄로만 정함 — 도구마다 읽은 해가 달라도 같은 답이 되게
+    let all = true, hit = false; const ri = r => { const s = M.get([d1(r.dong), String(r.jibun || ''), r.name].join('|')); return s && s.size === 1 ? [...s][0] : ''; };
+    const out = rows.map(r => { if (!need(r)) return r; const x = ri(r), in1 = String(r.date) >= y1; if (!x) { if (in1) all = false; } else if (in1 && W.indexOf(`${d1(r.dong)} ${x}`) >= 0) hit = true; return Object.assign({}, r, { ri: x }); });
+    if (!all && !hit) return rows; Object.keys(rows).forEach(k => { if (!/^\d+$/.test(k)) out[k] = rows[k]; }); return out;
+  }
   /** 연도 파일 자리(engine #647): 색인 yd[연도] = [원자료 지문, 내용 지문(md5), 해제 수, 첫 날, 끝 날, 자리]. 자리가 'b' 면 '<연도>-b', 없으면 '<연도>'. 내용 지문 앞 8자리를 주소 뒤에 붙여 브라우저에 남은 옛 내용을 쓰지 않음 */
   function txPath(kind, g, y, yd) { const a = Array.isArray(yd) ? yd : [], s = /^[a-z]$/.test(String(a[5] || '')) ? '-' + a[5] : '', v = /^[0-9a-f]{8}/.exec(String(a[1] || '')); return 'tx/' + kind + '/' + g + '/' + y + s + '.json.gz' + (v ? '?v=' + v[0] : ''); }
   async function txYear(kind, g, y, getBin, at, keep, yd) {   // keep === false: 기억해 두지 않음(시·도 전체처럼 많은 파일을 한 번 훑을 때)
@@ -732,7 +745,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { refCap, refUse, refTable, dongAsk, ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txPath, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { riFill, refCap, refUse, refTable, dongAsk, ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, dongHit, dongPlan, dongIs, rowDong, dongSay, dongName, riMap, riFind, silvLast, dataEnd, periodEnd, allEnd, primeEnds, endNow, lastOfMonth, txUrl, txPath, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
