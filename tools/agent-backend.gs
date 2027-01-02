@@ -16358,8 +16358,9 @@ function ownerDeviceCheck(b) {
   const fixed = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
   const fx1 = /^[a-f0-9]{32}$/.test(fixed) ? fixed : '', all = ownerDevicePlan(rows, fx1), p = ownerDevicePlan(ownerAuthRows(rows), fx1), day = ymd(new Date()), when = slot === 'night' ? '22:00(내일 아침 대비)' : '07:00';
   if (p.why === 'none' && all.n) { p.why = 'auth'; p.n = all.n; p.ids = all.ids; }   // 대표 표시 기기는 있는데 지금 운영자 계정으로 확인되지 않음
+  const devLog = () => (parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).filter(e => e && e.mid === 'device'), had = devLog().map(e => JSON.stringify(e));
   const note0 = 'check:' + slot + ':' + (p.ok ? 'ok' + (p.fixedOk ? '' : ':fixed_diff') : p.why) + ':' + p.n; ownerSendNote(P, { mid: 'device', result: note0 });   // 기록만(check: 는 메일 없음)
-  const logs = () => (parseJ(P.getProperty('OWNER_SEND_LOG'), null) || []).filter(e => e && e.mid === 'device').map(e => String(e.result)), noted = logs().pop() === note0;   // 남았는지 다시 읽어 확인
+  const logs = () => devLog().map(e => String(e.result)), noted = devLog().some(e => String(e.result) === note0 && had.indexOf(JSON.stringify(e)) < 0);   // 다시 읽어 '이번에 새로 생긴 줄'이 있을 때만 남긴 것(앞 점검의 같은 글자는 세지 않음)
   /* 메일은 하루 한 통까지(대표 안내 한 통에 점검 내용도 함께). 보냈다는 표시(날짜|칸|번호)를 먼저 적고 보냄 — 표시를 못 적으면 보내지 않음(되풀이 방지).
      메일이 실패하면 표시를 걷고(세 번까지) 실패 줄(check:mail_failed:번호)도 남김 → 둘 중 하나만 되어도 다음 점검 때 다시. 둘 다 안 되면 그날은 더 보내지 않음(보냈는지 알 수 없으면 겹쳐 보내지 않는 쪽).
      기기는 정상인데 예비 길의 고정 번호만 다른 것은 대표가 고칠 수 없는 일이라 기록(check:…:fixed_diff)만 */

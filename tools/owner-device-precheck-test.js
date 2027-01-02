@@ -44,6 +44,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     /* 8307957803: 메일도 실패하고 '보냈다' 표시를 걷는 것도 실패 → 운영 기록의 실패 줄을 보고 다음 점검 때 다시 · 메일은 갔으면 어떤 경우에도 그날 더 안 보냄 */
     for (const n of [1, 3]) { const H = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { mailFail: 1, undoFail: n }); H.ownerDeviceCheck({ slot: 'morning' }); H.ownerDeviceCheck({ slot: 'night' }); H.ownerDeviceCheck({ slot: 'night' }); check('① 메일 실패 + 표시 걷기 ' + n + '번 실패 → 다음 점검 때 한 통', H.mails.length === 1, [H.mails.length, H.props, H.notes]); }
     { const H = mk([row('a', 1, 1, 1)], 'a'.repeat(32), { noLog: 1 }), z = H.ownerDeviceCheck({ slot: 'night' }); check('① 점검 기록을 못 남기면 남겼다고 하지 않음', z.ok === true && z.noted === false && mk([row('a', 1, 1, 1)], 'a'.repeat(32)).ownerDeviceCheck({ slot: 'night' }).noted === true, z); }
+    /* 8308187248: 같은 결과의 점검을 다시 할 때 새 줄이 안 남았는데 앞 점검의 같은 글자를 보고 남겼다고 함 */
+    for (const slot of ['night', 'morning']) { const bad = {}, H = mk([row('a', 1, 1, 1)], 'a'.repeat(32), bad), a = H.ownerDeviceCheck({ slot }); bad.noLog = 1; const b = H.ownerDeviceCheck({ slot }); bad.noLog = 0; const c = H.ownerDeviceCheck({ slot }); check('① 같은 결과를 다시 점검하다 기록을 못 남기면 앞 기록을 이번 것으로 보지 않음 ' + slot, a.noted === true && b.noted === false && c.noted === true && H.notes.length === 2, [a.noted, b.noted, c.noted, H.notes]); }
     const G = mk([row('a', 0, 1, 1)], 'a'.repeat(32), { propFail: 'OWNER_DEV_MAIL' }); G.ownerDeviceCheck({ slot: 'morning' }); check('① 보냈다는 표시를 못 적으면 보내지 않음', G.mails.length === 0); }
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
@@ -85,6 +87,11 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   calls.length = 0;
   r = await M.morning(env, T7, { gas: gas(b => b.action === 'ownerDeviceCheck' ? { ok: false, err: 'unknown' } : b.action === 'pushOmTargets' ? { ok: true, items: [], own: 0, noKey: 0 } : { ok: true }) });
   check('② 예전 서버(unknown)면 07:00 은 예전 점검(pushOmTargets → 0대 보류 메일) 그대로', r.why === 'no_target' && calls.some(x => x.action === 'pushOmTargets') && calls.some(x => x.action === 'pushTestNote' && x.mid === 'device'), [r, calls]);
+  /* 8308187248: 기록이 안 남은 점검은 한 번만 다시 묻고, 그래도 안 남으면 noted:false 를 그대로 알림 */
+  for (const [nm, ans, want, n] of [['계속 못 남김', [false, false], false, 2], ['다시 하니 남음', [false, true], true, 2], ['처음부터 남음', [true], true, 1], ['예전 서버(값 없음)', [undefined], true, 1]]) for (const T of [T22, T7]) {
+    let c = 0; const z = await M.morning(env, T, { gas: async b => b.action === 'ownerDeviceCheck' ? { ok: true, check: false, why: 'none', n: 0, noted: ans[c++], mailed: { ops: false, owner: c === 1 } } : { ok: false } });
+    check('② 점검 기록이 안 남으면 숨기지 않음: ' + nm, z.noted === want && c === n && z.why === 'none' && z.mailed.owner === true, [z, c]);
+  }
 
   /* ③ 08:00 막음 */
   const om = { id: 'owner-20261222-v1', sha256: 'a'.repeat(64) }, st = log => ({ ledger: [], log });

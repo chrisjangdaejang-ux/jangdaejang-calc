@@ -162,8 +162,11 @@ async function ownerMorning(env, now, deps) {
      서버 v196 ownerDeviceCheck 가 아침 켠 대표 기기가 정확히 1대인지 보고, 아니면 운영 메일 + 대표 안내 메일(점검마다 한 번, 자동 재지정 없음 — v168).
      예전 서버(v195 이하 — unknown)면 07:00 은 예전 점검(pushOmTargets) 그대로 */
   if (ph === 'night' || ph === 'check') {
-    const dc = await call({ action: 'ownerDeviceCheck', slot: ph === 'night' ? 'night' : 'morning' });
-    if (dc && dc.ok) return { act: ph, why: dc.check ? 'ok' : dc.why || 'bad', n: dc.n, fixedOk: !!dc.fixedOk, mailed: dc.mailed || null };
+    const ask = () => call({ action: 'ownerDeviceCheck', slot: ph === 'night' ? 'night' : 'morning' });
+    let dc = await ask();
+    /* 점검은 됐는데 기록이 안 남았으면 한 번만 다시(보기만 하는 점검이고 메일은 서버가 하루 한 통으로 막음). 그래도 안 남으면 noted:false 로 알림 */
+    if (dc && dc.ok && dc.noted === false) { const d2 = await ask(); if (d2 && d2.ok) { if (dc.mailed && dc.mailed.owner) d2.mailed = dc.mailed; dc = d2; } }
+    if (dc && dc.ok) return { act: ph, why: dc.check ? 'ok' : dc.why || 'bad', n: dc.n, fixedOk: !!dc.fixedOk, noted: dc.noted !== false, mailed: dc.mailed || null };
     if (ph === 'night') return { act: 'night', why: 'server' };
   }
   if (ph === 'check') {
