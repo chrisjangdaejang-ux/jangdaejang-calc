@@ -6,6 +6,8 @@ const fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '.
 let pass = 0, fail = 0; const check = (n, ok, i) => { if (ok) pass++; else { fail++; console.log('  실패: ' + n + (i !== undefined ? ' ' + JSON.stringify(i).slice(0, 700) : '')); } };
 const css = fs.readFileSync(path.join(ROOT, 'assets/map-v5.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, ''), html = fs.readFileSync(path.join(ROOT, 'map/index.html'), 'utf8');
 const sels = css.replace(/@media[^{]*\{/g, '').split('}').map(x => x.split('{')[0].trim()).filter(Boolean);
+/* 핀 값 비교의 '입히기 전' 화면에도 PC 위쪽 줄 배치만은 똑같이 줌 — 지도 크기가 같아야 보이는 핀 수까지 똑같은지 볼 수 있음(줄이 정돈되며 지도가 조금 넓어져 핀이 한둘 더 보임) */
+const BAR = (css.match(/@media \(min-width: 900px\) \{\s*body\.jm-full \.mbar > \.row1[\s\S]*?\n\}/) || [''])[0]; check('PC 위쪽 줄 규칙에는 줄 배치뿐', BAR.length > 200 && !/(color|font|display:\s*none|visibility|opacity)/.test(BAR));
 check('모든 규칙이 지도 화면 안에만', sels.length >= 25 && sels.every(s => s.split(/,(?![^(]*\))/).every(x => /^body\.jm-full/.test(x.trim()))), sels.filter(s => !/^body\.jm-full/.test(s)));
 const old = css.split('}').filter(r => !/\.(mt-|mtools|mbad|srch-)|#mode|\.mbar > \.row1/.test(r)).join('}');   // 새로 만든 부품(.mt-)과 권역 단추 줄은 빼고, 원래 있던 것에 대한 규칙만
 check('원래 있던 것은 숨기기·자리 옮기기·크기 줄이기 없음(겉모습만)', !/(^|[;{\s])(display|visibility|opacity\s*:\s*0|position|top|left|right|bottom|transform|width\s*:\s*0|height|min-height|max-height|pointer-events|z-index)\s*:/.test(old.replace(/width: 36px;/, '')), (old.match(/(display|visibility|position|transform|height|z-index)\s*:[^;]*/g) || []));
@@ -21,7 +23,7 @@ const URLS = ['map/', 'map/?kd=a&dl=j', 'map/?kd=v', 'map/?kd=bld&bty=f', 'map/?
 (async () => {
   const E = require('./e2e/server.js'), s = await E.start(8819), b = await PW.chromium.launch(); let pins = 0, n = 0;
   const open = async (w, u, off) => {
-    const c = await b.newContext({ viewport: { width: w, height: w < 760 ? 800 : 900 }, isMobile: w < 760, hasTouch: w < 760, locale: 'ko-KR', serviceWorkers: 'block' }); await c.route(x => x.hostname !== '127.0.0.1', r => r.abort()); if (off) await c.route(/map-v5\.css/, r => r.fulfill({ status: 200, contentType: 'text/css', body: '' }));
+    const c = await b.newContext({ viewport: { width: w, height: w < 760 ? 800 : 900 }, isMobile: w < 760, hasTouch: w < 760, locale: 'ko-KR', serviceWorkers: 'block' }); await c.route(x => x.hostname !== '127.0.0.1', r => r.abort()); if (off) await c.route(/map-v5\.css/, r => r.fulfill({ status: 200, contentType: 'text/css', body: BAR }));
     const p = await c.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); await p.goto('http://127.0.0.1:8819/jangdaejang-calc/' + u); await p.waitForFunction(() => document.querySelectorAll('.leaflet-marker-icon').length > 0, null, { timeout: 25000 }).catch(() => errs.push('핀 없음'));
     let last = ''; for (let i = 0; i < 20; i++) { await p.waitForTimeout(500); const t = await p.evaluate(() => document.querySelectorAll('.leaflet-marker-icon').length + document.getElementById('map').innerText); if (t === last) break; last = t; }
     const r = await p.evaluate(() => { const v = e => { const q = e.getBoundingClientRect(), c = getComputedStyle(e); return q.width > 0 && q.height > 0 && c.visibility !== 'hidden'; }, T = q => [...document.querySelectorAll(q)].filter(v).map(e => (e.innerText || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim());
@@ -32,13 +34,14 @@ const URLS = ['map/', 'map/?kd=a&dl=j', 'map/?kd=v', 'map/?kd=bld&bty=f', 'map/?
       return { pins: T('#map .jm-b').sort(), chips: T('#krow button, #mode button, #mode a'), ctl: ctl.filter(e => e.id !== 'mapRegion').map(nm), out, small, hit }; });
     if (process.env.SHOTS && !off) await p.screenshot({ path: path.join(process.env.SHOTS, `map-${w}-${URLS.indexOf(u)}.png`) }); await c.close(); return Object.assign(r, { errs });
   };
-  if (!process.env.PART) for (const w of WIDTHS) for (const u of (w === 390 || w === 1280 ? URLS : URLS.slice(0, 1))) {
+  if (!process.env.PART || process.env.PART === 'pins') for (const w of WIDTHS) for (const u of (w === 390 || w === 1280 ? URLS : URLS.slice(0, 1))) {
     const a = await open(w, u, true), z = await open(w, u, false); n++; pins += z.pins.length; const t = `${w}px ${u}`;
     check(t + ': 핀 글자(값)가 모양을 입히기 전과 같음', z.pins.length > 0 && JSON.stringify(a.pins) === JSON.stringify(z.pins), { 전: a.pins.length, 후: z.pins.length, 다른것: z.pins.filter(x => !a.pins.includes(x)).slice(0, 5) });
     check(t + ': 종류·거래·단추 목록이 같음', JSON.stringify([a.chips, a.ctl]) === JSON.stringify([z.chips, z.ctl]));
     check(t + ': 가로 넘침 · 화면 오류 0', !z.out.length && !z.errs.length, [z.out, z.errs]);
     const nu = z.small.filter(x => !a.small.includes(x)).concat(z.hit.filter(x => !a.hit.includes(x))); check(t + ': 새로 작아지거나 겹친 단추 0', !nu.length, nu); if (a.small.length || a.hit.length) console.log('  (원래 있던 것) ' + t, JSON.stringify([a.small, a.hit]).slice(0, 300));
   }
+  if (process.env.PART === 'pins') { await b.close(); s.close(); console.log(`핀 값 비교: ${pass} 통과 · ${fail} 실패 — 화면 ${n}가지, 핀 ${pins}개, 자료 판 ${E.snapshot().sha}`); process.exit(fail ? 1 : 0); }
   /* 목록의 네 상태(1280px 왼쪽 목록): 일부러 못 받게 · 깨진 자료 · 늦게 · 조건에 맞는 것 없음 → 다시 불러오기로 되살아남 */
   const L = async (u, rule, sel, want, heal) => {
     const c = await b.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: 'block' }); let on = true; await c.route(x => x.hostname !== '127.0.0.1', r => r.abort()); if (rule) await c.route(rule[0], r => (on ? rule[1](r) : r.continue()));
