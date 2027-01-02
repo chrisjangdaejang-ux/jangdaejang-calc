@@ -280,3 +280,15 @@ a#consultBtn.btn,a#ctaBtn,.opt .btn.primary,.acts2 a.main{background:#fff!import
 .jsh-btn.jsh-btn{color:var(--brand-strong)!important;border-color:var(--brand-line)!important;background:var(--brand-soft)!important}
 .jsh-btn.jsh-btn:hover{border-color:var(--brand)!important}
 .jrp-fab.jrp-fab{color:var(--brand-strong)!important;border-color:var(--brand-line)!important}
+
+/* 자료 칸의 네 상태(assets/load-state.js): 불러오는 중 · 못 불러옴 · 계산 못 함 · 정말 없음 */
+.jst{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 13px;border:1px dashed var(--line-strong);border-radius:11px;background:var(--surface);color:var(--text);text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.jst:focus{outline:none}
+.jst b{font-size:15px;line-height:1.35}
+.jst p{max-width:520px;margin:0;font-size:13.5px;line-height:1.45;color:var(--text-sub)}
+.jst-fail,.jst-calc{border:1px solid #FCD34D;background:#FFFBEB}
+.jst-fail b,.jst-calc b{color:var(--warn)}
+.jst-load b{color:var(--text-sub);font-weight:700}
+.jst-re{min-height:44px;padding:8px 14px;border:1px solid var(--brand-line);border-radius:var(--r-btn);background:var(--brand-soft);color:var(--brand-strong);font:inherit;font-size:14px;font-weight:800;cursor:pointer}
+.jst-re:hover{border-color:var(--brand)}
+.jst-re:disabled{cursor:wait;opacity:.72}

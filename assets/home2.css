@@ -53,7 +53,7 @@ html.home2 body { background: var(--surface, #FFFFFF); color: var(--text, #192D3
 .h2-ainote { margin: 8px 2px 0 !important; font-size: 12px; line-height: 1.5; color: var(--text-sub, #53686C); }
 .h2-ainote a { color: inherit; text-decoration: underline; }
 
-/* ② 내 관심 부동산 · 맞춤 소식 */
+/* ② 내 관심 부동산 · 맞춤 소식(상태 안내는 공통 .jst) */
 .h2-int { margin: 14px 0 0; padding: 11px 10px 12px; background: var(--brand-soft, #E5F5EF); border: 1px solid var(--brand-line, #B3DEC9); border-radius: 14px; }
 .h2-int-t { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 8px; margin: 0 0 8px; }
 .h2-int-t h2 { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 16px; font-weight: 850; letter-spacing: -.02em; line-height: 1.3; word-break: keep-all; }
@@ -80,12 +80,7 @@ html.home2 body { background: var(--surface, #FFFFFF); color: var(--text, #192D3
 .h2-act { position: relative; z-index: 1; display: flex; flex-wrap: wrap; }
 .h2-act a { display: inline-flex; align-items: center; gap: 3px; min-height: 44px; padding: 4px 8px 4px 0; color: var(--brand-strong, #096F55); font-size: 13.5px; font-weight: 800; line-height: 1.25; word-break: keep-all; }
 .h2-act a:hover { text-decoration: underline; }
-.h2-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 13px; border: 1px dashed var(--line-strong, #C1D1CB); border-radius: 11px; background: var(--surface, #FFFFFF); text-align: center; }
-.h2-state + .h2-items { margin-top: 7px; }
-.h2-state.err { border: 1px solid #FCD34D; background: #FFFBEB; }
-.h2-state b { font-size: 15px; line-height: 1.35; word-break: keep-all; }
-.h2-state.err b { color: var(--warn, #92400E); }
-.h2-state p { max-width: 520px; font-size: 13.5px; line-height: 1.45; color: var(--text-sub, #53686C); word-break: keep-all; }
+.h2-today .jst + .h2-items, .h2-today .h2-items + .jst { margin-top: 7px; }
 .h2m .h2-b1, .h2m .h2-b2, .h2m .h2-dmore { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 44px; padding: 8px 14px; border-radius: 10px; font-size: 14px; font-weight: 800; line-height: 1.3; text-align: center; word-break: keep-all; }
 .h2m .h2-b1, .h2m .h2-dmore { background: var(--brand-soft, #E5F5EF); border: 1px solid var(--brand-line, #B3DEC9); color: var(--brand-strong, #096F55); }
 .h2m .h2-b2 { background: var(--surface, #FFFFFF); border: 1px solid var(--line-strong, #C1D1CB); color: var(--text, #192D32); font-weight: 700; }
