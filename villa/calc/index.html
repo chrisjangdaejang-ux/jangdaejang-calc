@@ -91,32 +91,32 @@ details.how summary{cursor:pointer;font-weight:900;color:var(--blue);min-height:
   <div>
   <div class="cf">
     <h2>① 조합 자료</h2>
-    <div class="fld"><label for="appr">감정평가액(종전자산) <small>만 원</small></label><div class="inp"><input id="appr" inputmode="numeric" placeholder="예: 30000 또는 3억"><span>만 원</span></div>
+    <div class="fld"><label for="appr">감정평가액(종전자산) <small>만 원</small></label><div class="inp"><input id="appr" inputmode="numeric" data-num="kr dec" placeholder="예: 30000 또는 3억"><span>만 원</span></div>
       <p>조합이 보낸 감정평가 통지서의 금액이에요. 아직 감정평가 전이면 비슷한 구역 사례를 참고해 직접 넣어 보세요(집예보는 추정하지 않아요). <span class="eok" data-for="appr"></span></p></div>
     <div class="fld"><label for="ratio">비례율 <small>%</small></label><div class="inp"><input id="ratio" inputmode="decimal" placeholder="예: 100"><span>%</span></div>
       <p>관리처분계획(또는 사업시행계획)에 나온 비율이에요. 100%보다 크면 감정평가액보다 권리가액이 커져요.</p></div>
     <div class="two">
-      <div class="fld"><label for="mem">조합원 분양가 <small>만 원</small></label><div class="inp"><input id="mem" inputmode="numeric" placeholder="예: 80000"><span>만 원</span></div><p><span class="eok" data-for="mem"></span></p></div>
+      <div class="fld"><label for="mem">조합원 분양가 <small>만 원</small></label><div class="inp"><input id="mem" inputmode="numeric" data-num="kr dec" placeholder="예: 80000"><span>만 원</span></div><p><span class="eok" data-for="mem"></span></p></div>
       <div class="fld"><label for="area">받을 집 전용면적</label><div class="inp"><input id="area" inputmode="decimal" placeholder="예: 84"><span>㎡</span></div></div>
     </div>
   </div>
   <div class="cf">
     <h2>② 내 거래</h2>
     <div class="seg" role="group" aria-label="넣는 방식"><button type="button" id="mBuy" class="on">매수가로 넣기</button><button type="button" id="mPrem">프리미엄으로 넣기</button></div>
-    <div class="fld" id="fBuy"><label for="buy">매수가 <small>만 원</small></label><div class="inp"><input id="buy" inputmode="numeric" placeholder="예: 60000"><span>만 원</span></div><p>프리미엄(P) = 매수가 − 권리가액으로 계산해요. <span class="eok" data-for="buy"></span></p></div>
-    <div class="fld" id="fPrem" hidden><label for="prem">프리미엄(P) <small>만 원</small></label><div class="inp"><input id="prem" inputmode="numeric" placeholder="예: 30000"><span>만 원</span></div><p>매수가 = 권리가액 + 프리미엄으로 계산해요. <span class="eok" data-for="prem"></span></p></div>
+    <div class="fld" id="fBuy"><label for="buy">매수가 <small>만 원</small></label><div class="inp"><input id="buy" inputmode="numeric" data-num="kr dec" placeholder="예: 60000"><span>만 원</span></div><p>프리미엄(P) = 매수가 − 권리가액으로 계산해요. <span class="eok" data-for="buy"></span></p></div>
+    <div class="fld" id="fPrem" hidden><label for="prem">프리미엄(P) <small>만 원</small></label><div class="inp"><input id="prem" inputmode="numeric" data-num="kr signed dec" placeholder="예: 30000"><span>만 원</span></div><p>매수가 = 권리가액 + 프리미엄으로 계산해요. <span class="eok" data-for="prem"></span></p></div>
     <div class="two">
-      <div class="fld"><label for="dep">끼고 사는 전세 <small>만 원</small></label><div class="inp"><input id="dep" inputmode="numeric" placeholder="없으면 0"><span>만 원</span></div></div>
-      <div class="fld"><label for="tax">취득세 등 <small>만 원</small></label><div class="inp"><input id="tax" inputmode="numeric" placeholder="없으면 0"><span>만 원</span></div><p><a href="../../tax/">취득세 계산기에서 구하기 ›</a></p></div>
+      <div class="fld"><label for="dep">끼고 사는 전세 <small>만 원</small></label><div class="inp"><input id="dep" inputmode="numeric" data-num="kr dec" placeholder="없으면 0"><span>만 원</span></div></div>
+      <div class="fld"><label for="tax">취득세 등 <small>만 원</small></label><div class="inp"><input id="tax" inputmode="numeric" data-num="kr dec" placeholder="없으면 0"><span>만 원</span></div><p><a href="../../tax/">취득세 계산기에서 구하기 ›</a></p></div>
     </div>
   </div>
   <div class="cf">
     <h2>③ 기간·대출</h2>
     <div class="two">
-      <div class="fld"><label for="loan">대출 <small>만 원</small></label><div class="inp"><input id="loan" inputmode="numeric" placeholder="없으면 0"><span>만 원</span></div><p><a href="../../loan/">대출 한도 계산 ›</a></p></div>
+      <div class="fld"><label for="loan">대출 <small>만 원</small></label><div class="inp"><input id="loan" inputmode="numeric" data-num="kr dec" placeholder="없으면 0"><span>만 원</span></div><p><a href="../../loan/">대출 한도 계산 ›</a></p></div>
       <div class="fld"><label for="rate">대출 이자율 <small>연 %</small></label><div class="inp"><input id="rate" inputmode="decimal" placeholder="예: 4.2"><span>%</span></div></div>
     </div>
-    <div class="fld"><label for="months">입주까지 기간 <small>개월</small></label><div class="inp"><input id="months" inputmode="numeric" placeholder="예: 72"><span>개월</span></div><p id="mHint">입주까지 걸리는 기간이에요. 기간 이자를 계산하는 데만 써요.</p></div>
+    <div class="fld"><label for="months">입주까지 기간 <small>개월</small></label><div class="inp"><input id="months" inputmode="numeric" data-num="dec" placeholder="예: 72"><span>개월</span></div><p id="mHint">입주까지 걸리는 기간이에요. 기간 이자를 계산하는 데만 써요.</p></div>
   </div>
   </div>
   <div class="side">

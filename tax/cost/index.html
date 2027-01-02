@@ -114,9 +114,9 @@ table.ct td.na{color:var(--sub3);font-weight:700}
   </div>
   <div class="q">
     <div class="seg2" role="tablist" aria-label="사는 쪽 · 파는 쪽"><button type="button" class="on" data-side="buy" role="tab" aria-selected="true">집을 사요</button><button type="button" data-side="sell" role="tab" aria-selected="false">집을 팔아요</button></div>
-    <div class="fl"><label for="price">매매가</label><div class="box"><input id="price" class="money" inputmode="numeric" autocomplete="off" placeholder="90,000"><span>만 원</span></div><div class="conv" id="priceC"></div></div>
+    <div class="fl"><label for="price">매매가</label><div class="box"><input id="price" class="money" inputmode="numeric" data-num="dec" autocomplete="off" placeholder="90,000"><span>만 원</span></div><div class="conv" id="priceC"></div></div>
     <div id="buyOnly">
-      <div class="fl"><label for="std">공시가격 (국민주택채권 계산용, 모르면 비워 두세요)</label><div class="box"><input id="std" class="money" inputmode="numeric" autocomplete="off" placeholder="모르면 비워 두세요"><span>만 원</span></div><div class="conv" id="stdC"></div>
+      <div class="fl"><label for="std">공시가격 (국민주택채권 계산용, 모르면 비워 두세요)</label><div class="box"><input id="std" class="money" inputmode="numeric" data-num="dec" autocomplete="off" placeholder="모르면 비워 두세요"><span>만 원</span></div><div class="conv" id="stdC"></div>
         <div class="help">채권은 매매가가 아니라 공시가격(시가표준액)으로 정해요. 아직 공시되지 않은 새 아파트는 분양가를 넣어 주세요. 부동산공시가격알리미에서 볼 수 있어요.</div></div>
       <div class="fl" style="margin-top:6px"><span class="lb">집이 있는 곳</span><div class="quick" id="metro"><button type="button" data-v="1" class="on">서울·광역시</button><button type="button" data-v="0">그 밖의 지역</button></div><div class="help">세종·제주를 포함해 특별시·광역시가 아닌 곳은 '그 밖의 지역'이에요(채권 비율이 낮아요).</div></div>
       <div class="fl" style="margin-top:6px"><span class="lb">지금 집이 있으세요? (취득세)</span><div class="quick" id="own"><button type="button" data-v="none" class="on">무주택</button><button type="button" data-v="first">생애 첫 집</button><button type="button" data-v="one">1주택(이사용)</button><button type="button" data-v="multi">2주택 이상</button></div>

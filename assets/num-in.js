@@ -7,18 +7,19 @@
    입력한 숫자는 어디로도 보내지 않음. window.JDJ_NUM = { judge, read } / node require — 시험 tools/num-in-test.js, tools/num-in-screen-test.js */
 (function (root) {
   'use strict';
+  var BIG = 9007199254740991;   // 이보다 크면 컴퓨터가 정확히 셀 수 없음
   var MINUS = /^[-\u2010-\u2015\u2212\uFF0D\u25B3\u25B2\u25BD\u25BC(]/, KR = /[억만천]/;
   var M = {
     neg: '0보다 작은 수는 넣을 수 없어요. 앞의 빼기(−) 표시를 지워 주세요.',
     dot: '이 칸은 소수점 없이 넣어 주세요.', dots: '소수점은 한 번만 찍어 주세요.', comma: '소수점은 쉼표(,)가 아니라 점(.)으로 찍어 주세요.',
-    sep: '쉼표 자리를 확인해 주세요. 30,000처럼 세 자리마다 찍거나, 쉼표 없이 숫자만 넣어 주세요.', gap: '숫자 사이가 떨어져 있어요. 붙여서 넣어 주세요.',
+    big: '숫자가 너무 커요. 자릿수를 확인해 주세요.', sep: '쉼표 자리를 확인해 주세요. 30,000처럼 세 자리마다 찍거나, 쉼표 없이 숫자만 넣어 주세요.', gap: '숫자 사이가 떨어져 있어요. 붙여서 넣어 주세요.',
     range: '숫자 하나만 넣어 주세요. ‘30~40’처럼 두 숫자를 함께 넣을 수 없어요.', word: '숫자만 넣어 주세요.'
   };
-  /* '3억 5,000만'·'3억5천'·'1.5억' → 만 원 단위 수 | null */
-  var N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)', KM = new RegExp('^(?:' + N + '\\s*억\\s*)?(?:' + N + '\\s*(천)?\\s*만?)?\\s*(?:원)?$');
+  /* '3억 5,000만'·'3억5천'·'3억 2천500만'·'1.5억' → 만 원 단위 수 | null. 숫자 덩어리마다 쉼표 자리를 봄 */
+  var N = '(\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|\\d+(?:\\.\\d+)?)', KM = new RegExp('^(?:' + N + '\\s*억\\s*)?(?:' + N + '\\s*천\\s*)?(?:' + N + '\\s*)?만?\\s*(?:원)?$');
   function krMan(s) {
-    var m = KM.exec(String(s).trim()), f = function (x) { return +x.replace(/,/g, ''); }; if (!m || (!m[1] && !m[2])) return null;
-    var v = (m[1] ? f(m[1]) * 1e4 : 0) + (m[2] ? f(m[2]) * (m[3] ? 1e3 : 1) : 0); return isFinite(v) && Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : null;
+    s = String(s).trim(); var m = KM.exec(s), f = function (x) { return x ? +x.replace(/,/g, '') : 0; }; if (!m || !(m[1] || m[2] || m[3]) || /^만/.test(s) || m[1] && /억\s*만/.test(s)) return null;
+    var v = f(m[1]) * 1e4 + f(m[2]) * 1e3 + f(m[3]); return isFinite(v) && v <= BIG && Math.abs(v - Math.round(v)) < 1e-6 ? Math.round(v) : null;
   }
   /** raw 넣은 글자 · o = { dec 소수 가능, signed 음수 가능, kr 억·만 글 가능, unit 칸 옆 단위 글, min, max } → { ok, empty, v, msg } */
   function judge(raw, o) {
@@ -29,7 +30,7 @@
     var u = /\s*(%|％|개월|년|세|살|㎡|점|명|층|회|분|km|만\s*원|만|원)$/.exec(t);   // 그 칸의 단위를 함께 적은 것은 떼고 읽음(다른 단위면 아래에서 걸림)
     if (u && /\d/.test(t)) { var w = u[1].replace(/\s/g, '').replace('％', '%').replace('살', '세'), man = unit.indexOf('만') >= 0; if (!KR.test(t.slice(0, u.index)) && (w === '만원' || w === '만' ? man : w === '원' ? unit.indexOf('원') >= 0 && !man : unit.indexOf(w) >= 0)) t = t.slice(0, u.index); }
     if (KR.test(t) || /원$/.test(t)) {
-      var k = krMan(t); if (o.kr && k != null) return { ok: true, empty: false, v: k, msg: '' };
+      var k = krMan(t); if (o.kr && k != null) return { ok: true, empty: false, v: neg ? -k : k, msg: '' };
       return bad(unit.indexOf('만') >= 0 && k != null && KR.test(t) ? '만 원 단위 숫자로 넣어 주세요. ‘' + s + '’은 ' + k.toLocaleString('ko-KR') + '이에요.' : M.word);
     }
     if (o.dec && /^\d{1,3},\d{1,2}$/.test(t)) return bad(M.comma);
@@ -40,7 +41,7 @@
     if (/\s/.test(t)) return bad(M.gap);
     if (/,/.test(t) && !/^\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) return bad(M.sep);
     if (!o.dec && /\.\d/.test(n)) return bad(M.dot);   // '60000.0' 도 정수만 읽는 화면에서는 열 배가 됨
-    var v = (neg ? -1 : 1) * parseFloat(n);
+    var v = (neg ? -1 : 1) * parseFloat(n); if (!isFinite(v) || Math.abs(v) > BIG) return bad(M.big);
     if (o.min != null && v < o.min && !(o.min > 0)) return bad(v < 0 ? M.neg : o.min.toLocaleString('ko-KR') + ' 이상으로 넣어 주세요.');
     return { ok: true, empty: false, v: v, msg: '' };
   }
@@ -61,7 +62,7 @@
   function opts(el) {
     if (!el) return {}; var s = ST.get(el); if (s && s.o) return s.o; var d = (el.getAttribute('data-num') || '').split(' '), has = function (x) { return d.indexOf(x) >= 0; }, mi = el.getAttribute('min');
     var near = [el.nextElementSibling, el.parentElement && el.parentElement.nextElementSibling].map(function (n) { return n && /^(SPAN|EM|I|B|SMALL)$/.test(n.nodeName) ? n.textContent.slice(0, 12) : ''; }).join(' ');
-    return { dec: el.type === 'number' || el.getAttribute('inputmode') === 'decimal' || has('dec'), signed: has('signed') || mi != null && +mi < 0 || /±/.test(el.placeholder || ''), kr: has('kr'), unit: near + ' ' + label(el), min: mi != null && mi !== '' && isFinite(+mi) && +mi <= 0 ? +mi : null };
+    return { dec: el.type === 'number' || el.getAttribute('inputmode') === 'decimal' || has('dec'), signed: has('signed') || mi != null && +mi < 0 || /±/.test(el.placeholder || ''), kr: has('kr') || /(또는|예:?)\s*[\d.,]+\s*(억|천만)/.test(el.placeholder || ''), unit: near + ' ' + label(el), min: mi != null && mi !== '' && isFinite(+mi) && +mi <= 0 ? +mi : null };
   }
   /* 칸마다 한 번: 읽으면 '맞는 값'만 보이게, 화면 코드가 값을 넣으면 다시 봄 */
   function hook(el) {

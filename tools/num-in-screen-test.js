@@ -12,7 +12,7 @@ const ST = require('./num-in-states.js'); let API = null, asked = {}; const LIVE
 const Q = { oneroom: '?g=11680' }, OPEN = {
   check: ['comm', 'land', 'apt', 'offi'].map(t => async p => { await p.waitForTimeout(2500); await p.click('#tps button[data-t=' + t + ']'); await p.waitForTimeout(1500);
     if (t === 'comm' || t === 'land') { await p.selectOption('#rSido', { index: 1 }); await p.waitForTimeout(600); const v = await p.$$eval('#rSgg option', o => o.map(x => x.value).filter(Boolean)); await p.selectOption('#rSgg', v[v.length > 22 ? 22 : 0]); }
-    else { await p.click('#modeSeg button[data-m=paste]'); await p.fill('#ptxt', t === 'apt' ? '송파구 헬리오시티 84㎡ 12/25층 보증금 5억 월세 150' : '강남구 역삼동 센트럴푸르지오시티 24㎡ 보증금 1,000 월세 90'); await p.click('#pread'); await p.waitForTimeout(4000); const c = p.locator('#dres button'); if (await c.count()) await c.first().click(); } await p.waitForTimeout(4000); }) };
+    else { await p.click('#modeSeg button[data-m=paste]'); await p.fill('#ptxt', t === 'apt' ? '송파구 헬리오시티 84㎡ 12/25층 보증금 5억 월세 150' : '강남구 역삼동 센트럴푸르지오시티 24㎡ 보증금 1,000 월세 90'); await p.click('#pread'); await p.waitForTimeout(4000); await p.evaluate(() => { const c = [...document.querySelectorAll('#dres button')]; if (c.length && !c.some(x => x.classList.contains('on'))) c[0].click(); }); } await p.waitForTimeout(4000); }) };
 let ids = 0, keys = 0, pass = 0, fail = 0, fields = 0, tries = 0; const seen = new Set(), idp = new Set(), none = [], bad = [], ck = (n, ok, g) => { if (ok) pass++; else { fail++; if (bad.length < 40) bad.push(n + ' ' + JSON.stringify(g === undefined ? '' : g).slice(0, 260)); } };
 (async () => {
   const b = await PW.chromium.launch();
