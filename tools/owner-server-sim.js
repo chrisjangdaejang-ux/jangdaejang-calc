@@ -34,7 +34,7 @@ function make(o) {
     out: x => x,   // ContentService 대신 그대로(아래 post 가 JSON 으로)
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); }, deleteProperty: k => { props.delete(k); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
-    Utilities: {
+    Utilities: { getUuid: () => require('crypto').randomUUID(),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(crypto.createHash(alg).update(String(s), 'utf8').digest()).map(b => b > 127 ? b - 256 : b),
       formatDate: (d, tz, f) => { const k = new RealDate(+d + 9 * 3600e3); if (f !== 'yyyy-MM-dd') throw Error('formatDate ' + f); return k.getUTCFullYear() + '-' + pad(k.getUTCMonth() + 1) + '-' + pad(k.getUTCDate()); }
