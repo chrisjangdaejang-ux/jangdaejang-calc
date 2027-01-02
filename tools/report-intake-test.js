@@ -85,8 +85,8 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const row = S && S.rows[1];
   check('② 접수: 접수번호·회신 열쇠 · 시트 한 줄', r.ok && /^r[a-f0-9]{14}$/.test(r.id) && /^[a-f0-9]{32}$/.test(r.rk) && S.rows.length === 2, r);
   check('② 글 가림: 전화·메일·주민번호 → [전화]·[메일]·[번호] (단지 이름·평형은 남김)', row && /\[전화\]/.test(row[4]) && /\[메일\]/.test(row[4]) && /\[번호\]/.test(row[4]) && !/010-1234|a@b\.co|900101/.test(row[4]) && /대림4차 48평/.test(row[4]), row && row[4]);
-  check('② 기기 가명 일부만 · 열쇠는 해시만 · 자료 id 형식만 · 캡처는 비공개 폴더', row[2] === D.slice(0, 12) && row[16] !== r.rk && row[16].length === 32 && row[8] === 'apt:11680-1' && /^file/.test(row[9]) && props.RPT_FOLDER === 'F1', row);
-  const r2 = G.rptDispatch({ action: 'rptAdd', dev: D, cat: 'wrong', t: '청담동 대림4차 48평 최근 거래가가 틀려요. 제 번호 010-1234-5678, 메일 a@b.co, 주민 900101-1234567', ctx: {} });
+  check('② 기기 가명 일부만 · 열쇠는 해시만 · 자료 id 형식만 · 캡처는 비공개 폴더', row[2] === D.slice(0, 12) && row[16] !== r.rk && row[16].length === 32 && row[8] === 'apt:11680-1' && /^https:\/\/drive\.google\.com\/file\/d\/file\d+\/view$/.test(row[9]) && props.RPT_FOLDER === 'F1', row);
+  const r2 = G.rptDispatch({ action: 'rptAdd', dev: D, cat: 'wrong', t: '청담동 대림4차 48평 최근 거래가가 틀려요. 제 번호 010-1234-5678, 메일 a@b.co, 주민 900101-1234567', ctx: {}, img });   // 예전 화면(요청 번호 없음): 글·사진까지 같아야 같은 접수
   check('② 같은 기기·같은 글 24시간 안 → 같은 접수번호(새 줄 없음)', r2.ok && r2.dup === 1 && r2.id === r.id && S.rows.length === 2, r2);
   check('② 거절: 기기 가명 형식·유형·빈 글·큰 캡처', ['', 'xx'].every(dv => !G.rptDispatch({ action: 'rptAdd', dev: dv, cat: 'wrong', t: '내용 있음' }).ok)
     && G.rptDispatch({ action: 'rptAdd', dev: D, cat: 'hack', t: '내용 있음' }).code === 'cat' && G.rptDispatch({ action: 'rptAdd', dev: D, cat: 'ux', t: ' ' }).code === 'empty'
@@ -118,6 +118,53 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('② v179 상태 읽기(rptState): 토큰 전용 · 접수번호 형식만 · 상태·회신 상태만(글·기기·열쇠 없음)', G.rptDispatch({ action: 'rptState', tok: 'nope', ids: [r.id] }).err === 'auth' && stt.ok && stt.items.length === 1 && stt.items[0].rs === 'sent' && stt.items[0].st === 'fixed' && stt.items[0].issue === 412 && stt.items[0].push === true && stt.items[0].ra > 0
     && !JSON.stringify(stt).includes(RE.slice(5, 20)) && !JSON.stringify(stt).includes(D.slice(0, 12)) && !JSON.stringify(stt).includes(P1), stt);
   check('② 일일 보고 한 줄(유형·수정함·미해결)', /고객 제보\(어제/.test(G.rptStat(new Date(Date.now() + 864e5)).line) && /수정함 1/.test(G.rptStat(new Date()).line) && /미해결 4/.test(G.rptStat(new Date()).line), G.rptStat(new Date()).line);
+  /* 12/28 대표 승인: 캡처 10장까지 장마다 따로 저장 · 장당 400KB · 합계 3.2MB · 11장 이상 거절 */
+  { const DM = 'c'.repeat(32), n0 = Object.keys(files).length;
+    const rm = G.rptDispatch({ action: 'rptAdd', dev: DM, cat: 'broken', t: '여러 장 캡처', imgs: Array.from({ length: 10 }, (x, k) => Buffer.from('jpeg' + k).toString('base64')) });
+    const rowM = S.rows[S.rows.length - 1], lines = String(rowM[9]).split('\n');
+    check('② 캡처 10장: 접수 · 장마다 파일 하나씩 · 시트 칸에 장마다 한 줄 주소', rm.ok && rm.shots === 10 && Object.keys(files).length === n0 + 10 && lines.length === 10 && lines.every(x => /^https:\/\/drive\.google\.com\/file\/d\/file\d+\/view$/.test(x)), { rm, cell: rowM[9] });
+    check('② 캡처 11장·장당 400KB 넘음·합계 3.2MB 넘음·이상한 글자 → 거절(img)', ['11', 'big', 'sum', 'chr'].every(k => G.rptDispatch({ action: 'rptAdd', dev: 'd'.repeat(32), cat: 'ux', t: '거절 ' + k,
+      imgs: k === '11' ? Array(11).fill('QUJD') : k === 'big' ? ['A'.repeat(400001)] : k === 'sum' ? Array(9).fill('A'.repeat(390000)) : ['ab$c'] }).code === 'img'));
+    check('② 사진만 여러 장(글 없음)도 접수', G.rptDispatch({ action: 'rptAdd', dev: 'e'.repeat(32), cat: 'ux', t: '', imgs: ['QUJD', 'REVG'] }).ok); }
+    /* 12/28 #410: 유형만 골라도 접수 · 질문·답 전문 첨부(가림) · 사진은 접수 뒤 한 장씩(rptShot) — 같은 장 다시 보내도 한 번 · 열쇠 틀리면 거절 · 10장까지 */
+    const ra = G.rptDispatch({ action: 'rptAdd', dev: 'f'.repeat(32), cat: 'wrong', rs: 'num', t: '[유형] 정보·수치 오류', att: '[질문] 잠실엘스 시세\n[답] 30억 원이에요. 연락 010-9999-8888\n[화면] 내 비서 · assistant/ · 폭 412px · 판 v2', ctx: { src: ['rs:num', 'rp:talk', 'mid:m1'] } });
+    const rowA = S.rows[S.rows.length - 1];
+    check('#410 유형만 골라도 접수 · 질문·답 전문이 같은 줄에(전화 가림) · 회신 표시 rp:talk', ra.ok && /\[함께 보낸 질문·답\]/.test(rowA[4]) && /30억 원이에요/.test(rowA[4]) && !/9999-8888/.test(rowA[4]) && /rp:talk/.test(rowA[8]), rowA);
+    const sh1 = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 1, img: 'QUJD' }), sh1b = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 1, img: 'QUJD' }), sh2 = G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 2, img: 'REVG' });
+    check('#410 사진 한 장씩: 1장·같은 장 다시(두 번 저장 안 함)·2장 → 칸에 장마다 한 줄', sh1.ok && sh1.n === 1 && sh1b.ok && sh1b.dup === 1 && sh2.ok && sh2.n === 2 && String(S.rows[S.rows.length - 1][9]).split('\n').length === 2, [sh1, sh1b, sh2, S.rows[S.rows.length - 1][9]]);
+    check('#410 사진 거절: 열쇠 틀림·장 번호 11·큰 사진', !G.rptDispatch({ action: 'rptShot', id: ra.id, rk: 'a'.repeat(32), k: 3, img: 'QUJD' }).ok && G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 11, img: 'QUJD' }).err === 'bad' && G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k: 3, img: 'A'.repeat(400001) }).code === 'img');
+    for (let k = 3; k <= 10; k++) G.rptDispatch({ action: 'rptShot', id: ra.id, rk: ra.rk, k, img: 'QUJD' });
+    check('#410 사진 10장까지 저장', String(S.rows[S.rows.length - 1][9]).split('\n').length === 10);
+    /* 12/28 ChatGPT 독립 QA(8136517375 · 8136874687) 서버 반례 — 실제 서버 코드(report-gs-sim) */
+    { const SM = require('./report-gs-sim.js');
+      let cnt = 0, fAt = null; const X = SM.make({ failCreate: () => (fAt ? fAt(++cnt) : false) }), Q = b => X.G.rptDispatch(b), DV = 'a1'.repeat(16), hx = c => c.repeat(32);
+      const cp = Q({ action: 'rptCaps' });
+      check('QA 서버 기능 확인(rptCaps): att·shot·rq·sum', cp.ok && ['att', 'shot', 'rq', 'sum'].every(c => cp.caps.indexOf(c) >= 0), cp);
+      const base = { action: 'rptAdd', dev: DV, cat: 'wrong', rs: 'num', t: '[유형] 정보·수치 오류' };
+      const a1 = Q(Object.assign({ rq: hx('1'), rk: hx('a'), att: '[질문] 서울\n[답] A', ctx: { q: '서울', qc: 1 } }, base)), a2 = Q(Object.assign({ rq: hx('2'), rk: hx('b'), att: '[질문] 부산\n[답] B', ctx: { q: '부산', qc: 1 } }, base));
+      check('QA 반례 1: 같은 기기·같은 유형·같은 글이라도 다른 요청 번호 → 접수 2건(질문 칸 각각)', a1.ok && a2.ok && a1.id !== a2.id && !a1.dup && !a2.dup && X.rows().length === 2 && X.rows()[0][6] === '서울' && X.rows()[1][6] === '부산' && !('rk' in a1), [a1, a2]);
+      for (let k = 1; k <= 10; k++) { Q({ action: 'rptShot', id: a1.id, rk: hx('a'), k, img: Buffer.from('A' + k).toString('base64') }); Q({ action: 'rptShot', id: a2.id, rk: hx('b'), k, img: Buffer.from('B' + k).toString('base64') }); }
+      check('QA 반례 2: 두 접수에 각각 10장 → 2줄·20개 파일', X.G.rptShotsOf(X.rows()[0][9]).length === 10 && X.G.rptShotsOf(X.rows()[1][9]).length === 10 && Object.keys(X.files).length === 20);
+      const a1b = Q(Object.assign({ rq: hx('1'), rk: hx('a'), att: '[질문] 서울\n[답] A' }, base));
+      check('QA 반례 3: 응답만 끊긴 뒤 같은 요청 번호로 다시 → 같은 접수번호·새 줄 없음·이미 저장된 장 번호(ks)·질문·답 저장됨(qa)', a1b.ok && a1b.id === a1.id && a1b.again === 1 && a1b.ks.length === 10 && a1b.qa === 1 && X.rows().length === 2, a1b);
+      check('QA 같은 요청 번호인데 열쇠가 다르면 거절(남의 접수 가로채기 막음)', Q(Object.assign({ rq: hx('1'), rk: hx('c') }, base)).code === 'rq' && Q(Object.assign({ rq: 'zz', rk: hx('c') }, base)).code === 'rq');
+      const g = Q({ action: 'rptGet', items: [{ id: a1.id, rk: hx('a') }] });
+      check('QA 서버 조회(rptGet): 실제 저장된 사진 수·장 번호·질문·답 저장 여부', g.ok && g.items[0].n === 10 && g.items[0].ks.join() === '1,2,3,4,5,6,7,8,9,10' && g.items[0].qa === 1, g);
+      const a3 = Q(Object.assign({ rq: hx('3'), rk: hx('d') }, base, { t: '[유형] 화면이 불편해요', cat: 'ux' })), big = 'A'.repeat(390000), res = [];
+      for (let k = 1; k <= 10; k++) res.push(Q({ action: 'rptShot', id: a3.id, rk: hx('d'), k, img: big }));
+      check('QA 반례 8: 한 장씩 390,000자 × 10 → 합계 3.2MB 까지만(8장) · 나머지는 sum 거절', res.filter(r => r.ok).length === 8 && res.slice(8).every(r => r.code === 'sum') && X.G.rptShotsOf(X.rows()[2][9]).reduce((a, x) => a + x.size, 0) <= X.G.RPT_IMG_TOTAL, res.map(r => r.ok ? 'ok' : r.code));
+      check('QA rptShot 권한: 다른 접수번호·틀린 열쇠·장 번호 0/11 거절', !Q({ action: 'rptShot', id: 'r' + 'f'.repeat(14), rk: hx('d'), k: 9, img: 'QUJD' }).ok && !Q({ action: 'rptShot', id: a3.id, rk: hx('a'), k: 9, img: 'QUJD' }).ok && Q({ action: 'rptShot', id: a3.id, rk: hx('d'), k: 0, img: 'QUJD' }).err === 'bad' && Q({ action: 'rptShot', id: a3.id, rk: hx('d'), k: 11, img: 'QUJD' }).err === 'bad');
+      X.rows()[2][1] = new Date(Date.now() - 3601e3);
+      check('QA rptShot: 접수 1시간 지나면 거절', /1시간/.test(Q({ action: 'rptShot', id: a3.id, rk: hx('d'), k: 9, img: 'QUJD' }).err || ''));
+      /* 예전 화면(요청 번호 없음, 사진을 접수와 함께): 3번째 저장 실패 → 접수 안 됨·저장한 장 지움 · 다시 보내면 새로 / 글이 같아도 다른 사진 묶음은 다른 접수 */
+      const n0 = X.rows().length, f0 = Object.keys(X.files).length; cnt = 0; fAt = n => n === 3;
+      const L1 = Q({ action: 'rptAdd', dev: 'b2'.repeat(16), cat: 'broken', t: '여러 장', imgs: Array.from({ length: 10 }, (x, k) => Buffer.from('L' + k).toString('base64')) });
+      check('QA 반례(예전 화면) 3번째 Drive 저장 실패 → 접수 안 됨(ok:false)·줄 없음·앞서 저장한 2장 지움', !L1.ok && L1.code === 'shot' && X.rows().length === n0 && Object.keys(X.files).length === f0 && X.trashed.length >= 2, L1);
+      fAt = null;
+      const L2 = Q({ action: 'rptAdd', dev: 'b2'.repeat(16), cat: 'broken', t: '여러 장', imgs: Array.from({ length: 10 }, (x, k) => Buffer.from('L' + k).toString('base64')) }),
+        L3 = Q({ action: 'rptAdd', dev: 'b2'.repeat(16), cat: 'broken', t: '여러 장', imgs: Array.from({ length: 10 }, (x, k) => Buffer.from('M' + k).toString('base64')) });
+      check('QA 반례(예전 화면) 다시 보내면 10장 접수 · 글이 같아도 다른 사진 10장 묶음 → 다른 접수(20장)', L2.ok && L2.shots === 10 && L3.ok && L3.id !== L2.id && !L3.dup && X.G.rptShotsOf(X.rows()[X.rows().length - 1][9]).length === 10 && X.rows().length === n0 + 2, [L2, L3]);
+      check('QA 질문 칸: qc 없으면 저장 안 함(화면이 끄면 질문 없음)', (() => { const r = Q(Object.assign({ rq: hx('4'), rk: hx('e'), ctx: { q: '몰래 질문', qc: 0 } }, base)); return r.ok && X.rows()[X.rows().length - 1][6] === ''; })()); }
 
   /* ---------- ③ Cloudflare 회신 알림 ---------- */
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'rpt-'));

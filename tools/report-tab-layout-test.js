@@ -94,11 +94,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
       if (pg === 'assistant/') {   /* 답의 '오류·의견 ›' → 이유 4가지 → 고르면 그 답이 붙은 글 칸 */
         await p.evaluate(() => { const b = [...document.querySelectorAll('#chat .erl .erb')].pop(); b.scrollIntoView({ block: 'center' }); }); await p.waitForTimeout(200);
         await p.evaluate(() => [...document.querySelectorAll('#chat .erl .erb')].pop().click()); await p.waitForTimeout(400);
-        const rs = await p.evaluate(() => [...document.querySelectorAll('#jrp [data-rs] b')].map(x => x.textContent));
-        check(`${tag}: 오류·의견 → 이유 4가지 먼저`, JSON.stringify(rs) === '["숫자·가격이 틀려요","단지·지역이 달라요","설명이 헷갈려요","기타 의견"]', rs);
-        await p.click('#jrp [data-rs="num"]'); await p.waitForTimeout(200);
-        const f2 = await p.evaluate(() => ({ h: (document.querySelector('#jrp-h') || {}).textContent || '', q: (document.querySelector('#jrp .att q') || {}).textContent || '', ta: !!document.getElementById('jrp-t') }));
-        check(`${tag}: 이유 고르면 (선택) 글 칸 + 그 답 미리 보기`, /^숫자·가격이 틀려요/.test(f2.h) && f2.ta && /^답 5 — 전세가와/.test(f2.q), f2);
+        /* 12/28 대표 승인 #410: 오류·의견 보내기 한 창 — 유형 칩 5개 · 지금 질문과 답변 함께 보내기(기본 켬) · 그 답이 붙음 */
+        const k5 = await p.evaluate(() => ({ h: (document.querySelector('#jrp-h') || {}).textContent || '', k: [...document.querySelectorAll('#jrp [data-k5]')].map(x => x.textContent), w: !!document.querySelector('#jrp .atc:checked'), pre: (document.querySelector('#jrp details.attp pre') || {}).textContent || '' }));
+        check(`${tag}: 오류·의견 → 유형 칩 5개 · 함께 보내기 기본 켬`, /^오류·의견 보내기/.test(k5.h) && k5.k.join('|') === '정보·수치 오류|지역·단지 오류|답변이 이상해요|화면이 불편해요|개선 제안' && k5.w, k5);
+        check(`${tag}: 함께 보낼 내용에 그 답이 들어 있음`, /답 5 — 전세가와/.test(k5.pre), k5.pre.slice(0, 200));
         await p.evaluate(() => { const x = document.querySelector('#jrp .x'); if (x) x.click(); }); await p.waitForTimeout(200);
         await p.evaluate(() => { const b = document.getElementById('rpOpen'); if (b) b.click(); }); await p.waitForTimeout(300);   // ⚙ 설정 안 '의견 보내기'(일반 의견)
       } else { await p.click('#jrp-tab'); await p.waitForTimeout(300); }
