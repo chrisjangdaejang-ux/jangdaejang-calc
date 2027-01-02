@@ -89,12 +89,18 @@
   /** 실제 건물 자리로 만든 문서(ex 1)가 이 단지에 준 자리와 안내를 단지에 적음. by 's' 매매 · 'r' 전월세.
       지번 하나에 자리 하나뿐인 예전 자료(sNN_xy)보다 먼저이고, 둘 다 있으면 매매 쪽 — 파일이 오는 차례와 상관없이 같음. 같은 자리인데 안내가 다르면 덜 확실한 쪽(여러 동 > 지번 위치 > 확실) */
   const sure = q => q.many > 1 ? 2 : q.many < 0 ? 1 : 0;
+  /** 같은 자리를 두 문서가 말하면 기준일이 더 새것인 쪽의 날짜와 갱신 상태를 씀(같은 날이면 늦지 않은 쪽) — 어느 파일이 먼저 와도 같음 */
+  const newer = (a, b) => (a.day || '') !== (b.day || '') ? ((a.day || '') > (b.day || '') ? a : b) : a.late ? b : a;
+  /** 공식 자료로 위치를 확인하지 못한 단지: 예전 좌표를 지우고 거래만 남김(지도에는 없고, 찾기와 카드에서 볼 수 있음) */
+  const noSpot = d => { if (!d.pos || d.pos.none) { d.lng = null; d.lat = null; d.pos = { ex: true, none: true, many: 0 }; } return d; };
   const putPos = (d, doc, lng, lat, by) => { const p = lng != null && lat != null ? posOf(doc, d.dong, d.jibun, d.apt) : null; if (!p) return d;
+    if (d.pos && d.pos.none) d.pos = null;
     const same = d.pos && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6;
-    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = Object.assign({}, p, { many: Math.max(p.many, d.pos.many), differ: true });      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
+    if (same) { const w = newer(p, d.pos), was = d.pos; if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = Object.assign({}, p, { many: Math.max(p.many, d.pos.many), differ: true });      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
+      d.pos = Object.assign({}, d.pos); delete d.pos.day; delete d.pos.late; if (was.differ) d.pos.differ = true; if (w.day) d.pos.day = w.day; if (w.late) d.pos.late = true;
       if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
-  const posNote = (p, was) => !p ? was || '' : posSay(p) + posDay(p);
+  const posNote = (p, was) => !p ? was || '' : p.none ? '이 지번의 위치를 공식 자료로 확인하지 못해 지도에는 표시하지 않았어요. 신고된 거래는 그대로 볼 수 있어요.' : posSay(p) + posDay(p);
   const posSay = p => p.many > 1 ? `이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
@@ -236,11 +242,10 @@
     for (const r of j.d) {
       const key = [code, r[0], r[2], r[1]].join('|'); let d = s.byKey.get(key);
       if (!d) {
-        if (!(r[3] != null && r[4] != null)) continue;
         d = { key, sd, code, dong: r[0], apt: r[1], jibun: r[2], lng: r[3], lat: r[4], bands: [], n: 0, by: null, hh: null, sub: null, subs: '', x: true, ro: true };
         s.list.push(d); s.byKey.set(key, d); n++;
       }
-      putPos(d, j, r[3], r[4], 'r');
+      putPos(d, j, r[3], r[4], 'r'); if (d.ro && (d.lat == null || d.lng == null || fixed(j) || s.fix && s.fix.has(code))) noSpot(d);      // 자리를 모르는 전월세 단지도 거래는 남김
       d.rent = r[5].map(rb => rentOf(rb, meta, r[0], r[1], r[2]));
       d.rmeta = meta;
       if (d.ro) d.n = d.rent.reduce((a, x) => a + x.nj + x.nw, 0);
@@ -371,7 +376,7 @@
     return '';
   }
 
-  const API = { rentOnly, fixed, posOf, putPos, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { rentOnly, fixed, posOf, putPos, noSpot, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;

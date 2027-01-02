@@ -967,7 +967,7 @@ function ensure(ids){
       for (const g in KX.r) rentApply(g);
       render();
       if (FOC && FOC.want.length) focusResolve();
-      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); pendBase(); openCard(d, b); } }
+      else if (PENDING && PENDING.sd === id) { const d = SD[id].byKey.get(PENDING.d); const b = PENDING.b; PENDING = null; if (d) { if (d.lat != null) MAP.setView(d.lat, d.lng, Math.max(MAP.zoom(), 16)); pendBase(); openCard(d, b); } }
     });
   }
   return want;
@@ -994,11 +994,17 @@ function ensureGu(codes){
   }
   return want;
 }
+/** 열린 단지 카드의 위치 안내를 지금 아는 대로 — 카드가 먼저 열리고 위치 자료가 뒤에 올 수 있음. 위치를 확인하지 못한 단지면 예전 좌표로 잰 가까운 역·정류장도 감춤 */
+function locNote(){
+  const d = SEL && SEL.d, e = $('locN'); if (!d || !e || !d.pos) return;
+  e.textContent = K.posNote(d.pos); e.hidden = false;
+  if (d.pos.none) $('sheet').querySelectorAll('.stn,.bus,.air').forEach(x => x.hidden = true);
+}
 /** 받은 구 파일을 그 시·도 지도 자료에 한 번만 더함(시·도 자료가 아직이면 시·도 자료가 들어올 때 ensure 가 다시 부름) */
 function guApply(g){
   const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  G.done = true; G.pos = { ex: G.j.ex, late: G.j.late }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  G.done = true; G.pos = { ex: G.j.ex, late: G.j.late }; C.mergeGu(s, G.j, id, IX.months.length); delete G.j; locNote();
   return true;
 }
 /** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
@@ -1040,7 +1046,7 @@ function ensureK(k, codes){
 function rentApply(g){
   const X = KX.r[g]; if (!X || X.st !== 'ok' || X.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  X.done = true; K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
+  X.done = true; K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j; locNote();
   return true;
 }
 /** 지금 보기에 필요한 종류 파일 받기 → 받는 중인 수 */
@@ -2129,7 +2135,7 @@ function showSheet(){
 }
 /* 카드에 가린 단지를 카드 위 지도 칸 가운데쯤으로 (넓은 화면은 카드가 왼쪽이라 그대로) */
 let RVT = 0, RVT2 = 0;
-function reveal(lat, lng, again){   // 카드가 열리며 위 칸·지도 크기가 바뀌는 동안 여러 번 불려도 마지막 한 번만 + 확대 움직임이 끝난 뒤 한 번 더 확인
+function reveal(lat, lng, again){ if (lat == null || lng == null) return;   // 카드가 열리며 위 칸·지도 크기가 바뀌는 동안 여러 번 불려도 마지막 한 번만 + 확대 움직임이 끝난 뒤 한 번 더 확인
   clearTimeout(RVT); if (!again) { clearTimeout(RVT2); RVT2 = setTimeout(() => reveal(lat, lng, true), 650); }
   RVT = setTimeout(() => requestAnimationFrame(() => {
     const sz = MAP.size(), sh = $('sheet'), p = MAP.project(lat, lng);
@@ -2679,7 +2685,7 @@ function openCard(d, band, keep){
       <dt class="lfr" hidden id="lfrK">학군·생활</dt><dd class="lfr" hidden id="lfrV"></dd>
       <dt class="fcr" hidden>단지 시설</dt><dd class="fcr" hidden id="fcrV"></dd>
     </dl>
-    ${d.pos && d.pos.many ? `<p class="note loc">${esc(K.posNote(d.pos))}</p>` : ''}
+    <p class="note loc" id="locN"${d.pos ? '' : ' hidden'}>${d.pos ? esc(K.posNote(d.pos)) : ''}</p>
     ${isFoc(d) && f && f.rl && MJ && MJ.railText(f.rl) ? `<p class="note">가까운 신설역: ${esc(MJ.railText(f.rl))}${f.rl.pl ? ' — 아직 문을 열지 않은 역이라 지도에는 위치를 찍지 않았어요' : ''}</p>` : ''}
     ${isFoc(d) && FOC.keys.size > 1 ? `<p class="note"><button type="button" class="linkb" id="fxAll" style="font:inherit;font-weight:700;color:var(--blue);background:none;border:0;padding:0;min-height:40px;cursor:pointer">비교한 ${FOC.keys.size}곳 함께 보기 ›</button></p>` : ''}
     <p class="ckmap"><a href="${JB.SITE}check/?sd=${encodeURIComponent(d.sd)}&amp;d=${encodeURIComponent(d.key)}&amp;b=${encodeURIComponent(b.band)}" data-track="map_to_check">이 단지 매물 평가하기 ›</a><small>보고 있는 매물 가격을 최근 거래와 비교해요</small></p>
@@ -2706,9 +2712,9 @@ function openCard(d, band, keep){
     $('lfrK').textContent = JDJ_LIFE.topics(o) || '주변 정보';
     $('sheet').querySelectorAll('.lfr').forEach(x => x.hidden = false);
   });
-  if (window.JDJ_STN) JDJ_STN.load(DATA, d.sd).then(P => {          // 가까운 역 한 줄(공개 poi — 수도권 역사마스터 · 지방 도시철도 표준데이터, 직선 거리·걸어서 어림)
+  if (window.JDJ_STN && d.lat != null) JDJ_STN.load(DATA, d.sd).then(P => {          // 가까운 역 한 줄(공개 poi — 수도권 역사마스터 · 지방 도시철도 표준데이터, 직선 거리·걸어서 어림)
     const v = $('stnV'), r = P ? JDJ_STN.summary(P, [d.lng, d.lat]) : null;
-    if (!r || !v || !SEL || SEL.d !== d) return;
+    if (!r || !v || !SEL || SEL.d !== d || d.lat == null) return;
     const x = r.list[0], y = r.list[1];
     v.innerHTML = r.far || !x ? `${esc(r.t)}<small>직선 거리 기준</small>`
       : `<b class="stn1">${esc(x.n)}</b> 걸어서 약 ${x.w}분<small>${esc([x.ln, '직선 ' + JDJ_STN.mTxt(x.m), y ? `다음 ${y.n} ${JDJ_STN.mTxt(y.m)}` : ''].filter(Boolean).join(' · '))} · 걷는 시간은 어림(직선×1.3)</small>`;
@@ -2718,14 +2724,14 @@ function openCard(d, band, keep){
       v.insertAdjacentHTML('beforeend', `<small class="stx">${esc(x.n)} ${esc(JDJ_NEAR.exitLine(e))} · 출구 위치 자료가 없어 거리는 역 중심 기준</small>`);
     }).catch(() => {});
   });
-  if (window.JDJ_NEAR) JDJ_NEAR.bus([d.lng, d.lat], d.code, DATA).then(B => {   // 버스정류장 한 줄(assets/near-core.js — 단지 상세·빌라·오피스텔·내 비서와 같은 계산, 직선 거리·걷는 시간 추정)
-    const v = $('busV'); if (!B || !v || !SEL || SEL.d !== d) return;
+  if (window.JDJ_NEAR && d.lat != null) JDJ_NEAR.bus([d.lng, d.lat], d.code, DATA).then(B => {   // 버스정류장 한 줄(assets/near-core.js — 단지 상세·빌라·오피스텔·내 비서와 같은 계산, 직선 거리·걷는 시간 추정)
+    const v = $('busV'); if (!B || !v || !SEL || SEL.d !== d || d.lat == null) return;
     v.innerHTML = B.miss ? `미확인<small>이 지역은 공공 버스정류장 자료가 아직 없어요</small>` : B.m == null ? `직선 1km 안 없음<small>${esc(JDJ_NEAR.busSrc(B))}</small>`
       : `500m 안 ${B.n5}곳 · 가장 가까운 곳 걸어서 약 ${B.w}분<small>직선 ${esc(JDJ_NEAR.mTxt(B.m))} · 300m 안 ${B.n3}곳 · 걷는 시간은 추정(직선×1.3) · ${esc(JDJ_NEAR.busSrc(B))}</small>${JDJ_NEAR.routeLine(B) ? `<small>${esc(B.rt.k5 ? `500m 안 지나는 노선 ${B.rt.list.length}개${B.rt.u5 ? `(정류장 ${B.rt.u5}곳 미확인)` : ''} · 배차 간격 미확인` : '지나는 노선 미확인')} · ${esc(JDJ_NEAR.routeSrc(B).split(' · ')[0])}</small>` : ''}`;
     $('sheet').querySelectorAll('.bus').forEach(x => x.hidden = false);
   }).catch(() => {});
-  if (window.JDJ_NEAR) JDJ_NEAR.air([d.lng, d.lat], DATA).then(A => {   // 미세먼지(에어코리아 원래 측정값·측정 시각 — 공개 파일이 있을 때만)
-    const v = $('airV'); if (!A || !v || !SEL || SEL.d !== d) return;
+  if (window.JDJ_NEAR && d.lat != null) JDJ_NEAR.air([d.lng, d.lat], DATA).then(A => {   // 미세먼지(에어코리아 원래 측정값·측정 시각 — 공개 파일이 있을 때만)
+    const v = $('airV'); if (!A || !v || !SEL || SEL.d !== d || d.lat == null) return;
     v.innerHTML = `${esc(JDJ_NEAR.airVal(A))}<small>${esc(JDJ_NEAR.airWhere(A))} · ${esc(JDJ_NEAR.AIR_USUAL)} · ${esc(JDJ_NEAR.airSrc(A))}</small>`;
     $('sheet').querySelectorAll('.air').forEach(x => x.hidden = false);
   }).catch(() => {});
@@ -2935,7 +2941,7 @@ function focusCard(all){
     showSheet();
     const ok = FOC.got.filter(o => o.d);
     if (ok.length) reveal(C.mean(ok.map(o => o.d.lat)), C.mean(ok.map(o => o.d.lng)));
-    $('sheet').querySelectorAll('[data-fk]').forEach(x => x.onclick = () => { const g = FOC.got.find(o => fkey(o.it.sd, o.it.d) === x.dataset.fk); if (g && g.d) { MAP.setView(g.d.lat, g.d.lng, Math.max(MAP.zoom(), 16)); openCard(g.d, g.it.b); } });
+    $('sheet').querySelectorAll('[data-fk]').forEach(x => x.onclick = () => { const g = FOC.got.find(o => fkey(o.it.sd, o.it.d) === x.dataset.fk); if (g && g.d) { if (g.d.lat != null) MAP.setView(g.d.lat, g.d.lng, Math.max(MAP.zoom(), 16)); openCard(g.d, g.it.b); } });
     return;
   }
   const P = FOC.pt; if (!P) return;
@@ -3453,7 +3459,7 @@ $('sres').addEventListener('click', e => {
     return;
   }
   $('sres').innerHTML = ''; $('q').blur();
-  MAP.setView(d.lat, d.lng, 17); openCard(d);
+  if (d.lat != null) MAP.setView(d.lat, d.lng, 17); openCard(d);
   if (window.jdjStat) jdjStat('feature_use', {feature:'map_search'});
 });
 

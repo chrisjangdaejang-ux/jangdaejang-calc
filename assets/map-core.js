@@ -153,8 +153,8 @@
     const uk = u => [u[0], u[1], u[8], u[2], u[3]].join('|'), ui = new Map();
     for (const u of (s.units || [])) ui.set(uk(u), u);
     for (const d of s.list) for (const u of d.bands) ui.set(uk(u), u);
-    const fresh = [], fxy = {};
-    for (const r of j.d) {
+    const fresh = [], fxy = {}, fix = !!(K.fixed && K.fixed(j));
+    for (const r of fix ? j.d.concat(j.nx || []) : j.d) {
       if (!Array.isArray(r) || r.length < 6 || !Array.isArray(r[5])) continue;
       const [dong, apt, jibun, lng, lat] = r, key = [code, dong, jibun, apt].join('|'), o = s.byKey.get(key);
       const qm = r[6] && typeof r[6] === 'object' && !Array.isArray(r[6]) && prOk(j.pr) ? r[6] : null;   // 엔진 평형 칸 {평형: [3개월 수, 1년 수, 3개월 3.3㎡당 가운데, 3개월 금액 가운데]}(구 마지막 계약일부터)
@@ -166,7 +166,7 @@
         if (mu) { mu.lx = u; if (o && o.bands.includes(mu)) continue; }
         const v = mu || u;
         if (o) { if (!o.bands.some(x => x[3] === v[3])) { o.bands.push(v); o.n += v[5] || 0; o.bands.sort((a, b2) => a[4] - b2[4]); } continue; }
-        fresh.push(v); fxy[key] = [lng, lat];
+        fresh.push(v); fxy[key] = lng == null || lat == null ? [0, 0] : [lng, lat];
       }
     }
     let n = 0;
@@ -175,7 +175,9 @@
       d.x = !d.bands.some(u => u[9] !== 0);
       s.list.push(d); s.byKey.set(d.key, d); n++;
     }
+    if (fix) (s.fix = s.fix || new Set()).add(code);
     if (j.ex === 1 && K.putPos) for (const r of j.d) { if (!Array.isArray(r)) continue; const d = s.byKey.get([code, r[0], r[2], r[1]].join('|')); if (d) K.putPos(d, j, r[3], r[4], 's'); }
+    if (fix) for (const d of s.list) if (d.code === code) K.noSpot(d);      // 공공 자리로 만든 문서가 자리를 주지 않은 단지: 예전에 쓰던 좌표를 남기지 않음(ChatGPT #1081)
     return n;
   }
   /** 구 상자 색인(pmap/index.json g: {구: [서, 남, 동, 북, 단지 수]}) 에서 화면 상자 bb 와 겹치는 구 */
