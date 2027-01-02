@@ -69,6 +69,11 @@ check('전세가율 모름(null·받는 중)은 구간을 고르면 빠지고, �
 check('금액 줄임: 11.4억 / 9,800만 / 125억', [C.eokShort(114000), C.eokShort(9800), C.eokShort(1250000)], ['11.4억', '9,800만', '125억'], '');
 check('3.3㎡당 문구', C.ppyText(4520), '3.3㎡당 4,520만', '');
 check('점수 색 구간(narrative.js 와 같은 70·55·45·30)', [70, 69, 55, 54, 46, 45, 31, 30, null].map(C.tone), ['t5', 't4', 't4', 't3', 't3', 't2', 't2', 't1', 'na'], '');
+/* 말풍선과 눌러서 연 카드가 같은 평형: 30㎡ 전세 1억·84㎡ 3억인 오피스텔에서 소형을 고르면 둘 다 1억(Codex #1091) */
+{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), m = /const rentSz = (L => \{.*?\});\n/.exec(H), K = require('../assets/map-kinds.js'), rent = [{ band: '30㎡대', area: 30, nj: 1, nw: 0, j: { v: 10000 } }, { band: '84㎡대', area: 84, nj: 1, nw: 0, j: { v: 30000 } }];
+  const at = z => new Function('S', 'C', 'return ' + m[1])({ size: z }, C)(rent), bub = z => K.valueOf({ kind: 'o', area: 30, rent }, 'j', z).v;
+  check('카드 전월세 = 말풍선과 같은 평형', ['s', 'm', ''].map(z => [K.rentPick(at(z), 'j').j.v, bub(z)]), [[10000, 10000], [30000, 30000], [30000, 30000]], '');
+  check('카드가 평형을 안 따르는 고르기를 쓰지 않음', /K\.rentPick\((?:it|d)\.rent/.test(H.replace("K.rentPick(d.rent, 'j'), [j, w]", '')), false, ''); }
 /* 넓은 단계는 아파트 매매·모든 평형 자료뿐 — 다른 것을 고르면 값을 비우고 까닭(1/2: 구 단계 '전세'에 매매 값이 보이던 것) */
 { const W = (lv, o) => C.wideWhy(lv, Object.assign({ mode: 'price', dl: 's' }, o));
   check('시·도·구: 전세·월세는 비움', ['sido', 'sgg', 'dong'].flatMap(l => ['j', 'w'].map(d => W(l, { dl: d }))), Array(6).fill('deal'), '');
