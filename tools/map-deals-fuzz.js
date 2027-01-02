@@ -1,6 +1,6 @@
 /* 거래 파일을 마구 깨뜨려, 깨진 자료가 '계약 0건'으로 둔갑하거나 일부만 남은 채 정상으로 보이는지 봄(map-kinds loadDeals)
    실행: NODE_USE_ENV_PROXY=1 N=200 node tools/map-deals-fuzz.js [구코드,…]   공개 자료 GET 만. 씨앗 고정(SEED)
-   깨뜨리기: 실제 파일에서 그 건물과 이어진 자리를 골라 지우기·null·글자·숫자글자·음수·소수·무한대·없는 날짜·빈 객체·줄 자르기·참거짓. 비어도 되는 칸을 약속 안의 다른 값으로 바꾸거나 배열을 통째 []로 바꾼 것은 모양으로는 알 수 없어 따로 셈 */
+   깨뜨리기: 실제 파일에서 그 건물과 이어진 자리를 골라 지우기·null·글자·숫자글자·음수·소수·무한대·없는 날짜·빈 객체·줄 자르기·줄 빼기·줄 비우기·참거짓. 약속 안의 다른 값으로 바뀐 것은 모양으로 알 수 없어 따로 셈 */
 'use strict';
 const K = require('../assets/map-kinds.js'), B = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/', N = +process.env.N || 200; let seed = +process.env.SEED || 20270102;
 const rnd = n => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return Math.floor(seed / 0x7fffffff * n) % n; }, J = async p => { for (let i = 0; i < 4; i++) { try { const r = await fetch(B + p); if (r.ok) return r.json(); if (r.status === 404) return null; } catch (e) { /* 다시 */ } await new Promise(z => setTimeout(z, 800)); } throw new Error(p); };
@@ -14,7 +14,7 @@ function spots(p, j, it, dl) {
   else { const e = j.e[it.dong]; add(j, 'e', 'top'); if (dl === 's') { add(j, 'ta', 'top'); j.ta.forEach((x, i) => { if (x[1] === it.dong && o.length < 60) { add(j.ta, i, 'row'); for (let z = 0; z < 9; z++) add(x, z, 'cell'); } }); } if (e) { add(j.e, it.dong, 'unit'); rows(e, dl === 's' ? 'sold' : 'rl', dl === 's' ? 9 : 6); } }
   return o;
 }
-const MUT = [['지움', (c, k) => Array.isArray(c) ? c.splice(k, 1, undefined) : delete c[k]], ['null', (c, k) => c[k] = null], ['글자', (c, k) => c[k] = 'BAD'], ['빈 객체', (c, k) => c[k] = {}], ['숫자', (c, k) => c[k] = 7], ['음수', (c, k) => c[k] = -5.5], ['소수', (c, k) => c[k] = 1.25], ['무한대', (c, k) => c[k] = Infinity], ['NaN', (c, k) => c[k] = NaN],
+const MUT = [['줄 빼기', (c, k) => { if (Array.isArray(c[k]) && Array.isArray(c[k][0])) c[k].splice(rnd(c[k].length), 1); else c[k] = null; }], ['줄 비우기', (c, k) => { c[k] = Array.isArray(c[k]) ? [] : null; }], ['지움', (c, k) => Array.isArray(c) ? c.splice(k, 1, undefined) : delete c[k]], ['null', (c, k) => c[k] = null], ['글자', (c, k) => c[k] = 'BAD'], ['빈 객체', (c, k) => c[k] = {}], ['숫자', (c, k) => c[k] = 7], ['음수', (c, k) => c[k] = -5.5], ['소수', (c, k) => c[k] = 1.25], ['무한대', (c, k) => c[k] = Infinity], ['NaN', (c, k) => c[k] = NaN],
   ['없는 날짜', (c, k) => c[k] = 20261399], ['숫자글자', (c, k) => c[k] = String(c[k])], ['참', (c, k) => c[k] = true], ['겹배열', (c, k) => c[k] = [[c[k]]]], ['자름', (c, k) => { if (Array.isArray(c[k])) c[k] = c[k].length && Array.isArray(c[k][0]) ? c[k].map(r => r.slice(0, 2)) : c[k].slice(0, 2); else c[k] = null; }]];
 (async () => {
   const gs = (process.argv[2] || '11680,26350,41570,48121,50110,36110').split(','), T = {}, bad = []; let n = 0, same = 0;

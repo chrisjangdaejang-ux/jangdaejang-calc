@@ -354,7 +354,8 @@
     D: x => { const t = typeof x === 'number' || typeof x === 'string' ? String(x) : ''; if (!/^(19|20)\d{6}$/.test(t)) return false; const y = +t.slice(0, 4), m = +t.slice(4, 6), d = +t.slice(6); return m > 0 && m < 13 && d > 0 && d <= new Date(Date.UTC(y, m, 0)).getUTCDate(); } };
   const ROW = { offiS: [T.D, T.A, T.I, T.P, T.B, T.Z], offiJ: [T.D, T.A, T.I, T.P, T.R], offiW: [T.D, T.A, T.I, T.Z, T.W, T.R], rent: [T.D, T.A, T.I, T.Z, T.W, T.R], vh: [T.D, T.A, T.I, T.P, T.B],
     vb: [T.D, T.P, T.A, T.O(T.N), x => T.G(x) || fin(x)], hs: [T.D, T.V, T.G, T.G, T.N, T.N, T.G, T.P, T.G], rl: [T.D, T.G, T.A, T.Z, T.W, T.C], rr: [T.D, T.V, T.G, T.A, T.Z, T.W, T.C], price: [T.D, T.A, T.O(T.I), T.P] };
-  const fits = (w, r) => Array.isArray(r) && r.length >= w.length && w.every((g, i) => g(r[i])), rowsOk = (k, L) => Array.isArray(L) && L.every(r => fits(ROW[k], r)), paid = L => L.every(t => t[3] + t[4] > 0);
+  const fits = (w, r) => Array.isArray(r) && r.length >= w.length && w.every((g, i) => g(r[i])), rowsOk = (k, L) => Array.isArray(L) && L.every(r => fits(ROW[k], r)), paid = L => L.every(t => t[3] + t[4] > 0),
+    counted = u => { const j = u[10].filter(t => t[4] === 0).length; return u[5] === j && u[6] === u[10].length - j; };      // 파일이 평형마다 적은 전세·월세 건수 = 실제 줄 수(전국 234,072평형 모두 같음 1/2) — 일부 줄만 빠진 자료를 알아봄
   /** 파일의 뼈대(묶음과 줄 머리)가 약속대로인지 — 머리가 깨지면 어느 건물 것인지 모르므로 파일을 믿지 않음. 같은 문서는 한 번만 봄 */
   const HEAD = {
     offi: j => Array.isArray(j.units) && j.units.every(u => isO(u) && T.V(u.d) && T.G(u.j) && T.G(u.n) && (u.t === undefined || Array.isArray(u.t)) && Array.isArray(u.jl) && Array.isArray(u.wr)),
@@ -375,22 +376,23 @@
   /* 단독·다가구 rl(동별 전월세)은 엔진이 계약이 없는 동에서만 뺌 — 다른 칸(r12 · 구 최근 계약)에 그 동 계약이 있으면 빠진 것이 잘못. 구 최근 30건으로 대신하면 일부만 보이므로 쓰지 않음 */
   /** 이 건물(동)의 줄이 모두 약속대로면 {list, from} · 아니면 null. 한 줄이라도 깨졌으면 나머지만 골라 보이지 않음 */
   function pickRows(it, deal, k, j) {
-    const inB = (d, p, n) => it.bld ? `${d}|${jbN(p)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : d === it.dong, rentRows = pick => { const U = j.units.filter(pick); return U.every(u => rowsOk('rent', u[10]) && paid(u[10])); };
+    const inB = (d, p, n) => it.bld ? `${d}|${jbN(p)}|${n || ''}` === `${it.dong}|${jbN(it.jibun)}|${it.bname || ''}` : d === it.dong, rentRows = pick => { const U = j.units.filter(pick); return U.every(u => rowsOk('rent', u[10]) && paid(u[10]) && counted(u)); };
     if (k === 'offi') { const u = j.units.find(x => x.d === it.dong && jbN(x.j) === jbN(it.jibun) && (!it.okey || O().keyOf(x) === it.okey)); if (!u) return { list: [], none: true };
       if (deal === 's') return (u.t === undefined ? !u.s && !u.hi : rowsOk('offiS', u.t)) ? { list: offiDeals(it, j, null, 's') } : null;      // 엔진은 매매가 한 번도 없던 건물에서만 t 를 뺌(그때 s·hi 도 없음)
       return rowsOk(deal === 'j' ? 'offiJ' : 'offiW', deal === 'j' ? u.jl : u.wr) && (deal === 'j' || u.wr.every(t => t[4] > 0)) ? { list: offiDeals(it, j, null, deal) } : null; }
     if (k === 'rent') return it.kind === 'o' ? rentRows(x => x[0] === it.dong && jbN(x[3]) === jbN(it.jibun)) && { list: offiDeals(it, null, j, deal) } : rentRows(u => inB(u[0], u[3], u[1])) && { list: villaDeals(it, null, null, j, deal) };
-    if (k === 'vh') return Object.keys(j.ta).every(x => { const [d, p, n] = x.split('|'); return !inB(d, p, n) || rowsOk('vh', j.ta[x]); }) && { list: villaDeals(it, null, j, null, 's') };
+    if (k === 'vh') { const B = Object.keys(j.ta).filter(x => { const [d, p, n] = x.split('|'); return inB(d, p, n); });      // 동 전체: 지도가 적은 건물 수보다 적으면 건물이 통째로 빠진 것(전국 4,720동 모두 같음 1/2)
+      return B.every(x => j.ta[x].length && rowsOk('vh', j.ta[x])) && !(it.zone && it.nb > B.length) && { list: villaDeals(it, null, j, null, 's') }; }
     if (k === 'vb') return j.b.every(b => !inB(b.d, b.j, b.n) || rowsOk('vb', b.tr)) && { list: villaDeals(it, j, null, null, 's') };
     const e = j.e[it.dong]; if (!e) return it.e || j.ta.some(x => x[1] === it.dong) || j.rr.some(x => x[1] === it.dong) ? null : { list: [] };      // 지도나 이 파일의 다른 칸에는 있는 동인데 동 묶음이 빠짐
     if (deal === 's') return j.ta.every(x => x[1] !== it.dong || fits(ROW.hs, x)) && rowsOk('hs', e.sold) && { list: houseDeals(it, j, 's') };
-    return (e.rl ? rowsOk('rl', e.rl) : !(e.r12 > 0) && !j.rr.some(x => x[1] === it.dong)) && { list: houseDeals(it, j, deal) };
+    return (e.rl ? rowsOk('rl', e.rl) && paid(e.rl) : !(e.r12 > 0) && !j.rr.some(x => x[1] === it.dong)) && { list: houseDeals(it, j, deal) };
   }
-  /** 지도 자료가 아는 계약: 이 거래의 계약이 있다고 적혀 있으면 true — 이때 거래 파일이 0건이면 '빈 것이 맞음'이 아님 */
-  function knows(it, deal, from) {
-    const mo = x => +String(x).slice(0, 4) * 12 + +String(x).slice(4, 6), in3 = d => { const y = mo(it.rto || it.to || ''); return !!y && y - mo(d) < 35; };      // 개별 거래를 최근 3년치만 싣는 파일용
-    if (it.kind === 'o') return deal === 's' ? !!it.sale || !!it.lastS && in3(it.lastS.d) : (it.rent || []).some(r => (deal === 'j' ? r.nj : r.nw) > 0);
-    const L = it.last && it.last[deal]; return !!L && (from !== 'rent' || in3(L.d));
+  /** 지도 자료가 아는 계약과 맞는지: 지도가 센 건수보다 적거나, 지도가 아는 마지막 계약이 목록에 없으면 일부가 빠진 것 → 0건이라고도, 그것이 전부라고도 하지 않음 */
+  function agrees(it, deal, from, list) {
+    const mo = x => +String(x).slice(0, 4) * 12 + +String(x).slice(4, 6), in3 = d => { const y = mo(it.rto || it.to || ''); return !!y && y - mo(d) <= 35; }, has = d => list.some(t => +t.d === +d);      // 개별 거래를 최근 36개월(기준 달 포함)만 싣는 파일: 202612 이면 2024.01 부터
+    if (it.kind === 'o') return deal === 's' ? !(it.sale && !list.length) && !(it.lastS && in3(it.lastS.d) && !has(it.lastS.d)) : list.length >= (it.rent || []).reduce((n, r) => n + ((deal === 'j' ? r.nj : r.nw) || 0), 0);
+    const L = it.last && it.last[deal]; return !L || (from === 'rent' && !in3(L.d)) || has(L.d);
   }
   /** get(경로) → Promise(문서, 404 는 null, 그 밖의 실패는 던짐) · drop(경로) = 기억한 것을 버림(다시 열면 새로 받게). 그 거래에 필요한 파일만 받음 */
   async function loadDeals(it, deal, get, drop) {
@@ -401,8 +403,8 @@
       if (j === null || j === undefined) continue;
       if (!docOk(k, j)) return no('bad', p); let r; try { r = pickRows(it, deal, k, j); } catch (e) { r = null; } if (!r) return no('bad', p);
       if (k === 'offi' && deal !== 's' && !r.list.length) return no('miss');      // 대체 자료에도 없으면 전월세 파일이 없는 것이지 0건이 아님
-      if (r.list.length) return { st: 'ok', why: '', list: r.list, from: k, doc: j };
-      return knows(it, deal, k) ? no('diff', p) : { st: 'zero', why: '', list: [], from: k, doc: j };
+      if (!agrees(it, deal, k, r.list)) return no('diff', p);
+      return { st: r.list.length ? 'ok' : 'zero', why: '', list: r.list, from: k, doc: j };
     }
     return no('miss');
   }
