@@ -16151,7 +16151,7 @@ function pushAck(b) {
   if (/^[A-Za-z]{1,24}$/.test(String(b.se || ''))) ownerSendNote(P, { mid: b.t === 'om' && OWNER_MID.test(String(b.mid || '')) ? String(b.mid) : 'device', result: 'showerr:' + id.slice(0, 6) + ':' + String(b.se) });   // v206 꾸민 알림 실패 → 기본 알림으로 띄움
   if (b.t === 'omt') { const st = omTestGet(P), q = omTestAckPlan(st, b, id, at); if (!q) return { ok: true, saved: false }; if (q.ackOk && late > 0 && q.ack === at && !st.ack) q.ackLate = late; P.setProperty('OM_TEST', JSON.stringify(q)); return { ok: true, saved: true, bound: !!q.ackOk }; }   // v204 기기마다 시험 알림 수신(앞 6자) · v234 요청·기기 묶음
   const ledger = ownerTestLedger(P) || [], p = pushAckPlan(ledger, b, now);
-  if (!p || p.dup) return { ok: true, saved: false };
+  if (!p || p.dup || at < (+p.x.at || 0) - 60000) return { ok: true, saved: false };   // 보내기 전 시각의 확인은 어디에도 적지 않음(#1067 지적)
   p.x.recv = p.x.recv || at; p.x.recvBy = (Array.isArray(p.x.recvBy) ? p.x.recvBy : []).concat([p.id6]).slice(0, 5);
   P.setProperty('PUSH_TEST_LEDGER', ownerLedgerText(ledger));
   ownerSendNote(P, { mid: p.x.mid, result: 'recv:' + p.id6 });
@@ -16249,7 +16249,7 @@ function pushFirsts(P, rows, now) {
   const who = (k, ac) => { const a = ac || of[k] && String(of[k][9] || '') || ''; return PUSH_ACCT.test(a) ? a : 'd' + k.slice(1); }, L = ownerTestLedger(P); if (!Array.isArray(L)) throw new Error('ledger_invalid');
   const T = L.filter(e => e && e.day === day && e.mid), x = T.filter(e => e.status !== 'failed').pop() || T[T.length - 1];
   if (x) { const t6 = (x.to || [])[0] || x.p6, c = rows.filter(r => t6 ? String(r[0]).indexOf('k' + t6) === 0 : String(r[0]) === 'k' + fx), k = c.length === 1 ? String(c[0][0]) : '';
-    if (k) out.push({ kind: 'om', who: who(k, x.ac), ac: x.ac, k: k, st: x.status, at: +x.done || +x.at || 0, ref: x.mid + ':' + x.msha, seen: T.some(e => e.shown || (Array.isArray(e.recvBy) ? e.recvBy : []).indexOf(k.slice(1, 7)) >= 0) }); }
+    if (k) out.push({ kind: 'om', who: who(k, x.ac), ac: x.ac, k: k, st: x.status, at: +x.done || +x.at || 0, ref: x.mid + ':' + x.msha, seen: T.some(e => e.shown) }); }
   const S = pushDailyState(P, day); if (S.err) throw new Error(S.err);
   S.claims.forEach(c => { if (c.st !== 'released') out.push({ kind: 'dy', who: who(c.k, c.ac), ac: c.ac, k: c.k, st: c.st, at: c.at, ref: c.ref }); });
   return out;
@@ -16297,9 +16297,9 @@ function pushSecond(b) {
   if (b.step !== 'claim') return { ok: false, err: 'step' };
   if (!on) return { ok: true, skip: 'off', items: [], left: 0 };
   if (b.day !== day || !omSendWindow(now)) return { ok: true, skip: 'window', items: [], left: 0 };
+  const bd = parseJ(P.getProperty('PUSH_CNT_BAD'), null); if (bd && bd.day === day && bd.arr) return { ok: true, skip: 'arr_fail', items: [], left: 0 };   // 오늘 도착 기록 저장이 실패한 적이 있으면 '안 왔다'고 할 수 없으니 보내지 않음
   const psh = book().getSheetByName(SH_PUSH), rows = pushOwnerAcctFill(psh ? pushRows(psh) : []), first = pushFirsts(P, rows, now), fx = P.getProperty('PUSH_TEST_ENABLED') === '1' ? String(P.getProperty('PUSH_TEST_DEVICE_ID') || '') : '';
-  const seen = pushDayRows(SH_ARR, ARRH.length, day).map(x => String(x.r[2]) + String(x.r[1]));   // 아래는 도착 기록 저장이 실패했을 때의 보조: 표시 집계(같은 원고·보낸 기기만)
-  ['sh', 'ck'].forEach(s => { const st = pushCntGet(P, 'dy', s); if (st && st.day === day && typeof st.ids === 'string') first.forEach(f => { if (f.kind === 'dy' && f.ref === st.ref && pushCntHas(st, f.k.slice(1, 1 + PUSH_CNT_W))) seen.push('dy' + f.k); }); });
+  const seen = pushDayRows(SH_ARR, ARRH.length, day).map(x => String(x.r[2]) + String(x.r[1]));   // 확인은 검증을 통과한 이 기록 한 곳만 봄(장부 recvBy·표시 집계는 쓰지 않음 — 거절한 보고가 다른 길로 들어오지 않게, #1067 지적)
   const msg = {}; ['om', 'dy'].forEach(k => { const x = b[k]; if (x && /^[a-f0-9]{64}$/.test(String(x.msha || ''))) msg[k] = String(x.mid) + ':' + x.msha; });
   const arg = { rows: rows, first: first, two: two.filter(x => x.req !== req), seen: seen, on: on, fixed: fx, lat: parseJ(P.getProperty('PUSH_LAT'), {}), now: now, msg: msg, app: P.getProperty('APP_PUSH_ON') === '1', admin: bAdminIds().map(k => hashOf('push|' + k).slice(0, 25)) }, plan = push2Plan(arg);
   const item = p => { const y = parseJ(p.r[7], {}); return { id: String(p.r[0]).slice(1), e: String(p.r[1]).replace(/^'/, ''), p: y.p, a: y.a, kind: p.kind }; };
@@ -16315,10 +16315,10 @@ function pushSecond(b) {
 /** 도착률(순수 계산): 사람마다 첫째 길의 종류로 나눠 셈. 시각 = 그 사람의 어느 길이든 처음 온 확인 − 첫째 길로 보낸 시각. 앱을 연 것만으로는 도착으로 세지 않음 */
 function pushRatePlan(rows, first, two, arr) {
   const of = {}, G = {}, A = {}; rows.forEach(r => { of[String(r[0])] = r; });
-  arr.forEach(x => { const q = x.kind + x.k; A[q] = A[q] ? Math.min(A[q], x.at) : x.at; });
+  arr.forEach(x => { const q = x.kind + x.k; (A[q] = A[q] || []).push(x.at); });
   const by = {}; first.forEach(f => { if (['accepted', 'unknown', 'claimed'].indexOf(f.st) < 0) return; const q = f.kind + '|' + f.who; if (!by[q] || f.at < by[q].at) by[q] = f; });
   Object.keys(by).forEach(q => { const f = by[q], g = f.kind + '|' + pushWayOf(of[f.k]), z = G[g] = G[g] || [0, 0, 0, 0, 0, 0, 0], s = two.find(x => x.who === f.who && x.kind === f.kind && (x.st === 'accepted' || x.st === 'unknown' || x.st === 'claimed'));
-    const t = Math.min.apply(null, [f.k].concat(s ? [s.k] : []).map(k => A[f.kind + k] || Infinity)), m = (t - f.at) / 60000;
+    const t = Math.min.apply(null, [Infinity].concat([f.k].concat(s ? [s.k] : []).reduce((a, k) => a.concat(A[f.kind + k] || []), []).filter(x => x >= f.at - 60000)))   /* 보내기 전 시각은 도착이 아님 */, m = (t - f.at) / 60000;
     z[0]++; if (m < 10) z[1]++; if (m < 60) z[2]++; else if (t < Infinity) z[3]++; else z[4]++; if (s) { z[5]++; if (t < Infinity && t >= s.at - 60000) z[6]++; } });
   return Object.keys(G).sort().map(g => g.split('|').concat(G[g]));
 }
@@ -16328,7 +16328,7 @@ function pushMorningSum(P, now) {
   const sh = book().getSheetByName(SH_PUSH), rows = pushOwnerAcctFill(sh ? pushRows(sh) : []), two = push2Rows(now), arr = pushDayRows(SH_ARR, ARRH.length, day).map(x => ({ k: String(x.r[1]), kind: String(x.r[2]), at: Number(x.r[3]) || 0, how: String(x.r[4]) }));
   const L = ownerTestLedger(P); if (!Array.isArray(L)) return { ok: false, err: 'ledger_invalid' };
   const T = L.filter(e => e && e.day === day && e.mid && e.status !== 'failed'), z = two.find(x => x.kind === 'om');
-  const om1 = T[T.length - 1], seen1 = om1 && T.some(e => e.noany || e.shown || (Array.isArray(e.recvBy) ? e.recvBy : []).some(x => (e.to || [e.p6]).indexOf(x) >= 0 || z && x === z.k.slice(1, 7)));   // 보낸 기기에서 온 확인만
+  const seen1 = T.some(e => e.noany || e.shown);
   if (T.length && !seen1 && !arr.some(x => x.kind === 'om')) {
     const x = T[T.length - 1], n = L.filter(e => e && e.noany).length + 1, sec = z ? '둘째 길(' + (z.way === 'same' ? '같은 길 다시' : '다른 길') + '): ' + ({ accepted: '푸시 서비스 접수, 확인 없음', unknown: '결과 불명', failed: '보내기 실패', late: '마감이 지나 보내지 않음', claimed: '보내다 멈춤(결과 없음)' }[z.st] || z.st) : push2On(P) ? '둘째 길: 보낼 수 있는 길이 없었음' : '둘째 길: 꺼져 있음';
     x.noany = now; P.setProperty('PUSH_TEST_LEDGER', ownerLedgerText(L)); ownerSendNote(P, { mid: x.mid, result: 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off') }); out.noany = 1;
