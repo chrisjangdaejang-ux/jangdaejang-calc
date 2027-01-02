@@ -13,5 +13,6 @@ const st = G.slice(G.indexOf('function wdStores('), G.indexOf('/** 이 표에 �
 check('대화 기록도 지움', /'대화'/.test(G) && /AI 비서 대화/.test(gone)); check('무료 지킴이만 바로 지우고 결제한 지킴이는 끝난 뒤 30일', /JGC\['상품'\]\]\) === 'free'/.test(G) && /무료 지킴이/.test(gone) && /끝나거나 중지한 날부터 30일 뒤/.test(P) && /따로 결제한 지킴이[^]*?30일/.test(keep));
 check('결제 5년·분쟁 3년 = 처리방침', /대금 결제 기록 5년, 소비자 불만·분쟁 처리 기록 3년/.test(P) && /결제·환불·계약 기록<\/td><td>5년/.test(keep) && /분쟁 처리 기록<\/td><td>3년/.test(keep)); check('세금 증빙 5년 = 처리방침', /「국세기본법」에 따라 5년/.test(P) && /증빙<\/td><td>5년/.test(keep));
 check('지운 글 처리 기록·신고 기록 1년 = 약관', /처리 기록\(글 번호·상태·날짜\)만 1년/.test(T) && /신고 기록<\/td><td>1년/.test(keep));
-check('휴대폰 알림 줄은 탈퇴로 지워지지 않음(표식만) → 끄는 법을 따로 안내', /wipe\(SH_PUSH, 10\)/.test(G) && /\[휴대폰 알림 끄기\]/.test(main) && rd('assistant/index.html').concat(rd('assets/asst-push.js'), fs.readdirSync(path.join(__dirname, '../assets')).filter(f => /^asst.*\.js$/.test(f)).map(f => rd('assets/' + f)).join('')).includes('휴대폰 알림 끄기'));
+check('휴대폰 알림: 계정과 이어진 신청은 탈퇴로 지우고(실제 동작은 withdraw-push-test), 로그인 없이 켠 것만 남는다고 안내', /function pushUserGone[^]{0,900}sh\.deleteRow/.test(G) && /휴대폰 알림 신청\(로그인한 모든 기기\)/.test(gone) && /로그인하지 않은 채 켠 알림/.test(main) && /\[휴대폰 알림 끄기\]/.test(main) && /탈퇴하면 회원번호·닉네임과 계정에 저장한 자료·알림 신청을 바로 삭제/.test(P.replace(/<[^>]+>/g, '')) && rd('assets/asst-push.js').includes('b.au = 1'));
+check('아침 소식 보낸 기록 7일 = 서버·처리방침', /DYC_KEEP = 7/.test(G) && /7일 동안/.test(P) && /아침 소식을 보낸 기록[^]*?<td>7일/.test(keep));
 console.log('탈퇴 안내 화면: ' + ok + '개 통과, ' + bad + '개 실패'); process.exit(bad ? 1 : 0);

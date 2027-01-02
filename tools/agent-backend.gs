@@ -15218,10 +15218,14 @@ function pushHeadFix(sh) { try { const h = sh.getRange(1, 8, 1, 3).getValues()[0
 /** 계정 표식(대표 12/29 21:22 승인 — 같은 사람이 휴대폰·브라우저 여러 곳에서 켜도 아침 비서톡은 한 번): 로그인 세션이 확인되면 카카오 회원번호를 되돌릴 수 없게 바꾼 값(비밀 소금 해시 앞 24자).
     로그인하지 않았거나 세션이 끝났으면 '' — 회원번호·이름은 적지 않음 */
 function pushAcctOf(b) { if (!b || !b.s) return ''; try { return hashOf('push|' + sessionUser(b.s).k).slice(0, 25); } catch (e) { return ''; } }
-/** 탈퇴한 회원의 계정 표식 지우기(알림은 기기에서 끌 때까지 그대로) */
+/** 회원 탈퇴: 그 계정으로 이어진 휴대폰 알림 신청을 모든 기기에서 바로 지움(처리방침 2장 '탈퇴하면 … 알림 신청을 바로 삭제') + 발송 기록의 계정 표식 비우기.
+    예전에는 표식만 지우고 신청은 남겨 방침과 달랐음(#1057). 로그인하지 않고 켠 알림은 누구 것인지 서버가 알 수 없어 그대로(끄는 법은 withdraw/ 안내). 못 지우면 오류 → 탈퇴 처리가 10분마다 다시 */
 function pushUserGone(k) {
   const h = hashOf('push|' + k).slice(0, 25), wipe = (name, col) => { const sh = book().getSheetByName(name), n = sh ? sh.getLastRow() : 0; if (n < 2) return; sh.getRange(2, col, n - 1, 1).getValues().forEach((r, i) => { if (String(r[0] || '') === h) sh.getRange(i + 2, col).setValue(''); }); };
-  wipe(SH_PUSH, 10); wipe(SH_DYC, 6); wipe(SH_2ND, 2);
+  { const sh = book().getSheetByName(SH_PUSH), rows = sh ? pushRows(sh) : []; let left = 0;   // 도착·진단 기록을 먼저 지우고 줄을 지움
+    for (let i = rows.length - 1; i >= 0; i--) if (String(rows[i][9] || '') === h) { if (pushTraceDrop(String(rows[i][0]).slice(1))) sh.deleteRow(i + 2); else left++; }
+    if (left) throw new Error('알림 신청을 지우지 못함'); }
+  wipe(SH_DYC, 6); wipe(SH_2ND, 2);
   const P = PropertiesService.getScriptProperties(), L = ownerTestLedger(P); if (L && L.some(e => e && e.ac === h)) P.setProperty('PUSH_TEST_LEDGER', ownerLedgerText(L.map(e => e && e.ac === h ? Object.assign({}, e, { ac: '' }) : e)));   // 대표 발송 장부의 계정 표식(Codex 5120747764)
 }
 /** 대표 원고를 받을 기기 — 12/25 v220 단일 기기 강제(engine #132·calc #196 8049255904 ChatGPT 안전 조건 · 대표 승인 '단일 인증 기기, 접수/불명 재전송 금지').
@@ -15620,6 +15624,8 @@ function pushSub(b) {
   if (b.k && typeof b.k === 'object' && (b.k.p || b.k.a) && !(pushKeyCell(b.k) && pushKeyUsable(b.k.p, b.k.a))) return { ok: false, gone: 1, code: 'badkey', err: '알림 연결이 온전하지 않아요. 새로 연결할게요.' };
   const i = rows.findIndex(r => String(r[0]) === uKey(id)), ky0 = pushKeyCell(b.k), own = pushOwnerOf(b), ac = pushAcctOf(b);
   const prev = /^[a-f0-9]{32}$/.test(String(b.prev || '')) && String(b.prev) !== id ? String(b.prev) : '', pi = prev ? rows.findIndex(r => String(r[0]) === uKey(prev)) : -1;
+  /* 앱을 열 때 저절로 하는 확인(au 1)이 '로그인한 채 켠 알림'(li 1)인데 서버에 줄이 없고 지금 로그인도 아니면 = 탈퇴로 지운 것일 수 있음 → 되살리지 않고 기기에서도 끔. 사람이 [휴대폰 알림 켜기]를 누르면 au 가 없어 새로 켜짐 */
+  if (Number(b.au) === 1 && Number(b.li) === 1 && i < 0 && pi < 0 && !ac) return { ok: false, code: 'left', err: '로그인이 끝나 알림 신청이 지워졌어요. 다시 받으려면 알림을 켜 주세요.' };
   const ky = pushKeyWay(ky0, b.dg, i >= 0 ? rows[i][7] : pi >= 0 ? rows[pi][7] : '');
   const guard = pi >= 0 && (Number(rows[pi][8]) === 1 || prev === String(P0.getProperty('PUSH_TEST_DEVICE_ID') || ''));   // 대표 줄·고정 대표 번호
   const same = pi >= 0 && !guard && !!ky && pushProofOk(rows[pi], e, b.pf), chg = Number(b.chg) === 1;
