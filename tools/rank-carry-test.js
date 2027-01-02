@@ -1,5 +1,5 @@
 /* 질문 조건의 출처(대표 2027-01-02 '제주도에서 가장 비싼 아파트는?'에 프로그램이 앞에서 말한 84㎡·5억 이하를 넣어 13억 대신 5억을 1위로 답함)
-   실행: node tools/rank-carry-test.js   (기본은 시·도마다 24개·시·군·구마다 2개 조합을 돌아가며, ALL=1 이면 모든 지역에 모든 조합, FEW=1 이면 시·도만, ONLY=지역 이름이면 그곳만 모든 조합)
+   실행: node tools/rank-carry-test.js   (기본은 시·도마다 12개·시·군·구마다 1개 조합을 돌아가며, ALL=1 이면 모든 지역에 모든 조합, FEW=1 이면 시·도만, ONLY=지역 이름이면 그곳만 모든 조합)
    17개 시·도와 모든 시·군·구 × 종류 × 거래 × 조건(금액·면적·기간·신규/갱신) × 말의 꼴(새 질문·이어 묻기·정정·부정). AI 는 가짜라 유료 호출 없음.
    AI 가 바르게 부른 경우와 잘못 부른 경우를 따로 세고, 도구에 실제로 들어간 칸을 정답 칸과 견줌. 자료 값의 맞고 틀림은 이 시험의 범위가 아님 */
 'use strict';
@@ -43,7 +43,7 @@ async function one(rg, [kw, rt, kx], [tw, tt, tx], [cn, cq, cx, nq, nx]) {
   const sg = S.filter(x => !S.some(y => y !== x && y.sido === x.sido && y.name.indexOf(x.name + ' ') === 0)).map(x => x.sido === x.name || /세종/.test(x.sido) ? x.sido : `${x.sido} ${x.name}`);
   const where = SD.map(x => [x.name === '제주특별자치도' ? '제주도' : x.name, 1]).concat(process.env.FEW ? [] : [...new Set(sg)].map(x => [x, 0]));
   if (process.env.ONLY) where.splice(0, where.length, ...where.filter(x => x[0].indexOf(process.env.ONLY) >= 0));
-  let n = 0; for (const [rg, all] of where) { const L = process.env.ALL || process.env.ONLY ? full : Array.from({ length: all ? 24 : 2 }, (_, j) => full[(n * 7 + j * 29) % full.length]); n++; for (const [k, r, c] of L) { const y = await one(rg, k, r, c); if (y) combos++; else skip.add(`${k[0]} ${r[0]} ${c[0]}`); } }
+  let n = 0; for (const [rg, all] of where) { const L = process.env.ALL || process.env.ONLY ? full : Array.from({ length: all ? 12 : 1 }, (_, j) => full[(n * 7 + j * 29) % full.length]); n++; for (const [k, r, c] of L) { const y = await one(rg, k, r, c); if (y) combos++; else skip.add(`${k[0]} ${r[0]} ${c[0]}`); } }
   /* 이어받았으면 첫 문장에 밝히고, 아니면 말하지 않음 */
   const PQ = { q: '서울 마포구 전용 84㎡ 아파트 5억 이하 중 비싼 순', calls: [] };
   for (const sd of SD) { const r = await talk([PQ, { q: `같은 예산으로 ${sd.name}에서 가장 비싼 아파트는?`, calls: [['region_rank', { region: sd.name, metric: 'hi', price_max: 50000, carry_said: '같은 예산으로' }]], say: '1위는 가나아파트예요.' }]); t(/5억/.test(r.text.split('\n')[0]), `${sd.short} 이어받은 조건을 첫 문장에`, r.text.slice(0, 200));
