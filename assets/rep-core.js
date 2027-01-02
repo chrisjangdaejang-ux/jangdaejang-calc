@@ -191,8 +191,8 @@
   }
   /** 시세 파일(price/{구}) 받기에 이번 달 신고분을 함께: withRec(구, 시세 파일 약속, getJ) → 시세 파일(그대로). 이번 달 파일이 없거나 못 받으면 시세 파일만으로 */
   function withRec(g, price, getJ) {
-    /* 부를 때마다 새로 받음(고쳐진 신고분이 다시 올라온 것을 놓치지 않게). 404 = 이번 달 파일이 없음, 그 밖의 실패 = 못 받음(RECM) → 값 옆에 '이번 달 신고분은 빠져 있음'을 적음 */
-    return Promise.all([price, Promise.resolve().then(() => getJ('price_recent/' + g + '.json')).then(j => { if (!j || !j.u) throw new Error('recent ' + g); RECS[g] = j; delete RECM[g]; }).catch(e => { if (e && e.status === 404) delete RECM[g]; else if (!RECS[g]) RECM[g] = 1; })]).then(([p]) => { const U = Array.isArray(p) ? p : p && p.units; if (Array.isArray(U)) { const e = endOf(g, U); if (e) ENDG[g] = e; } return p; });
+    /* 부를 때마다 새로 받음(고쳐진 신고분이 다시 올라온 것을 놓치지 않게). 404 = 이번 달 파일이 없음, 그 밖의 실패 = 못 받음(RECM). 어느 쪽이든 전에 받아 둔 신고분은 버림(옛 판을 말없이 계속 쓰지 않게) → 값 옆에 '이번 달 신고분은 빠져 있음'을 적음 */
+    return Promise.all([price, Promise.resolve().then(() => getJ('price_recent/' + g + '.json')).then(j => { if (!j || !j.u) throw new Error('recent ' + g); RECS[g] = j; delete RECM[g]; }).catch(e => { delete RECS[g]; if (e && e.status === 404) delete RECM[g]; else RECM[g] = 1; })]).then(([p]) => { const U = Array.isArray(p) ? p : p && p.units; if (Array.isArray(U)) { if (ENDW) ENDW.delete(U); const e = endOf(g, U); if (e) ENDG[g] = e; } return p; });
   }
   /** u = 시세·점수 파일의 한 줄. 붙여 둔 값(u.rep — attach)이 있으면 그것, 개별 거래(u[11])가 있으면 거기서 셈, 둘 다 없으면 null(추정으로 메우지 않음).
       units = 그 구의 모든 줄(기간 끝 날을 정함, 없으면 전에 받은 구 파일의 것) · months = 자료 달 목록 */
@@ -233,11 +233,13 @@
     o = o || {}; const g0 = { ok: false, v: null, r: null, m: 0, from: '', to: '', sale: null, ns: 0, sa: null, jeonse: null, nj: 0, ja: null, few: false, why: '' }, y0 = { ok: false, v: null, m: 0, from: '', to: '', sale: null, ns: 0, sa: null, dep: null, mon: null, nw: 0, wa: null, few: false, why: '' };
     const none = w => ({ gap: Object.assign({}, g0, { why: w }), yld: Object.assign({}, y0, { why: w }) });
     if (o.same !== true) return none('여러 건물이 섞였거나 지번이 가려진 거래라 같은 건물끼리 견줄 수 없어 계산하지 않았어요');
-    const to = ymd(o.to); if (!to) return none('자료의 마지막 계약일을 몰라 계산하지 않았어요');
+    const to = ymd(o.to); if (!to || !real(to)) return none('자료의 마지막 계약일을 몰라 계산하지 않았어요');
     if (!Array.isArray(o.sale) || !Array.isArray(o.rent)) return none(`${!Array.isArray(o.sale) ? '매매' : '전월세'} 자료를 받지 못해 계산하지 않았어요`);
+    /* 말이 안 되는 줄(달력에 없는 날짜, 무한대·숫자 아님, 0 이하 매매가, 음수 보증금·월세)은 세지 않음 */
+    const fin = v => v !== null && v !== '' && typeof v !== 'boolean' && isFinite(+v), won = v => v == null || v === '' ? true : fin(v) && +v >= 0, sz0 = v => v == null || v === '' || (fin(v) && +v >= 0);
     const B = o.band, inB = a => !B || (+a > 0 && +a >= +B[0] && +a < +B[1]);
-    const S = o.sale.filter(t => Array.isArray(t) && +t[3] > 0 && inB(t[1])).map(t => ({ date: ymd(t[0]), v: +t[3], a: +t[1] || 0 }));
-    const Q0 = o.rent.map(t => Array.isArray(t) ? { date: t[0], area: t[1], dep: t[3], mon: t[4], renew: t[5] } : t).filter(t => t && inB(t.area)).map(t => ({ date: ymd(t.date), dep: +t.dep || 0, mon: +t.mon || 0, a: +t.area || 0, old: t.renew === '갱신' || t.renew === 1, isN: t.renew === '신규' || t.renew === 0 })), Q = Q0.filter(t => t.isN);   // '신규'라고 적힌 계약만. 구분이 안 적힌 계약(최근 1년 약 1.5%)은 새로 맺은 값인지 알 수 없어 섞지 않고 건수만 까닭에 적음(1/2 독립 검증)
+    const S = o.sale.filter(t => Array.isArray(t) && real(t[0]) && fin(t[3]) && +t[3] > 0 && sz0(t[1]) && inB(t[1])).map(t => ({ date: ymd(t[0]), v: +t[3], a: +t[1] || 0 }));
+    const Q0 = o.rent.map(t => Array.isArray(t) ? { date: t[0], area: t[1], dep: t[3], mon: t[4], renew: t[5] } : t).filter(t => t && real(t.date) && won(t.dep) && won(t.mon) && sz0(t.area) && inB(t.area)).map(t => ({ date: ymd(t.date), dep: +t.dep || 0, mon: +t.mon || 0, a: +t.area || 0, old: t.renew === '갱신' || t.renew === 1, isN: t.renew === '신규' || t.renew === 0 })), Q = Q0.filter(t => t.isN);   // '신규'라고 적힌 계약만. 구분이 안 적힌 계약(최근 1년 약 1.5%)은 새로 맺은 값인지 알 수 없어 섞지 않고 건수만 까닭에 적음(1/2 독립 검증)
     const isJ = t => t.mon === 0 && t.dep > 0, isW = t => t.mon > 0, J = Q.filter(isJ), W = Q.filter(isW), ren = (f, nm) => { const c = g => inWin(Q0.filter(t => f(t) && g(t)), periodFrom(to, 12), to).length, n = c(t => t.old), k = c(t => !t.old && !t.isN), z = [n ? `갱신 ${nm} ${n}건` : '', k ? `신규인지 갱신인지 안 적힌 ${nm} ${k}건` : ''].filter(Boolean); return z.length ? `(${z.join('과 ')}은 빼요)` : ''; };
     const sz = L => { const z = L.map(t => t.a).filter(v => v > 0); return z.length ? Math.round(median(z) * 100) / 100 : null; }, far = (x, y) => x != null && y != null && Math.abs(x - y) > Math.max(3, x * 0.06);
     const pair = (R, nm, f) => { let c = null; for (const m of [3, 12]) { const from = periodFrom(to, m), s = inWin(S, from, to), q = inWin(R, from, to); c = { m, from, to, s, q }; if (s.length >= MIN && q.length >= MIN) break; }

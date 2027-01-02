@@ -307,6 +307,13 @@
     return b.pend ? '확인 중' : eokShort(b.price);
   }
   /* ---------- 시·도·구·동 요약 말풍선: 고른 거래(매매·전세·월세)·종류·평형을 그대로 따름. 엔진 pmap/sum 의 칸만 쓰고, 값이 없으면 다른 값으로 메우지 않고 까닭을 적음 ---------- */
+  /** 받은 요약 파일이 약속한 모양인지(k = 'index' 또는 구 코드). 전국 {s: {시·도: {pr, c}}, g: {구: {pr, c}}} · 구 {g: 구 코드, pr, d: {동: c}}.
+      비었거나 모양이 다르거나 다른 구의 파일이면 받은 것으로 치지 않음(1분 뒤 다시 받음) */
+  function sumOk(j, k) {
+    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), all = (m, f) => ob(m) && Object.keys(m).every(x => f(m[x])), box = b => ob(b) && ob(b.pr) && ob(b.c), some = m => ob(m) && Object.keys(m).length > 0;
+    if (!ob(j)) return false;
+    return k === 'index' ? some(j.s) && some(j.g) && all(j.s, box) && all(j.g, box) : String(j.g) === String(k) && ob(j.pr) && all(j.d, ob);
+  }
   /** box = pmap/sum 의 {pr, c}(시·도·구) 또는 동의 {pr, c}, o = {kd, dl, size} → {v(글자), num(정렬용), n, m} | null */
   function sumValue(box, o) {
     const k = o.kd === 'all' ? 'a' : o.kd, kd = k + o.dl, q = box && box.c && box.c[kd] && box.c[kd][o.size || ''], p = box && box.pr && box.pr[kd]; if (!Array.isArray(q) || !Array.isArray(p)) return null;
@@ -358,7 +365,7 @@
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
   const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
-    eokShort, ppyText, pct, tone, TONES, mainText, groupText, sumValue, sumWhy, SUM_WHY, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
+    eokShort, ppyText, pct, tone, TONES, mainText, groupText, sumValue, sumOk, sumWhy, SUM_WHY, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

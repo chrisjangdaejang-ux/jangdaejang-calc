@@ -68,8 +68,9 @@ def tx1(k, g, E):
         if not n:
             if RAW.get(str(y)) and (YD.get(str(y)) or [0, 0, None])[2] != RAW[str(y)]: raise Mismatch(f'원자료 {RAW[str(y)]}건이 있는데 공개 줄이 없고, 모두 해제라는 근거도 없음: {k} {g} {y}')
             continue
-        j = get(f'tx/{k}/{g}/{y}.json.gz?t={int(time.time())}', TXB if ix.get('at') == 'r2' else PUB, False)
-        if (YD.get(str(y)) or ['', ''])[1] != MD[f'tx/{k}/{g}/{y}.json.gz']: raise Mismatch(f'연도 파일이 색인이 가리키는 판이 아님(옛 판): {k} {g} {y} 색인 {n}건, 받은 것 {len(j.get("r") or [])}건')
+        sl = ((YD.get(str(y)) or []) + [''] * 6)[5]; yf = f'tx/{k}/{g}/{y}{"-" + sl if isinstance(sl, str) and sl else ""}.json.gz'      # 여섯째 칸 글자 = 저장 자리(<연도>-b …, engine #647)
+        j = get(f'{yf}?t={int(time.time())}', TXB if ix.get('at') == 'r2' else PUB, False)
+        if (YD.get(str(y)) or ['', ''])[1] != MD[yf]: raise Mismatch(f'연도 파일이 색인이 가리키는 판이 아님(옛 판): {k} {g} {y} 색인 {n}건, 받은 것 {len(j.get("r") or [])}건')
         if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise Mismatch(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
         for r in j['r']:      # 줄 하나하나: 칸 수가 색인의 칸 이름 수와 같고, 달력에 있는 날짜이고, 금액·보증금이 음수가 아님
             if not isinstance(r, list) or len(r) != NF(k): raise SystemExit(f'칸 수가 다른 줄: {k} {g} {y} ({len(r) if isinstance(r, list) else 0}칸, 약속 {NF(k)}칸)')

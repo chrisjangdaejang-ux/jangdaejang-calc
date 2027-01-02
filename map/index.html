@@ -1319,7 +1319,7 @@ $('mlist').addEventListener('click', e => {
 
 /* 시·도·구·동 요약(엔진 pmap/sum): 고른 거래·종류·평형마다 따로 센 값. 파일이 없으면(404) 값을 비우고 까닭을 적음 */
 const SUMF = {};
-function sumFile(k){ if (!SUMF[k] || (SUMF[k].st === 'err' && Date.now() - SUMF[k].t > 60000)) {   /* 실패는 1분 뒤 다시 받음 */ SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = j && (j.g || j.d) ? { st: 'ok', j } : { st: 'err', t: Date.now() }; render(); }).catch(() => { SUMF[k] = { st: 'err', t: Date.now() }; render(); }); } return SUMF[k]; }
+function sumFile(k){ if (!SUMF[k] || (SUMF[k].st === 'err' && Date.now() - SUMF[k].t > 60000)) {   /* 실패는 1분 뒤 다시 받음 */ SUMF[k] = { st: 'wait' }; J(DATA + 'pmap/sum/' + k + '.json').then(j => { SUMF[k] = C.sumOk(j, k) ? { st: 'ok', j } : { st: 'err', t: Date.now() }; render(); }).catch(() => { SUMF[k] = { st: 'err', t: Date.now() }; render(); }); } return SUMF[k]; }
 const sumO = () => ({ mode: S.mode, kd: S.kd, dl: S.dl, size: S.size, price: S.price, age: S.age, hh: S.hh, jg: S.jg, stn: S.stn, hq: HQQ });
 const SUM_T = { s: '매매 3.3㎡당', j: '전세 보증금 3.3㎡당', w: '월세(보증금/월)' };
 
