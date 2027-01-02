@@ -9,6 +9,12 @@ const unit = (c, s, list = true) => { const t = []; c.forEach((n, i) => { for (l
 const a = Z(); a[35] = 357; a[30] = 3; a[20] = 10; const b = Z(); b[35] = 2; b[33] = 120; b[20] = 300;
 for (const [n, c] of [['한 달만 넘침', a], ['두 달이 넘침', b]]) { eq(n + ' · 예전 파일', M.counts(unit(c, old(c))), c); eq(n + ' · 새 파일', M.counts(unit(c, enc(c))), c); }
 eq('목록 없는 점수 행도 되살림', M.counts(unit(a, old(a), false)), a); const s74 = Z(); s74[10] = 74; s74[35] = 1; eq('정말 74건이면 그대로', M.counts(unit(s74, enc(s74))), s74);
+/* ChatGPT #1071 반례: 근거가 없거나 서로 어긋나면 정확한 수처럼 내지 않음 */
+const mini = (u7, n, by) => { const u = ['1', '동', '단지', '84㎡대', 85, n, [1, 1, 1], enc(u7), '1', 1, [1, 1, 1]]; if (by) { const t = []; by.forEach((k, i) => { for (let j = 0; j < k; j++) t.push([20261001 + i * 100, 85, 1, 1, 0]); }); u.push(t); } return u; };
+const st = u => { const c = M.counts(u); return c.unsure ? '확인 안 됨' : [...c]; };
+eq('모두 잘리고 목록 없음', st(mini([74, 74, 74], 517)), '확인 안 됨'); eq('모두 잘리고 온전한 목록', st(mini([74, 74, 74], 517, [80, 80, 357])), [80, 80, 357]); eq('잘리지 않은 달이 목록과 다름', st(mini([74, 2, 1], 100, [74, 25, 1])), '확인 안 됨');
+eq('잘린 달 없이 합이 다름', st(mini([10, 2, 1], 100)), '확인 안 됨'); eq('목록이 거래 수보다 적음', st(mini([74, 1, 1], 120, [74, 1, 1])), '확인 안 됨'); eq('월별 합이 거래 수보다 큼', st(mini([74, 2, 1], 50)), '확인 안 됨'); eq('정말 0건', st(mini([0, 0, 0], 0)), [0, 0, 0]); eq('새 파일', st(mini([80, 80, 357], 517, [80, 80, 357])), [80, 80, 357]);
+{ const u = mini([10, 2, 1], 100), m3 = ['202610', '202611', '202612'], b = M.bandSummary(u, m3); eq('확인 안 된 건수는 화면까지 상태가 감', [b.cnt12, b.recent3, M.volume(u).last12, M.trend(u, null, m3, 12).cnt, REC.cnt12(u), K.turnover([u], 10), K.chartData('cnt', { u, months: m3 }).line.size, M.cntTxt(null), M.cntTxt(1234)], [null, null, null, [], null, null, 0, '확인 안 됨', '1,234건']); }
 eq('예전 부르는 방법(글자)도 그대로', M.counts('012'), [0, 1, 2]); eq('빈 값', [M.counts(null), M.counts('')], [[], []]);
 for (const [k, u] of [['예전', unit(a, old(a))], ['새', unit(a, enc(a))]]) {
   eq(k + ' · 시세 요약 1년·3개월', [M.bandSummary(u, MS).cnt12, M.bandSummary(u, MS).recent3], [360, 357]); eq(k + ' · 거래량', M.volume(u).last12, 360); eq(k + ' · 그래프 막대', M.trend(u, null, MS, 12).cnt[11], 357);
@@ -22,17 +28,22 @@ if (VC.serX) {
   eq('상가: 새 칸은 모든 거래', VC.serX('shop', { ...base, n: { c: [0, ...Array(36).fill(1)] }, na: { c: [0, ...Array(36).fill(3)] } }, {}, false).arr, Array(36).fill(3));
   eq('상가: 예전 파일이 섞이면 모두 예전 칸', VC.serX('shop', { ...base, n: { c: [0, ...Array(36).fill(1)] }, na: { c: [0, ...Array(36).fill(3)] } }, {}, true).arr, Array(36).fill(1));
   eq('공장: 월별 칸이 있으면 목록이 잘려도 온전', VC.serX('factory', { ...base, ind: { n: { c: [5, 630] }, m: { c: q36 }, tr: { c: [[20261201]] } } }, {}).arr, q36);
-  VC.setToday('202701'); const long = Array.from({ length: 130 }, () => [20261105, 50, 1, 1, 0]); const v = VC.serX('villa', { to: '202701', recentFrom: '202402', ta: { a: long, b: [[20240305, 50, 1, 1, 0]] } }, {}); eq('빌라: 최근 3년은 잘리지 않은 것으로', [v.arr[0], v.arr[2], v.arr[34]], [null, 1, 130]);
+  VC.setToday('202701'); const long = Array.from({ length: 130 }, () => [20261105, 50, 1, 1, 0]); const v = VC.serX('villa', { to: '202701', recentFrom: '202402', ta: { a: long, b: [[20240305, 50, 1, 1, 0]] } }, {}); eq('공장: 칸이 없으면 0건이 아니라 모름', [VC.serX('factory', { ...base }, {}), VC.serX('factory', { ...base, ind: { n: { c: [5, 25] } } }, {})], [null, null]); eq('공장: 정말 0건이면 0', VC.serX('factory', { ...base, im: { c: Array(36).fill(0), g: Array(36).fill(0) } }, {}).arr, Array(36).fill(0)); eq('빌라: 최근 3년은 잘리지 않은 것으로', [v.arr[0], v.arr[2], v.arr[34]], [null, 1, 130]);
 } else eq('volume-core serX 를 시험할 수 있음', false, true);
 /* 건수 글자를 직접 읽는 곳이 다시 생기지 않게: '− 48' 은 mine-core 하나와, 거래가 있는지 없는지만 보는 곳(값을 보여 주지 않음)만 */
 const may = { 'assets/mine-core.js': 1, 'assets/rec-core.js': 1, 'buy/report/index.html': 1 }, hit = {}, str = {};
 (function walk(d) { for (const f of fs.readdirSync(path.join(A, d), { withFileTypes: true })) { const p = d ? d + '/' + f.name : f.name;
   if (f.isDirectory()) { if (!/^(\.git|node_modules|tools|sitemaps|dongne|apt|assets\/vendor)$/.test(p)) walk(p); continue; } if (!/\.(js|html)$/.test(p)) continue;
-  const t = fs.readFileSync(path.join(A, p), 'utf8'), n = (t.match(/charCodeAt\(\w*\)\s*-\s*48/g) || []).length, m = (t.match(/counts\((?:\w+ && )?[\w.]+\[7\]\)/g) || []).length; if (n) hit[p] = n; if (m) str[p] = m; } })('');
+  const t = fs.readFileSync(path.join(A, p), 'utf8'), n = (t.match(/charCodeAt\(\w*\)\s*-\s*48|Math\.min\([^)]*\b74\)/g) || []).length, m = (t.match(/counts\((?:\w+ && )?[\w.]+\[7\]\)/g) || []).length; if (n) hit[p] = n; if (m) str[p] = m; } })('');
 eq('건수 글자를 직접 읽는 곳', hit, may); delete str['assets/asst-rank.js']; /* 2번 갈래(claude/rank-true)가 고침 — #632 */ eq('행 대신 글자만 넘기는 곳', str, {});
-if (process.env.JDJ_DATA) { const P = path.join(process.env.JDJ_DATA, 'price'), fs2 = fs.existsSync(P) ? fs.readdirSync(P).filter(f => /^\d{5}\.json$/.test(f)) : []; let n = 0, r = 0, cell = 0, diff = 0, z = 0;
-  for (const f of fs2) { const d = JSON.parse(fs.readFileSync(path.join(P, f), 'utf8')), ix = new Map(d.months.map((m, i) => [String(m), i]));
-    for (const u of d.units) { const w = Array(d.months.length).fill(0); for (const t of u[11]) w[ix.get(String(Math.floor(t[0] / 100)))]++; const c = M.counts(u); r++; n += u[11].length; cell += c.length; if (/z/.test(u[7])) z++; if (JSON.stringify(c) !== JSON.stringify(w) || M.bandSummary(u, d.months).cnt12 !== w.slice(-12).reduce((x, y) => x + y, 0)) diff++; } }
-  console.log(`[전국 대조] 시·군·구 ${fs2.length} · 단지·평형 ${r.toLocaleString()} · 거래 ${n.toLocaleString()}건 · 달 칸 ${cell.toLocaleString()} · 74가 적힌 줄 ${z} · 다른 줄 ${diff}`); eq('전국 시세 파일: 화면 함수의 건수 = 목록', [fs2.length >= 250, n > 1e6, diff], [true, true, 0]); }
+/* 자료: JDJ_DATA=<폴더> 또는 JDJ_DATA=git:<저장소 폴더>@<가지>:data (풀지 않고 하나씩 읽고 버림) */
+if (process.env.JDJ_DATA) { const D = process.env.JDJ_DATA, g = /^git:(.+)@([^:]+):(.+)$/.exec(D), git = a => require('child_process').execFileSync('git', ['-C', g[1], ...a], { maxBuffer: 1 << 28 }).toString();
+  const ls = d => g ? git(['ls-tree', '--name-only', g[2], g[3] + '/' + d]).split('\n').filter(Boolean).map(x => x.split('/').pop()) : fs.existsSync(path.join(D, d)) ? fs.readdirSync(path.join(D, d)) : [], rd = p => JSON.parse(g ? git(['show', `${g[2]}:${g[3]}/${p}`]) : fs.readFileSync(path.join(D, p), 'utf8'));
+  let n = 0, r = 0, cell = 0, diff = 0, z = 0, un = 0, ar = 0, ua = 0, sr = 0, us = 0; const fs2 = ls('price/').filter(f => /^\d{5}\.json$/.test(f));
+  for (const f of fs2) { const d = rd('price/' + f), ix = new Map(d.months.map((m, i) => [String(m), i]));
+    for (const u of d.units) { const w = Array(d.months.length).fill(0); for (const t of u[11]) w[ix.get(String(Math.floor(t[0] / 100)))]++; const c = M.counts(u); r++; n += u[11].length; cell += c.length; if (/z/.test(u[7])) z++; if (c.unsure) un++; if (JSON.stringify([...c]) !== JSON.stringify(w) || M.bandSummary(u, d.months).cnt12 !== w.slice(-12).reduce((x, y) => x + y, 0)) diff++;
+      for (const t of M.areaTypes(u)) { ar++; if (M.counts(M.areaUnit(u, t.a, d.months)).unsure) ua++; } } }
+  for (const f of ls('').filter(f => /^s\d\d\.json$/.test(f))) for (const u of rd(f).units) { sr++; if (M.counts(u.slice(0, 9)).unsure) us++; }
+  console.log(`[전국 대조] 시·군·구 ${fs2.length} · 단지·평형 ${r.toLocaleString()} · 거래 ${n.toLocaleString()}건 · 달 칸 ${cell.toLocaleString()} · 74가 적힌 줄 ${z} · 다른 줄 ${diff} · 확인 안 됨 ${un} · 전용면적별 ${ar.toLocaleString()}(확인 안 됨 ${ua}) · 점수 목록 ${sr.toLocaleString()}줄(확인 안 됨 ${us})`); eq('전국 시세 파일: 화면 함수의 건수 = 목록, 확인 안 된 줄 없음', [fs2.length >= 250, n > 1e6, diff, un, ua, sr > 2e4, us], [true, true, 0, 0, 0, true, 0]); }
 else console.log('[전국 대조] 자료를 주지 않아 하지 않음(JDJ_DATA)');
 console.log(`${ok}/${ok + bad} 통과`); process.exit(bad ? 1 : 0);

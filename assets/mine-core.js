@@ -22,19 +22,28 @@
 
   /* ---------- 기본 ---------- */
   /** 월별 거래 건수 — 시세 행을 통째로 넣어요: counts(u). 건수 글자를 읽는 규칙은 이 함수 하나예요(다른 파일도 이 함수를 부름).
-      2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있었어요. 월별 합이 거래 수(u[5])보다 모자라면 모자란 수로, 잘린 달이 여럿이면 개별 거래 목록(u[11])으로 되살려요.
-      글자만 넣으면 되살릴 근거가 없어 적힌 그대로 돌려줘요. */
+      월별 합이 거래 수(u[5])와 같으면 그대로. 2027-01-02 전 공개 파일은 한 달 74건('z')에서 잘려 있어, 다를 때는 근거가 있을 때만 되살려요.
+        ① 개별 거래 목록(u[11])이 거래 수만큼 온전하고, 잘리지 않은 달의 건수가 목록과 모두 같으면 → 잘린 달을 목록에서
+        ② 목록이 아예 없는 행(점수 목록)이고 잘린 달이 하나뿐이면 → 모자란 수
+      그 밖에는 되살리지 않고 결과에 unsure = true 를 달아요 — 부르는 쪽은 수를 보여 주지 말고 '확인 안 됨'으로(cntTxt). 글자만 넣으면 적힌 그대로 돌려줘요. */
   function counts(x) {
     const row = Array.isArray(x), out = []; for (const ch of String((row ? x[7] : x) || '')) out.push(Math.max(0, ch.charCodeAt(0) - 48));
-    if (!row) return out;
-    const full = []; let miss = +x[5] || 0, hi = -1; out.forEach((n, i) => { miss -= n; if (n === 74) full.push(i); if (n > 0) hi = i; });
-    if (!full.length || miss <= 0) return out;
-    if (full.length === 1) { out[full[0]] += miss; return out; }
-    if (!Array.isArray(x[11]) || x[11].length !== +x[5]) return out;
-    const by = new Map(), mi = t => Math.floor(t[0] / 10000) * 12 + Math.floor(t[0] / 100) % 100; let last = 0;
-    for (const t of x[11]) { const m = mi(t); by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
-    return out.map((n, i) => by.get(last - (hi - i)) || 0);      // 거래가 있는 마지막 칸 = 목록의 가장 늦은 달
+    if (!row || !out.length) return out;
+    let miss = +x[5] || 0, hi = -1, nz = 0; out.forEach((n, i) => { miss -= n; if (n === 74) nz++; if (n > 0) hi = i; });
+    if (miss === 0) return out;
+    const bad = () => { out.unsure = true; return out; };
+    if (!nz || miss < 0) return bad();
+    if (!Array.isArray(x[11])) { if (nz > 1) return bad(); out[out.indexOf(74)] += miss; return out; }
+    if (x[11].length !== +x[5]) return bad();
+    const by = new Map(); let last = 0;
+    for (const t of x[11]) { const m = Math.floor(t[0] / 10000) * 12 + Math.floor(t[0] / 100) % 100; by.set(m, (by.get(m) || 0) + 1); if (m > last) last = m; }
+    const r = out.map((n, i) => by.get(last - (hi - i)) || 0);      // 거래가 있는 마지막 칸 = 목록의 가장 늦은 달
+    return r.reduce((a, b) => a + b, 0) === +x[5] && out.every((n, i) => n === r[i] || n === 74 && r[i] > 74) ? r : bad();
   }
+  /** 끝에서 n 달 건수 합 — 확인 안 된 행이면 null */
+  const cntSum = (c, n) => c.unsure ? null : c.slice(-n).reduce((a, b) => a + b, 0);
+  /** 건수 글: 1,234건 · 확인 안 된 건수(null)는 '확인 안 됨' */
+  const cntTxt = n => n == null ? '확인 안 됨' : `${Number(n).toLocaleString('ko-KR')}건`;
   /** 마지막 실거래 평당가 위치(최근 3개월 안), 없으면 -1 */
   function lastIdx(arr) { for (let i = arr.length - 1; i >= Math.max(0, arr.length - 3); i--) if (arr[i] > 0) return i; return -1; }
   function median(a) {
@@ -492,7 +501,7 @@
       const p = mm ? (mm[k] || 0) : (u[6] ? u[6][i] || 0 : 0); k++;
       const ym = String(months[i]), mt = tr.filter(x => String(Math.floor(x[0] / 100)) === ym);
       const real = mt.length === c[i] && mt.every(x => Math.abs(x[1] - u[4]) <= 0.5);
-      out.push({ at: months[i], n: c[i], ppy: p, price: real ? Math.round(median(mt.map(x => x[3]))) : toPrice(p, u[4]), own: !!mm, real });
+      out.push({ at: months[i], n: c.unsure ? null : c[i], ppy: p, price: real ? Math.round(median(mt.map(x => x[3]))) : toPrice(p, u[4]), own: !!mm, real });
     }
     return out.reverse();
   }
@@ -532,10 +541,10 @@
   function bandSummary(u, months) {
     const s = u[6], c = counts(u), area = u[4], n = s.length;
     const li = lastIdx(s), ppy = li >= 0 ? s[li] : 0;
-    const r3 = c.slice(-3).reduce((a, b) => a + b, 0);
+    const r3 = cntSum(c, 3);
     const y1 = s.slice(-12).filter(v => v > 0);
     const lo = y1.length ? Math.min(...y1) : 0, hi = y1.length ? Math.max(...y1) : 0;
-    const cnt12 = c.slice(-12).reduce((a, b) => a + b, 0);
+    const cnt12 = cntSum(c, 12);
     return {
       band: u[3], area, ppy, price: toPrice(ppy, area),
       at: li >= 0 ? months[li] : '', stale: li >= 0 && li < n - 1,        // 마지막 달에 거래가 없어 앞 달 값을 쓴 경우
@@ -582,11 +591,11 @@
     const c = counts(u);
     return {
       months: months.slice(st), ppy: u[6].slice(st), sgg: sgg && sgg.s ? sgg.s.slice(st) : [],
-      cnt: c.slice(st), sggCnt: sgg && sgg.c ? sgg.c.slice(st) : []
+      cnt: c.unsure ? [] : c.slice(st), sggCnt: sgg && sgg.c ? sgg.c.slice(st) : []
     };
   }
   /** 거래량: 최근 12개월 합 vs 그 전 12개월 합 */
-  function volume(u) { return volumeCounts(counts(u)); }
+  function volume(u) { const c = counts(u); return c.unsure ? { last12: null, prev12: null, pct: null } : volumeCounts(c); }
   /** 월별 건수 배열 → 최근 12개월 합 vs 그 전 12개월 합 (구 전체 건수 index.json sgg.c 에도 씀) */
   function volumeCounts(c) {
     c = (c || []).map(v => +v || 0); const n = c.length, sum = a => a.reduce((x, y) => x + y, 0);
@@ -624,7 +633,7 @@
     const ms = months || [], ix = new Map(ms.map((m, i) => [String(m), i])), c = ms.map(() => 0);
     tr.forEach(x => { const i = ix.get(String(Math.floor(x[0] / 100))); if (i != null) c[i]++; });
     const v = u.slice(0, 13);
-    v[4] = t.a; v[5] = t.n; v[6] = t.s; v[7] = c.map(n => String.fromCharCode(48 + Math.min(n, 74))).join(''); v[10] = null; v[11] = tr;
+    v[4] = t.a; v[5] = t.n; v[6] = t.s; v[7] = c.map(n => String.fromCharCode(48 + n)).join(''); v[10] = null; v[11] = tr;
     v.base = u; v.ar = t.a;
     return v;
   }
@@ -878,7 +887,7 @@
   }
   const pctTxt = (v, d) => v == null ? '-' : (v > 0 ? '+' : '') + (v * 100).toFixed(d == null ? 1 : d) + '%';
 
-  const API = { PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, ymdLabel, monthDays, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
+  const API = { cntSum, cntTxt, PY, r100, STORE_KEY, MAX_HOMES, FEW, NICK, counts, lastIdx, median, toPrice, ymLabel, ymdLabel, monthDays, xTicks, danjiKey, agentKey, premiumKey, groupDanji, searchDanji, qGrams, qKeys, danjiGrams,
     normName, normLight, splitNum, matchName, matchDanji, matchedAlias, suggestDanji, missRows, MISS_WHY, logMiss, dice, listRow, unitKey, hasScore, scoreOf, monthDeals, trades, lastDeal, isFew,
     bandSummary, changeBack, dongPosition, sggPosition, trend, volume, volumeCounts, cleanHome, homeId, parseStore, dumpStore, addHome, removeHome, findUnit, areaTypes, areaPick, areaUnit, vsBuy, heldMonths, reasons, reasonItems, won, manS, pctTxt, cleanFx,
     ymAdd, ymDiff, ymKo, decodeSeries, histRow, histSeries, jrNow, histJrMap, JR_BASIS, histWindow, histSpans, sggLine, vsSgg, highs, isNewHigh, lineParts, isSparse, valAt, gapOf, monthPoint, defaultBand, dealSeries };

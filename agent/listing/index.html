@@ -305,7 +305,7 @@ async function render(prof){
   /* 학군·생활(공개 data/life) · 믿을 만한 정도(공개 점수 묶음 cf) — 자료가 있을 때만 */
   S.life = life ? { F: life, o: JDJ_LIFE.unit(life, [u[0], u[1], u[8]].join('|')) } : null;
   S.fac = fac ? { F: fac, o: JDJ_FAC.unit(fac, [u[0], u[1], u[8]].join('|'), u[2]) } : null;   // 단지 시설(관리사무소 등록 자료) — 없으면 칸 없음
-  S.conf = fx && fx.fv != null && window.JDJ_CONF ? JDJ_CONF.build(fx, { MH, sido, cnt: M.counts(u) }) : null;
+  S.conf = fx && fx.fv != null && window.JDJ_CONF ? JDJ_CONF.build(fx, { MH, sido, cnt: (c => c.unsure ? null : c)(M.counts(u)) }) : null;
   out.innerHTML = sheetHtml(S, prof);
   $('acts').hidden = SHARED && !PROF;
   document.title = `${S.apt} ${S.band} ${S.title} | ${SITE}`;
@@ -331,7 +331,7 @@ const tAsOf = a => a ? `${T.ymK(a.to)} 계약분까지${a.at ? `(${T.ymd(a.at)} 
 function sheetHtml(S, prof){
   const ad = prof ? T.adBlock(prof) : null;
   const tr = S.trend, sub = [S.sido, S.gu, S.dong].filter(Boolean).join(' ') + ` · 전용 ${S.area}㎡` + (S.bd ? ` · ${esc(S.bd)}` : '') + (S.fl ? ` · ${esc(S.fl)}` : '');
-  const keyAsk = S.kind === 'danji' ? `<div><div class="k">최근 1년 거래</div><div class="v">${tr.cnt12}건</div><small>이 평형 · 직거래 포함</small></div>` : S.ask ? `<div class="ask"><div class="k">호가 (중개사 입력)</div><div class="v">${T.won(S.ask.amt).replace(' 원','')}</div><small>${S.ask.vs != null ? `시세보다 <b class="${cls(S.ask.vs)}">${pc(S.ask.vs)}</b>` : '비교할 시세가 없어요'}</small></div>`
+  const keyAsk = S.kind === 'danji' ? `<div><div class="k">최근 1년 거래</div><div class="v">${M.cntTxt(tr.cnt12)}</div><small>이 평형 · 직거래 포함</small></div>` : S.ask ? `<div class="ask"><div class="k">호가 (중개사 입력)</div><div class="v">${T.won(S.ask.amt).replace(' 원','')}</div><small>${S.ask.vs != null ? `시세보다 <b class="${cls(S.ask.vs)}">${pc(S.ask.vs)}</b>` : '비교할 시세가 없어요'}</small></div>`
     : `<div class="ask"><div class="k">호가</div><div class="v" style="font-size:15px;color:#5F6B7A">입력 안 함</div><small>공개된 호가 자료는 없어요</small></div>`;
   const keyPv = `<div class="pv"><div class="k">${SITE} 시세</div><div class="v">${tr.price ? T.won(tr.price).replace(' 원','') : '거래 없음'}</div><small>${tr.kind === 'last' ? `${T.ymK(tr.priceAt)} 마지막 거래 기준` : `최근 3개월 실거래 중간값 · ${T.ymK(tr.priceAt)}`}</small></div>`;
   /* 1 같은 평형 실거래 */
@@ -339,7 +339,7 @@ function sheetHtml(S, prof){
   /* 2 주변 단지 */
   const t2 = S.near.rows.length ? `<table><thead><tr><th>단지 (직선 거리)</th><th>계약일</th><th class="n">거래가</th></tr></thead><tbody>${S.near.rows.map(r => `<tr><td>${esc(r.apt)} <span style="color:#5F6B7A">${T.mText(r.m)}</span></td><td>${esc(r.date)}${r.x ? ' · 직거래' : ''}</td><td class="n"><b>${T.won(r.amt).replace(' 원','')}</b></td></tr>`).join('')}</tbody></table>` : `<p class="miss">${esc(S.near.miss)}</p>`;
   /* 3 가격 흐름 */
-  const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">3.3㎡당 가격(만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${tr.cnt12}건</p>`;
+  const t3 = tr.miss ? `<p class="miss">${esc(tr.miss)}</p>` : `${chart(tr)}<p class="sm">3.3㎡당 가격(만원) · 1년 <b class="${cls(tr.ch1)}">${pc(tr.ch1)}</b> · 3년 <b class="${cls(tr.ch3)}">${pc(tr.ch3)}</b> · 최근 1년 거래 ${M.cntTxt(tr.cnt12)}</p>`;
   /* 4 학교·역 */
   const pl = (a, miss, unit) => a.length ? `<ul class="lst">${a.map(x => `<li><b>${esc(x.nm)}${unit}</b><span>직선 ${T.mText(x.m)} · 걸어서 약 ${T.walkMin(x.m)}분</span></li>`).join('')}</ul>` : `<p class="miss">${esc(miss)}</p>`;
   const po = S.poi;

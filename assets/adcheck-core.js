@@ -271,7 +271,7 @@
     o = o || {};
     const years = o.years || 10, to = o.dataTo || '', cut = to ? ymAdd(to, -12 * years) : '', start = o.from || '200601', band = bandOf(o.area || 84);
     const rows = (units || []).filter(u => u && bandOf(+u[4]) === band).map(u => {
-      const c = cntOf(u), n12 = c.slice(-12).reduce((a, b) => a + b, 0), f = u[12] && u[12].f ? String(u[12].f) : '';
+      const c = cntOf(u), n12 = c.unsure ? 0 : c.slice(-12).reduce((a, b) => a + b, 0), f = u[12] && u[12].f ? String(u[12].f) : '';
       return { code: u[0], dong: u[1], name: u[2], band: u[3], area: +u[4], ppy: lastPpy(u[6]), n12, f, isNew: !!(f && f > start && (!cut || f >= cut)) };
     }).filter(r => r.ppy > 0 && r.n12 > 0);
     const pick = (list, scope) => {

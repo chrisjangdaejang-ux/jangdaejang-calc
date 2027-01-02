@@ -184,7 +184,7 @@
     /* 같은 동네 비교 단지: 같은 동·같은 평형, 최근 1년 거래 있는 곳(거래 많은 순). 3곳이 안 되면 같은 구 같은 평형 중 가까운 곳(좌표 있을 때) */
     const xyMap = (D.xy && D.xy.xy) || {}, myXy = xyMap[`${u[0]}|${u[1]}|${u[8]}`] || null;
     const comp = x => {
-      const cc = counts(x), n12 = cc.slice(-12).reduce((a, b) => a + b, 0), L = lastIn3(Array.isArray(x[6]) ? x[6] : []), rx = rentRowOf(D.rent, x), ex = rx && rx[11] && typeof rx[11] === 'object' ? rx[11] : {};
+      const cc = counts(x), n12 = cc.unsure ? 0 : cc.slice(-12).reduce((a, b) => a + b, 0), L = lastIn3(Array.isArray(x[6]) ? x[6] : []), rx = rentRowOf(D.rent, x), ex = rx && rx[11] && typeof rx[11] === 'object' ? rx[11] : {};
       const xy = xyMap[`${x[0]}|${x[1]}|${x[8]}`] || null;
       return { apt: x[2], dong: x[1], band: x[3], area: +x[4], jibun: x[8] || '', ppa: L.v, at: L.i >= 0 ? months[L.i] : '', n12, jr: ex.jr && ex.jr.r > 0 ? r1(ex.jr.r * 100) : null, jrAt: ex.jr ? String(ex.jr.at || '') : '',
         built: ex.by > 1900 ? +ex.by : null, dist: myXy && xy ? hav(myXy, xy) : null, same: x[1] === u[1], xy };

@@ -129,7 +129,7 @@
   /** 실제로 쓰는 정렬: '재건축 단계 순'은 재건축 단지만 볼 때만, 아니면 추천 순 */
   const sortEff = (v, rb) => { const id = sortId(v); return id === RB_SORT[0] && !rb ? 'rec' : id; };
   const MINE = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
-  function cnt12(u) { return u ? MINE().counts(u).slice(-12).reduce((a, b) => a + b, 0) : 0; }      // 월별 건수는 내 집 시세와 같은 함수 하나로
+  function cnt12(u) { const M = MINE(); return u ? M.cntSum(M.counts(u), 12) : 0; }      // 월별 건수는 내 집 시세와 같은 함수 하나로
   const fxOf = x => (x.fx && typeof x.fx === 'object') ? x.fx : {};
   const ko = (a, b) => String(a || '').localeCompare(String(b || ''), 'ko');
   /** 점수 → 집값 → 이름 → 동·평형·구 코드 */
@@ -139,7 +139,7 @@
   const SORT_KEY = {
     stn: x => { const v = fxOf(x).sub; return v != null && isFinite(v) ? +v : null; },
     new: x => { const v = fxOf(x).by; return v > 0 ? +v : null; },
-    deal: x => cnt12(x.u),
+    deal: x => cnt12(x.u) || 0,
     stage: x => x.rbl != null ? x.rbl : null
   };
   function sortCmp(id) {

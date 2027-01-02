@@ -246,8 +246,8 @@ function sheetHtml(s, ag){
       <div class="st"><div class="k">${esc(s.gu)} 평균 대비</div><div class="v ${cls(s.vsGu)}">${pc(s.vsGu)}</div><small>${s.sggPpy ? `구 3.3㎡당 가격 ${manK(s.sggPpy)} · 이 단지 ${s.ppy ? manK(s.ppy) : '-'}` : '같은 달 구 자료 없음'}</small></div>
     </div>
     <div class="grid" style="grid-template-columns:repeat(3,1fr)">
-      <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${s.recent3}건</div></div>
-      <div class="st"><div class="k">최근 1년 거래</div><div class="v">${s.cnt12}건</div><small>직거래 포함</small></div>
+      <div class="st"><div class="k">최근 3개월 거래</div><div class="v">${M.cntTxt(s.recent3)}</div></div>
+      <div class="st"><div class="k">최근 1년 거래</div><div class="v">${M.cntTxt(s.cnt12)}</div><small>직거래 포함</small></div>
       <div class="st"><div class="k">최근 1년 최고가</div><div class="v" style="font-size:16px">${s.hi1 ? M.won(s.hi1.amt) : '–'}</div><small>${s.hi1 ? ymd(s.hi1.ymd) + ' · 시세 대비 ' + pc(s.hi1.vs) : ''}</small></div>
     </div>
     <h3>최근 실거래 ${s.trades.length ? `(최신 ${s.trades.length}건)` : ''}</h3>${tr}

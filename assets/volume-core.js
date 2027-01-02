@@ -333,9 +333,12 @@
     }
     if (!/^\d{6}$/.test(String(F.to))) return null;
     if (kd === 'factory') {
-      const ind = F.ind; if (!ind) return { to: String(F.to), arr: new Array(36).fill(0), v: F.v };   // 공장·창고 거래가 36달 동안 없는 구는 칸이 없음(만드는 쪽: ind_doc 이 거래 없으면 None)
+      const ind = F.ind;
+      if (Array.isArray((F.im || {}).c) && Array.isArray(F.im.g)) { const a = F.im.c.map((v, i) => (+v || 0) + (+F.im.g[i] || 0)); return a.length === 36 ? { to: String(F.to), arr: a, v: F.v } : null; }
+      if (!ind) return null;      // 칸이 없으면 '거래 0건'인지 '아직 못 받음'인지 알 수 없어 0으로 세지 않음(자료 없는 지역으로 이름을 밝힘)
       if (ind.m) { const a = new Array(36).fill(0); ['c', 'g'].forEach(k => (ind.m[k] || []).forEach((v, i) => { a[i] += +v || 0; })); return { to: String(F.to), arr: a, v: F.v }; }
       let floor = ''; const rows = [];
+      if (['c', 'g'].some(k => (((ind.n || {})[k]) || [])[1] > 0 && !(((ind.tr || {})[k]) || []).length)) return null;      // 거래 수는 있는데 목록이 없으면 모르는 것
       ['c', 'g'].forEach(k => {
         const tr = ((ind.tr || {})[k]) || [], n36 = (((ind.n || {})[k]) || [])[1];
         if (!tr.length) return;
@@ -440,6 +443,8 @@
     } else {
       const Fs = await Promise.all(have.map(c => loadX(kd === 'villa' ? `villa/h/${c}` : `${kd === 'off' ? 'offi' : 'comm'}/${c}`)));
       oldX = (kd === 'shop' || kd === 'building') && Fs.some(F => F && !F.na); sers = Fs.map(F => serX(kd, F, I, oldX));
+      if (kd === 'factory') for (let i = have.length - 1; i >= 0; i--) if (Fs[i] && !sers[i]) { absent.push(have[i]); have.splice(i, 1); sers.splice(i, 1); }      // 파일은 있는데 공장·창고 칸이 없는 곳: 0건으로 더하지 않고 '자료 없음'으로 이름을 밝힘
+      if (!have.length) return { ok: false, why: 'nodata' };
     }
     const got = sers.filter(Boolean);
     if (got.length < have.length) return have.length > 1 ? { ok: false, why: 'partial', value: { area: R.area, need: have.length, got: got.length } } : { ok: false, why: 'nodata' };
