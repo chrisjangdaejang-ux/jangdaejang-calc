@@ -80,7 +80,9 @@
       if (num && pj && num !== pj) return '지번'; if (num && !pj) return '지번 확인 못 함'; }
     const ar = (t.match(/(^|[^\d.])\d{2,3}(?:\.\d+)?(?=\s*㎡)/g) || []).map(x => parseFloat(x.replace(/^[^\d]/, ''))), as = [].concat(p.as || [], p.a || []).filter(v => +v > 0), bs = [].concat(p.bs || [], p.b || []).map(b => parseInt(b, 10)).filter(v => v > 0);
     if (ar.length && (as.length || bs.length) && !ar.some(v => as.some(x => Math.abs(x - v) < 1) || bs.indexOf(Math.floor(v)) >= 0)) return '면적';
-    if ((p.deal === 'j' || p.deal === 'w') && /매매/.test(t) && !/전세|월세|전월세|임대/.test(t)) return '거래 종류';
+    /* 거래 종류: 글이 말한 것에 그 부동산의 거래 종류가 하나도 없으면 다른 이야기(전세가율은 매매 답에도 나오는 말이라 뺌) */
+    const t2 = t.replace(/전세가율|전세가\s*비율|전세\s*비율/g, ' '), sayD = [/매매|매수|매도/.test(t2) ? 's' : '', /전세|전월세/.test(t2) ? 'j' : '', /월세/.test(t2) ? 'w' : ''].filter(Boolean);
+    if (p.deal && sayD.length && sayD.indexOf(p.deal) < 0) return '거래 종류';
     return '';
   }
   const idOf = p => p.u + '|' + (p.pa || '');
