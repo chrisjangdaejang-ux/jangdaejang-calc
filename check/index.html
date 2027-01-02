@@ -34,6 +34,7 @@
 <script src="../assets/trade-list.js?v=11"></script>
 <script src="../assets/rep-core.js?v=2"></script>
 <script src="../assets/price-sheet.js?v=39"></script>
+<script src="../assets/place-link.js?v=1"></script>
 <script src="../assets/plain-words.js?v=24"></script>
 <script src="../assets/products.js?v=12"></script>
 <script src="../assets/land-core.js?v=3"></script>
@@ -194,6 +195,7 @@ body.rtop #app>h1,body.rtop #app>.lead,body.rtop #tps,body.rtop #inBox,body.rtop
 .ckSum{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;font-size:14.5px;color:var(--sub2);line-height:1.5}.ckSum[hidden]{display:none}
 .ckSum span{flex:1 1 180px;min-width:0}@media(max-width:560px){.ckSum span{flex-basis:100%}}.ckSum button{font:inherit;font-size:14.5px;font-weight:700;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--text);cursor:pointer}
 @media(max-width:420px){.wrap{padding:18px 14px 60px}.sec,.hd{padding:14px 13px}.kv{grid-template-columns:1fr;gap:0 0}.kv dt{margin-top:6px}}
+.plk{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:#9DB8BD;text-underline-offset:3px}
 </style>
 <script src="../assets/biz.js?v=4" defer></script>   <!-- #86 카드사 심사: 사업자 정보·약관·환불 링크 바닥글 -->
 </head>
@@ -763,13 +765,14 @@ async function drawPeers(R) {
   }
   const meP = o.kind === 'sale' && area > 0 ? o.price / area : 0, mx = Math.max(...pe.map(x => x.ppm), meP);
   const where = x => x.me ? ' (이 단지)' : x.km > 0 && (x.dong !== d.dong || x.code !== d.code) ? ` <small>${esc(x.code !== d.code ? (sggName(x.code) + ' ') : '')}${esc(x.dong)} · 약 ${x.km < 0.95 ? Math.max(100, Math.round(x.km * 10) * 100) + 'm' : x.km.toFixed(1) + 'km'}</small>` : '';
-  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${esc(x.apt)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${py(x.ppm)}<br><small>${x.n}건</small></td></tr>`);
+  const pn = x => x.me || !window.JDJ_PLINK ? esc(x.apt) : JDJ_PLINK.a({ k: 'apt', g: x.code, d: x.dong, j: x.jibun, n: x.apt, b: x.band }, esc(x.apt), '../', 'check_peer_name');   // 비교 단지 이름 → 그 단지 상세(대표 1/2)
+  const rows = pe.map(x => `<tr class="${x.me ? 'me' : ''}"><td>${pn(x)}${where(x)}<div class="bar"><i style="width:${(x.ppm / mx * 100).toFixed(1)}%"></i></div></td><td class="n">${py(x.ppm)}<br><small>${x.n}건</small></td></tr>`);
   if (meP) rows.push(`<tr class="ask"><td>이 매물<div class="bar"><i style="width:${(meP / mx * 100).toFixed(1)}%;background:#191F28"></i></div></td><td class="n">${py(meP)}</td></tr>`);
   const scope = pe.R ? `${esc(d.dong)}에서 약 ${pe.R}km 안` : esc(d.dong);
   const nearTop = pe.filter(x => !x.me).sort((a, b) => ((a.km > 0 ? a.km : 99) - (b.km > 0 ? b.km : 99)) || (b.n - a.n)).slice(0, 3);
   const nearHtml = nearTop.length ? `<div class="peer-top" aria-label="바로 옆 비교 단지"><div class="peer-top-lb">바로 옆 비교 단지 ${nearTop.length}곳</div><div class="peer-top-grid">${nearTop.map(x => {
     const dist = x.km > 0 ? (x.km < 0.95 ? `약 ${Math.max(100, Math.round(x.km * 10) * 100)}m` : `약 ${x.km.toFixed(1)}km`) : '같은 동';
-    return `<div class="peer-top-card"><b>${esc(x.apt)}</b><small>${esc(x.dong)} · ${esc(dist)} · ${x.n}건</small><span class="pv">3.3㎡당 ${py(x.ppm)}</span></div>`;
+    return `<div class="peer-top-card"><b>${pn(x)}</b><small>${esc(x.dong)} · ${esc(dist)} · ${x.n}건</small><span class="pv">3.3㎡당 ${py(x.ppm)}</span></div>`;
   }).join('')}</div></div>` : '';
   box.innerHTML = `<div class="sec"><h2>근처 비슷한 단지와 3.3㎡당 가격 비교<small>${scope} 같은 평형대(${esc(u[3])}) 단지 · 최근 12개월 매매 전용 3.3㎡당 중간값(거래 2건 이상인 단지만) · 낮은 순</small></h2>${nearHtml}<table class="ptab"><thead><tr><th>단지</th><th style="text-align:right">전용 3.3㎡당</th></tr></thead><tbody>${rows.join('')}</tbody></table>
     <p class="basis">연식·세대수·역까지 거리가 달라 3.3㎡당 가격이 다른 것이 자연스러워요. 비슷한 조건의 단지끼리 견줘 보세요.</p>
