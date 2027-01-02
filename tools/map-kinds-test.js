@@ -143,6 +143,7 @@ check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSy
 /* 실제 공개 자료(선택): pmap 잘린 칸 → 화면 함수 값 = 원래 공개 파일 → 화면 함수 값 */
 const dir = require('./verdict.js').real(['index.json', 'pmap/index.json', 'pmap/o/index.json', 'pmap/v/index.json', 'pmap/r/index.json'], (rd, codes) => { const has = (k, c) => { const x = rd(`pmap/${k}index.json`); return x && x.g && x.g[c]; };
   return codes.flatMap(c => [].concat(has('', c) ? [`pmap/${c}.json`, `price/${c}.json`] : [], has('o/', c) ? [`pmap/o/${c}.json`, `offi/${c}.json`, `rent/o/${c}.json`] : [], has('v/', c) ? [`pmap/v/${c}.json`, `villa/h/${c}.json`] : [], has('r/', c) ? [`pmap/r/${c}.json`, `rent/${c}.json`] : [])); });
+{ const V = require('./verdict.js'), N = f => (fs.existsSync(path.join(dir, f)) ? fs.readdirSync(path.join(dir, f)).filter(y => /^\d{5}\.json$/.test(y)).length : 0); for (const [k, nm] of [['pmap', '아파트'], ['pmap/o', '오피스텔'], ['pmap/v', '빌라'], ['pmap/r', '아파트 전월세']]) V.need('지도 ' + nm + ' 시군구', N(k), process.env.JDJ_NATION === '1' ? 250 : 15); }
 if (dir && fs.existsSync(path.join(dir, 'pmap', 'o'))) {
   const rd = f => JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));
   let n = 0, bad = 0, rn = 0, rbad = 0, vn = 0, vbad = 0, an = 0, abad = 0;

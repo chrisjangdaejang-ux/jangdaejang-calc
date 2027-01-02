@@ -98,7 +98,7 @@ const hy = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-hybri
     }
   }
   console.log(`  실제 자료 검사: 순위 줄 ${checked}건 · 이번에 뺀 이상치 ${excl}건 · 문제 ${bad}건`);
-  V.need('시군구', CODES.length, 16); for (const k of Object.keys(FILES)) V.need('순위 줄 ' + k, cnt[k], 30);
+  V.need('시군구', CODES.length, 16); for (const k of ['comm', 'villa', 'house', 'offi']) V.need(k + ' 시군구(대상 전부)', ls(k).length, CODES.length); for (const k of Object.keys(FILES)) V.need('순위 줄 ' + k, cnt[k], 30);
   check(`② 실제 자료 시군구 ${CODES.length}곳 × 6종류 × 3순위 1~5위 ${checked}건: 지분 거래·뚜렷한 이상치 1위 없음(이번에 뺀 이상치 ${excl}건)`, bad === 0, { bad, checked });
 }
 console.log(`비주거 순위 이상치·가린 지번: ${pass}개 통과, ${fail}개 실패`);

@@ -38,8 +38,8 @@ Mod._load = function (req) {
   }
   return m;
 };
-/* 주소 열쇠: 묻는 값(지역 등)이 다르면 다른 자료. 캐시 피하기용 값(v·t·m·_)만 뺌 */
-const keyOf = u => { try { const q = new URL(String(u)); ['v', 't', 'm', '_'].forEach(k => q.searchParams.delete(k)); return q.href; } catch (e) { return String(u); } };
+/* 주소 열쇠: 묻는 값(지역 등)이 다르면 다른 자료. 캐시 피하기용 값(v·_)만 뺌 — 달(m)·시각(t)은 묻는 값일 수 있음 */
+const keyOf = u => { try { const q = new URL(String(u)); ['v', '_'].forEach(k => q.searchParams.delete(k)); return q.href; } catch (e) { return String(u); } };
 const netSay = (u, why) => { const k = keyOf(u); if (why) net.set(k, why); else net.delete(k); };
 const judge = (u, st) => netSay(u, st < 400 ? '' : '상태 ' + st);   // 404 도 확인 못 함 — 원래 없는 것이 맞으면 시험이 none(주소, 까닭)으로 밝힘
 function none(u, why) { if (!why) throw new Error('까닭을 적어요'); net.delete(keyOf(u)); na(u.split('?')[0] + ' — ' + why); }
@@ -47,7 +47,8 @@ if (typeof globalThis.fetch === 'function') {
   const f0 = globalThis.fetch;
   globalThis.fetch = async function (u, o) {
     const s = String((u && u.url) || u); if (!/^https?:/.test(s) || isLocal(s)) return f0(u, o);
-    try { const r = await f0(u, o); judge(s, r.status); if (r.ok) { const j0 = r.json.bind(r); r.json = async () => { try { return await j0(); } catch (e) { netSay(s, '내용이 깨짐'); throw e; } }; } return r; } catch (e) { netSay(s, '연결 안 됨'); throw e; }
+    try { const r = await f0(u, o); judge(s, r.status); if (r.ok) { const j0 = r.json.bind(r); r.json = async () => { let v; try { v = await j0(); } catch (e) { netSay(s, '내용이 깨짐'); throw e; } if (v == null || (Array.isArray(v) && !v.length)) netSay(s, '비어 있음'); return v; };
+      const b0 = r.arrayBuffer.bind(r); r.arrayBuffer = async () => { const b = await b0(); if (!b.byteLength) netSay(s, '비어 있음'); else if (/\.gz(\?|$)/.test(s)) try { require('zlib').gunzipSync(Buffer.from(b)); } catch (e) { netSay(s, '압축이 깨짐'); } return b; }; } return r; } catch (e) { netSay(s, '연결 안 됨'); throw e; }
   };
 }
 for (const p of ['https', 'http']) {
@@ -84,6 +85,7 @@ function real(files, more) {
       fs.mkdirSync(path.dirname(d), { recursive: true }); fs.symlinkSync(s, d); n++;
     }
   };
+  if (!files.length) unknown('data', '무엇을 확인할지 적히지 않음(빈 목록)');
   take(files); const ix = rd('index.json'); let codes = [];
   if (ix && ix.sgg) { const seen = new Set(); codes = Object.keys(ix.sgg).sort().filter(c => process.env.JDJ_NATION === '1' || (!seen.has(ix.sgg[c].sido) && seen.add(ix.sgg[c].sido))); }
   if (more) { let add = []; try { add = more(rd, codes).filter(f => !files.includes(f)); } catch (e) { unknown('data', '색인을 읽지 못해 확인할 파일을 정하지 못함'); } if (!add.length) unknown('data', '색인에 확인할 것이 하나도 없음'); take(add); files = files.concat(add); }

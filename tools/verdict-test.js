@@ -34,6 +34,9 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     ['시험이 까닭을 적은 404 는 통과', `${R2}'', { status: 404 });`, eat(P) + `V.none('${P}', '이 지역에는 그 종류가 없음');`, 0],
     ['200 인데 내용이 깨짐', `${R2}'{', { status: 200 });`, eat(P), 3],
     ['묻는 값이 다른 주소의 성공이 지우지 않음', `${R2}'{}', { status: /A/.test(s) ? 500 : 200 });`, eat(P + '?region=A') + eat(P + '?region=B'), 3],
+    ['달이 다른 주소의 성공이 지우지 않음', `${R2}'{"a":1}', { status: /202611/.test(s) ? 500 : 200 });`, eat(P + '?m=202611') + eat(P + '?m=202612'), 3],
+    ['200 인데 빈 목록', `${R2}'[]', { status: 200 });`, eat(P), 3], ['200 인데 null', `${R2}'null', { status: 200 });`, eat(P), 3],
+    ['압축 파일이 깨짐', `${R2}'xx', { status: 200 });`, `await fetch('https://data.example/a.json.gz').then(r => r.arrayBuffer()).catch(() => null);`, 3],
     ['같은 주소를 다시 받아 성공', `globalThis.n = (globalThis.n || 0) + 1; ${R2}'{}', { status: globalThis.n < 2 ? 500 : 200 });`, eat(P + '?v=1') + eat(P + '?v=2'), 0]]) { const r = await runF(rule, body); check(n, r.c === want, [r.c, r.out]); }
   { const D = path.join(T, 'd'), w = (f, v) => { const p = path.join(D, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); };
     const go = (body, arg, e) => new Promise(k => { const f = path.join(T, 'z.js'); fs.writeFileSync(f, `const V = require('${V}'), fs = require('fs'); ${body}`); cp.execFile(process.execPath, [f].concat(arg || []), { env: Object.assign({}, env, e) }, (er, o) => k({ c: er ? er.code : 0, out: String(o) })); });
@@ -44,6 +47,7 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     check('전국인데 한 곳이 빠짐 → 3', (await go(real('index.json'), D, { JDJ_NATION: '1' })).c === 3);
     check('달라고 하지 않은 파일은 안 보임', (await go("const d = V.real(['index.json']); if (fs.existsSync(d + '/k')) process.exit(1)", D)).c === 0);
     for (const f of ['e.json', 'bad.json', 'nul.json']) check(`빈·깨진 자료(${f}) → 3`, (await go(`V.real(['${f}'])`, D)).c === 3);
+    check('빈 요구 목록 → 3', (await go('V.real([])', D)).c === 3);
     check('색인에 확인할 것이 없음 → 3', (await go("V.real(['index.json'], () => [])", D)).c === 3);
     check('견준 것이 0개 → 3', (await go("V.need('거래', 0)")).c === 3); check('견준 것이 모자람 → 3', (await go("V.need('거래', 5, 10)")).c === 3); check('충분하면 통과', (await go("V.need('거래', 10, 10)")).c === 0); }
   /* 실제 자료를 쓰는 시험은 없는 경로를 주면 모두 통과가 아니어야 함(시험 파일마다 실제로 실행) */

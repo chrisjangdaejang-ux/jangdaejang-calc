@@ -106,13 +106,13 @@ const jeHtml = fs.readFileSync(path.join(__dirname, '..', 'jeonse', 'index.html'
 check('전월세 빌라 화면: 근거·주의 칩·동 추이·이유', ['R.vjBasis(', 'R.vjNote(', 'vDongBox(c)', 'R.VJ_WHY'].every(x => jeHtml.includes(x)), true);
 
 /* ---------- 공개 자료(선택) ---------- */
-{ const V = require('./verdict.js'), rd = f => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { return null; } }; let G = [];
-  const dir = V.real(['index.json', 'rent/index.json'], (r, codes) => { const S = (r('rent/index.json') || {}).sgg || {}; G = codes.filter(c => S[c]); return G.map(c => `rent/${c}.json`); });
+{ const V = require('./verdict.js'), rd = f => { try { return JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8')); } catch (e) { return null; } }; let G = [], ALL = 0;
+  const dir = V.real(['index.json', 'rent/index.json'], (r, codes) => { const S = (r('rent/index.json') || {}).sgg || {}; ALL = codes.length; G = codes.filter(c => S[c]); return G.map(c => `rent/${c}.json`); });
   const RX = rd('rent/index.json'); if (RX) check('자료: index 칸', ['v', 'to', 'm0', 'kinds', 'sgg'].every(k => k in RX), true);
   let n = 0, badRow = 0, has = 0; const id = [];
   for (const g of G) { const A = rd(`rent/${g}.json`); if (!A) continue; n += A.units.length; badRow += A.units.filter(x => x.length !== 12 || !Array.isArray(x[10]) || x[10].some(t => t.length < 6 || t.length > 9)).length;
     if (A.units.some(u => { const s = R.summary(u, A); return s.j || s.wr; })) has++; if (/"(aptSeq|ho|dongho|호수|일련번호)"\s*:/.test(JSON.stringify(A)) || A.units.some(u => /\d+\s*동\s*\d+\s*호/.test(u[1]))) id.push(g);   /* '원창호수' 같은 단지 이름은 괜찮음 */ }
-  V.need('전월세 시군구', G.length, 16); V.need('전월세 평형', n, 1000);
+  V.need('전월세 시군구(대상 전부)', G.length, Math.max(16, ALL)); V.need('전월세 평형', n, 1000);
   check(`자료: 단지 행 12칸·계약 6~9칸(${G.length}곳 ${n}평형)`, badRow, 0);
   check('자료: 곳마다 최근 전세 또는 월세 있음', has, G.length);
   check('자료: 호수·일련번호 없음', id, []);
