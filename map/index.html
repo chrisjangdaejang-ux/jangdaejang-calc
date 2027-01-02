@@ -2362,7 +2362,7 @@ async function kindDeals(it, deal){
   const chart = (x, L) => { KG.it = it; KG.deal = deal; KG.list = L || []; KG.lab = K.cardSel(it, deal, CSZ).label; KG.st = x; kindChart(); }; chart('load');
   /* 받기·모양 검사·고르기는 map-kinds loadDeals 한 곳. 목록과 그래프는 그 결과(ok · zero 빈 것이 맞음 · no 못 읽음)만 봄 */
   const res = await K.loadDeals(it, deal, pubFile, p => { delete PUBF[p]; }); if (!alive()) return;
-  if (res.st === 'no') { chart('no:' + res.why); box().innerHTML = `<p class="jps-note">${esc(K.NO_TXT[res.why])} ${dl} 거래가 있었는지 확인하지 못했어요.${res.why === 'miss' ? '' : ' 잠시 뒤 다시 열어 주세요.'}</p>`; return; }
+  if (res.st === 'no') { chart('no:' + res.why); box().innerHTML = `<p class="jps-note">${esc(K.NO_TXT[res.why])} ${dl} 거래가 있었는지 확인하지 못했어요.${res.why === 'miss' ? '' : res.why === 'ri' ? ` ${esc(it.dong.split(' ')[0])} 카드에서 읍·면 전체 거래를 볼 수 있어요.` : ' 잠시 뒤 다시 열어 주세요.'}</p>`; return; }
   const extra = it.kind === 'd' ? ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.' : '', src = it.kind === 'o' ? deal === 's' ? '국토교통부 오피스텔 매매 실거래(최근 3년 개별 거래)' : '국토교통부 오피스텔 전월세 실거래(최근 3년 개별 계약)'
     : it.kind === 'v' ? deal === 's' ? `국토교통부 연립·다세대 매매 실거래${res.from === 'vh' ? '(모은 기간 전체)' : '(최근 3년, 건물마다 최근 10건까지)'}` : '국토교통부 연립·다세대 전월세 실거래(최근 3년 개별 계약)'
     : deal === 's' ? '국토교통부 단독·다가구 매매 실거래(최근 2년 전부 + 그 이전 참고 5건)' : K.houseRentScope(it, res.doc) === 'dong' ? '국토교통부 단독·다가구 전월세 실거래(이 동 최근 60건)' : '국토교통부 단독·다가구 전월세 실거래(구 전체 최근 30건 중 이 동)';

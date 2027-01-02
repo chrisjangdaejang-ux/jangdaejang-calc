@@ -15,7 +15,7 @@ const jb = x => String(x == null ? '' : x).trim().replace(/^0+(?=\d)/, '').repla
 async function truth(x, g, dl) {
   if (x.k === 'o') { if (dl === 's') { const u = ((await js('offi/' + g + '.json')) || { units: [] }).units.find(y => y.d === x.dong && jb(y.j) === jb(x.jibun) && (jb(x.jibun) || y.n === x.name)); return ((u && u.t) || []).filter(t => +t[3] > 0).map(t => ({ d: t[0], area: t[1], amt: +t[3] })); }
     return rent(await js('rent/o/' + g + '.json'), u => u[0] === x.dong && jb(u[3]) === jb(x.jibun), dl); }
-  const inB = (d, j, n) => x.bld ? d === x.dong && jb(j) === jb(x.jibun) && (n || '') === x.name : d === x.dong;
+  const inB = (d, j, n) => x.bld ? d === x.dong && jb(j) === jb(x.jibun) && (n || '') === x.name : d === x.dong || /[읍면]$/.test(x.dong) && d.startsWith(x.dong + ' ');      // 읍·면 줄 = 그 아래 리 전부
   if (dl === 's') { const h = await js('villa/h/' + g + '.json'), o = []; for (const k in (h && h.ta) || {}) { const [d, j, n] = k.split('|'); if (inB(d, j, n)) for (const t of h.ta[k]) if (+t[3] > 0) o.push({ d: t[0], area: t[1], amt: +t[3] }); } return o; }
   return rent(await js('rent/v/' + g + '.json'), u => inB(u[0], u[3], u[1]), dl);
 }
@@ -24,7 +24,7 @@ const rent = (doc, f, dl) => ((doc || {}).units || []).filter(f).flatMap(u => (u
   await new Promise(k => srv.listen(0, '127.0.0.1', k)); const IX = await js('index.json'), by = {}; for (const g in IX.sgg) (by[IX.sgg[g].sido] = by[IX.sgg[g].sido] || []).push(g);
   const gs = process.argv[2] ? process.argv[2].split(',') : Object.values(by).flatMap(L => { L.sort(); return [L[0], L[Math.floor(L.length / 2)]].filter((g, i, a) => a.indexOf(g) === i); });
   const T = { 본것: 0, 맞음: 0, 틀림: 0, 거래없음: 0, 빈카드: 0 }, bad = [], R = {}; let i = 0, ran = 0;
-  await Promise.all([0, 1, 2].map(async w => { await new Promise(k => setTimeout(k, w * 1000)); const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: W, height: 850 }, isMobile: W < 700, hasTouch: W < 700, locale: 'ko-KR', serviceWorkers: 'block' }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
+  await Promise.all([0, 1, 2].map(async w => { await new Promise(k => setTimeout(k, w * 1000)); const br = await chromium.launch({ args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] }), ctx = await br.newContext({ viewport: { width: W, height: 850 }, isMobile: W < 700, hasTouch: W < 700, locale: 'ko-KR', serviceWorkers: 'block' }); await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort());
     while (i < gs.length) { const g = gs[i++], po = await js('pmap/o/' + g + '.json'), pv = await js('pmap/v/' + g + '.json'), pd = await js('pmap/d/' + g + '.json'), pick = (L, n) => { L = L || []; const o = []; for (let k = 0; k < Math.min(n, L.length); k++) o.push(L[Math.floor(k * L.length / n)]); return o; };
       const multi = ((po && po.b) || []).filter(b => new Set((b[9] || []).map(r => so(r[1]))).size > 1).sort((a, b) => b[8] - a[8]), X = [];
       for (const r of pick(multi, PER).concat(pick((po && po.b) || [], 1))) X.push({ k: 'o', r, f: 'offiItem', dong: r[0], jibun: r[1], name: r[2], bands: (r[9] || []).map(b => [b[0], b[1]]) });
