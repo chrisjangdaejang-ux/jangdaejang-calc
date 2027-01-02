@@ -161,6 +161,7 @@ th.num{white-space:normal;word-break:keep-all}
 .tyl{margin-top:8px;font-size:13.5px;color:var(--sub2)}.tyl .tyh{font-size:13px;margin:0 0 2px}
 .tyl ul{list-style:none;margin:0;padding:0}.tyl li{display:flex;justify-content:space-between;gap:10px;padding:2px 0;font-variant-numeric:tabular-nums}
 .tyl li b{color:var(--text);font-weight:700;white-space:nowrap}
+.plk{color:inherit;display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-decoration-color:#9DB8BD;text-underline-offset:3px}
 </style>
 <link rel="stylesheet" href="../assets/aplus.css?v=50">
 <script src="../assets/tabbar.js?v=11" defer></script>
@@ -898,7 +899,7 @@ function renderNotices() {
     const spSup = rt && +rt.sp_sup > 0 ? +rt.sp_sup : (n.sp_rate && +n.sp_rate.sup > 0 ? +n.sp_rate.sup : null);
     const spHtml = spSup > 0 ? `<b>전체 특별공급 경쟁률 ${(spReq / spSup).toFixed(1)}대 1</b><br>전체 접수 ${fmt(spReq)}건 ÷ 전체 공급 ${fmt(spSup)}세대 (단순 평균 아님)` : '특별공급 경쟁률 미공개 · 공고문 확인';
     const gnHtml = rt && +rt.sup > 0 ? `<b>일반공급 1순위 평균 ${(rt.req / rt.sup).toFixed(2)}대 1</b><br>1순위 접수 ${fmt(rt.req)}건 ÷ 일반공급 ${fmt(rt.sup)}세대` : '일반공급 경쟁률 발표 전 · 미공개';
-    return `<div class="card"><div class="name"><span class="st ${c}">${l}</span>${esc(n.n)}</div>
+    return `<div class="card"><div class="name"><span class="st ${c}">${l}</span>${/^\d{6,14}$/.test(String(n.no||"")) ? `<a class="plk" href="../bunyang/?no=${n.no}" data-track="chungyak_name">${esc(n.n)}</a>` : esc(n.n)}</div>
       <div class="loc">${esc(n.ad || (n.sd + ' ' + n.g))}${n.k ? ' · ' + esc(n.k) : ''}${n.hh ? ' · 총 ' + fmt(n.hh) + '세대' : ''}</div>
       <table style="margin-top:8px"><tr><td>입주자모집공고</td><td class="num">${d8txt(n.pb) || '공고문 확인'}</td></tr>
       <tr><td>특별공급 접수</td><td class="num">${rngTxt(n.sp) || '공고문 확인'}</td></tr>

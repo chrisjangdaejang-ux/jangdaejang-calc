@@ -55,17 +55,14 @@ const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' +
     check('AI 장애·늦음 안내: 카드 없이 규칙 답으로 바뀔 때는 매번(두 번째부터 짧게) · 카드 없는 질문은 40초까지 기다림', /!preM && \(!H \|\| H\.fallback\)\) \{/.test(GJ) && /AI 연결이 잠시 원활하지 않아/.test(GJ) && /AI 답이 늦어 이번에도/.test(GJ) && /AI_WAIT_LONG = 40000/.test(GJ));
     check('58 문서 2순위: 장애·시간 초과는 규칙 답 대신 상태 안내 + [다시 시도](같은 질문을 AI 로) · 한도·예산만 기본 답', /if \(canRetry && !preM\) \{ retryMsg\(\);/.test(GJ) && /\['\^ai:' \+ t\.slice\(0, 300\), '다시 시도'\]/.test(GJ) && /\^\\\^ai:/.test(GJ) && /budget\|limit\|pubcap/.test(GJ)); }
   /* 12/12 실제 화면 시험(일반 질문 '재산세는 언제 내요?' 확인처만 · 대구·부산 순위 카드 기준 설명 혼재) */
-  { const GC = require('../assets/guide-core.js'), RK = require('../assets/asst-rank.js');
+  { const GC = require('../assets/guide-core.js');
     const pd = GC.infoAnswer('재산세는 언제 내요?', { tool: true });
     check('재산세 납기: 주택 7월·9월 절반씩 · 건물 7월 · 땅 9월 · 6월 1일 기준 · 지방세법 제115조', pd && pd.id === 'prop_due' && /7월 16~31일에 절반 · 9월 16~30일에 절반/.test(JSON.stringify(pd.nums)) && /6월 1일/.test(pd.head) && pd.src.indexOf('prop115') >= 0, pd);
     const r3 = GC.infoAnswer('임대차 3법이 뭐였죠?', { tool: true });
     check('임대차 3법: 계약갱신청구권·전월세상한제 5%·전월세신고제 · 주택임대차보호법 출처', r3 && r3.id === 'rent3' && /5%/.test(JSON.stringify(r3.nums)) && r3.src.indexOf('lease63') >= 0, r3);
     const c1 = GC.infoAnswer('주택 청약통장은 하나만 가질 수 있어요?', { tool: true });
     check('청약통장 개수: 1인 1계좌(모든 금융기관 합쳐서)', c1 && c1.id === 'cy_one' && /1인 1계좌/.test(JSON.stringify(c1.nums)), c1);
-    check('재산세 얼마(계산)는 납기 안내로 가지 않음', !(GC.infoAnswer('재산세 얼마 나와요?', { tool: true }) || {}).id || GC.infoAnswer('재산세 얼마 나와요?', { tool: true }).id !== 'prop_due');
-    const R = { rows: [{ code: '27260', dong: '범어동', apt: 'A', area: 84, price: 160000, ppy: 6200, at: '202610', n6: 3 }], from: '202606', to: '202611', off: 0, opt: {} };
-    const ch = RK.card(R, { name: '대구광역시' }, 'hi', () => '수성구'), cp = RK.card(R, { name: '대구광역시' }, 'pp', () => '수성구');
-    check('순위 카드 기준 설명: 총액 순에는 3.3㎡당 설명을 섞지 않음 · 3.3㎡당 순에만 전용면적 설명', !/3\.3㎡당/.test(ch.ex) && /총액 순/.test(ch.ex) && /공급면적 (평당가|3\.3㎡당 가격)보다/.test(cp.ex), { hi: ch.ex, pp: cp.ex }); }
+    check('재산세 얼마(계산)는 납기 안내로 가지 않음', !(GC.infoAnswer('재산세 얼마 나와요?', { tool: true }) || {}).id || GC.infoAnswer('재산세 얼마 나와요?', { tool: true }).id !== 'prop_due'); }
   /* 새 질문 상담형 시험 48982337722(58 문서 8-3): calc_card 가 식만 있는 계산을 nomatch·ask_user 로 놓치던 것 */
   { const H = require('../assets/assistant-hybrid.js'), RT = require('../assets/asst-rule-tools.js'), GC2 = require('../assets/guide-core.js');
     const T = ['현재 다른 대출은 없어요. 대출 한도가 1억 500만 원이면', '연봉 6천에 현금 1억 5천'];

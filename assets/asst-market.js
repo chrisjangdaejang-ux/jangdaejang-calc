@@ -75,6 +75,11 @@
   function regionFind(text, B) {
     if (!B || !B.g) return null;
     const ws = toks(text), G = B.g, D = B.d || {}, SD = B.sd || {};
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), O = PR && PR.one(text, { bjd: B }); if (O && O.emd && G[O.code]) return { codes: [O.code], name: `${G[O.code]} ${O.emd}`, dong: O.emd, sd: O.code.slice(0, 2), amb: null, used: ws.filter(w => O.words.indexOf(w) >= 0) };
+      const M = PR ? PR.official(text, { bjd: B }).filter(h => h.emd) : []; if (M.length === 1 && M[0].codes.length > 1 && new Set(M[0].codes.map(c => c.slice(0, 2))).size > 1) return { codes: [], name: '', dong: '', sd: null, amb: M[0].codes.slice(0, 4).map(c => ({ g: c, name: `${G[c]} ${M[0].emd}`, dong: M[0].emd })), used: [] }; }   // 공식 이름 읽기 한 곳(place-read). 같은 시 안 두 구('화성시 능동')는 아래 길이 두 구를 고르게 함
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), N = PR && PR.next ? PR.next(text, { bjd: B }) : null, L = N ? (N.hit ? [N.hit] : N.many.L).filter(x => G[x.code]) : [], used = N ? ws.filter(w => String(text).slice(N.a, N.b).split(/\s+/).some(x => x === w || x.startsWith(w))) : [];   // '강남구 대치'처럼 동을 뗀 말투 — 구 전체로 넓히지 않음
+      if (L.length === 1) return { codes: [L[0].code], name: `${G[L[0].code]} ${L[0].dong}`, dong: L[0].dong, sd: L[0].code.slice(0, 2), amb: null, used }; if (L.length > 1) return { codes: [], name: '', dong: '', sd: null, amb: L.slice(0, 10).map(x => ({ g: x.code, name: `${G[x.code]} ${x.dong}`, dong: x.dong })), used }; }
+    { const PR = root.JDJ_PLACE || (typeof window === 'undefined' && typeof require === 'function' ? require('./place-read.js') : null), W = PR && PR.where ? PR.where(text, { bjd: B }) : null, L = W && W.amb ? W.amb.filter(c => G[c]) : []; if (L.length > 1) return { codes: [], name: '', dong: '', sd: null, amb: L.slice(0, 10).map(c => (W.stem.indexOf(c) >= 0 ? { g: c, name: G[c], dong: '' } : { g: c, name: `${G[c]} ${W.name}`, dong: W.name })), used: ws.filter(w => String(text).slice(W.a, W.b).split(/\s+/).indexOf(w) >= 0) }; }   // 시·군·구 없이 말한 이름이 여러 곳
     let sd = null;
     /* '경기 광주(시)'의 광주는 경기도 광주시 — 광주광역시(전남광주) 시·도로 덮어쓰지 않음(12/26 시험: '경기 광주시 아파트 시세'가 전남광주 구 고르기로 끝나던 것) */
     const ggGj = /경기\s*도?\s*광주/.test(String(text || ''));
@@ -385,7 +390,7 @@
     if (deal === 'sale' && E.preSupply) await Promise.all(codes.map(g => Promise.resolve(E.preSupply(g)).catch(() => null)));   // 평형(공급면적) — 없으면 '평형 확인 중'
     let all = [];
     files.forEach(F => { if (F) all = all.concat(TL.rowsOf(kind, F)); });
-    all = all.filter(r => (!dong || r.dong === dong) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
+    all = all.filter(r => (!dong || TL.dongIs(r.dong, dong)) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
     if (!all.length) return null;
     all.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
     const G = grpOfBand(band), gRows = G ? all.filter(r => r.area > G.lo && r.area <= G.hi) : all;
@@ -538,7 +543,8 @@
     if(result&&result.rows.length>5)card.ex+=' 최신 5건만 표시했어요.';
     if(result&&!result.rows.length&&result.latest)card.ex2=[['기간 이전 가장 최근 확인 거래 · '+item(result.latest),value(result.latest)]];
     const url='mine/?sd='+encodeURIComponent(d.sd||'')+'&d='+encodeURIComponent([d.code,d.dong,d.jibun||'',d.apt].join('|'));
-    return {card,links:d.sd?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
+    const PLm=root.JDJ_PLINK||(typeof window==='undefined'&&typeof require==='function'?require('./place-link.js'):null),ok=!PLm||PLm.safe(url);
+    return {card,links:d.sd&&ok?[{t:'단지 실거래 자세히 보기',href:url}]:[LK.map],dj:d,period:p,deal};
   }
 
   const API = { intent, generic, regionFind, saleSummary, rentSummary, answer, bandOf, won, GENERIC, periodOf, periodRows, periodAnswer, sparseAnswer, SPARSE_MIN };
