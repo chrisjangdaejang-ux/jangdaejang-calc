@@ -1600,6 +1600,21 @@ html body.gchat-on .jtab{display:flex!important}
   function jump(el) {
     try { var need = el.getBoundingClientRect().top + window.scrollY - 72 + window.innerHeight - document.documentElement.scrollHeight; if (need > 0) document.body.style.minHeight = (document.documentElement.scrollHeight + need) + 'px'; } catch (e) {}
     try { el.scrollIntoView({ block: 'start', behavior: 'auto' }); } catch (e) { el.scrollIntoView(true); }
+    holdTop(el);
+  }
+  /* 맨 위로 맞춘 자리 지키기(1/2): 열고 0.1~1초 사이 지난 말풍선의 도움 줄이 그려졌다 접히며(asst-tidy) 위쪽 높이가 바뀌어, 알림으로 열면 아침 원고의 첫머리가 화면 위로 숨던 것.
+     화면이 자리 잡는 2.5초 동안만, 손으로 만지거나 입력·질문을 시작하면 바로 그만둠 */
+  var HOLDN = 0;
+  ['touchstart', 'wheel', 'pointerdown', 'keydown'].forEach(function (ev) { window.addEventListener(ev, function () { HOLDN++; }, { passive: true, capture: true }); });
+  function holdTop(el) {
+    var day = el.classList.contains('gday'), m = day ? el.nextElementSibling : el, id = m && m.getAttribute('data-mid'); if (!id) return;
+    var want = el.getBoundingClientRect().top, end = Date.now() + 2500, my = ++HOLDN, sel = '#chat [data-mid="' + (window.CSS && CSS.escape ? CSS.escape(id) : id) + '"]';
+    (function tick() {
+      if (my !== HOLDN || Date.now() > end || typing() || (window.JDJ_PIN && JDJ_PIN.on())) return;
+      var n = document.querySelector(sel), g = n && n.previousElementSibling, t = n && day && g && g.classList.contains('gday') ? g : n;   // 다시 그려져도 같은 말풍선을 찾음
+      if (t) { var d = t.getBoundingClientRect().top - want; if (Math.abs(d) > 2) window.scrollTo(0, window.scrollY + d); }
+      requestAnimationFrame(tick);
+    })();
   }
   /** v20 먼저 보여 준 카드(id) 아래로 AI 문장이 붙었을 때: 새 글 끝이 입력창에 가리면 그만큼 내리되, 카드 머리는 화면 위에 남겨요 */
   function keepPre(id) {

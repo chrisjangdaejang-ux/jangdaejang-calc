@@ -69,6 +69,13 @@ srv.listen(0, '127.0.0.1', async () => {
         await ctx.close();
       }
     }
+    /* 1/2: 아이폰처럼 브라우저가 밀린 자리를 스스로 맞춰 주지 않아도 · 손으로 만지면 바로 그만둠(읽는 사람을 끌어올리지 않음) */
+    for (const touch of [0, 1]) { const ctx = await br.newContext({ viewport: { width: 390, height: 780 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2, locale: 'ko-KR', serviceWorkers: 'block' });
+      await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); await ctx.addInitScript(seed); await ctx.addInitScript(() => document.addEventListener('DOMContentLoaded', () => { const s = document.createElement('style'); s.textContent = '*{overflow-anchor:none!important}'; document.head.appendChild(s); }));
+      const p = await ctx.newPage(); await p.goto(base + '?from=push', { waitUntil: 'load' }); const top = () => p.evaluate(() => { const g = [...document.querySelectorAll('#chat .gday')].pop(); return g ? Math.round(g.getBoundingClientRect().top) : null; });
+      if (!touch) { await sleep(3500); const v = await top(); check(`자리 보정이 없는 브라우저(아이폰처럼): 오늘 날짜 줄이 화면 위쪽(${v}px)`, v != null && v >= 0 && v < 200, v); }
+      else { await sleep(1200); await p.evaluate(() => { window.dispatchEvent(new Event('touchstart')); window.scrollTo(0, scrollY + 700); }); await sleep(900); const v = await top(); check(`손으로 내려 읽기 시작하면 다시 끌어올리지 않음(${v}px)`, v != null && v < -300, v); }
+      await ctx.close(); }
   } finally { await br.close(); srv.close(); }
   console.log(`asst-open-today(오늘 날짜부터·맞춤 제안): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);
 });

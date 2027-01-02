@@ -87,7 +87,7 @@ async function phone(br, base, mode, tag) {
   await kbOpen(p, mode, W, Hh, KB); await sleep(500);
   const k0 = await measure(p);
   check(`${tag} 키보드 열림: 입력칸이 키보드 바로 위에 보임`, k0.inTop >= k0.vt && k0.inBot <= k0.vb && k0.vb - k0.inBot < 80, k0);
-  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - k0.lastBot < 120, k0);
+  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - k0.lastBot < 140, k0);   // 사이에 도움 단추 줄과 외부 AI 안내 두 줄이 들어감(12/28 화면 정리 뒤 128px)
   /* 한 글자씩 입력 — 그 사이 Chrome 이 보이는 영역을 살짝 밀어도(visualViewport scroll) 입력칸은 보이는 영역 안, 대화는 튀지 않음 */
   const ys = [], vis = [];
   const word = '잠실엘스 84 시세와 대출 한도';
