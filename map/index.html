@@ -70,6 +70,8 @@
 <script src="../assets/stats-catalog.js?v=10"></script>
 <script src="../assets/stats-index.js?v=3"></script>
 <script src="../assets/sale-status.js?v=1"></script>
+<script src="../assets/load-state.js?v=1"></script>
+<script src="../assets/map-v5.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
@@ -456,7 +458,7 @@ i.lg-dot{display:inline-block;width:13px;height:13px;border-radius:50%;backgroun
 /* 지도 프리미엄 분양 마커(광고) — 흰 바탕·금색 테두리·'광고' 표시, 일반 말풍선보다 크게 */
 .jm-b.ly.ad{background:#fff;color:var(--text);border:2px solid var(--gold);border-radius:9px;padding:3px 8px 3px 4px;font-size:12.5px;font-weight:800;max-width:176px;box-shadow:0 3px 10px rgba(0,0,0,.22)}
 .jm-b.ly.ad::after{border-top-color:var(--gold);bottom:-7px}
-.jm-b.ly.ad i{font-style:normal;display:inline-block;background:var(--gold);color:#fff;font-size:11px;font-weight:800;border-radius:5px;padding:0 4px;margin-right:5px;vertical-align:1px}
+.jm-b.ly.ad i{font-style:normal;display:inline-block;background:var(--gold-t);color:#fff;font-size:11px;font-weight:800;border-radius:5px;padding:0 4px;margin-right:5px;vertical-align:1px}
 .jm-b.ly.ad.sel{outline:3px solid rgba(184,148,42,.35)}
 .jm-b.me{transform:translate(-50%,-50%);width:18px;height:18px;border-radius:50%;background:var(--brand);border:3px solid #fff;box-shadow:0 0 0 6px rgba(8,127,96,.25);pointer-events:none}
 .t5{background:var(--brand-strong)}.t4{background:#0D9488}.t3{background:#6B7684}.t2{background:#C26A00}.t1{background:var(--neg)}.na{background:#B0B8C1}
@@ -598,6 +600,7 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
 @media(max-width:339px){.top:has(.kseg) .brand{font-size:0;gap:0}}   /* 아주 좁은 휴대폰(320px): 로고는 그림만(이름은 aria-label '집예보 홈') */
 .hqbar{margin:4px 0 0;background:#fff;border:1.5px solid var(--brand-line);border-radius:12px;padding:7px 10px;font-size:13px;line-height:1.5;color:var(--text);pointer-events:auto;box-shadow:0 2px 8px rgba(25,45,50,.06)}.hqbar b{color:var(--brand-strong);margin-right:4px}.hqbar small{display:block;color:var(--sub2);font-size:12px}.hqbar a{display:inline-block;margin-top:2px;font-weight:800;color:var(--brand-strong)}
 </style>
+<link rel="stylesheet" href="../assets/map-v5.css?v=1">
 <script src="../assets/back.js?v=8" defer></script>
 </head>
 <body class="jm-full lay-split">
@@ -623,6 +626,7 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
         <div class="fil" id="fil" data-chiprow="필터 더보기"></div>
         <div class="mtools">
           <button type="button" class="mtool-btn" id="filMoreBtn" aria-expanded="false" aria-controls="filPop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>상세 필터</span><span class="cnt" id="filCnt" hidden></span></button>
+          <button type="button" class="mtool-btn" id="mapRegion" data-track="map_region"><span>전국 권역</span></button>
           <button type="button" class="mtool-btn" id="mapFullBtn" aria-pressed="false" aria-label="지도 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체보기</span></button>
         </div>
       </div>
@@ -977,7 +981,7 @@ let PENDING = null;
    sNN.json 은 미래가치 점수 단지만이라 서울 7,300여 단지 중 2,400곳만 지도에 있었어요. 동·단지 단계에서 화면에 보이는 구 파일만 받아
    점수 없는 단지·평형도 시세(같은 계산: 최근 3개월 실거래 중간값, 없으면 마지막 거래 참고)로 보여 줘요. 파일이 없으면 예전처럼 점수 단지만. */
 let PMI = null;
-const GU = {}, GUP = {};
+const GU = {}, GUP = {}, WHOLE = window.JDJ_STATE.whole;   // WHOLE: 필수 목록이 있는 자료만 '받음'(assets/load-state.js)
 const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json'));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
 function pmIndex(){
   if (PMI === null) { PMI = 'wait'; J(DATA + 'pmap/index.json').then(j => { PMI = j && j.g ? j.g : 'err'; render(); }).catch(() => { PMI = 'err'; }); }
@@ -989,7 +993,7 @@ function ensureGu(codes){
     if (GU[g]) { if (GU[g].st === 'wait') want++; continue; }
     GU[g] = { st: 'wait' }; want++;
     /* 공개 pmap/{구}.json 은 {v, g, d:[단지 줄]}(엔진 pmap.py · map-core mergeGu 와 같은 모양) — 예전 units 검사로 모두 '자료 없음' 처리돼 점수 단지만 보였음(12/25 운영 확인) */
-    guFile(g).then(j => { GU[g] = j && Array.isArray(j.d) ? { st: 'ok', j, nx: j.nx || [], pr: j.pr } : { st: 'err' }; if (guApply(g)) render(); if (FOC && FOC.want.length) focusResolve(); })
+    guFile(g).then(j => { GU[g] = WHOLE('a', j) ? { st: 'ok', j, nx: j.nx || [], pr: j.pr } : { st: 'err' }; if (guApply(g) || GU[g].st === 'err' || GU[g].calc) render(); if (FOC && FOC.want.length) focusResolve(); })
       .catch(() => { GU[g] = { st: 'err' }; });
   }
   return want;
@@ -998,7 +1002,7 @@ function ensureGu(codes){
 function guApply(g){
   const G = GU[g]; if (!G || G.st !== 'ok' || G.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  G.done = true; C.mergeGu(s, G.j, id, IX.months.length); delete G.j;
+  G.done = true; try { C.mergeGu(s, G.j, id, IX.months.length); } catch (e) { G.calc = true; } delete G.j;
   return true;
 }
 /** 화면(동·단지 단계)에 보이는 구 파일 받기 → 받는 중인 수 */
@@ -1016,7 +1020,7 @@ function kIndex(k){
 const kFile = (k, g) => KXP[k + g] || (KXP[k + g] = J(DATA + 'pmap/' + k + '/' + g + '.json'));
 function kItems(k, j, g){
   try { return k === 'o' ? (j.b || []).map(r => K.offiItem(r, j, g)) : k === 'v' ? (j.dn || []).map(r => K.villaDong(r, j, g)).concat((j.b || []).map(r => K.villaBld(r, j, g))) : (j.dn || []).map(r => K.houseDong(r, j, g)); }   // 빌라 b = 공공 좌표가 공개된 건물(엔진 pmap.py)
-  catch (e) { return []; }
+  catch (e) { const a = []; a.bad = true; return a; }   // 받았지만 풀지 못함 — '자료 없음'으로 보이지 않게
 }
 /** 동 요약이 화면과 겹치는지: 동 경계 자료가 없어 '이웃 동 가운데까지 거리'로 어림한 동 반경(it.zr, 위도 도)만큼 화면을 넓혀 봄 */
 function zoneHits(bb, it){ const r = it.zr || 0.012, rx = r / Math.max(0.5, Math.cos(it.lat * Math.PI / 180)); return it.lat >= bb.s - r && it.lat <= bb.n + r && it.lng >= bb.w - rx && it.lng <= bb.e + rx; }
@@ -1032,7 +1036,7 @@ function ensureK(k, codes){
   for (const g of codes) {
     if (X[g]) { if (X[g].st === 'wait') want++; continue; }
     X[g] = { st: 'wait' }; want++;
-    kFile(k, g).then(j => { X[g] = j ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else delete X[g].j; render(); }).catch(() => { X[g] = { st: 'err' }; });
+    kFile(k, g).then(j => { X[g] = WHOLE(k, j) ? { st: 'ok', j, items: k === 'r' ? null : zoneRadius(kItems(k, j, g)), calc: false, nx: j.nx || [], meta: { hm: j.hm, to: j.to, m0: j.m0, rto: j.rto, rpr: j.rpr, pr: j.pr } } : { st: 'err' }; if (k === 'r') rentApply(g); else { X[g].calc = !!(X[g].items && X[g].items.bad); delete X[g].j; } render(); }).catch(() => { X[g] = { st: 'err' }; });
   }
   return want;
 }
@@ -1040,7 +1044,7 @@ function ensureK(k, codes){
 function rentApply(g){
   const X = KX.r[g]; if (!X || X.st !== 'ok' || X.done) return false;
   const id = sdOfCode(g), s = SD[id]; if (!s || s.st !== 'ok') return false;
-  X.done = true; K.mergeRent(s, X.j, id, g, IX.months.length); delete X.j;
+  X.done = true; try { K.mergeRent(s, X.j, id, g, IX.months.length); } catch (e) { X.calc = true; } delete X.j;
   return true;
 }
 /** 지금 보기에 필요한 종류 파일 받기 → 받는 중인 수 */
@@ -1121,23 +1125,23 @@ function cEnsure(gs){
     CF[g] = { st: 'wait' }; w++;
     Promise.all([J(DATA + 'comm/' + g + '.json'), J(DATA + 'pmap/o/' + g + '.json'), J(DATA + 'pmap/' + g + '.json')]).then(([doc, o, a]) => {
       const xy = CB.xyIndex(o, a);
-      CF[g] = doc && Array.isArray(doc.units) ? { st: 'ok', doc, items: CB.buildings(doc, g, xy), jm: CB.jibunMap(doc) } : { st: 'err', items: [] };
+      CF[g] = WHOLE('comm', doc) ? { st: 'ok', doc, items: CB.buildings(doc, g, xy), jm: CB.jibunMap(doc) } : { st: 'err', items: [] };
       render(); if (BL && BL.it && BL.it.code === g) { blDraw(); cbDraw(); }
       /* 이번 달 신고 구분상가 거래까지(12/26 값 일치 점검 D — comm 은 지난달까지, 원자료 tx/comm 은 이번 달까지) */
       const TL = window.JDJ_TLIST, BCX = window.JDJ_BMAPC, from = doc && BCX && BCX.recentFrom ? BCX.recentFrom(doc) : '';
       if (doc && TL && TL.loadTx && from && CB.mergeTx) TL.loadTx('comm', g, { from }).then(r => { const m = CB.mergeTx(doc, r || []); if (m === doc || !CF[g] || CF[g].doc !== doc) return;
         CF[g] = { st: 'ok', doc: m, items: CB.buildings(m, g, xy), jm: CB.jibunMap(m) }; render(); if (BL && BL.it && BL.it.code === g) { blDraw(); cbDraw(); } if (CBC && CBC.b && CBC.b.code === g) { const nb = CF[g].items.find(x => x.key === CBC.b.key); if (nb && KSEL === CBC.b) openCommBldgCard(nb); } }).catch(() => {});
-    }).catch(() => { CF[g] = { st: 'err', items: [] }; });
+    }).catch(() => { CF[g] = { st: 'err', calc: true, items: [] }; render(); });   // 받기 실패는 위에서 null 로 오므로 여기는 계산이 멈춘 것
   }
   return w;
 }
 function bBuild(g){
   const f = BF[g], rows = bDong(g.slice(0, 2)); if (!f || f.st !== 'ok' || rows === undefined) return;
   const c = GEO && GEO.sgg && GEO.sgg[g], gc = c ? { lng: c[0], lat: c[1] } : null;
-  try { const BC = window.JDJ_BMAPC, deals = BTY && BC ? BC.decode(f.doc).filter(btyOk) : null;
+  try { f.calc = false; const BC = window.JDJ_BMAPC, deals = BTY && BC ? BC.decode(f.doc).filter(btyOk) : null;
   /* 종류를 골라도 기간 끝은 시·군·구 공개 자료 전체의 마지막 계약일(기간 하나 규칙) */
   const bdoc = deals && BC.lastDay ? Object.assign({}, f.doc, { toDay: String(BC.lastDay(f.doc) || '') }) : f.doc;
-  f.items = { bld: zoneRadius(MB.bldItems(bdoc, g, deals, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g).filter(it => btyOk(it.d)) : [] }; } catch (e) { f.items = { bld: [], land: [], est: [] }; }
+  f.items = { bld: zoneRadius(MB.bldItems(bdoc, g, deals, rows, gc)), land: zoneRadius(MB.landItems(f.doc, g, rows, gc)), est: MB.estItems ? MB.estItems(f.doc, g).filter(it => btyOk(it.d)) : [] }; } catch (e) { f.calc = true; f.items = { bld: [], land: [], est: [] }; }
   if (LT[g] && LT[g].rows && MB.landAttach) MB.landAttach(f.items.land, LT[g].rows);   // 땅: 원자료 받았으면 최근 3개월(적으면 1년) 값   // 동 반경 어림(zoneHits — 주거 동 요약과 같은 기준)
 }
 /* 땅 원자료(tx/land 연도 파일, 거래 한 건씩) — 땅 말풍선·카드 값을 기간 하나 규칙(최근 3개월, 적으면 1년)으로(12/26). 2년치만, 땅을 보여 줄 때·확대 13부터 */
@@ -1156,7 +1160,7 @@ function bEnsure(gs){
     if (BF[g] && BF[g].st === 'ok' && K && K.shows(S.kd, 'land') && MAP && MAP.zoom() >= 13) ltEnsure(g);
     if (BF[g]) { if (BF[g].st === 'wait' || (BF[g].st === 'ok' && !BF[g].items)) w++; continue; }
     BF[g] = { st: 'wait' }; w++;
-    J(DATA + 'bmap/' + g + '.json').then(doc => { BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
+    J(DATA + 'bmap/' + g + '.json').then(doc => { if (!WHOLE('bmap', doc)) doc = null; BF[g] = doc ? { st: 'ok', doc } : { st: 'err' }; if (doc) bBuild(g); render(); if (BWAIT) BWAIT();
       /* 이번 달 신고 거래 이어 붙이기(12/26 값 일치 점검 D — bmap 은 지난달까지, 거래 목록·내 비서 원자료 tx 는 이번 달까지): 먼저 그리고, 받으면 다시 */
       const BCX = window.JDJ_BMAPC; if (doc && BCX && BCX.withRecent && window.JDJ_TLIST) BCX.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !BF[g] || BF[g].doc !== doc) return; BF[g].doc = m; bBuild(g); render(); if (BL && BL.it && BL.it.code === g) blDraw(); if ($('q') && $('q').value.trim() && $('sres') && $('sres').innerHTML) runSearch(); }).catch(() => {}); });   // 검색 결과 건수도 합친 자료로 다시(검색 건수 = 카드 목록 건수)
     if (K && K.shows(S.kd, 'bld') && MAP && MAP.zoom() >= 15) cEnsure([g]);
@@ -1226,10 +1230,11 @@ function firstTip(k){
 }
 const chipHtml = (i, long) => `<button type="button" class="mchip${long ? ' tst' : ''}" aria-expanded="false" aria-controls="mpop" aria-label="${esc(i.c)} — 설명 보기"><span class="t">${esc(long ? i.l : i.c)}</span><span class="i" aria-hidden="true">ⓘ</span></button>`;
 function status(m){
-  const el = $('mstat'), info = m && typeof m === 'object' ? m : null, t = msgText(m), k = info ? 'i|' + info.c + '|' + info.t : 't|' + t;
+  const el = $('mstat'), info = m && typeof m === 'object' && !m.r ? m : null, t = msgText(m), k = m && m.r ? 'r|' + t : info ? 'i|' + info.c + '|' + info.t : 't|' + t;
   if (k === ST_K) return;
   ST_K = k; ST_I = info; clearTimeout(ST_T); popClose();
   if (!t) { el.innerHTML = ''; return; }
+  if (m.r) { el.innerHTML = `<span class="mbad" role="status"><span>${esc(t)}</span><button type="button" id="mRe">다시 불러오기</button></span>`; return; }
   if (!info) { el.innerHTML = `<span class="mnote" role="status">${esc(t)}</span>`; return; }
   const long = firstTip(S.mode + '|' + info.t);
   el.innerHTML = chipHtml(info, long);
@@ -1248,7 +1253,7 @@ function popClose(){
   const p = $('mpop'); if (p.hidden) return;
   p.hidden = true; const b = $('mstat').querySelector('.mchip'); if (b) b.setAttribute('aria-expanded', 'false');
 }
-$('mstat').addEventListener('click', e => { if (!e.target.closest('.mchip')) return; if ($('mpop').hidden) popOpen(); else popClose(); });
+$('mstat').addEventListener('click', e => { if (e.target.closest('#mRe')) { listRetry(); return; } if (!e.target.closest('.mchip')) return; if ($('mpop').hidden) popOpen(); else popClose(); });
 $('mpop').addEventListener('click', e => { if (e.target.closest('.x')) popClose(); });
 document.addEventListener('pointerdown', e => {   // 바깥을 누르면 설명 카드·펼친 범례를 닫음
   if (!$('mpop').hidden && !e.target.closest('#mpop,#mstat')) popClose();
@@ -1286,6 +1291,32 @@ let LROWS = [], LSORT = 'p';
 /* 목록 날짜는 연도까지(사용자 점검 R7 — '25.5월 거래'는 2025년인지 알기 어렵고 값과 붙어 세 줄로 깨짐): 'YY.M월 …' → 'YYYY년 M월 …', 값 아래 작은 줄로 */
 const fullAt = t => String(t || '').replace(/^(\d{2})\.(\d{2})\.(\d{2})(?!\d)/, (m, y, mo, d) => `20${y}.${mo}.${d}`).replace(/^(\d{2})\.(\d{1,2})월/, (m, y, mo) => `20${y}년 ${+mo}월`);   // 실제 계약일 'YY.MM.DD' → 'YYYY.MM.DD'
 const LV_T = { sido: '시·도', sgg: '시·군·구', dong: '동', danji: '단지' };
+/** 지금 보이는 곳에 필요한 자료의 상태(목록이 비었을 때 '없음'과 '못 받음'을 가르는 데만 씀 — 새로 받지 않음) */
+function listSt(lv){
+  const bb = MAP.bounds(), out = [], a = !K || K.shows(S.kd, 'a'), add = x => out.push({ st: !x || x === 'wait' ? 'wait' : x === 'err' ? 'err' : x.calc ? 'bad' : x.st || 'ok' });   // calc 를 먼저: 받았는데 계산이 멈춘 것
+  if (lv === 'sido' || (lv === 'sgg' && S.mode !== 'fv')) return out;      // 시·도·구 말풍선은 이미 받은 색인으로 그림
+  if (a || lv === 'sgg') viewIds(bb).forEach(id => add(SD[id]));
+  if (lv === 'sgg') return out;
+  const part = (ix, X) => { add(ix); if (ix && typeof ix === 'object') C.gusIn(ix, bb, 0.1).forEach(g => add(X[g])); };
+  if (a && S.mode !== 'fv') part(PMI, GU);
+  if (K && S.mode === 'price') { ['o', 'v', 'd'].filter(k => K.shows(S.kd, k)).forEach(k => part(KXI[k], KX[k])); if (a && S.dl !== 's') part(KXI.r, KX.r); }
+  if (bShow()) { add(BIX); if (BIX && typeof BIX === 'object') bGusIn(bb, 0.3, 0.09).slice(0, 40).forEach(g => { const f = BF[g]; add(f && f.st === 'ok' && !f.items ? 'wait' : f); if (f && BDR[g.slice(0, 2)] === null) add('err');   // 동 위치를 기다리는 중·못 받음도 따로
+    if (window.JDJ_CBLD && K.shows(S.kd, 'bld') && (!BTY || BTY === 'c') && MAP.zoom() >= 16) add(CF[g]); }); }   // 확대 16부터는 구분상가 상세 파일도 이 화면의 자료
+  return out;
+}
+/** 못 받은 것만 비우고 다시 받기 */
+function listRetry(){
+  for (const [X, drop] of [[SD, () => {}], [GU, g => { delete GUP[g]; }], [BF, () => {}], [CF, () => {}]].concat(['o', 'v', 'd', 'r'].map(t => [KX[t], g => { delete KXP[t + g]; }])))
+    for (const g in X) if (X[g] && (X[g].st === 'err' || X[g].calc)) { delete X[g]; drop(g); }
+  for (const sd in BDR) if (BDR[sd] === null) { delete BDR[sd]; for (const g in BF) if (g.slice(0, 2) === sd && BF[g].st === 'ok') { delete BF[g].items; bBuild(g); } }
+  if (PMI === 'err') PMI = null; if (BIX === 'err') BIX = null; for (const k in KXI) if (KXI[k] === 'err') delete KXI[k];
+  render();
+}
+/** 목록이 빈 까닭: 불러오는 중 · 못 불러옴 · 계산 못 함 · 정말 없음(필요한 자료를 모두 받았을 때만) */
+function listEmpty(lv, msg){
+  const ST = window.JDJ_STATE, st = listSt(lv), k = st.length ? ST.judge(st, 0) : 'none';
+  return `<div class="empty">${ST.html(k, k === 'none' ? { t: '이 화면에는 보여 줄 곳이 없어요', p: msg || '지도를 움직이거나 확대해 보세요.' } : k === 'load' ? { t: '이 화면의 자료를 불러오는 중이에요…' } : {})}</div>`;
+}
 function drawList(lv, msg){
   const el = $('mlist'); if (!el || innerWidth < 1024) return;
   const danji = lv === 'danji';
@@ -1303,7 +1334,8 @@ function drawList(lv, msg){
   el.innerHTML = `<div class="mlist-hd"><div class="mlist-top"><b>지도에 보이는 ${lv === 'danji' && K && ['v', 'd', 'bld', 'land'].includes(S.kd) ? '동' : (LV_T[lv] || '')} ${rows.length ? rows.length.toLocaleString() + (LROWS.length > rows.length ? '+' : '') + '곳' : ''}</b><button type="button" class="mlist-col" id="mlistCol" aria-label="목록 접기">◀ 접기</button></div><small>${danji ? '줄을 누르면 단지 카드가 열려요' : '줄을 누르면 지도가 그곳으로 가까이 가요'} · 지도를 움직이면 목록도 바뀌어요</small>
     <div class="mlist-sort" role="group" aria-label="목록 순서">${sorts.map(([k, t]) => `<button type="button" data-ls="${k}" aria-pressed="${LSORT === k}">${esc(t)}</button>`).join('')}</div></div>`
     + (rows.length ? `<ol>${rows.map((r, i) => `<li><button type="button" data-li="${i}"${SEL && SEL.d && SEL.d.key === r.k ? ' class="sel"' : ''}><span class="nm"><b>${esc(r.name)}</b>${r.sub ? `<small>${esc(r.sub)}</small>` : ''}</span><span class="v">${esc(r.v || '')}${r.at ? `<small>${esc(r.at)}</small>` : ''}</span></button></li>`).join('')}</ol>`
-      : `<p class="empty">${esc(msg || '지도를 움직이거나 확대해 보세요.')}</p>`);
+      : listEmpty(lv, msg));
+  window.JDJ_STATE.onRetry(el, listRetry);
   el._rows = rows;
 }
 $('mlist').addEventListener('click', e => {
@@ -1427,6 +1459,10 @@ function render(){
       : INFO(`${kindName} 시세는 동·건물 단계로 확대하면 보여요. 지역을 눌러 가까이 가 보세요.`, '확대하면 보여요', `${kindName} 시세는 확대하면 보여요`);
   }
   if (lv !== 'danji') LROWS = gl.map(o => ({ k: o.k, name: o.name, sub: o.sub || '', v: o.v, p: o.p || 0, num: null, tap: o.tap }));
+  /* 모든 폭에서 같은 상태(휴대폰은 왼쪽 목록이 없어 지도 위 한 줄이 유일한 안내): 못 받음·계산 못 함이면 '없어요' 대신 이 줄과 [다시 불러오기], 일부만 못 받았으면 그렇다고 */
+  if (lv === 'danji' || lv === 'dong') { const L = listSt(lv), k = L.length ? window.JDJ_STATE.judge(L, 0) : '', n = LROWS.length;
+    if (L.some(x => x.st === 'err' || x.st === 'bad') && (n || k !== 'load')) msg = { r: 1, t: n ? '일부 자료를 불러오지 못했어요' : k === 'calc' ? '계산을 마치지 못했어요. 없다는 뜻이 아니에요' : '자료를 불러오지 못했어요. 없다는 뜻이 아니에요' };
+    else if (!n && k === 'load') msg = msgText(msg).includes('불러오는 중') ? msg : '이 화면의 자료를 불러오는 중이에요…'; }
   drawList(lv, msgText(msg));
   const lk = lv + '|' + futNear().map(x => x.id).join(',');
   if (lk !== LASTLV) { LASTLV = lk; legend(); }
@@ -2113,9 +2149,36 @@ function sheetHead(el){
   const x = hd.querySelector('.x');
   if (x && !hd.querySelector('.mapv')) x.insertAdjacentHTML('beforebegin', '<button type="button" class="mapv" data-track="map_sheet_mapview">지도 보기</button>');
 }
+/** 지금 카드가 지번이 공개된 건물이면 그 주소(카드 네 갈래 assets/map-v5.js) — 동 요약·추정 위치·그 밖의 카드는 null */
+function cardLot(){
+  const d = SEL ? SEL.d : KSEL && !KSEL.zone && !KSEL.est && (KSEL.cb || KSEL.kind === 'o' || (KSEL.kind === 'v' && KSEL.bld)) ? KSEL : null; if (!d || !d.code || !d.jibun) return null;
+  const sd = (IX.sido.find(x => x.id === sdOfCode(d.code)) || {}), name = SEL ? d.apt : KSEL.cb ? window.JDJ_CBLD.title(d) : d.name, gu = sggName(d.code);
+  return { code: d.code, dong: d.dong, jibun: String(d.jibun), name, addr: [sd.name || sd.short, gu, d.dong, d.jibun].filter(Boolean).join(' '), ask: [gu, d.dong, name, SEL ? SEL.band + ' 시세' : '시세', '알려 줘'].filter(Boolean).join(' ') };
+}
+/** 시·도·시·군·구 가운데 자리 자료 — 모양이 다르면 못 받은 것(null) */
+const okC = c => Array.isArray(c) && c[0] > 124 && c[0] < 132 && c[1] > 32 && c[1] < 39.5;
+function geoOk(g){
+  if (!g || typeof g !== 'object' || !g.sido || !g.sgg) return null;
+  for (const id in g.sido) if (!g.sido[id] || !okC(g.sido[id].c)) delete g.sido[id];      // 자리가 이상한 곳은 없는 것으로 — 지도 전체가 멈추지 않게
+  for (const k in g.sgg) if (!okC(g.sgg[k])) delete g.sgg[k];
+  return g;
+}
+const geoLoad = () => J(JB.SITE + 'assets/map-geo.json').then(g => { GEO = geoOk(g) || GEO; render(); });
+/** 시·도 가운데 자리 [경도, 위도] | null */
+const sdC = id => { const c = GEO && GEO.sido && GEO.sido[id] && GEO.sido[id].c; return okC(c) ? c : null; };
+function openRegion(){
+  if (!IX || !MAP) { status('지도를 준비하고 있어요…'); return; } if (!$('sheet').hidden) closeSheet();
+  MAP.setView(36.3, 127.8, innerWidth < 760 ? 6 : 7); SEL = null; KSEL = null;
+  const L = IX.sido.map(x => ({ id: x.id, short: x.short, go: !!sdC(x.id) })); $('sheet').innerHTML = JDJ_MAPV5.regionHtml(L); showSheet();
+  $('sheet').querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { const c = sdC(b.dataset.rg); closeSheet(); if (!c) return; MAP.setView(c[1], c[0], C.LV.sido + 2); });
+  JDJ_STATE.onRetry($('sheet'), () => geoLoad().then(() => openRegion()));
+  if (window.jdjStat) jdjStat('feature_use', { feature: 'map_region' });
+}
+if ($('mapRegion')) $('mapRegion').addEventListener('click', openRegion);
 function showSheet(){
   const el = $('sheet'), was = !el.hidden; if (!/id="fxMore"/.test(el.innerHTML)) el.classList.remove('mini');
   sheetHead(el);
+  JDJ_MAPV5.tabs(el, cardLot(), { site: JB.SITE, asst: (window.JDJ_SITE || {}).ASSISTANT_ENABLED === true ? 'assistant/' : 'solve/?chat=1', fit: () => fitSheet() });
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-sheet');
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
@@ -3559,7 +3622,7 @@ async function init(){
   drawControls(); legend(); drawCmp(); syncTop();
   const [ix, geo, mj, mh] = await Promise.all([J(DATA + 'index.json'), J(JB.SITE + 'assets/map-geo.json'), J(DATA + 'model.json'), J(DATA + 'model_h.json')]);
   if (!ix) { status('지도 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'); return; }
-  IX = ix; GEO = geo; MH = mh; MREG = !!(mj && mj.region && mj.region.used);
+  IX = ix; GEO = geoOk(geo); MH = mh; MREG = !!(mj && mj.region && mj.region.used);
   if (F.g && GEO && GEO.alias && GEO.alias[F.g]) F.g = GEO.alias[F.g];   // 예전 코드(전라남도 46·광주 29·강원 42·전북 45·군위 47720) → 지금 코드
   const lat = parseFloat(Q.get('lat')), lng = parseFloat(Q.get('lng')), z = parseInt(Q.get('z'), 10);
   const hv = await hqInit().catch(() => null);

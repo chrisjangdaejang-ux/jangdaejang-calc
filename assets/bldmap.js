@@ -348,17 +348,18 @@ body.bm .mwrap{background:#EEF1F4}
   function ensure(gs) {
     let wait = 0;
     gs.slice(0, 40).forEach(g => {
+      const sd = g.slice(0, 2);
+      if (!(sd in DONG)) { DONG[sd] = 'wait'; J(SITE + 'assets/dong/' + sd + '.json').then(d => { DONG[sd] = d && d.rows ? d.rows : null; render(); }); }
       if (FILES[g]) { if (FILES[g].st === 'wait') wait++; return; }
       FILES[g] = { st: 'wait' }; wait++;
       J(DATA + 'bmap/' + g + '.json').then(doc => {
-        FILES[g] = doc ? { st: 'ok', doc, deals: BC.decode(doc) } : { st: 'err' };
+        if (!window.JDJ_STATE.whole('bmap', doc)) doc = null;   // 필수 목록이 없는 응답은 '거래 0건'이 아니라 못 받은 것
+        try { FILES[g] = doc ? { st: 'ok', doc, deals: BC.decode(doc) } : { st: 'err' }; } catch (e) { FILES[g] = { st: 'bad' }; doc = null; }   // 받았지만 풀지 못함 — 계속 '불러오는 중'으로 남지 않게
         if (doc && LAND() && doc.l) controls();
         render(); if (CARD && CARD.g === g) openCard(CARD);
         if (doc && BC.withRecent && window.JDJ_TLIST) BC.withRecent(doc, g, window.JDJ_TLIST).then(m => { if (!m || m === doc || !m.recent || !FILES[g] || FILES[g].doc !== doc) return;   // 이번 달 신고 거래까지(지도 동 요약·거래 목록과 같은 자료)
           FILES[g] = { st: 'ok', doc: m, deals: BC.decode(m) }; render(); if (CARD && CARD.g === g) openCard(CARD); }).catch(() => {});
       });
-      const sd = g.slice(0, 2);
-      if (!(sd in DONG)) { DONG[sd] = 'wait'; J(SITE + 'assets/dong/' + sd + '.json').then(d => { DONG[sd] = d && d.rows ? d.rows : null; render(); }); }
     });
     return wait;
   }
@@ -495,15 +496,19 @@ body.bm .mwrap{background:#EEF1F4}
     }
     put(next);
     ROWS = rows;
-    if (VIEW === 'list') drawList(lv);
+    if (VIEW === 'list') drawList(lv, lv === 'sgg' ? null : gs);   // 구 단계는 이미 받은 색인으로 그림
     const loading = wait > 0;
     if (loading) status('거래 자료를 불러오고 있어요…');
+    else if (!rows.length && lv !== 'sgg' && listSt(gs).some(x => x.st !== 'ok')) status('거래 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요.');
     else if (!rows.length) status(z < 10 ? '지도를 확대하면 동네 거래가 보여요' : (gs.length ? '이 화면에는 조건에 맞는 거래가 없어요' : '이 화면에는 거래 자료가 없어요'));
     else status(LAND() ? INFO_LAND : INFO_LOC);
   }
 
   /* ---------- 목록 ---------- */
-  function drawList(lv) {
+  /** 목록이 비었을 때 판단할 자료 상태(보이는 구의 거래 파일·동 위치) */
+  const listSt = gs => gs.slice(0, 40).map(g => ({ st: !FILES[g] ? 'wait' : FILES[g].st === 'bad' ? 'bad' : FILES[g].st === 'ok' && DONG[g.slice(0, 2)] === 'wait' ? 'wait' : FILES[g].st === 'ok' && DONG[g.slice(0, 2)] === null ? 'err' : FILES[g].st }));
+  function listRetry() { for (const g in FILES) if (FILES[g].st === 'err' || FILES[g].st === 'bad') delete FILES[g]; for (const sd in DONG) if (DONG[sd] === null) delete DONG[sd]; render(); }
+  function drawList(lv, gs) {
     const hd = $('bmHd'), body = $('bmBody'); if (!hd || !body) return;
     const total = ROWS.reduce((s, r) => s + r.n, 0), what = LAND() ? '땅' : ['c', 'g'].filter(k => S.types[k]).map(k => T[k].short).join('·');
     const lvT = lv === 'sgg' ? '시·군·구' : '동네';
@@ -513,8 +518,10 @@ body.bm .mwrap{background:#EEF1F4}
     const rs = ROWS.slice().sort(S.sort === 'a' ? (a, b) => a.name.localeCompare(b.name, 'ko') : S.sort === 'r' ? (a, b) => b.last - a.last : S.sort === 'v' ? (a, b) => (b.num || -1) - (a.num || -1) : (a, b) => b.n - a.n).slice(0, 200);
     body.innerHTML = (rs.length ? `<div class="bm-sort" role="group" aria-label="목록 순서">${sorts.map(([k, t]) => `<button type="button" data-so="${k}" aria-pressed="${S.sort === k}">${esc(t)}</button>`).join('')}</div>
       <ol class="bm-list">${rs.map((r, i) => `<li><button type="button" data-ri="${i}"><span class="nm"><b>${r.dots ? `<span class="bm-dots" aria-hidden="true">${r.dots.map(k => `<i style="background:${T[k].color}"></i>`).join('')}</span>` : ''}${esc(r.name)}</b><small>${esc(r.sub || '')}${r.approx ? ' · 동 위치 자료가 없어 구 가운데 둘레에 놓았어요' : ''}</small></span><span class="v">${esc(r.v)}${r.vs ? `<small>${esc(r.vs)}</small>` : ''}</span></button></li>`).join('')}</ol>`
-      : `<p class="bm-empty">${MAP && MAP.zoom() < 10 ? '지도를 확대하면 동네별 거래가 보여요.' : '이 화면에는 조건에 맞는 거래가 없어요. 지도를 옮기거나 기간·조건을 넓혀 보세요.'}</p>`)
+      : (() => { const ST = window.JDJ_STATE, far = MAP && MAP.zoom() < 10, k = gs && gs.length ? ST.judge(listSt(gs), 0) : 'none';
+        return `<div class="bm-empty">${ST.html(k, k === 'none' ? { t: far ? '지도를 확대하면 동네별 거래가 보여요' : '이 화면에는 조건에 맞는 거래가 없어요', p: far ? '' : '지도를 옮기거나 기간·조건을 넓혀 보세요.' } : { t: k === 'load' ? '거래 자료를 불러오는 중이에요…' : undefined })}</div>`; })())
       + `<p class="bm-src">자료: ${esc(LAND() ? IDX.src.land : IDX.src.trade + (IDX.src.ind && hasInd() ? ' · ' + IDX.src.ind : ''))} · ${esc(ymL(LAND() ? IDX.lto || IDX.to : IDX.to))} 계약분까지 · 해제 신고 거래는 뺐어요.</p>`;
+    if (window.JDJ_STATE) window.JDJ_STATE.onRetry(body, listRetry);
     body._rows = rs;
   }
   const ymL = ym => ym ? `${String(ym).slice(0, 4)}년 ${+String(ym).slice(4, 6)}월` : '';
@@ -524,7 +531,7 @@ body.bm .mwrap{background:#EEF1F4}
     CARD = o; VIEW = 'card'; S.g = o.g; S.sel = o.g + '|' + o.dong;
     const f = FILES[o.g];
     const body = $('bmBody'), hd = $('bmHd');
-    if (!f || f.st !== 'ok') { ensure([o.g]); hd.innerHTML = '<b>거래를 불러오고 있어요…</b>'; body.innerHTML = ''; if (innerWidth < 900 && SHEET === 'peek') setSheet('half'); return; }
+    if (!f || f.st !== 'ok') { ensure([o.g]); const k = window.JDJ_STATE.judge(listSt([o.g]), 0); hd.innerHTML = k === 'load' ? '<b>거래를 불러오고 있어요…</b>' : `<b>${esc(o.dong)}</b>`; body.innerHTML = k === 'load' ? '' : window.JDJ_STATE.html(k); window.JDJ_STATE.onRetry(body, listRetry); if (innerWidth < 900 && SHEET === 'peek') setSheet('half'); return; }
     const gname = `${sidoShort(o.g)} ${sggName(o.g)}`.trim();
     hd.innerHTML = `<b>${esc(o.dong)} ${LAND() ? '땅 거래' : '상가·건물 거래'}</b><small>${esc(gname)} · ${esc(LAND() ? `최근 ${S.yr}년` : perT())}</small>`;
     const C = centers(o.g, [o.dong]), c = C[o.dong];

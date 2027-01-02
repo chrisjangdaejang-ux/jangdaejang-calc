@@ -1,0 +1,83 @@
+/* 지도 — 합격 디자인 v5 3단계(지도 v01.2, 2027-01-02) 모양. map/index.html 의 화면 스타일 뒤에 실려 겉모습만 덮어요.
+   지도 엔진·핀 값 계산·자료 읽기·id·이벤트·칸 위치 계산(--mt·--mb·--ml)은 건드리지 않음. 색·모서리는 assets/aplus.css 공통 변수.
+   모든 선택자는 body.jm-full(지도 화면)로 한정 — tools/design-v5-map-test.js 가 확인. */
+/* 찾기 */
+body.jm-full .srch .box { border-color: var(--brand, #087F60); border-radius: 10px; }
+body.jm-full .srch .box > svg { stroke: var(--brand, #087F60); }
+body.jm-full .srch input::placeholder { color: var(--text-sub, #53686C); opacity: 1; }
+body.jm-full .srch .clr { border-radius: 8px; font-weight: 700; }
+body.jm-full .srch .clr:hover { background: var(--surface-muted, #F1F5F3); color: var(--text, #192D32); }
+body.jm-full .sres { border: 1.5px solid var(--brand-line, #B3DEC9); border-radius: 12px; padding: 4px; box-shadow: 0 14px 38px rgba(25,45,50,.16); }
+body.jm-full .sres button { border-radius: 9px; }
+body.jm-full .sres li + li button { border-top: 1px solid var(--line2, #EDF2F0); }
+body.jm-full .mfil { border-color: var(--line-strong, #C1D1CB); border-radius: 999px; font-weight: 800; }
+body.jm-full .mfil.on, body.jm-full .mfil[aria-expanded="true"] { border-color: var(--brand, #087F60); }
+/* 종류·거래·조건 */
+body.jm-full .chip { border-color: var(--line-strong, #C1D1CB); color: var(--text, #192D32); }
+body.jm-full .chip.on { background-color: var(--brand-soft, #E5F5EF); border-color: var(--brand, #087F60); color: var(--brand-strong, #096F55); font-weight: 800; }
+body.jm-full #krow .dgrp .chip.dc.on { background: var(--brand, #087F60); border-color: var(--brand, #087F60); color: #FFFFFF; }
+body.jm-full .seg { box-shadow: inset 0 0 0 1px var(--line, #DCE5E1); }   /* 테두리 대신 안쪽 선 — 높이가 2px 늘어 핀 이름이 밀려 숨던 것 */
+body.jm-full .mtool-btn { border-color: var(--line-strong, #C1D1CB); border-radius: 999px; font-weight: 800; }
+/* 지도 위 단추·설명 */
+body.jm-full .fab { border-color: var(--line-strong, #C1D1CB); border-radius: 10px; box-shadow: var(--shadow-sm, 0 2px 6px rgba(25,45,50,.05)); }
+body.jm-full .mside { gap: 6px; }
+body.jm-full .legend:not(.fold) { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line, #DCE5E1), 0 2px 6px rgba(25,45,50,.05); }
+body.jm-full .legend .lgpill { font-weight: 700; }
+/* 건물 카드(아래에서 올라오는 창 · PC 왼쪽 칸)와 목록 */
+body.jm-full .sheet { border-top: 1.5px solid var(--line-strong, #C1D1CB); border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(25,45,50,.18); }
+body.jm-full .sheet .grab::before { width: 36px; background: var(--line-strong, #C1D1CB); }
+body.jm-full .sheet h2 { font-weight: 850; letter-spacing: -.02em; }
+body.jm-full .sheet .bands button, body.jm-full .mlist-sort button { border-color: var(--line-strong, #C1D1CB); }
+body.jm-full .sheet .bands button.on, body.jm-full .mlist-sort button[aria-pressed="true"] { border-color: var(--brand, #087F60); font-weight: 800; }
+body.jm-full .sheet .chg > div { border: 1px solid var(--line, #DCE5E1); border-radius: 9px; background: var(--surface, #FFFFFF); }
+body.jm-full .sheet .bl-list li { border-bottom-color: #E6ECE9; }
+body.jm-full .mlist-hd b { font-weight: 850; }
+@media (min-width: 1024px) { body.jm-full.lay-split .sheet { border-top: 0; } }
+/* 카드 네 갈래(assets/map-v5.js) */
+body.jm-full .mt-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(4.6em, 22%), 1fr)); gap: 4px; margin: 12px 0 0; padding: 3px; border: 1px solid var(--line, #DCE5E1); border-radius: 11px; background: var(--surface-muted, #F1F5F3); font-size: 13.5px; }
+body.jm-full .mt-tabs button { min-width: 0; min-height: 44px; padding: 4px 2px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-sub, #53686C); font: inherit; font-weight: 700; line-height: 1.2; word-break: keep-all; cursor: pointer; }
+body.jm-full .mt-tabs button[aria-selected="true"] { border-color: var(--brand-line, #B3DEC9); background: var(--surface, #FFFFFF); color: var(--brand-strong, #096F55); font-weight: 850; box-shadow: var(--shadow-sm, 0 2px 6px rgba(25,45,50,.05)); }
+body.jm-full .mt-p { min-width: 0; }
+body.jm-full .mt-p[hidden] { display: none; }
+body.jm-full .mt-p:focus { outline: none; }
+body.jm-full .mt-p > .jst { margin: 12px 0 0; }
+body.jm-full .mt-kv { margin: 12px 0 0; padding: 4px 12px; border-radius: 10px; background: var(--surface-muted, #F1F5F3); font-size: 14px; }
+body.jm-full .mt-kv > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line, #DCE5E1); }
+body.jm-full .mt-kv > div:last-child { border-bottom: 0; }
+body.jm-full .mt-kv dt { color: var(--text-sub, #53686C); font-weight: 700; }
+body.jm-full .mt-kv dd { flex: 1 1 9em; min-width: 0; margin: 0; text-align: right; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; }
+body.jm-full .mt-tw { margin: 12px 0 0; overflow-x: auto; }
+body.jm-full .mt-tw table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+body.jm-full .mt-tw :is(th, td) { padding: 8px 6px; text-align: left; white-space: nowrap; }
+body.jm-full .mt-tw :is(th, td):last-child { text-align: right; }
+body.jm-full .mt-big { display: grid; gap: 2px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--brand-line, #B3DEC9); border-radius: 10px; background: var(--brand-soft, #E5F5EF); }
+body.jm-full .mt-big small, body.jm-full .mt-big span { color: var(--brand-strong, #096F55); font-size: 13px; font-weight: 700; }
+body.jm-full .mt-big b { font-size: 20px; font-weight: 900; }
+body.jm-full .mt-go { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+body.jm-full .mt-go > * { flex: 1 1 8em; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line-strong, #C1D1CB); border-radius: 10px; background: var(--surface, #FFFFFF); color: var(--text, #192D32); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none; word-break: keep-all; cursor: pointer; }
+body.jm-full .mt-go > .mt-ask { flex: 1 1 100%; border-color: var(--brand-line, #B3DEC9); background: var(--brand-soft, #E5F5EF); color: var(--brand-strong, #096F55); font-weight: 800; }
+/* 전국 권역 고르기 */
+body.jm-full .mt-rg { display: grid; grid-template-columns: repeat(auto-fill, minmax(5em, 1fr)); gap: 7px; margin: 12px 0 0; font-size: 14px; }
+body.jm-full .mt-rg button { min-height: 44px; padding: 6px 4px; border: 1px solid var(--line, #DCE5E1); border-radius: 10px; background: var(--surface, #FFFFFF); color: var(--text, #192D32); font: inherit; font-weight: 750; cursor: pointer; }
+body.jm-full .mt-rg button:hover { border-color: var(--brand, #087F60); background: var(--brand-soft, #E5F5EF); color: var(--brand-strong, #096F55); }
+/* 지번이 가려진 거래의 동별 목록 자리(시안 '위치 미확인 거래') — 동 요약 카드의 안내와 거래 목록 */
+body.jm-full .sheet .note.loc { padding: 9px 12px; border: 1.2px solid #FCD34D; border-radius: 10px; background: #FFFBEB; color: var(--warn, #92400E); }
+body.jm-full .sheet .bl-list li { padding: 10px 0; }
+/* 휴대폰·태블릿: [필터]를 펼친 줄에 '전국 권역'만(상세 필터·전체보기는 PC 단추 그대로) */
+@media (max-width: 899px) { body.jm-full .mtools { display: flex; } body.jm-full .mtools > :not(#mapRegion) { display: none; } }
+
+/* 지도 위 상태 줄 — 못 받음·계산 못 함일 때만(다시 불러오기를 누를 수 있게) */
+body.jm-full .mstat .mbad{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;max-width:100%;box-sizing:border-box;padding:4px 6px 4px 12px;border-radius:12px;background:var(--card,#fff);color:var(--ink,#16231d);border:1px solid var(--line,#dfe6e2);box-shadow:0 2px 8px rgba(0,0,0,.14);font-size:13px;font-weight:600;line-height:1.45}
+body.jm-full .mstat .mbad span{min-width:0;overflow-wrap:anywhere}
+body.jm-full .mstat .mbad button{min-height:44px;min-width:44px;padding:0 12px;border:0;border-radius:10px;background:var(--blue,#0b7a5b);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+
+/* PC 위쪽 줄 — 도구 단추를 찾기 칸 옆으로 올리고 평형·가격 단추는 제 줄에서 줄바꿈(단추가 '상세 필터' 밑에 깔리던 것) */
+@media (min-width: 900px) {
+  body.jm-full .mbar > .row1 { display: contents; }
+  body.jm-full .mbar > .row1 > .mtools { order: 1; margin-left: 0; flex: 0 1 auto; flex-wrap: wrap; }
+  body.jm-full .mbar > .row1 > .seg { order: 2; }
+  body.jm-full .mbar > .row1 > :not(.mtools):not(.seg) { order: 3; }
+  body.jm-full:not(.reg) .mbar > .row1 > .cr-box { flex: 0 1 auto; min-width: 0; }
+  body.jm-full:not(.reg) .mbar > .row1 > .cr-box > .cr-vp > .cr { flex-wrap: wrap !important; }
+}
+@media (max-width: 899px) { body.jm-full #mode { flex-wrap: wrap; max-width: 100%; } body.jm-full #mode .kdet { white-space: normal; min-width: 0; } }
