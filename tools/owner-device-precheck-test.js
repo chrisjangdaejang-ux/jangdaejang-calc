@@ -13,16 +13,17 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   const cut = (a, b) => gs.slice(gs.indexOf(a), gs.indexOf(b, gs.indexOf(a)));
   /* ① 서버 */
-  const src = cut('function ownerDevicePlan', '/* v97 점검용 상태') + cut('function pushOmPick', 'function pushOmTargets()');   // v220 사전 점검이 08:00 발송과 같은 1대 고르기를 씀
+  const src = cut('function ownerDevicePlan', '/* v97 점검용 상태') + cut('function ownerAdminAccts', 'function pushOmTargets()') + 'const PUSH_ACCT = /^h[0-9a-f]{24}$/, hashOf = t => "h" + sha(t), bAdminIds = () => globalThis.__ADM;\n';   // v220 사전 점검이 08:00 발송과 같은 1대 고르기를 씀
+  const sha = t => require('crypto').createHash('sha256').update(t).digest('hex'), AO = 'h' + sha('push|OWNER').slice(0, 24); globalThis.__ADM = ['OWNER'];
   const ky = JSON.stringify({ p: 'P', a: 'A' }), K = c => 'k' + c.repeat(32);
-  const row = (c, m, key, own) => [K(c), 'https://fcm.googleapis.com/' + c, m, '', '', '', '', key ? ky : '', own ? 1 : ''];
+  const row = (c, m, key, own) => [K(c), 'https://fcm.googleapis.com/' + c, m, '', '', '', '', key ? ky : '', own ? 1 : '', own ? AO : ''];
   const mk = (rows, fixed) => {
     const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: fixed || '' }, mails = [], ops = [], notes = [];
     const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } };
-    const f = new Function('PropertiesService', 'book', 'pushRows', 'SH_PUSH', 'ymd', 'ownerSendNote', 'bOps', 'MailApp', 'Session', 'SITE_NAME', 'WEB_ROOT', src + '\nreturn { ownerDevicePlan, ownerDeviceCheck };')(
+    const f = new Function('PropertiesService', 'book', 'pushRows', 'SH_PUSH', 'ymd', 'ownerSendNote', 'bOps', 'MailApp', 'Session', 'SITE_NAME', 'WEB_ROOT', 'sha', src + '\nreturn { ownerDevicePlan, ownerDeviceCheck };')(
       { getScriptProperties: () => P }, () => ({ getSheetByName: () => ({}) }), () => rows, '알림신청', () => '2026-12-22',
       (_, o) => notes.push(o), (key, d, sub, lines) => { ops.push({ key, sub, lines }); return true; },
-      { sendEmail: (to, sub, body) => mails.push({ to, sub, body }) }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/');
+      { sendEmail: (to, sub, body) => mails.push({ to, sub, body }) }, { getEffectiveUser: () => ({ getEmail: () => 'owner@example.invalid' }) }, '집예보', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/', sha);
     return Object.assign(f, { props, mails, ops, notes });
   };
   let S = mk([row('a', 1, 1, 1)], 'a'.repeat(32));
@@ -44,6 +45,10 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   S = mk([row('a', 1, 1, 1), row('c', 1, 1, 1)], 'c'.repeat(32));
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① v220 대표 기기 2대 중 하나가 고정 번호 → 그 1대로 정상(08:00 발송 대상과 같음)·메일 없음', r.check && r.why === '' && r.n === 2 && r.fixedOk && S.mails.length === 0, r);
+  /* 1/2 #1074 지적 1: 발송 길과 같은 권한 확인 — 대표=1·고정 번호가 남아도 지금 운영자 계정이 아니면 미리 경보 */
+  for (const [n, f] of [['계정 표식 없음', r0 => { r0[9] = ''; }], ['다른 계정', r0 => { r0[9] = 'h' + '1'.repeat(24); }], ['운영자 목록 비움', () => { globalThis.__ADM = []; }]]) {
+    const r0 = row('a', 1, 1, 1); f(r0); S = mk([r0], 'a'.repeat(32)); r = S.ownerDeviceCheck({ slot: 'night' }); globalThis.__ADM = ['OWNER'];
+    check('① 1/2 권한 확인 안 됨(' + n + ') → 정상 아님(auth)·대표 안내 메일에 할 일', !r.check && r.why === 'auth' && S.mails.length === 1 && /로그인/.test(S.mails[0].body), [r, S.mails]); }
   S = mk([row('a', 1, 0, 1)], '');
   r = S.ownerDeviceCheck({ slot: 'morning' });
   check('① 1대인데 공개 키 없음 → 실패(no_key)', !r.check && r.why === 'no_key' && S.mails.length === 1, r);
@@ -108,7 +113,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   check('⑥ 서버 한 줄: 어제 원고는 무시 · 오늘 사유', d3.st === 'not_sent' && /owner-20261222-v1 보내지 않음 — 사유: server:device_not_unique_or_inactive \(08:00\)$/.test(d3.line), d3);
   const d4 = ODP([], [{ at: at('07:00'), mid: 'device', result: 'check:morning:many:2' }], today);
   check('⑥ 서버 한 줄: 원고 기록 없으면 기기 점검 사유', /원고 기록 없음 보내지 않음 — 사유: check:morning:many:2 \(07:00\)$/.test(d4.line), d4);
-  check('⑥ opsStat 에 owner 줄 연결', /owner: \(function \(\) \{ try \{ return ownerDayPlan\(ownerTestLedger\(P\)/.test(gs));
+  check('⑥ opsStat 에 owner 줄 연결', /owner: \(function \(\) \{ try \{ return ownerDayPlan\(ownerLedgerSeen\(P\)/.test(gs));
 
 
   /* ⑦ 예비 GitHub 길 — 대표=1 기기 1대일 때만(대표 12/22 11:02 승인 '원고 다시 보내', 안 A) */
