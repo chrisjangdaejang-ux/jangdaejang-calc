@@ -17,12 +17,13 @@ const STATES = {
   'counsel/expert': [{ ls: Object.assign({ jdj_cs_preview: '1' }, auth), q: '?preview=counsel', api: { csProMine: { pro: null } } }],
   'counsel/chat': [{ ls: Object.assign({ jdj_cs_preview: '1' }, auth), q: '?preview=counsel&id=R0123456789', api: { csRoom: { n: 0, st: '진행', msgs: [], room: { id: 'R0123456789', st: '진행', side: 'q', sent: false, mail: false, other: { name: '시험', kn: '세무사', org: '시험 사무소' }, q: { title: '시험 질문', id: 'Q1' } } } }, act: async p => { await W(p, 2000); await p.click('#ct', { timeout: 4000 }); await W(p, 600); } }],
   'move': [{ ls: Object.assign({ jdj_mv_preview: '1' }, auth), q: '?preview=move', api: { mvConfig: { open: false, preview: true }, mvMine: { list: [] } } }],
-  'move/partner': [{ ls: Object.assign({ jdj_mv_preview: '1' }, auth), q: '?preview=move', api: { mvConfig: { open: false, preview: true }, mvPartner: { me: null } } }],
+  'move/partner': [{ ls: Object.assign({ jdj_mv_preview: '1' }, auth), q: '?preview=move', api: { mvConfig: { open: false, preview: true, agree: { privacy: '시험 동의' } }, mvPartner: { me: null } } }],
   'move/admin': [{ ls: Object.assign({ jdj_mv_preview: '1' }, auth), q: '?preview=move', api: { mvAdminQueue: { open: false, week: {}, settings: {}, apps: [], reports: [], low: [], live: [mv], tpl: { strike: [{ k: 'a', name: '가', body: '나' }], ban: [{ k: 'a', name: '가', body: '나' }] }, log: [], blacks: [], leads: [] } } }],
   'ad/console': [{ ls: Object.assign({ jdj_leads_pv: 'live' }, auth), api: { leadAdv: { admin: true, adv: { id: 'V1', co: '시험 회사', credit: 0, trial: 3, ads: [], chat: false }, list: [], leads: [], report: [], price: null, rules: null, pay: false }, leadAdminExc: { list: [] } } }],
   'agent/pro/reg': [{ ls: Object.assign({ jdj_pt_preview: '1' }, auth), q: '?preview=pro', act: upload }],
   'jeonse/guard': [{ act: upload }],
   'assistant': [{ n: '서류 올리기', act: async p => { await W(p, 5000); await p.evaluate(() => window.JDJ_ATTACH.open()); await W(p, 1200); await p.locator('input[data-in=file]').setInputFiles(reg); await W(p, 5000); await p.click('[data-act=read]', { timeout: 15000 }); await p.waitForSelector('[data-ri],[data-cmb]', { timeout: 40000, state: 'attached' }); await p.evaluate(() => document.querySelectorAll('details').forEach(d => { d.open = true; })); } }],
+  'index.html': ['서울 신축 아파트 추천해 줘', '3억 있는데 얼마짜리 집 살 수 있어요?'].map(q => ({ n: q.slice(0, 8), act: async p => { await W(p, 3000); const i = p.locator('#gdQ'); await i.evaluate((e, v) => { e.value = v; e.form.requestSubmit(); }, q); await W(p, 9000); } })),
   'solve': pick.map(flow),
   'mine': [{ n: '내 집', ls: mine, act: async p => { await W(p, 7000); await p.evaluate(() => { document.querySelectorAll('details').forEach(d => { d.open = true; }); }); await W(p, 1500); } }],
   'mine/calendar': [{ ls: Object.assign({ jdj_cal: JSON.stringify({ h: { [require('../assets/mine-core.js').homeId(home)]: { t: 'jeonse', cs: '2025-06-01', ce: '2027-06-01', ta: { on: true, areas: [{ g: '11710', d: '가락동' }], ty: 'a', band: '84㎡대', buy: true } } }, n: 1 }) }, mine), act: async p => { await W(p, 5000); } }],
@@ -34,5 +35,5 @@ const STATES = {
   'premium/pro': [{ q: '?o=T1&t=' + S, ls: auth, api: { openReport: { keys: [key], order }, proList: { list: [] } }, act: p => W(p, 9000) }],
   'premium/r': [{ q: '#P0123456789A.' + H64, api: { proOpen: { report: { profile: { office: '시험 사무소', name: '시험', job: '공인중개사', tel: '02-000-0000' }, keys: [key], secs: ['cmp', 'money', 'tax'], notes: {}, client: '', created: '2026-12-31', expires: '2027-12-31', dataTo: '202612', cond: null } } }, act: p => W(p, 9000) }]
 };
-const NONE = { 'lead/confirm': '신청 확인 단추만 있음', 'my/leads': '보낸 신청 목록만 있음(신청 창은 이 화면에서 열리지 않음)', bunyang: '분양 목록·주변 시세 카드만 있고 자금 계산 칸은 chungyak/price 에 있음', index: '' };
+const NONE = { 'lead/confirm': '신청 확인 단추만 있음', 'my/leads': '보낸 신청 목록만 있음(신청 창은 이 화면에서 열리지 않음)', bunyang: '분양 목록·주변 시세 카드만 있고 자금 계산 칸은 chungyak/price 에 있음' };
 module.exports = { NUMQ, pick,  STATES, NONE, key };
