@@ -60,6 +60,7 @@ for (const p of ['https', 'http']) {
 /* ---- 공개 자료 ---- */
 const ORIGIN = process.env.JDJ_DATA_ORIGIN || 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/';
 const CACHE = path.join(os.tmpdir(), 'jdj-pub-' + (process.env.GITHUB_RUN_ID || process.ppid));
+let view = '';
 /* files: ['price/s00.json', …] → data/ 폴더 경로. 못 받은 파일은 확인 못 함, 공개 주소에 없는 파일(404)은 원래 없음 */
 function pub(files) {
   const near = process.env.JDJ_DATA_DIR || path.join(__dirname, '..', '..', 'jangdaejang-data');
@@ -69,7 +70,10 @@ function pub(files) {
   let out; try { out = JSON.parse(r.stdout); } catch (e) { out = null; }
   if (!out) unknown('data', '공개 자료 받기가 끊김(' + need.length + '개 파일)');
   else for (const [f, st] of out) { if (st === 404) na('공개 자료에 없음: ' + f); else unknown('data', f + ' ' + (st ? '상태 ' + st : '연결 안 됨')); }
-  return path.join(CACHE, 'data');
+  /* 이 시험이 달라고 한 파일만 보이는 폴더 — 다른 시험이 받아 둔 파일이 섞이면 폴더를 훑는 시험이 짝이 없는 파일을 읽음 */
+  if (!view) { view = fs.mkdtempSync(path.join(os.tmpdir(), 'jdj-view-')); process.on('exit', () => { try { fs.rmSync(view, { recursive: true, force: true }); } catch (e) { /* 임시 폴더 */ } }); }
+  for (const f of files) { const s = path.join(CACHE, 'data', f), d = path.join(view, 'data', f); if (fs.existsSync(s) && !fs.existsSync(d)) { fs.mkdirSync(path.dirname(d), { recursive: true }); fs.symlinkSync(s, d); } }
+  return path.join(view, 'data');
 }
 /* 시험의 '실제 자료' 부분이 쓸 폴더: 손으로 준 경로(명령 뒤 첫 말)가 있으면 그대로, 없으면 공개 주소에서.
    more(읽기, 시군구) → 처음 받은 파일을 보고 더 받을 목록. 시군구는 시·도마다 한 곳(16곳) — 전국은 JDJ_NATION=1 */
