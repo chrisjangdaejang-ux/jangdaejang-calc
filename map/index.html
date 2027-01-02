@@ -978,7 +978,7 @@ let PENDING = null;
    점수 없는 단지·평형도 시세(같은 계산: 최근 3개월 실거래 중간값, 없으면 마지막 거래 참고)로 보여 줘요. 파일이 없으면 예전처럼 점수 단지만. */
 let PMI = null;
 const GU = {}, GUP = {};
-const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json'));   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
+const guFile = g => GUP[g] || (GUP[g] = J(DATA + 'pmap/' + g + '.json').then(j => JDJ_REP.freshMap(j, g, JDJ_REP.webJ(DATA))).catch(e => { delete GUP[g]; throw e; }));   // 대표값 칸은 판이 맞을 때만, 아니면 내 집과 같은 원래 파일에서 셈   // 같은 구 파일을 두 번 받지 않게(검색·강조·지도 이동이 함께 씀)
 function pmIndex(){
   if (PMI === null) { PMI = 'wait'; J(DATA + 'pmap/index.json').then(j => { PMI = j && j.g ? j.g : 'err'; render(); }).catch(() => { PMI = 'err'; }); }
   return PMI;

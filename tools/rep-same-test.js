@@ -1,6 +1,6 @@
 /* 같은 단지·같은 평형의 대표값이 화면마다 같은지 — node tools/rep-same-test.js
    내 집(price-sheet bandRep: 개별 거래에서 셈) = 지도(map-core periodPick) = 예산 리포트(rec-core) = 갈아타기(switch-core) = 길잡이(guide-budget·guide-redev 자료 붙이기)
-   반례: 직거래만 있는 단지 · 같은 지번의 다른 단지 · 3개월 5건 미만 · 1년에도 없음 · 못 받은 구 · 시·도 파일이 아직 없음(404) */
+   반례: 직거래만 있는 단지 · 같은 지번의 다른 단지 · 3개월 5건 미만 · 1년에도 없음 · 못 받은 구 · 시·도 파일이 아직 없음·판이 다름(예전 지도 파일로 넘어가지 않음) */
 'use strict';
 const fs = require('fs'), path = require('path');
 const R = require('../assets/rep-core.js'); globalThis.JDJ_REP = R;
@@ -24,15 +24,19 @@ const list = Object.values(U), pr = { to: String(TO), f3: R.periodFrom(TO, 3), f
 /* 엔진이 미리 세는 칸(period_stats.apt_rep 과 같은 정의) */
 const cell = ds => { const a = R.dealWin(ds, TO, 3), b = R.dealWin(ds, TO, 12); return b.n ? [a.n, b.n, a.ppy, a.med, b.ppy, b.med] : null; };
 const r = {}; for (const k in U) { const c = cell(deals[k]); if (c) r[R.unitKey(U[k])] = { '84㎡대': c }; }
-const repFile = { v: 'x', pr: { [G]: [pr.to, pr.f3, pr.f12] }, r: { [G]: r } };
-const pmap = g => ({ g, pr, d: Object.keys(r).map(k => { const [dong, jb, apt] = k.split('|'); return [dong, apt, jb, 127, 37, [], r[k]]; }) });
+const ED = '2027-01-02/202612', ixr = { v: '2027-01-02', to: '202612' };
+const repFile = { v: 'x', ed: { [G]: ED }, pr: { [G]: [pr.to, pr.f3, pr.f12] }, r: { [G]: r } };
+/* 원래 파일(내 집이 읽는 것) 모양 — 이번 달 신고분: 1건은 더해지고, 해제·지난달 겹침·다른 평형은 안 더해짐 */
+const price = g => ({ months: ['202611', '202612'], units: list.map(u => { const v = u.slice(); v[0] = g; return v; }) });
+/* 예전 엔진이 만든 틀린 지도 파일(판 표시 없음 · 같은 지번 섞임 · 이름이 안 맞아 빠짐) */
+const badMap = g => ({ v: '2027-01-01', g, pr, d: list.map(u => [u[1], u[2], u[8], 127, 37, []].concat(u[8] === '4' ? [{ '84㎡대': [2, 2, 1, 250000, 1, 250000] }] : [])) });
 const e404 = () => Promise.reject(Object.assign(new Error('404'), { status: 404 }));
 const pick = x => x && [x.m, x.n, x.med, x.ppy, x.from, x.to];
 P.RECX[G] = { u: {} }; P.PTO[G] = '202612';
 const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000], twinA: [12, 1, 200000], twinB: [12, 1, 300000], old: null };
 (async () => {
   const fresh = g => list.map(u => { const v = u.slice(0, 11); v[0] = g || G; return v; });   // 리포트·갈아타기가 읽는 점수 파일 모양(개별 거래 없음)
-  const A = fresh(), la = await R.attach(A, [G], () => 's99', p => p === 'price/rep/s99.json' ? Promise.resolve(repFile) : e404());
+  const A = fresh(), la = await R.attach(A, [G], () => 's99', p => p === 'price_recent/index.json' ? Promise.resolve(ixr) : p === 'price/rep/s99.json' ? Promise.resolve(repFile) : e404());
   t('시·도 파일로 다 받음', la.lost, []);
   Object.keys(U).forEach((k, i) => {
     const mine = P.bandRep(U[k], list), c = cell(deals[k]), map = C.periodPick(c, pr), rep = A[i].rep;
@@ -41,19 +45,30 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
     t(k + ' 조건 검색 시세(rec-core unitPrice)', REC.unitPrice(A[i]), want[k] ? want[k][2] : 0);
     t(k + ' 시세를 말할 수 있는 단지', REC.hasPrice(A[i]), !!want[k]);
   });
-  /* 시·도 파일이 아직 없을 때(엔진 반영 전) — 지도 파일로 같은 값 */
-  const g2 = '99997', B = fresh(g2), lb = await R.attach(B, [g2], () => 's98', p => p === 'pmap/' + g2 + '.json' ? Promise.resolve(pmap(g2)) : e404());
-  t('404 → 지도 파일', [lb.lost, B.map(u => pick(u.rep))], [[], A.map(u => pick(u.rep))]);
-  /* 못 받은 구 — 예전 값(점수 파일 4,000만/평 등)으로 메우지 않고 못 받았다고 알림 · 다시 부르면 받음 */
+  /* 시·도 파일이 아직 없거나(404) 판이 다르거나 판 표시가 없으면 → 틀린 지도 파일이 아니라 원래 파일에서 내 집과 같은 계산 */
+  const raw = (g, extra) => { const calls = [], f = p => { calls.push(p); const o = Object.assign({ 'price_recent/index.json': ixr, ['price/' + g + '.json']: price(g), ['pmap/' + g + '.json']: badMap(g) }, extra || {}); return o[p] ? Promise.resolve(o[p]) : e404(); }; f.calls = calls; return f; };
+  const wrong = JSON.parse(JSON.stringify(r)); wrong[R.unitKey(U.twinA)]['84㎡대'][5] = 1;
+  for (const [nm, g, sd, file] of [['404', '99997', 's98', null], ['판 다름', '99987', 's88', { ed: { 99987: '2027-01-01/202612' } }], ['판 표시 없음', '99977', 's78', {}]]) {
+    const B = fresh(g), f = raw(g, file ? { ['price/rep/' + sd + '.json']: Object.assign({ pr: { [g]: repFile.pr[G] }, r: { [g]: wrong } }, file) } : null), lb = await R.attach(B, [g], () => sd, f);
+    t(nm + ' → 원래 파일에서 같은 값', [lb.lost, B.map(u => pick(u.rep))], [[], A.map(u => pick(u.rep))]);
+    t(nm + ' → 지도 파일을 읽지 않음', f.calls.filter(p => /^pmap/.test(p)), []);
+  }
+  /* 지도: 판 표시 없는 예전 지도 파일은 칸을 바꿔 씀, 표시가 맞으면 그대로(큰 파일을 더 받지 않음) */
+  { const g = '99967', f = raw(g), d = await R.freshMap(badMap(g), g, f);
+    t('지도 칸 = 내 집', d.d.map(x => pick(C.periodPick(x[6] && x[6]['84㎡대'], d.pr))), list.map(u => pick(P.bandRep(u, list))));
+    const good = Object.assign(badMap('99957'), { ed: ED }), f2 = raw('99957'); t('판이 맞으면 그대로', [await R.freshMap(good, '99957', f2) === good, f2.calls], [true, []]);
+    let thrown = false; await R.freshMap(badMap('99947'), '99947', () => Promise.reject(new Error('net'))).catch(() => { thrown = true; }); t('원래 파일을 못 받으면 틀린 칸을 쓰지 않음', thrown, true); }
+  /* 이번 달 신고분: 내 집(withRecent)과 같은 묶음 */
+  { const g = '99937', pd = price(g), k = R.unitKey(U.many), rec = { to: '202612', last: '20270102', u: { [k]: [[20270102, 84.9, 3, 999000, 0, '84㎡대', 0], [20270101, 84.9, 3, 1, 0, '84㎡대', 1], [20261231, 84.9, 3, 1, 0, '84㎡대', 0], [20270102, 59, 3, 1, 0, '59㎡대', 0]] } };
+    P.RECX[g] = rec; P.PTO[g] = '202612'; const c = R.cellsOf(pd, rec);
+    t('이번 달 신고분 포함 = 내 집', pd.units.map(u => pick(R.fromBand((c.r[R.unitKey(u)] || {})[u[3]], c.pr))), pd.units.map(u => pick(P.bandRep(u, pd.units)))); t('새 계약 1건만 더해짐', c.r[k]['84㎡대'][1], 7); }
+  /* 못 받은 구 — 예전 값으로 메우지 않고 알림 · 다시 부르면 받음 · 이번 달 파일의 통신 실패도 '없음'이 아님 */
   const g3 = '99996', X = fresh(g3); let down = true;
-  const get3 = p => down ? Promise.reject(new Error('net')) : p === 'pmap/' + g3 + '.json' ? Promise.resolve(pmap(g3)) : e404();
+  const get3 = p => down && p === 'price_recent/' + g3 + '.json' ? Promise.reject(new Error('net')) : raw(g3)(p);
   const l1 = await R.attach(X, [g3], () => 's97', get3);
   t('못 받은 구', [l1.lost, X.every(u => u.rep === null && u.repLost === true), X.some(u => REC.unitPrice(u) > 0), X.some(u => REC.hasPrice(u))], [[g3], true, false, false]);
   down = false; const l2 = await R.attach(X, [g3], () => 's97', get3);
   t('다시 받으면 같은 값', [l2.lost, X.map(u => pick(u.rep)), X.some(u => u.repLost)], [[], A.map(u => pick(u.rep)), false]);
-  /* 기간 칸이 깨진 지도 파일은 못 받은 것 */
-  const g4 = '99995', Y = fresh(g4), l4 = await R.attach(Y, [g4], () => '', () => Promise.resolve({ g: g4, d: [] }));
-  t('기간 없는 지도 파일 = 못 받음', l4.lost, [g4]);
   /* 글: 기간·건수·까닭 */
   t('근거 글', [R.repText(A[0].rep), R.repText(A[2].rep), R.repText(null)], ['최근 3개월(2026.09.30~12.29 계약) 5건 가운데값', '최근 1년(2025.12.30~2026.12.29 계약) 1건 가운데값 — 최근 3개월 거래가 1건뿐이라 1년 값 · 거래가 적어 참고용', '']);
   /* 화면 연결: 값을 쓰는 화면이 rep-core 를 먼저 읽고 attach 를 부르는지 */

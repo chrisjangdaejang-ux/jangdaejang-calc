@@ -117,19 +117,47 @@
     const w = (n, p, m, f) => ({ n: +n || 0, med: +m || 0, ppy: +p || 0, from: String(f || ''), to: String(pr.to) });
     return choose(w(q[0], q[2], q[3], pr.f3), q.length >= 6 && ymd(pr.f12) ? w(q[1], q[4], q[5], pr.f12) : null);
   }
-  /* 시·도 단위 대표값 읽기: price/rep/{시·도}.json → 없으면(엔진 반영 전) 지도 파일 pmap/{구}.json. 구마다 { pr, get(동, 지번, 이름, 평형) → 대표값|null }.
-     못 받은 구는 st 'lost' — 부르는 쪽은 예전 값으로 메우지 말고 못 받았다고 알려요 */
-  const GU = {}, SDF = {};
   const unitKey = u => [u[1], u[8] == null ? '' : u[8], u[2]].join('|');
-  function guOf(pr, r) { return { st: 'ok', pr, get: u => { const b = r[unitKey(u)]; return fromBand(b && b[u[3]], pr); } }; }
+  const mEnd = ym => { const s = String(ym || ''); return /^\d{6}$/.test(s) ? s + String(new Date(Date.UTC(+s.slice(0, 4), +s.slice(4, 6), 0)).getUTCDate()).padStart(2, '0') : ''; };
+  /** 내 집과 같은 거래 묶음(price-sheet withRecent·sggLast 와 같은 규칙): 시세 파일 price/{구} 의 개별 거래 + 그 뒤 이번 달 신고분 price_recent/{구}(해제 제외)
+      → { pr: {to, f3, f12}, r: { '동|지번|표시명': { 평형: [3개월 수, 1년 수, 3개월 평당, 3개월 금액, 1년 평당, 1년 금액] } } } | null. 단지 이름까지 맞춰 묶으므로 같은 지번의 다른 단지가 섞이지 않음 */
+  function cellsOf(price, recent) {
+    if (!price || !Array.isArray(price.units)) return null;
+    const ms = price.months || [], rec = recent && recent.u ? recent : { u: {} }, a = mEnd(ms[ms.length - 1]), b = mEnd(rec.to), cut = a > b ? a : b;
+    let last = ymd(rec.last);
+    for (const u of price.units) for (const t of (Array.isArray(u[11]) ? u[11].slice(0, 1) : [])) { const d = ymd(t[0]); if (d > last) last = d; }
+    const W = window_(last); if (!W) return null;
+    const r = {};
+    for (const u of price.units) {
+      const L = rec.u[unitKey(u)], add = (Array.isArray(L) ? L : []).filter(t => Array.isArray(t) && t[6] !== 1 && t[5] === u[3] && ymd(t[0]) > cut && +t[3] > 0 && +t[1] > 0);
+      const D = add.concat(Array.isArray(u[11]) ? u[11] : []), y = dealWin(D, last, 12); if (!y.n) continue;
+      const q = dealWin(D, last, 3); (r[unitKey(u)] = r[unitKey(u)] || {})[u[3]] = [q.n, y.n, q.ppy || null, q.med || null, y.ppy || null, y.med];
+    }
+    return { pr: { to: W.to, f3: W.f3, f12: W.f12 }, r };
+  }
+  /* 미리 센 칸을 쓰는 조건 = 판 표시(ed)가 지금 공개 자료의 판(price_recent/index.json 의 'v/to' — 시세 파일과 한 번에 만들어짐)과 같을 때만.
+     표시가 없거나(예전 엔진: 읍·면 단지가 빠지고 같은 지번 단지가 섞임) 다르면 쓰지 않고, 내 집과 같은 원래 파일에서 바로 셈. 그것도 못 받으면 'lost' */
+  const GU = {}, SDF = {}, RAW = {}; let EDP = null;
+  const edNow = getJ => EDP || (EDP = getJ('price_recent/index.json').then(j => j && j.v && j.to ? `${j.v}/${j.to}` : '').catch(() => { EDP = null; return ''; }));
+  const miss = e => { if (e && e.status === 404) return null; throw e; };
+  /** 원래 파일(price/{구} + price_recent/{구})에서 센 칸. 이번 달 파일은 404(없음)일 때만 빈 것으로 — 통신 실패면 던짐 */
+  function rawCells(g, getJ) {
+    return RAW[g] || (RAW[g] = Promise.all([getJ('price/' + g + '.json'), getJ('price_recent/' + g + '.json').catch(miss)]).then(([p, q]) => { const c = cellsOf(p, q); if (!c) throw new Error('price ' + g); return c; }).catch(e => { delete RAW[g]; throw e; }));
+  }
+  function guOf(c) { return { st: 'ok', pr: c.pr, get: u => { const b = c.r[unitKey(u)]; return fromBand(b && b[u[3]], c.pr); } }; }
+  /** 구 하나의 대표값: price/rep/{시·도}.json(판이 맞을 때만) → 원래 파일에서 셈 → { st 'ok', pr, get(행) } | { st 'lost' } — 부르는 쪽은 예전 값으로 메우지 말고 못 받았다고 알려요 */
   function loadGu(g, sd, getJ) {
     if (GU[g]) return GU[g];
-    const miss = e => { if (e && e.status === 404) return null; throw e; };
-    const viaSd = sd ? (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(miss).catch(e => { delete SDF[sd]; throw e; }))) : Promise.resolve(null);
-    const p = viaSd.then(j => { const q = j && j.pr && j.pr[g]; if (Array.isArray(q) && j.r && j.r[g]) return guOf({ to: q[0], f3: q[1], f12: q[2] }, j.r[g]);
-      return getJ('pmap/' + g + '.json').then(k => { if (!k || !Array.isArray(k.d) || !k.pr) return { st: 'lost' }; const r = {}; for (const d of k.d.concat(k.nx || [])) if (d[6] && typeof d[6] === 'object') r[[d[0], d[2], d[1]].join('|')] = d[6]; return guOf(k.pr, r); }); })
-      .catch(() => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') delete GU[g]; return v; });
-    return (GU[g] = p);
+    const pre = sd ? edNow(getJ).then(ed => !ed ? null : (SDF[sd] || (SDF[sd] = getJ('price/rep/' + sd + '.json').catch(e => { if (!e || e.status !== 404) delete SDF[sd]; return null; }))).then(j => {
+      const q = j && j.ed && j.ed[g] === ed && j.pr && j.pr[g]; return Array.isArray(q) && ymd(q[0]) && ymd(q[1]) && ymd(q[2]) && j.r && j.r[g] ? { pr: { to: q[0], f3: q[1], f12: q[2] }, r: j.r[g] } : null; })) : Promise.resolve(null);
+    return (GU[g] = pre.then(c => c || rawCells(g, getJ)).then(guOf, () => ({ st: 'lost' })).then(v => { if (v.st !== 'ok') delete GU[g]; return v; }));
+  }
+  /** 지도 파일 pmap/{구}.json 의 평형 칸(7번째)·기간을 믿을 수 있는 것으로: 판 표시가 맞으면 그대로, 아니면 원래 파일에서 센 칸으로 바꿈(단지 행·좌표는 그대로). 못 받으면 던짐 */
+  async function freshMap(doc, g, getJ) {
+    if (!doc || !Array.isArray(doc.d)) return doc;
+    const ed = await edNow(getJ); if (ed && doc.ed === ed && doc.pr) return doc;
+    const c = await rawCells(g, getJ), fix = L => (L || []).map(d => { const e = d.slice(0, 6), q = c.r[[d[0], d[2] == null ? '' : d[2], d[1]].join('|')]; if (q) e[6] = q; return e; });
+    return Object.assign({}, doc, { pr: c.pr, d: fix(doc.d) }, doc.nx ? { nx: fix(doc.nx) } : {});
   }
   /** 대표값 근거 한 줄: '최근 3개월(2026.09.30~12.29 계약) 10건 가운데값' · 1년이면 까닭, 5건보다 적으면 '거래가 적어 참고용' */
   const repText = (r, short) => r ? `${r.lab}${short ? '' : `(${span(r.from, r.to)})`} ${r.n.toLocaleString('ko-KR')}건 가운데값${short ? '' : r.why}${r.few ? ' · 거래가 적어 참고용' : ''}` : '';
@@ -143,7 +171,7 @@
     for (const u of units || []) { const G = R[u[0]]; if (G && (u.rep === undefined || u.repLost)) { u.repLost = G.st !== 'ok'; u.rep = G.st === 'ok' ? G.get(u) : null; } }   // 못 받은 구는 값 없음(예전 계산 값으로 메우지 않음)
     return { lost };
   }
-  const API = { dealWin, choose, fromBand, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
+  const API = { dealWin, choose, fromBand, cellsOf, freshMap, attach, repText, webJ, loadGu, unitKey, PY, MIN, periodFrom, lastDay, window: window_, inWin, median, pick, commPpy, rentRep, basisText, label, span };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_REP = API;
 })(typeof self !== 'undefined' ? self : this);
