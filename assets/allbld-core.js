@@ -136,6 +136,13 @@
   const insideR = (px, py, R) => R.reduce((s, p) => s !== inside(px, py, p), false);
   const edgeR = (px, py, R) => R.reduce((m, p) => Math.min(m, edge2(px, py, p)), Infinity);
   const areaR = R => R.length === 1 ? areaOf(R[0]) : R.reduce((s, p, i) => s + areaOf(p) * (R.reduce((n, o, j) => n + (j !== i && inside(p[0], p[1], o) ? 1 : 0), 0) % 2 ? -1 : 1), 0);
+  /** 눈금보다 작아 납작해진 건물(q 2)의 점을 찍을 자리: 모양의 한가운데에서 가장 가까운 테두리 위(첫 꼭짓점에 찍으면 긴 건물은 점이 한쪽 끝으로 몰림) */
+  function dotOf(p) {
+    let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity, b = [p[0], p[1]], m = Infinity; for (let i = 0; i + 1 < p.length; i += 2) { x1 = Math.min(x1, p[i]); x2 = Math.max(x2, p[i]); y1 = Math.min(y1, p[i + 1]); y2 = Math.max(y2, p[i + 1]); }
+    const cx = (x1 + x2) / 2, cy = (y1 + y2) / 2;
+    for (let i = 0, j = p.length - 2; i + 1 < p.length; j = i, i += 2) { const ex = p[i] - p[j], ey = p[i + 1] - p[j + 1], n = ex * ex + ey * ey, t = n ? Math.max(0, Math.min(1, ((cx - p[j]) * ex + (cy - p[j + 1]) * ey) / n)) : 0, x = p[j] + t * ex, y = p[j + 1] + t * ey, d = Math.hypot(x - cx, y - cy); if (d < m) { m = d; b = [x, y]; } }
+    return b;
+  }
   /** 누른 자리의 건물: 품은 건물 가운데 가장 작은 것, 없으면 tol(칸 단위) 안에서 가장 가까운 것 → {t, i} | null */
   function hit(tiles, lat, lng, tol) {
     let best = null, near = null; tol = tol || 0;
@@ -401,7 +408,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, lotSpots, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, lotSpots, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, dotOf, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

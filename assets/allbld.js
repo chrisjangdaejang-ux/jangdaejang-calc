@@ -99,7 +99,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
         g.beginPath();
         for (let j = s; j < Math.min(L.length, s + 300); j++) {
           const r = t.r[L[j]], p = r[t.c.p];
-          if (q != null && r[q]) { const x = m.ox + p[0] * m.ax + p[1] * m.bx, y = m.oy + p[0] * m.ay + p[1] * m.by; g.moveTo(x + 4, y); g.arc(x, y, 4, 0, 6.3); continue; }
+          if (q != null && r[q]) { const two = +r[q] === 2, d = two ? C.dotOf(p) : p, x = m.ox + d[0] * m.ax + d[1] * m.bx, y = m.oy + d[0] * m.ay + d[1] * m.by; if (two) ring(p); g.moveTo(x + 4, y); g.arc(x, y, 4, 0, 6.3); continue; }
           const R = C.ringsOf(r, t.c); if (R.length > 1) many.push(R); else ring(p);
         }
         g.fill(); g.stroke();
