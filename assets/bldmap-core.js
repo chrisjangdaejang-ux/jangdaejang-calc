@@ -3,7 +3,8 @@
      c 구분상가·사무실 줄 [동, 계약일, 용도, 용도지역, 전용㎡, 층, 금액(만원), 표시(1 직거래·2 지분·4 공장·창고 자료)]
      b 통건물 줄         [동, 계약일, 용도, 용도지역, 연면적㎡, 대지㎡, 금액, 표시(, 추정 위치 번호)]
      e 추정 위치 [경도, 위도, 등급, p|m] · dc 동 가운데 대신 값 · l 땅 묶음 {e:{읍·면·동: [1·3·5년 거래, 1·3·5년 지분거래, {지목: [건수, 25%, 가운데, 75%]}]}}
-   위치 원칙: 지번은 자료에 없고 되살리지 않는다. 거래는 '동네 위치'(동 가운데 둘레)에 모아 놓고, 통건물 추정 위치(공개 건축물대장 대조, 약 100m)만 그 점에 둔다.
+   위치 원칙(대표 2027-01-02): 지번은 이 자료에 없고 되살리지 않는다. 자리를 모르는 거래를 지도에 늘어놓지 않는다 — 동 하나의 '동 묶음' 점과 그 동의 거래 목록으로만.
+     구분상가 가운데 국토교통부가 지번을 공개했고(comm) 그 지번의 자리가 이미 공개된 것만 그 지번 근처에 찍는다(place). 통건물 추정 위치(공개 건축물대장 대조, 약 100m)는 그 점에 둔다.
    window.JDJ_BMAPC */
 (function (root) {
   'use strict';
@@ -302,6 +303,17 @@
      bmap 끝 달(to) 다음 달 1일부터의 원자료 거래(trade-list txRow: comm 구분 · bldg 통건물 · indu 공장·창고)를 bmap 줄 모양으로 붙여 새 문서로.
      공장·창고는 bmap 과 같게 대지면적이 있으면 통건물 줄, 없으면 구분 줄. 해제 거래는 원자료 단계에서 빠져 있어요. 지번은 붙이지 않음(bmap 처럼).
      to 는 새 거래가 있는 마지막 달로, toDay 는 실제 마지막 계약일로 → 최근 3년 창도 같이 한 달 옮겨요(거래 목록·내 비서와 같은 기간) */
+  /** 한 동의 거래 목록 → {at: [{key, lat, lng, jibun, name, list}…] 자리를 아는 것(지번마다 하나, 추정 위치는 한 건씩), rest: 자리를 모르는 거래}. spot(x) → {lat, lng, jibun, name} | null.
+      모든 거래는 둘 중 한 곳에 꼭 한 번 들어감 */
+  function place(list, spot) {
+    const M = new Map(), at = [], rest = [];
+    for (const x of list || []) {
+      if (x.est) { at.push({ key: 'e' + x.id, lat: x.est.lat, lng: x.est.lng, est: true, jibun: '', name: '', list: [x] }); continue; }
+      const p = spot ? spot(x) : null; if (!p || typeof p.lat !== 'number' || typeof p.lng !== 'number' || !p.jibun) { rest.push(x); continue; }
+      let b = M.get(p.jibun); if (!b) { b = { key: 'j' + p.jibun, lat: p.lat, lng: p.lng, jibun: p.jibun, name: p.name || '', list: [] }; M.set(p.jibun, b); at.push(b); } b.list.push(x);
+    }
+    return { at, rest };
+  }
   function recentFrom(doc) { const t = String((doc && doc.to) || ''); return /^\d{6}$/.test(t) ? ymAdd(t, 1) + '01' : ''; }
   function mergeTx(doc, tx) {
     if (!doc || !tx) return doc;
@@ -329,7 +341,7 @@
   }
 
   const API = { PY, TYPES, USES, YEARS, isInd, useTag, ymShort, scatter, PRICES, AREAS, KS, useGroup, since, ymAdd, median, decode, unitPrice, areaOf, filter, plain, shortWon, won, label, modeName, flagText, areaText, fmtArea,
-    fmtDate, byDong, stat, ring, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
+    fmtDate, byDong, stat, ring, place, hash, dongCenter, landRows, jimoks, landPrice, toQuery, fromQuery, routeQuery, recentFrom, mergeTx, withRecent, shareInUnit, unitRows, fewNote,
     RECENT_MIN, periodFrom, lastDay, periodStat, recent, periodName, periodSpan, defYr, yrName, recentDeals, landDeal, landLastDay, landRecent };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_BMAPC = API;

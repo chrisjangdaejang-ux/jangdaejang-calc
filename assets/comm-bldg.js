@@ -113,6 +113,12 @@
     return Math.abs(best[1] - d.area) <= 1 ? String(best[0]) : '';
   }
 
+  /** 상가 지도 거래 → 지번 | '' — 지도에 점을 찍을 때. 같은 동·계약일·금액이고 면적 1㎡ 안, 층까지 같은 거래의 지번이 하나로 모일 때만(다른 지번이 함께 맞으면 고르지 않음) */
+  function jibunSure(m, d) {
+    if (!m || !d || d.k !== 'c') return ''; const c = (m.get([d.dong, d.date, d.amt].join('|')) || []).filter(x => Math.abs(x[1] - d.area) <= 1 && (x[2] == null || d.floor == null || x[2] === d.floor)), J = new Set(c.map(x => String(x[0])));
+    return J.size === 1 ? [...J][0] : '';
+  }
+
   /** 건물 거래 한 건씩(최근 순) → [{date, area, floor, amt, up(3.3㎡당), um(㎡당), nh, direct, share}] */
   function rows(b) {
     return ((b && b.u && b.u.t) || []).map(x => ({ date: +x[0], area: +x[1], floor: x[2], amt: +x[3], um: x[1] > 0 ? x[3] / x[1] : null, up: x[1] > 0 ? x[3] / x[1] * PY : null, nh: x[4] === 1, direct: !!(x[5] & 1), share: !!(x[5] & 2) }))
@@ -140,7 +146,7 @@
     }).sort((a, b) => b.n - a.n);
   }
 
-  const API = { PY, lastDay, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, find, title, dot, med };
+  const API = { PY, lastDay, xyIndex, mergeTx, mergeDoc, buildings, stat, rows, series, jibunMap, jibunFor, jibunSure, find, title, dot, med };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_CBLD = API;
 })(typeof window !== 'undefined' ? window : globalThis);

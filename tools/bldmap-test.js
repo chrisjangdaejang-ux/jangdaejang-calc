@@ -1,7 +1,7 @@
 /* 상가·건물·땅 실거래 지도(map/?k=bld · ?k=land) 자동 확인 — 실행: node tools/bldmap-test.js </dev/null
    ① 계산(assets/bldmap-core.js): 줄 풀기 · 기간·금액·면적·용도·종류 거르기 · ㎡/평·대지/연면적 단가 · 짧은 금액 · 동 묶음 가운데값(3건부터, 직거래·지분 뺌)
-      · 동네 둘레 자리(늘 같은 자리, 반지름 안) · 동 가운데 찾는 순서 · 땅 묶음 · 주소 왕복 · 단가 분포 그림
-   ② 화면 규칙: 지번·소유자 칸을 읽지 않음 · '정확한 위치가 아니라 동네 위치예요' · 땅은 LAND_ENABLED/미리 보기일 때만 · 다른 회사 이름·권유 문구 없음 · ~요 말투
+      · 자리를 아는 거래와 동 묶음 나누기 · 동 가운데 찾는 순서 · 땅 묶음 · 주소 왕복 · 단가 분포 그림
+   ② 화면 규칙: 지번은 공개된 구분상가만 · 소유자 칸을 읽지 않음 · '정확한 위치가 아니라 동네 위치예요' · 땅은 LAND_ENABLED/미리 보기일 때만 · 다른 회사 이름·권유 문구 없음 · ~요 말투
    ③ 연결: map/index.html(머리줄 전환·스크립트·아파트 코드 건너뛰기) · sw.js 미리 저장 판 · 첫 화면·내 집 시세(상가·건물)·지역별 상가·건물 페이지에서 지도로 가는 링크
    ④ 화면 캡처(선택): BMAP_SHOTS=저장 폴더 [BMAP_DATA=bmap 폴더(로컬 자료) | 없으면 raw.githubusercontent.com 공개본] node tools/bldmap-test.js
       → 390×844 · 1280×800 캡처, 지도 출처 표시·확대 단추가 목록 칸·기호 설명에 가리지 않는지, 가로 넘침·콘솔 오류 확인 */
@@ -62,7 +62,15 @@ check('단가 분포: 점 3개부터 · 거래 수만큼 점', B.scatter(L.slice
 
 /* ---------- ② 화면 규칙 ---------- */
 const ui = read('assets/bldmap.js'), core = read('assets/bldmap-core.js'), code = (ui + core).replace(/\/\*[\s\S]*?\*\//g, '');
-check('지번·소유자 칸을 읽지 않음(jibun·.j·owner·pnu)', !/jibun|\.j\b|owner|pnu|소유자 이름/i.test(code));
+check('소유자·필지번호를 읽지 않고, 계산부(가린 지번이 섞인 bmap)는 지번 칸을 읽지 않음', !/\.j\b|owner|pnu|소유자 이름/i.test(code) && !/[dr]\.jibun|r\[\d+\]\s*\/\/ *지번/.test(core.replace(/p\.jibun/g, '')));
+check('지번은 국토교통부가 공개한 구분상가(comm)에서만: 통건물·땅은 묻지도 않음', /x\.k === 'c' \? CB\.jibunSure\(P\.jm, x\) : ''/.test(ui) && !/jibunFor|geocod|addressSearch|kakaoAsk/.test(ui));
+/* 자리를 모르는 거래를 늘어놓지 않음(대표 2027-01-02) */
+{ const X = (id, k, o) => Object.assign({ id, k, dong: '가동', date: 20261101, amt: 100, area: 10, floor: 1 }, o), L = [X('c0', 'c'), X('c1', 'c'), X('c2', 'c'), X('g0', 'g'), X('g1', 'g', { est: { lat: 37.1, lng: 127.1 } })], spot = x => x.id === 'c0' || x.id === 'c1' ? { jibun: '9-1', lat: 37.5, lng: 127.5, name: '가짜상가' } : x.id === 'c2' ? { jibun: '9-2', lat: null, lng: null } : { jibun: '', lat: 37, lng: 127 };
+  const P = B.place(L, spot), ids = P.at.flatMap(q => q.list).concat(P.rest).map(x => x.id).sort();
+  check('모든 거래가 한 번씩만: 지번 점 + 동 묶음 = 전체', eq(ids, ['c0', 'c1', 'c2', 'g0', 'g1']) && eq(P.at.map(q => [q.jibun, q.est || false, q.list.length]), [['9-1', false, 2], ['', true, 1]]) && eq(P.rest.map(x => x.id), ['c2', 'g0']), P);
+  check('화면이 거래를 동 둘레에 흩어 놓지 않음', !/BC\.ring/.test(ui));
+  const CB = require('../assets/comm-bldg.js'), m = CB.jibunMap({ units: [{ d: '가동', j: '9-1', t: [[20261101, 10, 1, 100]] }, { d: '가동', j: '9-2', t: [[20261101, 10.3, 1, 100], [20261102, 10, 2, 100]] }, { d: '가동', j: '9-3', t: [[20261102, 10, 5, 100]] }] });
+  check('지번이 하나로 정해질 때만(다른 지번도 맞으면 안 고름 · 층으로 가려지면 그것 · 통건물은 늘 빈칸)', eq([CB.jibunSure(m, X('a', 'c')), CB.jibunSure(m, X('a', 'c', { date: 20261102, floor: 5 })), CB.jibunSure(m, X('a', 'c', { date: 20261102, floor: null })), CB.jibunSure(m, X('a', 'g', { date: 20261102, floor: 5 })), CB.jibunSure(m, X('a', 'c', { area: 50 }))], ['', '9-3', '', '', ''])); }
 check('위치 안내 문구', (ui.match(/정확한 위치가 아니라 동네 위치예요/g) || []).length >= 3);
 check('추정 위치는 점선·약 100m 설명', /추정 위치/.test(ui) && /약 100m/.test(ui) && /dashed/.test(ui));
 check('땅: LAND_ENABLED 또는 미리 보기일 때만(머리줄·땅 지도 링크)', /CFG\.LAND_ENABLED === true \|\| lsGet\('jdj_land_preview'\) === '1'/.test(ui) && /if \(landOn\(\) && !el\.querySelector/.test(ui) && /if \(S\.k === 'land' && !landOn\(\)\) S\.k = 'bld'/.test(ui) && /landOn\(\) \? `<a class="ghost"/.test(ui));
