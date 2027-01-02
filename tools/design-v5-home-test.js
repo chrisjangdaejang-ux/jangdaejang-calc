@@ -17,14 +17,9 @@ if (!PW || !fs.existsSync(PW.chromium.executablePath())) { console.log('design-v
 const KST = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), YMD = KST.replace(/-/g, '');
 const WK = fs.readdirSync(path.join(ROOT, 'weekly')).filter(d => /^\d{4}-\d\d$/.test(d)).sort().pop();   // 저장소에 실제로 있는 마지막 주
 /* 시험용 자료(실제 아님, 화면에 공개되지 않음) — 모양만 공개 자료와 같음 */
-const AREA = { v: 1, g: '11710', name: '송파구', sido: '서울', sd: '서울', date: KST, n: 2, nhi: 1, ndrop: 0, win: { t: '지난 24시간에 새로 올라온' }, trades: [], rents: [] };
-const AREA0 = Object.assign({}, AREA, { n: 0, nhi: 0, win: { t: { from: KST, to: KST } } }), M0 = { v: 1, date: KST, at: KST + 'T07:00:00+09:00', kr: { n: 0, nhi: 0, ndrop: 0 } };
-const FAKE = {
-  'brief/market.json': { v: 1, date: KST, at: KST + 'T07:00:00+09:00', kr: { n: 21327, nhi: 1097, ndrop: 7776 } },
-  'brief/index.json': { v: 1, date: KST, areas: [{ g: '11710' }] }, 'brief/qa.json': { v: 1, date: KST, mode: 'ok' }, 'brief/11710.json': AREA,
-  'site-stats.json': { v: 1, trades: { text: '실거래 12,345,678건', updated: new Date().toISOString() }, complexes: { text: '단지 45,678곳', updated: new Date().toISOString() }, stat_kinds: { text: '통계 72가지' }, today_stat: { k: 'kr_total', title: '시험', text: '시험용으로 만든 조금 긴 한 줄 통계 문장이에요. 두 줄까지 늘어나도 잘리지 않아야 해요.', updated: new Date().toISOString(), basis: { source: '시험', period: '시험' } } },
-  'weekly/latest.json': { w: WK, from: '2026-12-21', to: '2026-12-27', kr_line: '전국 시험', rows: { '00': { chg: -0.27 } } }
-};
+const SAMPLE = require('./fixtures/home-data-sample.js')(KST, WK), FAKE = SAMPLE.docs, YDAY = new Date(Date.parse(KST) - 864e5).toISOString().slice(0, 10);
+const AREA0 = Object.assign({}, FAKE['brief/11710.json'], { ntr: 0, nhi: 0, trades: [] }), M0 = Object.assign({}, FAKE['brief/market.json'], { kr: SAMPLE.zero(), rise: [] }), T0 = Object.assign({}, FAKE['today/index.json'], { by: { all: SAMPLE.zero(true) } }), Q0 = FAKE['brief/qa.json'];
+const on = (j, d, h) => Object.assign({}, j, { date: d }, j.at ? { at: d + 'T' + (h || '00:05') + '+09:00' } : {});   // 날짜를 바꿀 때는 만든 시각도 함께
 const MT = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/manifest+json' };
 const MODE = { brief: 'ok' };
 function fakeServer() {
@@ -126,11 +121,11 @@ const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if
   check('못 받음 → 다시 불러오기 → 소식', /송파구/.test(await e.innerText('#h2Today')), (await e.innerText('#h2Today')).slice(0, 200)); await e.context().close();
   /* 네 상태: '새 소식이 없어요'는 필요한 자료를 모두 오늘 것으로 받고 계산도 끝났을 때만(ChatGPT #1078 반례 2건 + 나머지 경우) */
   if (!REAL) {
-    const Y = new Date(Date.parse(KST) - 864e5).toISOString().slice(0, 10), ok = { A: AREA0, M: M0, Q: { v: 1, date: KST, mode: 'ok' } }, X = {};
+    const Y = new Date(Date.parse(KST) - 864e5).toISOString().slice(0, 10), ok = { A: AREA0, M: M0, Q: Q0 }, X = {};
     const one = { jdj_asst: AREAS.jdj_asst };
     for (const real of [false, true]) for (const [n, ch, want] of [   // real=false: 비서가 낸 소식이 하나도 없는 날 · true: 비서가 낸 소식 그대로
-      ['모두 오늘 것 · 0건', {}, 'none'], ['지역 자료가 어제 것', { A: Object.assign({}, AREA0, { date: Y }) }, 'fail'], ['지역 파일 못 받음', { A: null }, 'fail'], ['지역 수집 실패', { A: Object.assign({}, AREA0, { win: { t: { none: 1, st: 'fail', to: Y } } }) }, 'fail'],
-      ['지역 확인 지연', { A: Object.assign({}, AREA0, { win: { t: { none: 1, to: Y } } }) }, 'fail'], ['전국 자료 못 받음', { M: null }, 'fail'], ['전국 자료가 어제 것', { M: Object.assign({}, M0, { date: Y }) }, 'fail'], ['품질 기록 못 받음', { Q: null }, 'fail'], ['품질 기록이 어제 것', { Q: { v: 1, date: Y, mode: 'ok' } }, 'fail'], ['목록 못 받음', { I: null }, 'fail'], ['목록 모양이 다름', { I: { areas: 'bad' } }, 'fail'], ['목록이 {}', { I: {} }, 'fail'], ['계산이 멈춤', { boom: 1 }, 'calc'], ['계산 파일이 없음', { boom: 2 }, 'calc']]) {
+      ['모두 오늘 것 · 0건', {}, 'none'], ['지역 자료가 어제 것', { A: on(AREA0, Y) }, 'fail'], ['지역 파일 못 받음', { A: null }, 'fail'], ['지역 수집 실패', { A: Object.assign({}, AREA0, { win: { t: { none: true, st: 'fail', to: Y } } }) }, 'fail'],
+      ['지역 확인 지연', { A: Object.assign({}, AREA0, { win: { t: { none: true, st: 'none', to: Y } } }) }, 'fail'], ['전국 자료 못 받음', { M: null }, 'fail'], ['전국 자료가 어제 것', { M: on(M0, Y) }, 'fail'], ['품질 기록 못 받음', { Q: null }, 'fail'], ['품질 기록이 어제 것', { Q: on(Q0, Y) }, 'fail'], ['목록 못 받음', { I: null }, 'fail'], ['목록 모양이 다름', { I: { areas: 'bad' } }, 'fail'], ['목록이 {}', { I: {} }, 'fail'], ['계산이 멈춤', { boom: 1 }, 'calc'], ['계산 파일이 없음', { boom: 2 }, 'calc']]) {
       const v = Object.assign({}, ok, ch), c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
       const js = j => r => j ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }) : r.fulfill({ status: 503, body: '' });
       await c.route(/data\/brief\/11710\.json/, js(v.A)); await c.route(/data\/brief\/market\.json/, js(v.M)); await c.route(/data\/brief\/qa\.json/, js(v.Q)); if (v.I !== undefined) await c.route(/data\/brief\/index\.json/, js(v.I));
@@ -144,15 +139,20 @@ const SCALE = S => { document.querySelectorAll('body, body *').forEach(e => { if
     /* 집값 소식: 시각(새벽 1시·낮 1시) × 두 파일의 날짜(오늘·어제·없음) × 0건 — '오늘 거래 없음'은 0건인 파일의 날짜가 오늘일 때만 */
     for (const h of [1, 13]) for (const dt of ['오늘', '어제', '없음']) for (const dm of ['오늘', '어제', '없음']) {
       const D = { 오늘: KST, 어제: Y }, c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }), js = j => r => j ? r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }) : r.fulfill({ status: 503, body: '' }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
-      await c.route(/data\/brief\/market\.json/, js(D[dm] && Object.assign({}, M0, { date: D[dm], at: D[dm] + 'T07:00:00+09:00' }))); await c.route(/data\/today\/index\.json/, js(D[dt] && { v: 1, date: D[dt], at: D[dt] + 'T05:00:00+09:00', by: { all: { n: 0, nhi: 0, ndrop: 0, nsus: 0, new: [], hi: [], drop: [] } } }));
+      await c.route(/data\/brief\/market\.json/, js(D[dm] && on(M0, D[dm]))); await c.route(/data\/today\/index\.json/, js(D[dt] && on(T0, D[dt])));
       const p = await c.newPage(); await p.clock.setFixedTime(new Date(Date.parse(KST + 'T00:00:00+09:00') + h * 36e5)); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#h2NB .jst-load'), null, { timeout: 8000 }).catch(() => {});
       const g = await p.evaluate(() => { const e = document.querySelector('#h2NB .jst'); return [e && e.dataset.state, !!document.querySelector('#h2NB .jst-re')]; }), want = dt === '오늘' ? 'none' : 'fail'; check(`집값 소식 ${h}시 · 거래 파일 ${dt} · 브리핑 ${dm} → ${want}`, g[0] === want && g[1] === (want === 'fail'), g); await c.close();
     }
-    /* 오늘 파일을 받았지만 건수가 없거나 이상하면 '0건'도 음수도 아니라 계산 못 함 + 다시 불러오기(ChatGPT #1078) */
-    for (const [n, by] of [['by 없음', undefined], ['all 이 {}', { all: {} }], ['n 이 null', { all: { n: null } }], ['n 이 -1', { all: { n: -1, new: [], hi: [], drop: [] } }], ['n 이 글자', { all: { n: '3' } }], ['신고가 수가 이상함', { all: { n: 1, nhi: 'bad', hi: [] } }], ['목록이 글자', { all: { n: 1, hi: 'bad' } }]]) for (const kr of [{ n: 0 }, { n: -1 }, { n: 1.5 }, { n: '3' }, { n: 2, nhi: 'bad' }]) {
+    /* 받았지만 모양이 틀리거나 서로 맞지 않는 자료(항목 전체는 tools/home-data-test.js 가 훑음) — 화면에는 숫자도 '없어요'도 아니고 못 받음 + 다시 불러오기(ChatGPT #1078) */
+    const A3 = SAMPLE.block(true), Z = SAMPLE.zero(true);
+    for (const [n, all, kr] of [['all 이 {}', {}, M0.kr], ['n 이 null', Object.assign({}, A3, { n: null }), M0.kr], ['n 이 -1', Object.assign({}, Z, { n: -1 }), { n: -1 }], ['0건인데 신고가 1', Object.assign({}, Z, { nhi: 1 }), M0.kr], ['0건인데 하락 1', Object.assign({}, Z, { ndrop: 1 }), M0.kr], ['0건인데 새 거래 줄이 있음', Object.assign({}, Z, { new: A3.new }), M0.kr],
+      ['1건인데 신고가 2', Object.assign({}, A3, { n: 1, nhi: 2 }), M0.kr], ['브리핑 신고가가 null', Z && {}, Object.assign({}, SAMPLE.block(), { nhi: null })], ['브리핑 하락이 글자', {}, Object.assign({}, SAMPLE.block(), { ndrop: '' })]]) {
       const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }), js = j => r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(j) }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort());
-      await c.route(/data\/brief\/market\.json/, js(Object.assign({}, M0, { kr }))); await c.route(/data\/today\/index\.json/, js({ v: 1, date: KST, at: KST + 'T05:00:00+09:00', by })); const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#h2NB .jst-load'), null, { timeout: 8000 }).catch(() => {});
-      const g = await p.evaluate(() => { const e = document.querySelector('#h2NB .jst'); return [e && e.dataset.state, !!document.querySelector('#h2NB .jst-re'), document.getElementById('h2NB').innerText]; }); check(`집값 소식 잘못된 자료(${n} · 브리핑 ${JSON.stringify(kr)}) → 계산 못 함`, g[0] === 'calc' && g[1] && !/-\d/.test(g[2]), g); await c.close(); }
+      await c.route(/data\/brief\/market\.json/, js(Object.assign({}, M0, { kr }))); await c.route(/data\/today\/index\.json/, js(Object.assign({}, T0, { by: { all } }))); const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#h2NB .jst-load'), null, { timeout: 8000 }).catch(() => {});
+      const g = await p.evaluate(() => { const e = document.querySelector('#h2NB .jst'); return [e && e.dataset.state, !!document.querySelector('#h2NB .jst-re'), document.getElementById('h2NB').innerText]; }); check(`집값 소식 잘못된 자료(${n}) → 못 받음`, g[0] === 'fail' && g[1] && !/\d+건|-\d|NaN|신고된 거래가 없어요/.test(g[2]), g); await c.close(); }
+    /* 틀린 신고가 줄: 건수는 보이고 그 줄만 안 보임 — 잘못된 지역 링크·NaN%·1,000만 0 */
+    for (const [n, o, want] of [['바른 줄', {}, 1], ['상승률이 글자', { up: 'no' }, 0], ['지역 코드가 XX', { g: 'XX' }, 0], ['금액이 목록', { p: [1000] }, 0], ['금액이 이전 최고보다 낮음', { p: 90000 }, 0]]) { const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await c.route(/data\/today\/index\.json/, r => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(Object.assign({}, T0, { by: { all: Object.assign({}, A3, { hi: [Object.assign({}, A3.hi[0], o)] }) } })) }));
+      const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#h2NB .jst-load'), null, { timeout: 8000 }).catch(() => {}); const g = await p.evaluate(() => [document.querySelectorAll('#h2NB .h2-top').length, document.getElementById('h2NB').innerText]); check(`집값 소식 신고가 줄(${n}) → ${want}줄, 건수는 그대로`, g[0] === want && /3/.test(g[1]) && !/NaN|Infinity/.test(g[1]), g); await c.close(); }
     /* 나머지 칸: 모은 자료 · 주간 · 집값 소식을 못 받으면 숨기거나 없음이라 하지 않고 못 불러옴 + 다시 불러오기 */
     const c = await b.newContext({ viewport: { width: 390, height: 800 }, serviceWorkers: 'block' }); let cut = true; await c.route(u => u.hostname !== '127.0.0.1', r => r.abort()); await c.route(/jangdaejang-data\//, r => cut ? r.fulfill({ status: 503, body: '' }) : r.continue());
     const p = await c.newPage(); await p.goto(base); await p.waitForFunction(() => !document.querySelector('#home2 .jst-load'), null, { timeout: 8000 }).catch(() => {});
