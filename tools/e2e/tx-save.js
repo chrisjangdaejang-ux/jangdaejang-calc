@@ -4,7 +4,8 @@
 'use strict';
 const fs = require('fs'), path = require('path'), zlib = require('zlib'), SRC = process.argv[2], OUT = path.join(__dirname, 'tx');
 if (!SRC) { console.error('사본 폴더를 적어 주세요'); process.exit(1); }
-const G = ['11110', '11140', '11170', '11200', '11215', '11230', '11260', '11290', '11305', '11320', '11350', '11380', '11410', '11440', '11470', '11500', '11530', '11545', '11560', '11590', '11620', '11650', '11680', '11710', '11740', '41131', '41133', '41135', '41290', '41310', '41450'];
+/* 화면이 강남구를 보여 줄 때 함께 읽는 이웃은 실행마다 조금씩 달라(가장 먼 것 14km) 넉넉히 25km 안을 모두 */
+const P = require('../../assets/map-geo.json').sgg, O = P['11680'].c, G = Object.keys(P).filter(g => Math.hypot((P[g].c[1] - O[1]) * 111, (P[g].c[0] - O[0]) * 88) <= 25);
 const YEARS = { land: 2 }, MORE = { 'land/11680': ['2024'] }; let n = 0, lost = [];
 fs.rmSync(path.join(OUT, 'tx'), { recursive: true, force: true });
 for (const k of ['land']) for (const g of G) {
