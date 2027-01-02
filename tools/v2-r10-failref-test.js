@@ -26,7 +26,7 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
   const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
   /* qb17-3: 계산 카드 실패 → 화면은 다시 부르지 않고 직전 조건만 알려 줌 → AI 가 직접 다시 부르면 표·값이 붙음(정상 재질문 — ChatGPT 2차 통과 2건과 변형) */
   for (const q2 of ['면적당 가격, 면적 없으면 계산 안 해', '면적당 가격 계산해 줘', '동홍동 토지 3억이면 몇 평이야?', '최근 2년 기준으로 3.3㎡당 가격 계산해 줘', '그 자료로 3억이면 몇 평인지 계산해 줘']) {
-    const res = c => c.tool === 'area_trades' ? LAND : { ok: false, why: 'nomatch' }, Q1 = '제주 서귀포시 동홍동 토지 매매 최근 2년 실거래';
+    const res = c => c.tool === 'area_trades' ? LAND : { ok: false, why: 'nomatch' }, Q1 = '제주 서귀포시 동홍동 대지 매매 최근 2년 실거래';
     const M = mk([{ calls: [['area_trades', A1]] }, { final: '동홍동 대지 최근 2년 거래는 11건이고, 토지면적 3.3㎡당 중간값은 372만 원이에요.' }, { calls: [['calc_card', { q: '3억으로 살 수 있는 면적' }]] }, { calls: [['area_trades', A1]] }, { final: '동홍동 토지 3.3㎡당 중간값은 372만 원(최근 2년 11건)이에요.' }], res);
     const x1 = await M.ask(Q1), n0 = M.seen.length, b0 = M.bodies.length;
     const x2 = await M.ask(q2, { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] });
@@ -52,7 +52,7 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
     await M2.ask('그 건물 실제 수익률 알려줘', { turns: [{ r: 'u', t: '광주광역시 북구 다가구 매매 4억 7천 이하' }, { r: 'b', t: '거래예요.' }] });
     const o2 = outsOf(M2.bodies).find(z => z.value && z.value.yield_ref); t(!o2 || /개별 건물 값은 확인하지 못했다고/.test(o2.value.msg), '특정 건물 실제 값을 물으면 지역 값으로 대신하지 않음(#902 그대로)', o2 && o2.value); }
   /* ===== ChatGPT 독립 QA HOLD #922 — 1차 8건 · 2차 8건 · 변형: 화면이 직전 자료를 스스로 다시 부르거나 표·근거로 붙이지 않음 ===== */
-  const Q1 = '제주 서귀포시 동홍동 토지 매매 최근 2년 실거래';
+  const Q1 = '제주 서귀포시 동홍동 대지 매매 최근 2년 실거래';
   const AREA = o => ['area_trades', Object.assign({ kind: 'land', deal: 'sale' }, o)], CALC = q => ['calc_card', { q }];
   const runCase = async (steps) => { const M = mk([{ calls: [['area_trades', A1]] }, { final: '동홍동 토지 최근 2년 11건, 3.3㎡당 372만 원이에요.' }].concat(...steps.map(x => [{ calls: [x[1]] }, { final: x[2] || '확인할 수 없어요.' }])),
       c => c.tool === 'area_trades' && same(c.args, A1) && !runCase.n2 ? LAND : { ok: false, why: 'nomatch' });
@@ -87,8 +87,8 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
   { const o = await runCase([['면적당 가격 계산해 줘', ['area_trades', A1]]]); t(clean(o, 1), '다시 부른 조회가 실패하면 앞 표로 대신하지 않음', o); }
   /* 기간을 말하지 않았는데 AI 가 새 조건에 기간을 지어 넣으면 예전처럼 뺌(직전 조건 그대로일 때만 유지) */
   { const M = mk([{ calls: [['area_trades', A1]] }, { final: '11건이에요.' }, { calls: [['area_trades', Object.assign({}, A1, { dong: '서홍동' })]] }, { final: '11건이에요.' }], () => LAND);
-    const x1 = await M.ask(Q1); await M.ask('서홍동은 시세 어때?', { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] });
-    const z = M.seen[M.seen.length - 1]; t(z[1].dong === '서홍동' && z[1].months == null, '다른 동으로 바꾼 질문은 기본 기간 규칙', z); }
+    const x1 = await M.ask(Q1); const n1 = M.seen.length, b1 = M.bodies.length; await M.ask('서홍동은 시세 어때?', { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] });
+    t(M.seen.length === n1 && outsOf(M.bodies.slice(b1)).some(z => z.why === 'cond_src' && /months/.test(z.value.msg)), '다른 동으로 바꾼 질문에 앞 기간을 넣으면 조회하지 않고 다시 부르게', M.seen); }
   /* ===== 3차 HOLD: AI 가 직전 조건(24개월)을 그대로 보내도 이번 말의 기간이 먼저 ===== */
   { const go = async (q2, a2, tool) => { const M = mk([{ calls: [['area_trades', A1]] }, { final: '11건이에요.' }, { calls: [[tool || 'area_trades', a2]] }, { final: '거래예요.' }], () => LAND);
       const x1 = await M.ask(Q1), n0 = M.seen.length; await M.ask(q2, { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] }); return (M.seen.slice(n0).find(z => z[0] === (tool || 'area_trades')) || [])[1]; };
