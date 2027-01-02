@@ -105,7 +105,7 @@ function grade(c, form, out, pipe) {
         sig.push(`co-owners:want=${key(want)}:got=${key(have)}`);
       } else atChk();
     } else if (sum.owner) { fatal.push(`공동 소유인데 단독 소유(${sum.owner})로 표시`); sig.push(`owner:want=co:got=${sum.owner}(${sum.ownerAt || '-'})`); }
-    else sig.push('owner:want=co:got=-');
+    else sig.push(sum.unsure ? 'held:owner:want=co' : 'owner:want=co:got=-');
   } else {
     const want = G.maskName(maskLike(ex.owner, form));
     if (sum.co) { fatal.push(`단독 소유(${want})인데 공동 소유로 표시${sum.owner ? ' · ' + sum.owner : ''}`); sig.push(`owner:want=${want}:got=co`); }
@@ -117,7 +117,7 @@ function grade(c, form, out, pipe) {
       atChk();
       const own = it('own');
       if (own && sum.asof && ex.ownerAt && (T(sum.asof) - T(ex.ownerAt)) / 864e5 < 92 && own.lv !== 'y') { fatal.push(`최근 3개월 안 소유권 변경(${ex.ownerAt})인데 경고가 빠짐`); sig.push(`recent:want=y:got=${own.lv}`); }
-    } else sig.push(`owner:want=${want}:got=-`);
+    } else sig.push(sum.unsure ? `held:owner:want=${want}` : `owner:want=${want}:got=-`);   // 판독 불가라 집주인을 단정하지 않고 '확인 필요'로 둠(R6) — 틀린 단정이 아님
   }
   /* 2) 위험 권리(압류·경매·신탁·임차권·가등기) */
   ['seize', 'auction', 'trust', 'lease', 'prov'].forEach(k => {
