@@ -64,4 +64,4 @@ body.jm-full .mt-rg button:hover { border-color: var(--brand, #087F60); backgrou
 body.jm-full .sheet .note.loc { padding: 9px 12px; border: 1.2px solid #FCD34D; border-radius: 10px; background: #FFFBEB; color: var(--warn, #92400E); }
 body.jm-full .sheet .bl-list li { padding: 10px 0; }
 /* 휴대폰·태블릿: [필터]를 펼친 줄에 '전국 권역'만(상세 필터·전체보기는 PC 단추 그대로) */
-@media (max-width: 1023px) { body.jm-full .mtools { display: flex; } body.jm-full .mtools > :not(#mapRegion) { display: none; } }
+@media (max-width: 899px) { body.jm-full .mtools { display: flex; } body.jm-full .mtools > :not(#mapRegion) { display: none; } }
