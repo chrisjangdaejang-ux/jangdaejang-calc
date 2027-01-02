@@ -79,6 +79,29 @@
     return u;
   }
 
+  /* ---------- 핀 자리(대표 2027-01-02 '실제 위치에 있지 않다') ----------
+     엔진 문서 ex 1 = 핀이 그 지번에 실제로 선 건물 안의 점(국토교통부 GIS건물통합정보). pn {'동|지번|이름': 동 수} = 그 지번에 건물이 여럿이고 어느 건물인지 확정되지 않아 필지 안에 찍은 지번 위치, -1 = 건물 모양이 없어 필지 안에 찍은 지번 위치.
+     exd = 그 건물 자료의 기준일, late 1 = 새 자리 표를 못 받아 예전에 검증한 자리를 쓰거나(ex 1 과 함께) 핀 없이 나온 문서(ex 없음) */
+  const fixed = doc => !!doc && (doc.ex === 1 || doc.late === 1);      // 자리를 공공 자료로만 정한 문서 — 못 찾은 곳을 지도 서비스에 하나씩 묻지 않음
+  /** 기준일과 늦어짐 한 줄 | '' */
+  const posDay = p => { const d = /^20\d\d-\d\d-\d\d$/.test(String((p && p.day) || '')) ? p.day.replace(/-/g, '.') : ''; return p && p.late ? ` 위치 자료 갱신이 늦어져 ${d ? d + ' 기준' : '예전에 확인한'} 자리로 보여 드려요.` : d ? ` ${d} 기준 자료예요.` : ''; };
+  const posOf = (doc, d, j, n) => doc && doc.ex === 1 ? { ex: true, many: +((doc.pn || {})[`${d}|${j}|${n || ''}`]) || 0, ...(doc.exd ? { day: String(doc.exd) } : {}), ...(doc.late === 1 ? { late: true } : {}) } : null;
+  /** 실제 건물 자리로 만든 문서(ex 1)가 이 단지에 준 자리와 안내를 단지에 적음. by 's' 매매 · 'r' 전월세.
+      지번 하나에 자리 하나뿐인 예전 자료(sNN_xy)보다 먼저이고, 둘 다 있으면 매매 쪽 — 파일이 오는 차례와 상관없이 같음. 같은 자리인데 안내가 다르면 덜 확실한 쪽(여러 동 > 지번 위치 > 확실) */
+  const sure = q => q.many > 1 ? 2 : q.many < 0 ? 1 : 0;
+  /** 같은 자리를 두 문서가 말하면 기준일이 더 새것인 쪽의 날짜와 갱신 상태를 씀(같은 날이면 늦지 않은 쪽) — 어느 파일이 먼저 와도 같음 */
+  const newer = (a, b) => (a.day || '') !== (b.day || '') ? ((a.day || '') > (b.day || '') ? a : b) : a.late ? b : a;
+  /** 공식 자료로 위치를 확인하지 못한 단지: 예전 좌표를 지우고 거래만 남김(지도에는 없고, 찾기와 카드에서 볼 수 있음) */
+  const noSpot = d => { if (!d.pos || d.pos.none) { d.lng = null; d.lat = null; d.pos = { ex: true, none: true, many: 0 }; } return d; };
+  const putPos = (d, doc, lng, lat, by) => { const p = lng != null && lat != null ? posOf(doc, d.dong, d.jibun, d.apt) : null; if (!p) return d;
+    if (d.pos && d.pos.none) d.pos = null;
+    const same = d.pos && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6;
+    if (same) { const w = newer(p, d.pos), was = d.pos; if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = Object.assign({}, p, { many: Math.max(p.many, d.pos.many), differ: true });      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
+      d.pos = Object.assign({}, d.pos); delete d.pos.day; delete d.pos.late; if (was.differ) d.pos.differ = true; if (w.day) d.pos.day = w.day; if (w.late) d.pos.late = true;
+      if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
+  /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
+  const posNote = (p, was) => !p ? was || '' : p.none ? '이 지번의 위치를 공식 자료로 확인하지 못해 지도에는 표시하지 않았어요. 신고된 거래는 그대로 볼 수 있어요.' : posSay(p) + posDay(p);
+  const posSay = p => p.many > 1 ? `이 지번의 땅 안에 표시한 지번 위치예요. 이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있고, 어느 건물의 거래인지는 공개 자료로 확인되지 않아요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
@@ -86,7 +109,7 @@
     const ps = O().priceSeries(u, { hm: doc.hm, to: doc.to }), sale = O().latest(ps.s, ps.months), any = sale ? null : O().lastAny(ps.s, ps.months);
     const rmeta = { m0: doc.m0, to: doc.rto || doc.to, pr: prOk(doc.rpr) ? doc.rpr : null };   // rpr = 전월세 구 마지막 계약일 기준 기간(engine #569, 평형 9번째 칸 신규 계약용)
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
-      lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
+      lng: r[5], lat: r[6], pos: posOf(doc, r[0], r[1], r[2]), n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
   }
 
   /* ---------- 빌라 동(pmap/v/{구}.json) · 단독·다가구 동(pmap/d/{구}.json) ---------- */
@@ -115,7 +138,7 @@
     const V0 = V(), nm = V0 && V0.nameOf ? V0.nameOf({ n: r[2], d: r[0], j: r[1] }) : (r[2] || `${r[0]} ${r[1]}`);
     const L = lastOf({ s: r[5], j: r[7], w: r[8] });
     return { kind: 'v', bld: true, code, key: 'vb|' + code + '|' + r[0] + '|' + r[1] + '|' + (r[2] || ''), vkey: `${r[0]}|${r[1]}|${r[2] || ''}`, name: nm, dong: r[0], jibun: r[1], bname: r[2] || '',
-      lng: r[3], lat: r[4], n: r[6] || 0, to: doc.to, rto: doc.rto || doc.to, last: L };
+      lng: r[3], lat: r[4], pos: posOf(doc, r[0], r[1], r[2]), n: r[6] || 0, to: doc.to, rto: doc.rto || doc.to, last: L };
   }
   /** 단독·다가구 동 한 줄 → {kind:'d', zone:true, key, name, dong, lat, lng, e(house e: t12·p36·pp36), rent:[{band, area, nj, nw, j, wd, wr, jOld, wOld}]}
       전월세 면적대 행: J 는 기준 rm, WD·WR 는 기준 m0(rent/d 설명) — rent-core latest 와 같은 규칙(끝 3칸) + 마지막 값 참고 */
@@ -164,8 +187,9 @@
     return { main: '', old: wolse(L.dep, L.rent), at, atYm: L.at, d: L.d, deal: deal1, v: 0 };
   }
   /** 빌라 건물(공공 좌표): 자료 끝 12개월 안의 마지막 거래는 그 값, 그보다 오래되면 참고(날짜) */
+  const rentOnly = it => !!(it && it.last && !it.last.s && (it.last.j || it.last.w));
   function villaBldVal(it, deal) {
-    const L = it.last && it.last[deal]; if (!L) return { main: '', old: '', at: '', v: 0 };
+    const L = it.last && it.last[deal]; if (!L) return { main: '', old: deal === 's' && rentOnly(it) ? '매매 거래 없음' : '', at: '', v: 0 };   // 전월세만 거래된 빌라도 지도에(대표 1/1) — 매매 값은 만들지 않음
     const end = String((deal === 's' ? it.to : it.rto) || '').slice(0, 6), fresh = end && M().ymDiff(L.at, end) < 12;
     const txt = deal === 's' ? eok(L.v) : deal === 'j' ? '전세 ' + eok(L.v) : wolse(L.dep, L.rent), v = deal === 'w' ? L.rent : L.v;
     return fresh ? { main: txt, old: '', at: ymS(L.at), atYm: L.at, v, last: true } : { main: '', old: txt, at: ymdS(L.d) || ymS(L.at), atYm: L.at, d: L.d, deal: true, v: 0 };
@@ -218,10 +242,10 @@
     for (const r of j.d) {
       const key = [code, r[0], r[2], r[1]].join('|'); let d = s.byKey.get(key);
       if (!d) {
-        if (!(r[3] != null && r[4] != null)) continue;
         d = { key, sd, code, dong: r[0], apt: r[1], jibun: r[2], lng: r[3], lat: r[4], bands: [], n: 0, by: null, hh: null, sub: null, subs: '', x: true, ro: true };
         s.list.push(d); s.byKey.set(key, d); n++;
       }
+      putPos(d, j, r[3], r[4], 'r'); if (fixed(j) || d.ro && (d.lat == null || d.lng == null || s.fix && s.fix.has(code))) noSpot(d);      // 자리를 모르는 전월세 단지도 거래는 남김
       d.rent = r[5].map(rb => rentOf(rb, meta, r[0], r[1], r[2]));
       d.rmeta = meta;
       if (d.ro) d.n = d.rent.reduce((a, x) => a + x.nj + x.nw, 0);
@@ -352,7 +376,7 @@
     return '';
   }
 
-  const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
+  const API = { rentOnly, fixed, posOf, putPos, noSpot, posNote, ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
     rentRow, rentDeals, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;

@@ -43,7 +43,7 @@ const s = { st: 'ok', units: [], list: [], byKey: new Map() };
 const d0 = { key: '11680|청담동|33|A', sd: 's00', code: '11680', dong: '청담동', apt: 'A', jibun: '33', lat: 37.5, lng: 127, bands: [ua], n: 16 };
 s.list.push(d0); s.byKey.set(d0.key, d0);
 const added = K.mergeRent(s, { m0: meta.m0, to: meta.to, d: [['청담동', 'A', '33', 127, 37.5, [rb]], ['청담동', '전세만', '77', 127.01, 37.51, [rbo]], ['청담동', '좌표없음', '88', null, null, [rb]]] }, 's00', '11680', 36);
-check('전세만 있는 단지 새로(좌표 없는 곳 빼고)', [added, s.list.length], [1, 2]);
+check('전세만 있는 단지 새로(좌표 없는 곳은 지도에 없고 거래만)', [added, s.list.length, s.list.filter(d => d.lat == null).map(d => d.apt)], [2, 3, ['좌표없음']]);
 check('있는 단지에 전월세 붙임', d0.rent.length, 1);
 const dro = s.byKey.get('11680|청담동|77|전세만');
 check('전세만 단지 표시(ro·x)', [dro.ro, dro.x, dro.bands.length], [true, true, 0]);
@@ -83,6 +83,44 @@ check('단독 동: 3년 가운데값이 없으면 마지막 매매 + 날짜', [K
 check('단독 동: 전월세 면적대 없으면 마지막 계약', K.valueOf(hNo, 'w').old, '500만/45만');
 const oOld = K.offiItem(['라동', '999-9', '가짜오피스텔', 2001, 30, 127, 37.5, [0, 1000], 2, []], { hm: '201101', to: '202611', m0: '202312' }, '11111');
 check('오피스텔: 3년보다 오래된 마지막 시세도 날짜와 함께 말풍선(예전엔 숨김)', [K.valueOf(oOld, 's').main, K.valueOf(oOld, 's').old !== '', K.valueOf(oOld, 's').at], ['', true, '11.1월']);
+{ const D = { to: '202612', ex: 1, pn: { '마동|999-9|가짜빌라': 3 } }, r = ['마동', '999-9', '가짜빌라', 127.001234, 37.501234, null, 4, null, null], a = K.villaBld(r, D, '11111'), b = K.villaBld(r.slice(0, 2).concat('', r.slice(3)), D, '11111'), c = K.villaBld(r, { to: '202612' }, '11111');
+  const ok3 = a.pos.many === 3 && /땅 안에 표시한 지번 위치예요.*3동 있고, 어느 건물의 거래인지/.test(K.posNote(a.pos)) && b.pos.many === 0 && /실제로 서 있는 건물 자리/.test(K.posNote(b.pos)) && c.pos === null && K.posNote(c.pos, '예전') === '예전' && a.lng === 127.001234;
+  if (!ok3) { console.error('실패: 핀 자리 안내', a.pos, b.pos, c.pos); process.exit(1); } console.log('통과: 핀 자리 안내(실제 건물 · 주 건물 · 예전 자료)'); }
+{ const D = { to: '202612', rto: '202612', ex: 1, pn: { '마동|999-8|': -1 } }, q = K.villaBld(['마동', '999-8', '', 127.1, 37.5, null, 0, [20261201, 20000, 40], null], D, '11111'), s0 = K.valueOf(q, 's'), n = K.villaBld(['마동', '999-7', '', 127.1, 37.5, null, 0, null, null], D, '11111');
+  check('전월세만 거래된 빌라: 매매는 거래 없음(값을 만들지 않음) · 전세는 실제 계약', [s0.main, s0.old, s0.v, K.valueOf(q, 'j').main, K.valueOf(q, 'w').old, K.valueOf(n, 's').old], ['', '매매 거래 없음', 0, '전세 2억', '', '']);
+  check('건물 모양이 없는 곳은 건물 자리라고 하지 않음', [/지번 위치예요/.test(K.posNote(q.pos)), /실제로 서 있는/.test(K.posNote(q.pos))], [true, false]); }
+{ /* 구판 자리를 쓸 때 날짜와 늦어짐(ChatGPT 2027-01-02 12:24Z). 날짜를 모르면 지어내지 않음 */
+  const say = o => K.posNote(K.posOf({ ex: 1, ...o }, '가동', '1', '')), mp = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8');
+  check('핀 안내: 기준일 · 늦어짐 · 날짜 모름 · 예전 자료', [/2026\.12\.09 기준 자료예요/.test(say({ exd: '2026-12-09' })), /갱신이 늦어져 2026\.10\.01 기준 자리로/.test(say({ exd: '2026-10-01', late: 1 })), /늦어져 예전에 확인한 자리로/.test(say({ exd: '', late: 1 })), /기준|늦어/.test(say({})), K.posNote(null, '예전')], [true, true, true, false, '예전']);
+  check('핀 없이 나온 문서(late 만)도 자리를 지도 서비스에 묻지 않음, 예전 문서는 그대로', [K.fixed({ late: 1 }), K.fixed({ ex: 1 }), K.fixed({}), K.fixed(null), K.posOf({ late: 1 }, '가동', '1', ''), (mp.match(/K\.fixed\(/g) || []).length], [true, true, false, false, null, 3]); }
+{ /* 매매·전월세 파일이 어느 차례로 와도, 예전 자료와 섞여도 핀의 안내는 그 좌표를 준 문서 것(ChatGPT #1081) */
+  const C = require('../assets/map-core.js'), key = '11111|마동|999-9|가짜아파트', bd = [['84㎡대', 84.9, 3, [0, 1000], 1, 0, 1, 1000, [[20261116, 84.9, 90000]]]], rb = [['84㎡대', 84.9, 1, 0, [35, 30000], null, null, [20261116, 0]]];
+  const sale = (ex, lng, pn) => ({ g: '11111', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, bd]] }), rent = (ex, lng, pn) => ({ m0: '202401', to: '202612', ...(ex ? { ex: 1, pn: { '마동|999-9|가짜아파트': pn } } : {}), d: [['마동', '가짜아파트', '999-9', lng, 37.5, rb]] });
+  const go = (first, S, R) => { const s = { units: [], list: [], byKey: new Map() }; const a = () => C.mergeGu(s, S, 's00', 36), b = () => K.mergeRent(s, R, 's00', '11111', 36); first === 's' ? (a(), b()) : (b(), a()); const d = s.byKey.get(key); return d && d.pos ? d.pos.many : null; };
+  check('핀 안내: 매매 먼저 = 전월세 먼저(같은 자리)', ['s', 'r'].map(f => go(f, sale(1, 127.1, 4), rent(1, 127.1, 4))), [4, 4]);
+  check('핀 안내: 같은 자리에서 두 문서가 다르면 차례와 상관없이 덜 확실한 쪽', [[0, 4], [4, 0], [0, -1], [-1, 0], [4, -1], [-1, 4]].map(([a, b]) => ['s', 'r'].map(f => go(f, sale(1, 127.1, a), rent(1, 127.1, b)))), [[4, 4], [4, 4], [-1, -1], [-1, -1], [4, 4], [4, 4]]);
+  { const note = (f, a, b) => { const s = { units: [], list: [], byKey: new Map() }, A = () => C.mergeGu(s, sale(1, 127.1, a), 's00', 36), R = () => K.mergeRent(s, rent(1, 127.1, b), 's00', '11111', 36); f === 's' ? (A(), R(), A()) : (R(), A(), R()); return (/건물이 (.+?) 있고/.exec(K.posNote(s.byKey.get(key).pos)) || [])[1]; };
+    check('핀 안내: 두 문서의 동 수가 다르면 차례와 상관없이 수를 적지 않음', [note('s', 4, 15), note('r', 4, 15), note('s', 4, 4)], ['여러 동', '여러 동', '4동']); }
+  /* ChatGPT #1081 13:14Z 반례 네 가지 */
+  { const pos = (f, x, y) => { const s = { units: [], list: [], byKey: new Map() }, A = () => C.mergeGu(s, Object.assign(sale(1, 127.1, x[0]), { exd: x[1], ...(x[2] ? { late: 1 } : {}) }), 's00', 36), R = () => K.mergeRent(s, Object.assign(rent(1, 127.1, y[0]), { exd: y[1], ...(y[2] ? { late: 1 } : {}) }), 's00', '11111', 36); f === 's' ? (A(), R()) : (R(), A()); const p = s.byKey.get(key).pos; return [p.many, p.day, !!p.late]; };
+    const V = [], D = [['2026-12-01', 1], ['2026-12-09', 0], ['2026-12-09', 1]]; for (const a of [0, -1, 4]) for (const b of [0, -1, 4]) for (const x of D) for (const y of D) V.push([a, b, x, y]);
+    check('기준일·늦어짐은 어느 파일이 먼저 와도 같음(81가지)', V.filter(([a, b, x, y]) => JSON.stringify(pos('s', [a, ...x], [b, ...y])) !== JSON.stringify(pos('r', [a, ...x], [b, ...y]))).length, 0);
+    check('같은 자리면 더 새 자료의 날짜와 상태', [pos('s', [0, '2026-12-01', 1], [0, '2026-12-09', 0]), pos('r', [4, '2026-12-09', 0], [0, '2026-12-01', 1])], [[0, '2026-12-09', false], [4, '2026-12-09', false]]); }
+  { const mk = () => { const s = { units: [], list: [], byKey: new Map() }; for (const [n, g] of [['가짜아파트', '11111'], ['목록에없음', '11111'], ['다른구', '22222']]) { const d = { key: g + '|마동|999-9|' + n, code: g, dong: '마동', apt: n, jibun: '999-9', lng: 127.5, lat: 37.7, bands: [], n: 0 }; s.list.push(d); s.byKey.set(d.key, d); } return s; }, nx = ex => ({ g: '11111', ...ex, d: [], nx: [['마동', '가짜아파트', '999-9', null, null, bd], ['마동', '새단지', '1', null, null, bd]] });
+    const see = s => s.list.map(d => [d.apt, d.lat, d.bands.length]);
+    for (const ex of [{ ex: 1 }, { ex: 1, late: 1 }, { late: 1 }]) { const s = mk(); C.mergeGu(s, nx(ex), 's00', 36); check('공공 자리 문서가 자리를 못 준 단지는 예전 좌표를 지우고 거래는 남김 ' + JSON.stringify(ex), see(s), [['가짜아파트', null, 1], ['목록에없음', null, 0], ['다른구', 37.7, 0], ['새단지', null, 1]]); }
+    const s0 = mk(); C.mergeGu(s0, nx({}), 's00', 36); check('예전 문서면 그대로', see(s0), [['가짜아파트', 37.7, 0], ['목록에없음', 37.7, 0], ['다른구', 37.7, 0]]);
+    const s1 = mk(); C.mergeGu(s1, nx({ ex: 1 }), 's00', 36); K.mergeRent(s1, rent(1, 127.1, 0), 's00', '11111', 36); check('매매가 자리를 못 줘도 전월세 문서의 확인된 자리는 씀', [s1.byKey.get(key).lng, !!s1.byKey.get(key).pos.none], [127.1, false]);
+    const r0 = f => { const s = { units: [], list: [], byKey: new Map() }, R = () => K.mergeRent(s, { m0: '202401', to: '202612', ...(f ? { ex: 1 } : {}), d: [['마동', '전월세만', '5', null, null, rb]] }, 's00', '11111', 36); R(); const d = s.list[0]; return [s.list.length, d.lat, d.rent.length, /공식 자료로 확인하지 못해/.test(K.posNote(d.pos))]; }; check('자리를 모르는 전월세 단지도 거래는 남음', [r0(1), r0(0)], [[1, null, 1, true], [1, null, 1, true]]);
+    { let bad = 0, n = 0; for (const g of ['11111', '22222', '33333']) for (const san of ['', '산']) for (const ex of [{ ex: 1 }, { late: 1 }, { ex: 1, late: 1 }]) for (const f of ['s', 'r']) { const j = san + '999-9', k2 = [g, '마동', j, '가짜아파트'].join('|'), s = { units: [], list: [], byKey: new Map() }, A = () => C.mergeGu(s, { g, d: [['마동', '가짜아파트', j, 127.123, 37.456, bd]] }, 's00', 36), R = () => K.mergeRent(s, { m0: '202401', to: '202612', ...ex, d: [['마동', '가짜아파트', j, null, null, rb]] }, 's00', g, 36); f === 's' ? (A(), R()) : (R(), A()); const d = s.byKey.get(k2); n++; if (!(d.lat === null && d.pos && d.pos.none && d.bands.length === 1 && d.rent.length === 1)) bad++; }
+      check('옛 매매 좌표 + 공공 자리 전월세(자리 없음): 차례와 상관없이 옛 핀을 숨기고 거래는 둘 다 남김(36가지)', [n, bad], [36, 0]); }
+    check('카드는 동 수와 상관없이 위치 안내를 적음', /id="locN"\$\{d\.pos \? ''/.test(require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8')), true); }
+  { const two = [['마동', '가람', '999-9', 127.11, 37.5, bd], ['마동', '누리', '999-9', 127.12, 37.51, bd]], pn = { '마동|999-9|가람': 4, '마동|999-9|누리': -1 }, f = d => { const s = { units: [], list: [], byKey: new Map() }; C.mergeGu(s, { g: '11111', ex: 1, pn, d }, 's00', 36); return ['가람', '누리'].map(n => { const x = s.byKey.get('11111|마동|999-9|' + n); return [x.lng, x.lat, x.pos && x.pos.many]; }); };
+    check('같은 지번의 두 단지는 저마다 제 자리와 제 안내(차례와 상관없이)', [f(two), f(two.slice().reverse())], [[[127.11, 37.5, 4], [127.12, 37.51, -1]], [[127.11, 37.5, 4], [127.12, 37.51, -1]]]); }
+  check('핀 안내: 예전 자료와 섞이면 실제 건물 자리로 만든 쪽(차례와 상관없이)', [go('s', sale(0, 127.2), rent(1, 127.1, -1)), go('r', sale(0, 127.2), rent(1, 127.1, -1)), go('s', sale(1, 127.1, 4), rent(0, 127.2)), go('r', sale(1, 127.1, 4), rent(0, 127.2))], [-1, -1, 4, 4]);
+  { const s = { units: [], list: [], byKey: new Map() }; for (const [n, x] of [['가람', 127.5], ['누리', 127.5]]) { const d = { key: '11111|마동|999-9|' + n, code: '11111', dong: '마동', apt: n, jibun: '999-9', lng: x, lat: 37.7, bands: [], n: 0 }; s.list.push(d); s.byKey.set(d.key, d); }
+    C.mergeGu(s, { g: '11111', ex: 1, pn: {}, d: [['마동', '가람', '999-9', 127.11, 37.5, bd], ['마동', '누리', '999-9', 127.12, 37.51, bd]] }, 's00', 36); check('지번 하나에 자리 하나였던 점수 단지도 저마다 제 자리로', s.list.map(d => d.lng), [127.11, 127.12]);
+    C.mergeGu(s, { g: '11111', d: [['마동', '가람', '999-9', 127.9, 37.9, bd]] }, 's00', 36); check('예전 자료는 실제 자리를 덮지 않음', s.byKey.get('11111|마동|999-9|가람').lng, 127.11); } }
 const vb = K.villaBld(['마동', '999-9', '가짜빌라', 127.001, 37.501, [20260905, 35000, 40.1, '2'], 4, [20231001, 20000, 40.1], null], { to: '202612', rto: '202612' }, '11111');
 check('빌라 건물: 공공 좌표 건물별 항목 · 이름 · 주소(vb)', [vb.kind, vb.bld, vb.name, vb.jibun, /vb=%EB%A7%88%EB%8F%99%7C999-9%7C/.test(K.pageUrl(vb))], ['v', true, '가짜빌라', '999-9', true]);
 check('빌라 건물: 12개월 안 마지막 매매는 그 값 · 오래된 전세는 참고(날짜)', [K.valueOf(vb, 's').main, K.valueOf(vb, 'j').main, K.valueOf(vb, 'j').old, K.valueOf(vb, 'j').at, K.valueOf(vb, 'w').old], ['3.5억', '', '전세 2억', '23.10.01', '']);

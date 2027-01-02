@@ -18,6 +18,17 @@ const A = L.find(b => b.jibun === '9901-1'), Bb = L.find(b => b.jibun === '9902'
 t(A.cb && A.kind === 'bld' && A.key === 'cb|11680|가나동|9901-1', '건물 항목: 구분상가 표시·키', A.key);
 t(A.name === '시험타워' && A.xySrc === 'o' && A.lng === 127.05 && A.lat === 37.501, '같은 지번 오피스텔 이름·자리(소수 셋째 자리, 약 100m)', [A.name, A.lng, A.lat]);
 t(Bb.name === '시험아파트' && Bb.xySrc === 'a', '같은 지번 아파트 이름·자리', Bb.name);
+/* 자기 자리가 없어 같은 지번 오피스텔·아파트 자리를 빌릴 때: 그 자리의 불확실함까지 가져옴(ChatGPT #1081) */
+for (const many of [-1, 4, 0]) for (const src of ['o', 'a']) {
+  const D = { to: '202612', ex: 1, units: [{ d: '가동', j: '9100-1', u: '업무', by: 2001, t: [[20261101, 30, 2, 9000, 0, 0]] }] }, k = '가동|9100-1|빌림', pn = many ? { [k]: many } : undefined;
+  const o = src === 'o' ? { ex: 1, pn, b: [['가동', '9100-1', '빌림', 2001, 30, 127.123456, 37.654321]] } : null, a = src === 'a' ? { ex: 1, pn, d: [['가동', '빌림', '9100-1', 127.123456, 37.654321, []]] } : null;
+for (const ex of [{ ex: 1 }, { ex: 1, late: 1 }, { late: 1 }]) for (const src of ['o', 'a']) for (const j of ['10-2', '산10-2']) { const b = CB.buildings(Object.assign({ units: [{ d: '가동', j, t: [[20260901, 30, 1, 9000, 0, 0]] }] }, ex), '11680', CB.xyIndex(src === 'o' ? { b: [['가동', j, '옛이름', 2001, 30, 127.123, 37.654]] } : null, src === 'a' ? { d: [['가동', '옛이름', j, 127.123, 37.654]] } : null))[0];
+  t(b.lat === null && b.lng === null && b.n === 1 && b.name === '옛이름', '공공 자리 문서의 자리 없는 건물에 예전 좌표를 쓰지 않음 ' + JSON.stringify(ex) + src + j, b); }
+for (const g of ['11680', '47760', '50110']) for (const j of ['10-2', '산10-2']) for (const src of ['o', 'a']) { const two = [['가람동', 127.123456, 37.456789], ['누리동', 127.123751, 37.45692]], mk = T => CB.buildings({ ex: 1, units: [{ d: '가동', j, nm: '', t: [[20260901, 30, 1, 9000, 0, 0]] }] }, g, CB.xyIndex(src === 'o' ? { ex: 1, b: T.map(x => ['가동', j, x[0], 2001, 30, x[1], x[2]]) } : null, src === 'a' ? { ex: 1, d: T.map(x => ['가동', x[0], j, x[1], x[2]]) } : null))[0], a = mk(two), b = mk(two.slice().reverse()), c = mk(two.slice(0, 1));
+  t([a, b].every(x => x.lat === null && x.name === '' && x.n === 1) && c.lat === 37.456789, '같은 지번에 공식 후보가 둘이면 어느 쪽도 고르지 않음(차례와 상관없이), 하나면 씀 ' + g + j + src, [a, b, c]); }
+  const b = CB.buildings(D, '11680', CB.xyIndex(o, a))[0]; t(b && b.ex && b.many === many && b.lat === 37.654321, `빌려 온 자리의 안내(${src}, ${many})`, b);
+}
+{ const q = CB.buildings(Object.assign({}, doc, { ex: 1, pn: { '다라동|9903-4|': 4 } }), '11680', CB.xyIndex(Object.assign({}, offi, { ex: 1 }), apt)), c = q.find(b => b.jibun === '9903-4'); t(c.lng === 127.1234567 && c.lat === 37.5432109 && c.ex && c.many === 4, '실제 건물 자리 자료(ex)는 자릿수를 줄이지 않음 · 주 건물 동 수', c); }
 t(Cc.xySrc === 'p' && Cc.lng === 127.123 && Cc.lat === 37.543, '엔진이 넣은 건물 좌표(units.xy)가 있으면 그것 먼저 · 소수 셋째 자리', [Cc.lng, Cc.lat]);
 const st = A.st;
 t(st.n === 5 && st.np === 4, '건수: 전체 5건 · 지분 뺀 일반 거래 4건', st);
