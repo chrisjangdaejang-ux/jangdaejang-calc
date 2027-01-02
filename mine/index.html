@@ -223,8 +223,9 @@ tr.on td{background:var(--brand-soft);font-weight:700;color:var(--text)}
   .tbl table.stk tr.on{background:var(--brand-soft)!important;border-radius:0!important}
 }
 td small{color:var(--sub2);font-size:13px}
-.seg2{display:inline-flex;gap:4px;background:var(--gray);border-radius:12px;padding:4px}
-.seg2 button{font:inherit;font-size:14px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:44px;min-width:56px;padding:0 12px;border-radius:9px;cursor:pointer}
+.seg2{display:inline-flex;flex-wrap:wrap;max-width:100%;gap:4px;background:var(--gray);border-radius:12px;padding:4px}
+/* 1/2: 큰 글씨(130·160%) 360px 에서 기간 단추 '6개월'이 '6개/월'로 쪼개지던 것 — 글자는 한 줄, 모자라면 단추가 다음 줄로 */
+.seg2 button{font:inherit;font-size:14px;font-weight:700;border:0;background:transparent;color:var(--sub2);min-height:44px;min-width:56px;padding:0 12px;border-radius:9px;cursor:pointer;white-space:nowrap}
 .seg2 button.on{background:#fff;color:var(--brand-strong);box-shadow:0 1px 3px rgba(25,45,50,.08)}
 .chead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
 .chead h3{margin:0;font-size:17px;font-weight:900}
