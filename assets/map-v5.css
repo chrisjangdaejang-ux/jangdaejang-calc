@@ -33,3 +33,35 @@ body.jm-full .sheet .chg > div { border: 1px solid var(--line, #DCE5E1); border-
 body.jm-full .sheet .bl-list li { border-bottom-color: #E6ECE9; }
 body.jm-full .mlist-hd b { font-weight: 850; }
 @media (min-width: 1024px) { body.jm-full.lay-split .sheet { border-top: 0; } }
+/* 카드 네 갈래(assets/map-v5.js) */
+body.jm-full .mt-tabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(4.6em, 22%), 1fr)); gap: 4px; margin: 12px 0 0; padding: 3px; border: 1px solid var(--line, #DCE5E1); border-radius: 11px; background: var(--surface-muted, #F1F5F3); font-size: 13.5px; }
+body.jm-full .mt-tabs button { min-width: 0; min-height: 44px; padding: 4px 2px; border: 1px solid transparent; border-radius: 8px; background: none; color: var(--text-sub, #53686C); font: inherit; font-weight: 700; line-height: 1.2; word-break: keep-all; cursor: pointer; }
+body.jm-full .mt-tabs button[aria-selected="true"] { border-color: var(--brand-line, #B3DEC9); background: var(--surface, #FFFFFF); color: var(--brand-strong, #096F55); font-weight: 850; box-shadow: var(--shadow-sm, 0 2px 6px rgba(25,45,50,.05)); }
+body.jm-full .mt-p { min-width: 0; }
+body.jm-full .mt-p[hidden] { display: none; }
+body.jm-full .mt-p:focus { outline: none; }
+body.jm-full .mt-p > .jst { margin: 12px 0 0; }
+body.jm-full .mt-kv { margin: 12px 0 0; padding: 4px 12px; border-radius: 10px; background: var(--surface-muted, #F1F5F3); font-size: 14px; }
+body.jm-full .mt-kv > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 0; border-bottom: 1px solid var(--line, #DCE5E1); }
+body.jm-full .mt-kv > div:last-child { border-bottom: 0; }
+body.jm-full .mt-kv dt { color: var(--text-sub, #53686C); font-weight: 700; }
+body.jm-full .mt-kv dd { flex: 1 1 9em; min-width: 0; margin: 0; text-align: right; font-weight: 800; overflow-wrap: anywhere; word-break: keep-all; }
+body.jm-full .mt-tw { margin: 12px 0 0; overflow-x: auto; }
+body.jm-full .mt-tw table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+body.jm-full .mt-tw :is(th, td) { padding: 8px 6px; text-align: left; white-space: nowrap; }
+body.jm-full .mt-tw :is(th, td):last-child { text-align: right; }
+body.jm-full .mt-big { display: grid; gap: 2px; margin: 12px 0 0; padding: 10px 12px; border: 1px solid var(--brand-line, #B3DEC9); border-radius: 10px; background: var(--brand-soft, #E5F5EF); }
+body.jm-full .mt-big small, body.jm-full .mt-big span { color: var(--brand-strong, #096F55); font-size: 13px; font-weight: 700; }
+body.jm-full .mt-big b { font-size: 20px; font-weight: 900; }
+body.jm-full .mt-go { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; }
+body.jm-full .mt-go > * { flex: 1 1 8em; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 12px; border: 1px solid var(--line-strong, #C1D1CB); border-radius: 10px; background: var(--surface, #FFFFFF); color: var(--text, #192D32); font: inherit; font-size: 14px; font-weight: 700; line-height: 1.3; text-align: center; text-decoration: none; word-break: keep-all; cursor: pointer; }
+body.jm-full .mt-go > .mt-ask { flex: 1 1 100%; border-color: var(--brand-line, #B3DEC9); background: var(--brand-soft, #E5F5EF); color: var(--brand-strong, #096F55); font-weight: 800; }
+/* 전국 권역 고르기 */
+body.jm-full .mt-rg { display: grid; grid-template-columns: repeat(auto-fill, minmax(5em, 1fr)); gap: 7px; margin: 12px 0 0; font-size: 14px; }
+body.jm-full .mt-rg button { min-height: 44px; padding: 6px 4px; border: 1px solid var(--line, #DCE5E1); border-radius: 10px; background: var(--surface, #FFFFFF); color: var(--text, #192D32); font: inherit; font-weight: 750; cursor: pointer; }
+body.jm-full .mt-rg button:hover { border-color: var(--brand, #087F60); background: var(--brand-soft, #E5F5EF); color: var(--brand-strong, #096F55); }
+/* 지번이 가려진 거래의 동별 목록 자리(시안 '위치 미확인 거래') — 동 요약 카드의 안내와 거래 목록 */
+body.jm-full .sheet .note.loc { padding: 9px 12px; border: 1.2px solid #FCD34D; border-radius: 10px; background: #FFFBEB; color: var(--warn, #92400E); }
+body.jm-full .sheet .bl-list li { padding: 10px 0; }
+/* 휴대폰·태블릿: [필터]를 펼친 줄에 '전국 권역'만(상세 필터·전체보기는 PC 단추 그대로) */
+@media (max-width: 1023px) { body.jm-full .mtools { display: flex; } body.jm-full .mtools > :not(#mapRegion) { display: none; } }

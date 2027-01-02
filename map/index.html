@@ -71,6 +71,7 @@
 <script src="../assets/stats-index.js?v=3"></script>
 <script src="../assets/sale-status.js?v=1"></script>
 <script src="../assets/load-state.js?v=1"></script>
+<script src="../assets/map-v5.js?v=1"></script>
 <script src="../assets/agents.js"></script>
 <script src="../assets/ads.js?v=7"></script>
 <script src="../assets/devmap-view.js?v=4"></script>
@@ -625,6 +626,7 @@ body.mtop-nobar .mtop .jas-top{display:none!important}
         <div class="fil" id="fil" data-chiprow="필터 더보기"></div>
         <div class="mtools">
           <button type="button" class="mtool-btn" id="filMoreBtn" aria-expanded="false" aria-controls="filPop"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M7 12h10M10 18h4"/></svg><span>상세 필터</span><span class="cnt" id="filCnt" hidden></span></button>
+          <button type="button" class="mtool-btn" id="mapRegion" data-track="map_region"><span>전국 권역</span></button>
           <button type="button" class="mtool-btn" id="mapFullBtn" aria-pressed="false" aria-label="지도 전체보기"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>전체보기</span></button>
         </div>
       </div>
@@ -2140,9 +2142,24 @@ function sheetHead(el){
   const x = hd.querySelector('.x');
   if (x && !hd.querySelector('.mapv')) x.insertAdjacentHTML('beforebegin', '<button type="button" class="mapv" data-track="map_sheet_mapview">지도 보기</button>');
 }
+/** 지금 카드가 지번이 공개된 건물이면 그 주소(카드 네 갈래 assets/map-v5.js) — 동 요약·추정 위치·그 밖의 카드는 null */
+function cardLot(){
+  const d = SEL ? SEL.d : KSEL && !KSEL.zone && !KSEL.est && (KSEL.cb || KSEL.kind === 'o' || (KSEL.kind === 'v' && KSEL.bld)) ? KSEL : null; if (!d || !d.code || !d.jibun) return null;
+  const sd = (IX.sido.find(x => x.id === sdOfCode(d.code)) || {}), name = SEL ? d.apt : KSEL.cb ? window.JDJ_CBLD.title(d) : d.name, gu = sggName(d.code);
+  return { code: d.code, dong: d.dong, jibun: String(d.jibun), name, addr: [sd.name || sd.short, gu, d.dong, d.jibun].filter(Boolean).join(' '), ask: [gu, d.dong, name, SEL ? SEL.band + ' 시세' : '시세', '알려 줘'].filter(Boolean).join(' ') };
+}
+function openRegion(){
+  if (!IX || !MAP) return; if (!$('sheet').hidden) closeSheet();
+  MAP.setView(36.3, 127.8, innerWidth < 760 ? 6 : 7); SEL = null; KSEL = null;
+  const L = IX.sido.filter(x => GEO && GEO.sido[x.id]); $('sheet').innerHTML = JDJ_MAPV5.regionHtml(L); showSheet();
+  $('sheet').querySelectorAll('[data-rg]').forEach(b => b.onclick = () => { const c = GEO.sido[b.dataset.rg].c; closeSheet(); MAP.setView(c[1], c[0], C.LV.sido + 2); });
+  if (window.jdjStat) jdjStat('feature_use', { feature: 'map_region' });
+}
+if ($('mapRegion')) $('mapRegion').addEventListener('click', openRegion);
 function showSheet(){
   const el = $('sheet'), was = !el.hidden; if (!/id="fxMore"/.test(el.innerHTML)) el.classList.remove('mini');
   sheetHead(el);
+  JDJ_MAPV5.tabs(el, cardLot(), { site: JB.SITE, asst: (window.JDJ_SITE || {}).ASSISTANT_ENABLED === true ? 'assistant/' : 'solve/?chat=1', fit: () => fitSheet() });
   el.hidden = false; el.scrollTop = 0; document.body.classList.add('has-sheet');
   el.querySelector('.x').onclick = () => closeSheet();
   const mv = el.querySelector('.mapv'); if (mv) mv.onclick = () => setSheet('peek', true);
