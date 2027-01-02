@@ -1,4 +1,5 @@
 /* Permanent regression: no network or additional cost. Optional public fixtures directory (not committed). */
+require('./e2e/no-prod.js');   // 운영 서버로 나가는 요청을 막고 실패시킴
 const A=require('node:assert/strict'), fs=require('node:fs'), path=require('node:path');
 const S=require('../assets/stats-page.js'), V=require('../assets/volume-core.js');
 let passed=0;(async()=>{

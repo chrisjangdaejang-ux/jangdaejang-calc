@@ -1,4 +1,5 @@
 /* 휴대폰 지도 크게(대표 2026-12-30 '핸드폰에서 지도가 작네'): 위 칸은 찾기·종류 두 줄, [필터] 접기·펼치기, 크게 보기와 뒤로 가기. node tools/map-big-test.js (playwright 없으면 건너뜀) */
+require('./e2e/no-prod.js');   // 운영 서버로 나가는 요청을 막고 실패시킴
 const fs = require('fs'), path = require('path'), http = require('http'), ROOT = path.join(__dirname, '..'), FIX = path.join(__dirname, 'fixtures', 'map-sheet');
 let pw = null; try { pw = require('playwright'); } catch (e) {} if (!pw) { console.log('playwright 없음 — 건너뜀'); process.exit(0); }
 let ok = 0, bad = 0; const t = (c, n, x) => { if (c) ok++; else { bad++; console.log('  실패:', n, JSON.stringify(x)); } }, TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png' };

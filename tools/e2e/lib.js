@@ -1,6 +1,7 @@
 /* 화면 점검(E2E) 공용 도구 — 가짜 서버(mock) 응답, 화면 한 장 점검(가로 넘침·작은 버튼·잘린 글자·금지 문구·콘솔 오류·깨진 링크)
    체크리스트: docs/qa_checklist.md */
 'use strict';
+const NP = require('./no-prod');
 const fs = require('fs'), path = require('path');
 const ROOT = path.join(__dirname, '..', '..');
 const SITE = '/jangdaejang-calc/';
@@ -72,6 +73,7 @@ Auth:{authorize:function(o){window.__kakaoAuthorize=o||{}},logout:function(c){c&
 Share:{sendDefault:function(o){window.__kakaoShare=o}},Channel:{chat:function(){window.__kakaoChat=1},addChannel:function(){}},
 maps:null};`;
 async function blockOutside(ctx) {
+  await NP.guard(ctx);                                  // 운영 서버(원자료 /tx·/silv 포함)는 저장해 둔 자료로만, 없으면 실패
   await ctx.route(/(googletagmanager|google-analytics|analytics\.google|doubleclick|clarity\.ms|wcs\.naver|pagead2)/, r => r.abort());
   await ctx.addInitScript(KAKAO_STUB);                  // 진짜 SDK 는 무결성 확인(SRI) 때문에 바꿔치기할 수 없어 미리 넣어 둠
   await ctx.route(/t1\.kakaocdn\.net\/kakao_js_sdk/, r => r.fulfill({ status: 200, contentType: 'text/javascript', body: '' }));
