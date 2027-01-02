@@ -64,8 +64,11 @@
     const b0 = a.band || (M && M.defaultBand ? M.defaultBand(bands) : '') || bands[0][3], row0 = bands.find(u => u[3] === b0) || bands[0];
     const X = CK.aptEval({ M, bands, units, band: b0, area: a.area || 0, shownArea: a.area ? 0 : +row0[4], months, to, toD, withRecent: PS && PS.withRecent, price: a.price, kind: 'sale', floor: a.floor || null, word: '' });
     if (!X) return { ok: false, why: 'nodata', value: { msg: '이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요(매물 가격 확인 화면과 같음)' } };
-    const r = X.r, dw = r ? CK.diffWord(r.diff, '최근 거래') : { text: '' };
-    return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
+    const r = X.r, dw = r ? CK.diffWord(r.diff, (CK.spanName ? CK.spanName(r.months) : '최근') + ' 거래') : { text: '' };
+    /* 대표 시세(지도·내 집과 같은 값)도 기간 이름을 붙여 함께 — 비교 기준(보통 6개월)과 기간이 달라 결론이 달라 보일 수 있음(1/2) */
+    const rp = PS && PS.bandRep && X.row ? (() => { try { return PS.bandRep(X.row, units); } catch (e) { return null; } })() : null, rw = rp && rp.med > 0 && +a.price > 0 && Math.abs(+X.row[4] - X.area) <= 1 ? CK.diffWord(a.price / rp.med - 1, `대표 시세(${rp.lab})`) : null;
+    return { ok: true, value: { apt: d.apt, dong: d.dong, area: X.area, price: a.price, verdict: dw.text || '비교할 거래가 없어요', months: r ? r.months : null,
+        rep: rp && rp.med > 0 ? { name: `대표 시세(${rp.lab})`, med: rp.med, n: rp.n, from: rp.from, to: rp.to, verdict: rw ? rw.text : '', note: r && r.months !== rp.m ? `비교 기준은 ${CK.spanName(r.months)}, 대표 시세는 ${rp.lab} 거래라 두 값이 다를 수 있어요 — 둘 다 기간 이름을 붙여 말하세요` : '' } : null, dir: dw.dir || '', diff_pct: r && r.diff != null ? Math.round(r.diff * 1000) / 10 : null,
         diff_amt: r && r.base > 0 && +a.price > 0 ? Math.abs(Math.round(r.base - +a.price)) : null,   // 비교 기준과 매물 가격 차이(만 원) — AI 가 직접 빼지 않게(4회차 d09-3 '3억 500만 원 낮고')
         base: r ? r.base : null, n: r ? r.n : 0, from: r ? r.from : '', to: r ? r.to : '', lo: r ? r.lo : null, hi: r ? r.hi : null, rank: r ? CK.rankText(r, a.price) : '', scope: X.scope,
         floor_adj: r && r.ff && r.ff.ok ? r.ff.factor : null, latest: X.latest ? { date: X.latest.d, amt: X.latest.amt, area: X.latest.area, floor: X.latest.floor } : null, direct_n: X.directDeals.length,
