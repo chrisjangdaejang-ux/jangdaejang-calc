@@ -10,6 +10,8 @@
 (function (root) {
   'use strict';
   const req = p => (typeof require === 'function' ? require(p) : null);
+  /** 아파트 한 줄의 상세 주소: 전세·월세로 찾은 줄은 전월세 화면(place-link 한 곳의 규칙) — 전월세 계약만 있는 단지를 매매 화면으로 보내면 '자료를 찾지 못했어요'로 끝남(Codex #1069). 매매는 내 집 시세 */
+  const aptHref = (d, band, deal) => { const PLK = root.JDJ_PLINK || req('./place-link.js'), AT = root.JDJ_ATOOLS || req('./assistant-tools.js'), l = deal !== 'sale' && PLK ? PLK.linkOf({ k: 'apt', deal: deal === 'wolse' ? 'w' : 'j', g: d.code, d: d.dong, j: d.jibun, n: d.apt, b: band }) : null; return l && l.href ? l.href : AT && AT.danjiHref ? AT.danjiHref(d, band) : ''; };
   const METRO = ['s00', 's03', 's08'], MAXGU = 8, TOPN = 6;
   const PLACE = { '코엑스': '삼성', '무역센터': '삼성', '테헤란로': '선릉', '여의도': '여의도', '광화문': '광화문', '시청': '시청', '판교테크노밸리': '판교', '판교': '판교', '강남': '강남', '종로': '종로3가', '을지로': '을지로입구', '성수': '성수', '마곡': '마곡', '가산디지털단지': '가산디지털단지', '구로디지털단지': '구로디지털단지', '서울숲': '서울숲', '용산': '용산', '잠실': '잠실', '서면': '서면', '해운대': '해운대', '센텀시티': '센텀시티', '동대구': '동대구', '반월당': '반월당' };
   const won = m => { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e}억 원` : `${r.toLocaleString('ko-KR')}만 원`; };
@@ -210,7 +212,7 @@
     const pass = [...cands.values()].filter(d => !d.drop);
     const sgn = c => ((ix.sgg || {})[c] || {}).name || '';
     const PSX = root.JDJ_PRICE || (typeof window === 'undefined' ? req('./price-sheet.js') : null);
-    const mk = (d, o) => Object.assign({ code: d.code, gu: sgn(d.code), dong: d.dong, apt: d.apt, jibun: d.jibun, sd: sid, hh: d.hh, by: d.by, jr: d.jr || 0 }, o, d.cm ? { cm: d.cm } : {});
+    const mk = (d, o) => Object.assign({ code: d.code, gu: sgn(d.code), dong: d.dong, apt: d.apt, jibun: d.jibun, sd: sid, hh: d.hh, by: d.by, jr: d.jr || 0 }, o, d.ro ? { ro: 1 } : {}, d.cm ? { cm: d.cm } : {});
     let items = [], thin = 0, checkedGu = 0, totalGu = 0, skippedGu = [], pendingGu = [], mixedN = 0;
     const baseAt = to; let lastDay = 0;   // 실제 마지막 계약일(후보 단지 거래 중 가장 늦은 날 — 기준일을 '○월까지'가 아니라 날짜로)
 
@@ -261,7 +263,7 @@
           let d = cands.get(keyOf(g, r[0], r[3] || '', r[1])); if (d && d.drop) continue;
           if (!d) {   // 매매 거래가 한 번도 없던 단지(임대·새 아파트)의 전월세 계약도 후보 — 통근·근처 조건은 위치가 확인될 때만
             if (dongF && dongSet.indexOf(r[0]) < 0) continue; const u0 = [g, r[0], r[1], r[2], r[4], 0, [], '', r[3] || '']; if (!nearOk(u0)) continue;
-            d = { k: keyOf(g, r[0], r[3] || '', r[1]), code: g, dong: r[0], apt: r[1], jibun: r[3] || '', sd: sid, hh: 0, by: 0, jr: 0, bands: [] };
+            d = { k: keyOf(g, r[0], r[3] || '', r[1]), code: g, dong: r[0], apt: r[1], jibun: r[3] || '', sd: sid, hh: 0, by: 0, jr: 0, bands: [], ro: 1 };   // ro: 매매 시세 목록에 없는 단지(지도·내 집 시세는 그 목록으로 단지를 찾음)
             if (F) { const xy0 = XY[[g, r[0], r[3] || ''].join('|')], c0 = xy0 ? TR.commuteAt(net, F, xy0) : null; if (!c0 || c0.min > cmax) continue; d.xy = xy0; d.cm = c0; }
             cands.set(d.k, d); }
           if ((aMin && r[4] < aMin) || (aMax && r[4] > aMax)) continue;
@@ -349,7 +351,7 @@
       const inv = deal === 'sale' ? `${r.jeon ? ` · 같은 평형 전세 ${r.jeon.v != null ? `신규 계약 중간값 ${won(r.jeon.v)}(${r.jeon.n}건${r.jeon.n < 3 ? ' — 참고' : ''}) · 매매−전세(신규 기준) ${won(r.price - r.jeon.v)}` : r.jeon.one ? `신규 계약 1건뿐(${ymdKo(r.jeon.one.date)} 보증금 ${won(r.jeon.one.dep)} — 대표값 아님, 차액 계산 안 함)` : '신규 계약 없음'}${r.jeon.rn ? ` · 갱신 ${won(r.jeon.renew)}(${r.jeon.rn}건)` : ''}${r.jeon.un ? ` · 구분 미기재 ${r.jeon.un}건` : ''}(계약일 ${ymdKo(r.jeon.from)}~${ymdKo(r.jeon.to)})` : ''}${r.jr ? ` · 전세가율 약 ${Math.round(r.jr * 100)}%(전세 어림 ${won(Math.round(r.price * r.jr))} · 갭 ${won(Math.round(r.price * (1 - r.jr)))})` : ''}${r.rz ? ` · 정비사업: ${r.rz}` : ''}` : '';
       return `${base} — ${pr} (${basis}${r.thin ? ' · 거래 적어 참고용' : ''})${cm}${vx}${inv}`;
     };
-    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = AT && AT.danjiHref ? AT.danjiHref(d, r.band) : ''; r.href = href; r.map = 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; links.push({ t: `${r.apt} 단지 상세`, href }); });
+    top.forEach(r => { const d = { code: r.code, dong: r.dong, jibun: r.jibun, apt: r.apt, sd: sid }; const href = aptHref(d, r.band, deal); r.href = href; r.map = r.ro ? '' : 'map/?sd=' + encodeURIComponent(sid) + '&d=' + encodeURIComponent([r.code, r.dong, r.jibun, r.apt].join('|')) + '&f=1&po=1'; links.push({ t: `${r.apt} 단지 상세`, href }); });
 
     const miss = [];
     if (F) { if (farCommute) miss.push(`통근 ${cmax}분을 넘는 단지 ${farCommute}곳 제외`); if (noStn) miss.push(`직선 1km 안에 지하철역이 없는 단지 ${noStn}곳은 통근 시간을 계산하지 못해 제외(버스 이용은 반영 안 함)`); if (noXy) miss.push(`위치 자료가 없는 단지 ${noXy}곳 제외`); }
@@ -676,7 +678,7 @@
         /* 대표 12/17 13:07 '추천한 부동산을 누르면 그 부동산 개요로 바로' — 단지·건물 이름에 상세 화면 주소 */
         hrefs: top.map(r => { const en = encodeURIComponent;
           if (r.dongLvl) return `jeonse/?k=d&g=${r.g}&d=${en(r.dong)}&from=asst`;
-          if (kind === 'apt') return AT && AT.danjiHref ? AT.danjiHref({ code: r.g, dong: r.dong, jibun: r.jibun, apt: r.name }, r.band) : '';
+          if (kind === 'apt') return aptHref({ code: r.g, dong: r.dong, jibun: r.jibun, apt: r.name }, r.band, deal);
           if (!r.jibun) return '';
           /* 오피스텔·빌라: 같은 전월세 실거래 파일로 그리는 전월세 시세 화면의 그 건물(jeonse/ 는 동|지번|이름 열쇠로 바로 펼침 — 매매 기록이 없는 건물도 열림) */
           return `jeonse/?k=${K.k}&g=${r.g}&d=${en([r.dong, r.jibun, r.name].join('|'))}&from=asst`; }),
