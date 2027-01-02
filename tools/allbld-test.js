@@ -67,7 +67,7 @@ t('다른 동 건물은 안 나옴', FD('강남구 삼성동 9001').n === 0);
 eq('원본 이름에서 동만', ['인천광역시 중구 중앙동1가', '경기도 화성시 봉담읍 상리', '중앙동1가', '', '세종특별자치시 반곡동'].map(C.dongTail), ['중앙동1가', '봉담읍 상리', '중앙동1가', '', '반곡동']);
 { const f = C.find(S.s, S.u, C.parse('강남구 청담동 산9-1', NM), '11680', 9, NM).list[0]; t('동 이름으로도 찾아지고 지금 코드·주소로 보임', f && f.id === 'O1' && f.bjd === F.BJ && C.addr(NM, f.bjd, f.lot, '11680', f.dong).full === '서울특별시 강남구 청담동 산9-1', f); }
 { const r = S.s.find(x => x[0] === 'O2'), o = C.dongOf(r, '11680', NM); t('이름표에 없는 동은 코드를 지어내지 않고 원본 이름만', o.bjd === '2811010300' && o.dong === '옛마을동' && /옛마을동 9011$/.test(C.addr(NM, o.bjd, '9011', '11680', o.dong).full) && !C.addr(NM, o.bjd, '9011', '11680', o.dong).ok, o); }
-t('여덟째 값이 없는 줄은 그대로', C.dongOf(S.s[0], '11680', NM).bjd === F.BJ && S.s[0].length === 7);
+t('원본 동 이름이 빈 줄은 그대로', C.dongOf(S.s[0], '11680', NM).bjd === F.BJ && S.s[0].length === 9 && S.s[0][7] === '');
 /* ⑦-3 도로명 */
 eq('도로명으로 읽는 말', ['테헤란로 152', '강남구 봉은사로12길 7-3', '서울 종로구 세종대로 209', '세종로 1-68', '종로1가 24', '청담동 9001', '가로수길', '은마 12', '회진로 400-1'].map(x => !!C.road(x, NM)), [true, true, true, false, false, false, false, false, true]);
 { const J = (road, many, pnu) => ({ ok: true, road, many, pnu: pnu || F.BJ + '190020003' }), S0 = (q, j) => C.roadSure(q, j, NM);
@@ -81,8 +81,14 @@ eq('도로명으로 읽는 말', ['테헤란로 152', '강남구 봉은사로12�
   t('동마다 늘지 않고 시·군·구별 수만', JSON.stringify(look('청담롯데캐슬').list[0]) === JSON.stringify({ nm: '청담 롯데 캐슬', at: [['11380', 1], ['11680', 2]], c: 3 }), look('청담롯데캐슬')); t('낱말 앞으로도 찾음', ['롯데캐슬', '롯데', '캐슬', 'sk뷰', '가짜미확인'].every(q => look(q).n >= 1)); t('이름이 아닌 말·사람 이름은 싣지 않음', look('주택') === 'more' || look('주택').n === 0); { const r = look('역삼동'); t('괄호 속 사람 이름 빠짐', r.list.length === 1 && !/홍길동/.test(r.list[0].nm)); }
   t('아주 많은 앞 글자는 더 나누고, 더 적어 달라고 함', rep.split >= 1 && look('현대') === 'more' && look('현대가').n === 30, [rep, look('현대가').n]); let miss = 0; for (const m of many.filter((_, i) => i % 97 === 0)) { const r = look(m[3]); if (r === 'more' || !r.list.some(x => x.nm === m[3])) miss++; } t('실은 이름은 모두 찾아짐', miss === 0, miss); t('번호·지번·좌표가 들어가지 않음', !fs.readdirSync(d + '/n').some(f => /\.gz$/.test(f) && /127|M12|1168010400/.test(zlib.gunzipSync(fs.readFileSync(d + '/n/' + f)).toString().replace(/빌라\d+/g, ''))));
   t('출력 폴더가 비어 있지 않으면 멈춤', (() => { try { B.build(d, d + '/n'); return false; } catch (e) { return true; } })()); fs.rmSync(d, { recursive: true, force: true }); }
+/* ⑦-2 번지 글자가 같은 네 땅(일반·산·특수지·확인 안 됨)을 섞지 않음 — 찾기·지도·거래 연결이 같은 열쇠 */
+{ const ids = q => { const f = FD(q, 99); return [f.n, f.list.map(x => x.id), f.un.map(x => x.id)]; }; eq('일반 번지는 일반만, 특수지·확인 중은 따로', ids('청담동 9020-2'), [1, ['S1'], ['S5', 'SX']]); eq('산 번지는 산만', ids('청담동 산9020-2'), [1, ['S2'], ['S5', 'SX']]); eq('본번만 적어도 확인된 일반 번지만', ids('청담동 9020').slice(0, 2), [1, ['S1']]);
+  eq('같은 네 땅의 지도 쪽 열쇠', ['S1', 'S2', 'S5', 'SX'].map(i => { const r = S.tile.r.find(x => x[0] === i), q = S.s.find(x => x[0] === i), k = F.KEEP; return [r[k.indexOf('pnu')], C.rowKey(q[1], q[8], q[2])]; }), [['1168010400190200002', '1168010400190200002'], ['1168010400290200002', '1168010400290200002'], ['', ''], ['', '']]);
+  eq('상태와 글자가 어긋나면 열쇠 없음', [['1', '산10-2'], ['2', '10-2'], ['x', '10-2'], ['5', '10-2'], [undefined, '10-2'], ['1', '10-2*'], ['1', '']].map(a => C.rowKey(F.BJ, ...a)), Array(7).fill(''));
+  const A = (st, lot) => C.addr(NM, F.BJ, lot, '11680', '', st); eq('주소 글자', [A('1', '10-2'), A('2', '산10-2'), A('5', '10-2'), A('x', '10-2'), A('x', '')].map(a => [a.short, a.ok]), [['청담동 10-2', true], ['청담동 산10-2', true], ['청담동 특수지 10-2', false], ['청담동 10-2(지번 확인 중)', false], ['청담동', false]]);
+  const old = C.find([['Z', F.BJ, '9020-2', '', 127, 37.5, 'house']], [['Y', F.BJ, '9020-2', '', 'house', '까닭']], C.parse('청담동 9020-2', NM), '11680', 9, NM); eq('상태가 없는 예전 자료는 확인된 주소로 치지 않음', [old.n, old.unN], [0, 2]); }
 /* ⑧ 카드 글자 — 빈칸은 확인 중, 짐작 없음 */
-const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), p = C.parsePnu(b.pnu); b.bjd = p.bjd; b.lot = p.lot; return b; }, txt = c => JSON.stringify(c), val = (c, n) => (c.rows.find(r => r[0] === n) || [])[1];
+const row = i => { const k = T.r.findIndex(r => r[0] === i), b = C.rowOf(T, k), p = C.parsePnu(b.pnu); b.bjd = p ? p.bjd : F.BJ; b.lot = p ? p.lot : b.lt; return b; }, txt = c => JSON.stringify(c), val = (c, n) => (c.rows.find(r => r[0] === n) || [])[1];
 { const c = C.card(row('N1'), NM); eq('용도 빈 건물', [c.title, val(c, '지번 주소'), val(c, '용도'), val(c, '준공연도'), val(c, '층수')], ['청담동 9003', '서울특별시 강남구 청담동 9003', '용도 확인 중', '1987년', '지상 2층']); eq('면적 ㎡와 평', [val(c, '연면적'), val(c, '대지면적'), val(c, '건축면적')], ['140.2㎡(약 42평)', '120㎡(약 36평)', undefined]); }
 { const c = C.card(row('Q1'), NM); eq('아무 값도 없는 건물은 빈칸을 한 줄로', c.rows.map(r => r.slice(0, 2)), [['지번 주소', '서울특별시 강남구 청담동 9005'], ['확인 중', '용도·준공연도·층수·면적']]); eq('상세를 받는 중에는 칸마다 그대로', ['용도', '준공연도', '층수', '면적'].map(k => val(C.card(Object.assign({}, row('Q1'), { part: true }), NM), k)), Array(4).fill('불러오는 중이에요'));
   eq('찾기 목록 둘째 줄: 용도를 모르면 주소만', [C.sub({ nm: '', k: 'none' }, { full: '가 나 1' }), C.sub({ nm: '이름', k: 'none' }, { full: '가 나 1' }), C.sub({ nm: '', k: 'house' }, { full: '가 나 1' }), C.sub({ nm: '이름', k: 'house' }, { full: '가 나 1' })], ['가 나 1', '가 나 1', '단독·다가구', '가 나 1 · 단독·다가구']); t('자리만 아는 건물 안내', /자리만/.test(c.note)); }
@@ -103,7 +109,7 @@ t('모두 정상 빈 문서 → 찾지 못했어요', DA({}).miss.length === 0 &
 { const a = C.dealText('ok', [], []), c = C.dealText('ok', [{ t: '아파트 가짜', s: '' }], []), d = C.dealText('old');
   t('거래 없음은 사실만', /지번을 가려/.test(a.s) && !/추정|예상|시세/.test(a.t + a.s)); t("있어도 '이 지번'까지만 말함(건물 특정 아님)", /^이 지번에/.test(c.t) && /다른 건물 거래일 수도/.test(c.s) && d.t === '확인 중'); }
 /* 같은 지번·같은 이름이 아주 많아도 전체 수가 맞고 끝까지 볼 수 있음 */
-for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }, (_, i) => ['Z' + i, F.BJ, '9050', '가짜단지 ' + (i + 1) + '동', 127, 37.5, 'apt']), r = C.find(L, [], C.parse('청담동 9050', NM), '11680', 1e9), m = C.find(L, [], C.parse('강남구 가짜단지', NM), '11680', 1e9); t(`${n}동: 전체 수·끝까지`, r.n === n && new Set(r.list.map(x => x.id)).size === n && m.n === n && m.list.length === n, [r.n, r.list.length, m.n, m.list.length]); }
+for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }, (_, i) => ['Z' + i, F.BJ, '9050', '가짜단지 ' + (i + 1) + '동', 127, 37.5, 'apt', '', '1']), r = C.find(L, [], C.parse('청담동 9050', NM), '11680', 1e9), m = C.find(L, [], C.parse('강남구 가짜단지', NM), '11680', 1e9); t(`${n}동: 전체 수·끝까지`, r.n === n && new Set(r.list.map(x => x.id)).size === n && m.n === n && m.list.length === n, [r.n, r.list.length, m.n, m.list.length]); }
 /* ⑨ 칸 창고: 취소 · 다시 시도 · 한정된 보관 */
 (async () => {
   const until = async f => { for (let i = 0; i < 400 && !f(); i++) await sleep(10); };      // 붐비는 컴퓨터에서도 흔들리지 않게 정해진 시간 대신 끝날 때까지 기다림
@@ -129,7 +135,7 @@ for (const n of [399, 400, 401, 500, 1500]) { const L = Array.from({ length: n }
   /* ⑪ 실제 자료 확인 도구: 바른 자료는 통과, 어긋난 자료는 무엇이 다른지 짚음 */
   { const os = require('os'), { check } = require('./allbld-real-check.js'), run = f => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'abr-')), S = F.sample(50), put = (p, v) => { fs.mkdirSync(path.dirname(d + p), { recursive: true }); fs.writeFileSync(d + p, zlib.gzipSync(JSON.stringify(v))); }; if (f) f(S); put(`/t/14/${F.TX}/${F.TY}.json.gz`, S.tile); put('/s/11680.json.gz', S.s); put('/u/11680.json.gz', S.u); const o = check(d); fs.rmSync(d, { recursive: true, force: true }); return o; };
     const a = run(); eq('실제 자료 확인: 바른 자료', [a.E, a.R.여러고리, a.R.산번지, a.R.위치미확인, a.R.없어진동이름, a.R.없어진동_지금동으로이어짐], [{}, 2, 1, 1, 2, 1]);
-    eq('산 표시가 빠진 색인', run(S => { S.s.find(r => r[0] === 'O1')[2] = '9-1'; }).E, { '색인 지번에 산 표시가 없음(산 번지가 일반 번지로 찾아짐)': 1 }); eq('지번에 지목이 붙은 색인', run(S => { S.s[0][2] = '9001대'; }).E, { '읽지 못하는 지번(찾기에 안 나옴)': 1, '색인 지번과 필지번호가 다름': 1 });
+    eq('산 번지가 일반 번지로 바뀐 색인', run(S => { Object.assign(S.s.find(r => r[0] === 'S2'), { 2: '9020-2', 8: '1' }); }).E, { '지도와 색인의 주소가 다름': 1 }); eq('확인된 주소인데 읽을 수 없는 색인', run(S => { S.s[0][2] = '9001대'; }).E, { '확인된 주소인데 필지번호를 만들 수 없음': 1, '지도와 색인의 주소가 다름': 1 }); eq('확인 안 된 건물에 필지번호가 남은 칸', run(S => { S.tile.r.find(r => r[0] === 'SX')[1] = '1168010400190200002'; }).E, { '주소 상태와 필지번호가 맞지 않음': 1 }); eq('상태가 없는 예전 색인', Object.keys(run(S => { S.s[0].length = 7; }).E)[0], '색인 줄 모양이 다름');
     eq('칸에 빠진 건물', run(S => { S.tile.r.pop(); }).E, { '색인 줄 수와 칸 건물 수가 다름': 1 }); eq('m 이 목록이 아님', Object.keys(run(S => { S.tile.r[0][S.tile.k.indexOf('m')] = 'x'; }).E), ['m 칸이 목록이 아님']); }
   console.log(`allbld: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

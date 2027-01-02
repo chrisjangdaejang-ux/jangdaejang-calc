@@ -2,14 +2,14 @@
 'use strict';
 const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib'), C = require('../assets/allbld-core.js');
 const ROOT = path.join(__dirname, '..'), AT = { lat: 37.5243, lng: 127.0487 }, BJ = '1168010400';       // 강남구 청담동 자리
-const KEEP = ['id', 'pnu', 'k', 'nm', 'use', 'str', 'yr', 'plat', 'ba', 'tot', 'bcr', 'far', 'h', 'fu', 'fd', 'p', 'm', 'q'];      // m 을 일부러 가운데에 — 칸 자리를 숫자로 고정하지 않았는지 함께 봄
+const KEEP = ['id', 'pnu', 'k', 'nm', 'use', 'str', 'yr', 'plat', 'ba', 'tot', 'bcr', 'far', 'h', 'fu', 'fd', 'p', 'm', 'q', 'st', 'lt'];      // m 을 일부러 가운데에 — 칸 자리를 숫자로 고정하지 않았는지 함께 봄
 const TX = Math.floor(C.wx(AT.lng)), TY = Math.floor(C.wy(AT.lat)), U = Math.floor((C.wx(AT.lng) - TX) * 4096), V = Math.floor((C.wy(AT.lat) - TY) * 4096);
 const sq = (x, y, w, h) => [x, y, x, y + h, x + w, y + h, x + w, y];
 /** 표본 칸: 가운데(U, V)에 이름 붙은 건물 몇 동 + 둘레에 채우는 건물 n동 */
 function sample(n) {
-  const r = [], s = [], add = (o, x, y, p) => { const L = C.toLL(TX, TY, x, y), pnu = o.pnu === undefined ? C.pnuOf(BJ, o.lot) : o.pnu;
-    r.push([o.id, pnu, o.k, o.nm || '', o.use || '', '', o.yr || null, o.plat || null, o.ba || null, o.tot || null, null, null, null, o.fu || null, o.fd || null, p, o.m || null, o.q || 0]);
-    s.push([o.id, pnu.slice(0, 10), o.lot, o.nm || '', +L.lng.toFixed(6), +L.lat.toFixed(6), o.k].concat(o.dong ? [o.dong] : [])); };
+  const r = [], s = [], add = (o, x, y, p) => { const L = C.toLL(TX, TY, x, y), st = o.st || (o.lot[0] === '산' ? '2' : '1'), pnu = o.pnu === undefined ? C.rowKey(BJ, st, o.lot) : o.pnu;
+    r.push([o.id, pnu, o.k, o.nm || '', o.use || '', '', o.yr || null, o.plat || null, o.ba || null, o.tot || null, null, null, null, o.fu || null, o.fd || null, p, o.m || null, o.q || 0, st, C.sure(st) ? '' : o.lot]);
+    s.push([o.id, pnu.slice(0, 10) || BJ, o.lot, o.nm || '', +L.lng.toFixed(6), +L.lat.toFixed(6), o.k, o.dong || '', st]); };
   for (const [i, dx] of [[1, -120], [2, -80], [3, -40]]) add({ id: 'A' + i, lot: '9001', k: 'apt', nm: `가짜아파트 10${i}동`, use: '아파트', yr: 2004, fu: 15, fd: 2, tot: 9876.5, ba: 700, plat: 21000 }, U + dx + 13, V - 90, sq(U + dx, V - 120, 26, 60));
   add({ id: 'V1', lot: '9002-3', k: 'villa', nm: '가짜빌라', use: '다세대주택', yr: 1998, fu: 4, fd: 1, tot: 620.4, ba: 160, plat: 264 }, U + 50, V - 90, sq(U + 36, V - 104, 28, 28));
   add({ id: 'N1', lot: '9003', k: 'none', yr: 1987, fu: 2, tot: 140.2, plat: 120 }, U + 13, V + 13, sq(U, V, 26, 26));                                                                   // 용도 빈칸·거래 없음
@@ -19,10 +19,12 @@ function sample(n) {
   add({ id: 'O2', lot: '9011', k: 'none', pnu: '2811010300190110000', yr: 1966, dong: '인천광역시 중구 옛마을동' }, U - 120, V + 90, sq(U - 130, V + 80, 20, 20));                                  // 이름표에도 없는 동
   add({ id: 'M1', lot: '9006', k: 'fac', nm: '가짜떨어진공장', use: '공장', yr: 2001, fu: 2, tot: 900, m: [sq(U + 40, V + 70, 24, 24)] }, U + 12, V + 82, sq(U, V + 70, 24, 24));                       // 떨어진 두 동이 한 건물
   add({ id: 'H1', lot: '9007', k: 'bld', nm: '가짜안마당건물', use: '업무시설', yr: 2010, fu: 5, tot: 4000, m: [sq(U - 64, V + 66, 28, 28)] }, U - 74, V + 80, sq(U - 80, V + 50, 60, 60));                 // 가운데가 뚫린 건물
+  /* 번지 글자가 같은 네 땅: 일반 9020-2 · 산9020-2 · 특수지 9020-2 · 확인 안 된 9020-2 */
+  for (const [i, lot, st] of [['S1', '9020-2', '1'], ['S2', '산9020-2', '2'], ['S5', '9020-2', '5'], ['SX', '9020-2', 'x']]) { const j = +({ S1: 0, S2: 1, S5: 2, SX: 3 })[i]; add({ id: i, lot, st, k: 'house', use: '단독주택', yr: 1990 + j, fu: 1, tot: 70 }, U + 60 + j * 22, V + 115, sq(U + 52 + j * 22, V + 107, 16, 16)); }
   const side = Math.ceil(Math.sqrt(n || 0)), g = 4096 / Math.max(1, side);
   for (let i = 0; i < (n || 0); i++) { const x = Math.floor((i % side) * g), y = Math.floor(Math.floor(i / side) * g), w = Math.max(6, Math.floor(g * .62)); if (Math.abs(x - U) < 150 && Math.abs(y - V) < 150) continue;
     add({ id: 'F' + i, lot: `${9100 + (i % 800)}-${1 + Math.floor(i / 800)}`, k: i % 9 ? 'none' : 'house', use: i % 9 ? '' : '단독주택', yr: 1970 + i % 50, fu: 1 + i % 5, tot: 80 + i % 300, plat: 100 + i % 90 }, x + w / 2, y + w / 2, [x, y, x, y + w, x + w - 2, y + w, x + w - 2, y + w - 2, x + w, y + w - 2, x + w, y + 2, x + w - 1, y]); }
-  return { tile: { k: KEEP, r }, s, u: [['U1', BJ, '9009', '가짜위치미확인주택', 'house', '위치가 그 시·군·구 경계 밖']] };
+  return { tile: { k: KEEP, r }, s, u: [['U1', BJ, '9009', '가짜위치미확인주택', 'house', '위치가 그 시·군·구 경계 밖', '1']] };
 }
 const MON = Array.from({ length: 36 }, (_, i) => String((2023 + Math.floor((11 + i) / 12)) * 100 + (11 + i) % 12 + 1));
 const DATA = {
@@ -39,7 +41,7 @@ const gz = o => zlib.gzipSync(JSON.stringify(o));
 /** 실제 만드는 도구로 전국 이름 묶음 → {경로: 내용} */
 /** 한 이름이 여러 시·군·구에 있는 전국 묶음(가짜) */
 const many = n => { const g = Object.keys(require('../assets/bjd-code.json').g).slice(0, n); return { '/bld/n/index.json': Buffer.from(JSON.stringify({ v: 1, b: 1, split: [], names: 2 })), '/bld/n/0.json.gz': gz({ 가짜: [['가짜전국빌딩'].concat(...g.map((x, i) => [x, 1 + i % 3])), ['가짜전국상가', g[0], 1]] }) }; };
-let NMS = null; const EUN = [['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house'], ['E2', '1138010900', '9004', '가짜빌라', 126.914, 37.5975, 'villa']];
+let NMS = null; const EUN = [['E1', '1138010900', '9003', '은평가짜주택', 126.913, 37.5975, 'house', '', '1'], ['E2', '1138010900', '9004', '가짜빌라', 126.914, 37.5975, 'villa', '', '1']];
 function names() { if (NMS) return NMS; const os = require('os'), d = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-')), S = sample(0); fs.mkdirSync(d + '/s'); fs.mkdirSync(d + '/u'); fs.writeFileSync(d + '/s/11680.json.gz', gz(S.s)); fs.writeFileSync(d + '/s/11380.json.gz', gz(EUN)); fs.writeFileSync(d + '/u/11680.json.gz', gz(S.u));
   require('./allbld-names-build.js').build(d, d + '/n'); NMS = {}; for (const f of fs.readdirSync(d + '/n')) NMS['/bld/n/' + f] = fs.readFileSync(d + '/n/' + f); fs.rmSync(d, { recursive: true, force: true }); return NMS; }
 /** 시험 서버. o = {on, cache(서버와 같은 보관 시간), every(어느 칸을 물어도 건물 한 동짜리 칸을 줌), n(채우는 건물 수), fail(경로) → 상태 코드|0, delay(ms), root} → {url, hits:[받은 경로], close} */
@@ -51,7 +53,7 @@ function serve(o) {
     /* 실제 배포와 같은 모양: 자리·묶음마다 따로 선 주소. live = 그 묶음에 지금 올라가 있는 판들. 다른 묶음에 있어야 할 파일을 물으면 없음 */
     if (w) { raw.push(u0); const live = (o.live ? o.live(w[1] + w[2]) : ['t1']) || []; if (!live.includes(w[3]) || w[4] !== 'ok.json' && C.part(w[4], P.n) !== +w[2]) { r.writeHead(404); return r.end(); } if (w[4] === 'ok.json') { r.writeHead(200, { 'content-type': 'application/json' }); return r.end(JSON.stringify({ v: w[3], i: +w[2], n: P.n })); } } else if (/^\/bld\//.test(u0) && u0 !== '/bld/current.json') { r.writeHead(404); return r.end(); } hits.push(u); const end = (c, t, b) => setTimeout(() => { r.writeHead(c, Object.assign({ 'content-type': t }, o.cache && /^\/bld\//.test(u) ? { 'cache-control': u === '/bld/current.json' ? 'no-store' : c === 200 ? 'public, max-age=31536000, immutable' : 'public, max-age=300' } : {})); r.end(b); }, /^\/bld\//.test(u) ? o.delay || 0 : 0), bad = o.fail && o.fail(u, hits);
     if (bad) return end(bad, 'text/plain', '');
-    if (u === '/bld/current.json') return end(200, 'application/json', JSON.stringify(P)); if (NB[u]) return end(200, 'application/octet-stream', NB[u]); let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (u === '/bld/count.json') return end(200, 'application/json', zlib.gunzipSync(B.count)); if (m && o.every && !B[m[1]]) { const k = /^t\/14\/(\d+)\/(\d+)$/.exec(m[1]); if (k) return end(200, 'application/gzip', gz({ k: KEEP, r: [[`T${k[1]}_${k[2]}`, '', 'none', '', '', '', null, null, null, null, null, null, null, null, null, sq(2000, 2000, 60, 60), null, 0]] })); if (/^[su]\/\d{5}$/.test(m[1])) return end(200, 'application/gzip', gz([])); } if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
+    if (u === '/bld/current.json') return end(200, 'application/json', JSON.stringify(P)); if (NB[u]) return end(200, 'application/octet-stream', NB[u]); let m = /^\/bld\/(.*)\.json\.gz$/.exec(u); if (u === '/bld/count.json') return end(200, 'application/json', zlib.gunzipSync(B.count)); if (m && o.every && !B[m[1]]) { const k = /^t\/14\/(\d+)\/(\d+)$/.exec(m[1]); if (k) return end(200, 'application/gzip', gz({ k: KEEP, r: [[`T${k[1]}_${k[2]}`, '', 'none', '', '', '', null, null, null, null, null, null, null, null, null, sq(2000, 2000, 60, 60), null, 0, 'x', '']] })); if (/^[su]\/\d{5}$/.test(m[1])) return end(200, 'application/gzip', gz([])); } if (m) return B[m[1]] ? end(200, 'application/gzip', B[m[1]]) : end(404, 'text/plain', '');
     m = /^\/jangdaejang-data\/data\/(.*)$/.exec(u); if (m) return X[m[1]] ? end(200, 'application/json', JSON.stringify(X[m[1]])) : end(404, 'text/plain', '');
     if (!u.startsWith('/jangdaejang-calc/')) return end(404, 'text/plain', '');
     const root = o.root || ROOT; let f = path.join(root, u.slice(18)); if (u.endsWith('/')) f = path.join(f, 'index.html'); if (!f.startsWith(root) || !fs.existsSync(f) || !fs.statSync(f).isFile()) return end(404, 'text/plain', '');

@@ -109,14 +109,14 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 
     /* ---------- 건물 카드 ---------- */
     let SEL = null, seq = 0, want = null;
-    const loaded = (t, i, g) => { const b = C.rowOf(t, i), p = C.parsePnu(b.pnu); b.bjd = p ? p.bjd : String(b.pnu || '').slice(0, 10); b.lot = p ? p.lot : ''; b.g = g || ''; return b; };
+    const loaded = (t, i, g) => { const b = C.rowOf(t, i), p = C.parsePnu(b.pnu); b.st = p && C.sure(b.st) ? b.st : C.sure(b.st) ? 'x' : b.st || 'x'; if (!C.sure(b.st)) b.pnu = ''; b.bjd = p && b.pnu ? p.bjd : ''; b.lot = b.pnu ? p.lot : String(b.lt || ''); b.g = g || ''; return b; };
     function open(b, at, t, i) {
       const o = { ab: true, key: 'ab|' + b.id, zone: b.loc === 'no', lat: at ? at.lat : null, lng: at ? at.lng : null }; SEL = { o, t: t || null, i, b };
       H.select(o); show(b, { st: 'wait' }, true); if (at && b.loc !== 'no') H.reveal(at.lat, at.lng);
       look(b);
     }
     function show(b, d, first) {
-      const X = C.card(b, NM, b.g), pnu = b.pnu || C.pnuOf(b.bjd, b.lot), near = (pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
+      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
       const dd = (v, s) => `<b class="ab-v${/확인 중$|불러오는/.test(v) ? ' ab-w' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}`;
       const go = near.slice(0, 4).map((x, i) => `<button type="button" class="ab-go" data-ab-near="${i}">${esc(x.t)} 시세·거래 보기 ›</button>`).join('') || (T.yes && X.where.ok ? '<button type="button" class="ab-go" data-ab-find>이 지번의 거래 찾아보기 ›</button>' : '') + (T.retry ? '<button type="button" class="ab-go" data-ab-again>거래 자료 다시 불러오기</button>' : '');
       const html = `<p class="meta">${esc(b.nm ? X.where.short || X.where.full : C.KIND[b.k] || '건물 정보')}</p>
@@ -139,12 +139,13 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const t = SEL && SEL.t, i = SEL && SEL.i; if (!t || i == null) return Promise.resolve(null); const B = t.box, x = B[i * 4], y = B[i * 4 + 1]; let g = '', m = Infinity;
       for (let j = 0; j < t.n; j++) { const c = String(t.r[j][t.c.pnu] || '').slice(0, 5); if (!NM.sgg(c)) continue; const d = (B[j * 4] - x) ** 2 + (B[j * 4 + 1] - y) ** 2; if (d < m) { m = d; g = c; } }
       if (!g) g = H.here(); if (!g || !NM.sgg(g)) return Promise.resolve(null);
-      return new Promise(ok => { const t0 = Date.now(); (function w() { const X = index(g); if (X.st === 'ok') { const r = (X.s || []).find(z => z[0] === b.id); return ok(r && r.length > 7 ? Object.assign({ g }, C.dongOf(r, g, NM)) : null); } if (X.st === 'err' || Date.now() - t0 > 45000) return ok(null); setTimeout(w, 200); })(); });
+      return new Promise(ok => { const t0 = Date.now(); (function w() { const X = index(g); if (X.st === 'ok') { const r = (X.s || []).find(z => z[0] === b.id); return ok(r ? Object.assign({ g }, C.dongOf(r, g, NM)) : null); } if (X.st === 'err' || Date.now() - t0 > 45000) return ok(null); setTimeout(w, 200); })(); });
     }
     /** 이름표를 받은 뒤 거래 확인 — 그사이 다른 카드로 바뀌었으면 아무것도 하지 않음(늦게 온 답이 다른 카드를 덮지 않게) */
     function look(b) {
       const n = ++seq, o = SEL && SEL.o, alive = () => n === seq && !!SEL && SEL.o === o && SEL.b === b && H.sel() === o;
-      return ready().then(async () => { if (!alive()) return; const dong = NM.dong(b.bjd), lot = C.normLot(b.lot), g = b.bjd.slice(0, 5); if (!dong && lot && !b.tried && b.loc !== 'no') { b.tried = true; const o = await oldName(b); if (!alive()) return; if (o) { b.g = o.g; b.dong = o.dong; b.bjd = o.bjd; if (NM.dong(b.bjd)) return look(b); } }
+      return ready().then(async () => { if (!alive()) return; const dong = NM.dong(b.bjd), lot = C.normLot(b.lot), g = b.bjd.slice(0, 5), off = C.special(b.st) ? 'special' : C.sure(b.st) ? '' : 'hold'; if (!dong && !b.tried && b.loc !== 'no') { b.tried = true; const o = await oldName(b); if (!alive()) return; if (o) { b.g = o.g; b.dong = o.dong; b.bjd = o.bjd; if (NM.dong(b.bjd)) return look(b); } }
+        if (off) return show(b, { st: off });
         if (!dong || !lot) return show(b, { st: 'old' });
         const D1 = await Promise.all(C.SRC.map(s => one(s.f, g))); if (!alive()) return; const docs = {}; C.SRC.forEach((s, i) => { docs[s.f] = D1[i]; }); const r = C.dealsAt(docs, dong, lot); show(b, { st: r.miss.length ? 'err' : 'ok', list: r.list, miss: r.miss });
       }).catch(() => { if (alive()) show(b, { st: 'err' }); });
@@ -159,7 +160,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     /** 찾기에서 고른 건물: 그 칸을 받은 뒤 자세한 내용으로 바꿈 */
     function pend() {
       if (!want) return; const w = want, v = ST.get(PIN); if (!SEL || SEL.b !== w.b || H.sel() !== SEL.o) { want = null; PIN = ''; return; } if (!v || v.st === 'wait' || v.st === 'again') return;
-      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (!b.pnu || w.b.dong) { b.bjd = w.b.bjd; b.lot = b.lot || w.b.lot; b.dong = w.b.dong; } want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); look(b); return; } }
+      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (!b.pnu || w.b.dong) { b.st = w.b.st; b.bjd = w.b.bjd; b.lot = b.lot || w.b.lot; b.dong = w.b.dong; } want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); look(b); return; } }
       want = null; w.b.fail = true; w.b.part = false; w.b.lat = w.at.lat; w.b.lng = w.at.lng; show(w.b, { st: 'wait' }); look(w.b);
     }
     function pick(r, g) {
@@ -215,8 +216,9 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
             if (!R.n && X.ubad) h = msg(`${esc(pl)}의 건물 가운데 위치를 확인하는 중인 건물 목록을 받지 못했어요. 그래서 이 건물이 없다고 말할 수 없어요.`) + li(`data-ab-re="${g}"`, '다시 시도', esc(pl) + '의 건물 목록');
             else if (!R.n) h = own && !q.lot ? '' : msg(`${esc(pl)}에서 '${esc(q.lot ? [dongsOf(q, g), q.lot].filter(Boolean).join(' ') : q.name)}' 건물을 찾지 못했어요. 번지나 이름을 다시 확인해 주세요.`);
             else if (ex && more < 1) h = li('data-ab-more', `이 지번의 건물 ${R.n.toLocaleString('ko-KR')}동 보기`, '용도·준공연도·층수·면적');      // 거래로 이미 찾은 지번 — 같은 건물을 두 줄로 보여 주지 않음
-            else h = head(`${esc(pl)}에서 찾은 건물 ${R.n.toLocaleString('ko-KR')}동`) + R.list.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g, r.dong); return li(`data-ab-i="${i}"`, esc(r.nm || a.short || '이름 없는 건물') + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc(C.sub(r, a))); }).join('')
+            else h = head(`${esc(pl)}에서 찾은 건물 ${R.n.toLocaleString('ko-KR')}동`) + R.list.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g, r.dong, r.st); return li(`data-ab-i="${i}"`, esc(r.nm || a.short || '이름 없는 건물') + (r.lat == null ? '<i class="ab-tag" style="font-style:normal">위치 확인 중</i>' : ''), esc(C.sub(r, a))); }).join('')
               + (R.n > R.list.length ? li('data-ab-more', `${(R.n - R.list.length).toLocaleString('ko-KR')}동 더 보기`, '동·번지나 이름을 더 적으면 빨리 찾아요') : '');
+            if (R.unN) h += `<li class="msg" data-ab-row>번지 글자는 같지만 특수지이거나 지번을 확인하는 중인 건물 ${R.unN.toLocaleString('ko-KR')}동 — 찾으신 번지의 건물이 아닐 수 있어요.</li>` + R.un.map((r, i) => { const a = C.addr(NM, r.bjd, r.lot, g, r.dong, r.st); return li(`data-ab-u="${i}"`, esc(r.nm || a.short || '이름 없는 건물'), esc(C.sub(r, a))); }).join('');
             if (X.ubad && R.n) h += msg('위치 확인 중인 건물 목록은 받지 못했어요.');
             if (q.here && q.name) h += msg('지금 보는 시·군·구만 찾아봤어요. 다른 지역은 지역 이름을 함께 적어 주세요(예: ○○구 ○○빌딩).');
           }
@@ -274,7 +276,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     D.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing || e.target !== $('q') || !C.road($('q').value, NM)) return; e.preventDefault(); e.stopImmediatePropagation(); enter = $('q').value.trim(); later(0); }, true);
     $('sres').addEventListener('click', e => {
       const b = e.target.closest('[data-ab-row] button'); if (!b) return; const d = b.dataset;
-      if (d.abI != null && job && job.R) pick(job.R.list[+d.abI], job.g);
+      if (d.abI != null && job && job.R) pick(job.R.list[+d.abI], job.g); else if (d.abU != null && job && job.R) pick(job.R.un[+d.abU], job.g);
       else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
