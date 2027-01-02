@@ -11,7 +11,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'dya-'));
   fs.copyFileSync(path.join(ROOT, 'worker', 'src', 'morning.js'), path.join(TMP, 'morning.mjs'));
   const M = await import(path.join(TMP, 'morning.mjs'));
-  const day = '2026-12-19', T0 = Date.parse('2026-12-18T23:00:00Z');   // 12/19 08:00 KST
+  const day = '2026-12-19', T0 = Date.parse('2026-12-18T23:30:00Z');   // 12/19 08:30 KST
   const dy = { id: 'daily-20261219-v1', day, text: '좋은 아침이에요! 12월 19일 토요일 아침 소식이에요.\n\n**서울 매매 3주 연속 하락, 전세는 상승**\n본문이 이어져요. 숫자와 출처가 있어요.', choices: [['서울 전세 더 보기', '서울 전세 흐름 알려줘']] };
   dy.sha256 = await M.sha256hexBytes(dy.text);
 
@@ -54,7 +54,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   r = await M.morning(env, T0, { om: Object.assign({}, om, { date: '2026-12-18' }), dy, gas: f.gas, sendOne: async (t, txt) => { sent.push(JSON.parse(txt).t); return { ok: true }; } });
   check('② 대표 원고가 없어도 공용 원고는 보냄', r.act === 'skip' && r.dy && r.dy.act === 'send' && sent.length === 23 && sent.every(x => x === 'dy'), r);
   f = fake({ own: OWN, fr: FR });
-  r = await M.morning(env, T0 - 60 * 6e4, { dy, gas: f.gas });
+  r = await M.morning(env, T0 - 90 * 6e4, { dy, gas: f.gas });
   check('② 07:00 점검 시간에는 공용 원고를 보내지 않음', !r.dy && !f.calls.some(x => x.action === 'pushDailyTargets'), r);
   f = fake({ own: OWN, fr: FR });
   r = await M.morning(env, T0, { om, gas: f.gas, sendOne: async () => ({ ok: true }) });

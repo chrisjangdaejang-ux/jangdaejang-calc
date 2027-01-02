@@ -1553,6 +1553,7 @@
     const rvr = (r.results || []).filter(x => x && x.tool === 'redev_value' && x.r && x.r.ok && x.r.value && Array.isArray(x.r.value.rows) && x.r.value.rows.length).pop();
     if (rvr) { const v = rvr.r.value; msg.hy.tbl = { cap: v.cap || '재건축·재개발 투자 어림 — 추정, 가정은 아래', head: ['항목'].concat(v.cols || []), rows: v.rows, note: v.tnote || '' }; msg.hy.assume = (rvr.r.assume || []).slice(0, 6); }
     /* calc #411(대표 12/20 09:59): 거래 관련 답에는 중간값 하나가 아니라 최근 계약 5건·기간별 거래 수·3.3㎡당·[최근 거래 더 보기] — 도구가 준 표가 있으면 그대로, 없으면 종류·지역이 정해진 도구에서 공개 파일로 만들어 붙임(AI 호출 추가 없음) */
+    { const V = AVW(), rt = V && V.rangeTablesOf ? V.rangeTablesOf(r.results) : null; if (rt) msg.hy.tradeTables = rt; }
     if (!msg.hy.tradeTables) { const own = (r.results || []).filter(x => x && x.r && x.r.ok && Array.isArray(x.r.tradeTables) && x.r.tradeTables.length).pop(); if (own) msg.hy.tradeTables = own.r.tradeTables; }
     if (!msg.hy.tradeTables) { const TLx = TLS(), tt = await autoTrades(r.results, E, TLx && TLx.monthsOf ? TLx.monthsOf(t) : 0, t).catch(() => null); if (tt && tt.length) msg.hy.tradeTables = tt; }
     { const lead = siseLead(t, msg.hy, r.results); if (lead) msg.hy.t = lead + '\n\n' + String(msg.hy.t || '').replace(/^\s+/, ''); }

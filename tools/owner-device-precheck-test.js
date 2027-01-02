@@ -56,7 +56,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
   const got = []; const PT = note({ getScriptProperties: () => ({}) }, (_, o) => got.push(o.result));
   PT({ mid: 'owner-20261222-v1', ok: true, phase: 'final' }); PT({ mid: 'owner-20261222-v1', reason: 'gate_failed:⑥' });
   check('① 관문 통과 기록 gate:ok(메일 없는 기록) · 보류는 예전처럼 hold:', got[0] === 'gate:ok:final' && got[1] === 'hold:gate_failed:⑥', got);
-  check('① 관문 실패 운영 메일: 실패 검사·07:45 마감·경보 이슈 주석 안내', /gateF \? '대표 비서톡 검증 관문 실패'/.test(gs) && /07:45 최종 검증 전까지 고치면/.test(gs) && /Annotations/.test(gs));
+  check('① 관문 실패 운영 메일: 실패 검사·07:45 마감·경보 이슈 주석 안내', /gateF \? '대표 비서톡 검증 관문 실패'/.test(gs) && /08:20 전까지 고쳐 올리면/.test(gs) && /Annotations/.test(gs));
 
   /* ② Cloudflare */
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'odp-'));
@@ -84,7 +84,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
 
   /* ④ 실행 화면 주석 */
   const pot = fs.readFileSync(path.join(ROOT, 'tools', 'push-owner-test.js'), 'utf8'), og = fs.readFileSync(path.join(ROOT, 'tools', 'owner-gate.js'), 'utf8');
-  check('④ 보류: ::error 주석에 원고·사유·06:35 이면 07:45 마감 · 관문 통과면 gate:ok 기록', /::error title=대표 비서톡 보류\('\+\(ph0==='check'\?'06:35 1차 — 07:45 최종 검증 전까지/.test(pot) && /post\('pushTestNote',\{mid:cfg\.id,ok:true/.test(pot));
+  check('④ 보류: ::error 주석에 원고·사유·06:35 이면 07:45 마감 · 관문 통과면 gate:ok 기록', /::error title=대표 비서톡 보류\('\+\(ph0==='check'\?'1차 검증 — 08:20 전까지/.test(pot) && /post\('pushTestNote',\{mid:cfg\.id,ok:true/.test(pot));
   check('④ 관문: 실패 검사 이름·이유를 ::error 주석으로(최대 8개)', /::error title=검증 관문 실패::/.test(og) && /r\.fails\.slice\(0, 8\)/.test(og));
 
   /* ⑤ 아침 보고 한 줄 */

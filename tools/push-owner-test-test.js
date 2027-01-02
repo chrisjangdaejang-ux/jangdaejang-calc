@@ -118,8 +118,8 @@ const w0=src.indexOf('const OS_WIN'),w1=src.indexOf('function ownerSendWatch(',w
 const watch=new Function('OWNER_MID','WEB_ROOT',src.slice(w0,w1)+'\nreturn ownerSendWatchPlan;')(OWNER_MID,'https://x/');
 const om={v:2,id:msg.mid,date:day,send:true,sha256:H};
 assert.equal(watch(om,[],{},day,8*60),msg.mid);
-assert.equal(watch(om,[],{},day,6*60+59),null);                                            // 07:00 전 안 보냄
-assert.equal(watch(om,[],{},day,21*60),null);                                              // 21:00 이후 안 보냄
+assert.equal(watch(om,[],{},day,7*60+49),null);                                            // 07:50 전 안 깨움
+assert.equal(watch(om,[],{},day,9*60),null); assert.equal(watch(om,[],{},day,8*60+59),msg.mid); assert.equal(watch(om,[],{},day,12*60),null);   // 09:00 이후 안 깨움(#996 반례 A)
 assert.equal(watch({...om,date:'2026-12-07',id:'owner-20261207-v1'},[],{},day,8*60),null); // 어제 원고 안 보냄
 assert.equal(watch({...om,send:false},[],{},day,8*60),null);
 assert.equal(watch({...om,v:1},[],{},day,8*60),null);
@@ -139,8 +139,16 @@ assert.equal((await W.preflight(c2,'2026-12-09')).mode,'hold');                 
 assert.equal((await W.preflight({...c2,send:false},day)).reasons.includes('send_not_requested'),true);
 assert.equal((await W.preflight({id:'owner-20261208-v1',from:day,to:day,text},day)).mode,'plain');  // 예전 모양 → PR #55 시험 톡
 assert.equal(W.sameMsg(c2,{...c2}),true); assert.equal(W.sameMsg(c2,{...c2,text:text+'.'}),false); assert.equal(W.sameMsg(c2,null),false);
-let cl=null; const om2={...o,qa:null,msg,claim:async b=>{cl=b;return f(b);}};
+let cl=null; const at830=()=>Date.parse(day+'T08:31:00+09:00'), om2={...o,now:at830,qa:null,msg,claim:async b=>{cl=b;return plan(b,cfg,rows,[],b.at,day);}};
 assert.deepEqual(await W.run(om2),{status:'accepted',recorded:true});
+{ // ChatGPT #996 반례 B: 시작은 09시 전이어도 칸 잡기 직전·보내기 직전 시각이 09시를 넘으면 나가지 않음
+  const T=h=>Date.parse(day+'T'+h+'+09:00'); let n=0,c=0,st='';
+  const go=async(a,b)=>{n=0;c=0;st='';let k=0;const r=await W.run({...om2,now:()=>T(k++?b:a),claim:async b2=>{c++;return plan(b2,cfg,rows,[],b2.at,day);},send:async()=>{n++;return {statusCode:201};},done:async d=>{st=d.status;return {ok:true};}});return [r.status,c,n,st];};
+  assert.deepEqual(await go('09:00:00','09:00:00'),['late',0,0,'']);
+  assert.deepEqual(await go('08:29:59','08:29:59'),['late',0,0,'']);
+  assert.deepEqual(await go('08:59:59','09:00:30'),['failed',1,0,'failed']);
+  assert.deepEqual(await go('08:30:00','08:59:59'),['accepted',1,1,'accepted']);
+}
 assert.equal(cl.mid,msg.mid); assert.equal(cl.msha,H); assert.equal(cl.mday,day);
 const pt=fs.readFileSync(path.join(__dirname,'push-owner-test.js'),'utf8');
 assert.ok(pt.includes("'assistant/owner-msg.json'];") && pt.includes("return hold('not_deployed')") && pt.includes("post('pushTestStatus',{})") && pt.includes("post('pushTestNote',{mid,reason:why})"));
@@ -155,13 +163,13 @@ const sw=fs.readFileSync(path.join(__dirname,'../sw.js'),'utf8');
 assert.ok(sw.includes("fresh ? A.pushPick(msgs, [], [], today)") && sw.includes("if (fresh) await asstPut('fresh', [today0]);") && sw.includes("action: 'pushTestPeek', id"));
 const page=fs.readFileSync(path.join(__dirname,'../assistant/index.html'),'utf8');
 assert.ok(page.includes("LSO.setItem('jdj_asst_thread_bak'") && page.indexOf("LSO.setItem('jdj_asst_thread_bak'")<page.indexOf('TH.freshReset(') && /asst-thread\.js\?v=\d+/.test(page));
-{ // #196 밤 늦은 예약 실행: 06:30 전 어제 원고는 정상 대기, 그 뒤·수동·다른 사유는 보류 경보 유지
+{ // #196 밤 늦은 예약 실행: 07:50 전 어제 원고는 정상 대기, 그 뒤·수동·다른 사유는 보류 경보 유지
   const {nightWait}=require('./push-owner-test.js');
   const at=t=>Date.parse('2026-12-16T'+t+':00+09:00'), y={date:'2026-12-15'}, hd=r=>({mode:'hold',reasons:r});
   assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('00:39')),true);
-  assert.equal(nightWait('push',hd(['date_not_today','range_not_one_day']),y,'2026-12-16',at('06:29')),true);
-  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('06:30')),false);   // 준비 기한 뒤 = 진짜 누락
-  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('07:45')),false);
+  assert.equal(nightWait('push',hd(['date_not_today','range_not_one_day']),y,'2026-12-16',at('07:49')),true);
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('07:50')),false);   // 준비 기한 뒤 = 진짜 누락
+  assert.equal(nightWait('schedule',hd(['date_not_today']),y,'2026-12-16',at('08:03')),false);
   assert.equal(nightWait('workflow_dispatch',hd(['date_not_today']),y,'2026-12-16',at('01:00')),false);   // 손으로 돌린 실행은 그대로 알림
   assert.equal(nightWait('schedule',hd(['date_not_today','banned_word']),y,'2026-12-16',at('01:00')),false);   // 다른 사유 섞임
   assert.equal(nightWait('schedule',hd(['sha_mismatch']),{date:'2026-12-16'},'2026-12-16',at('01:00')),false);

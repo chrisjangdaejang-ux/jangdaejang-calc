@@ -48,7 +48,7 @@ let pass = 0, fail = 0; const check = (n, ok, got) => { if (ok) pass++; else { f
   let m = {}; for (let i = 0; i < 14; i++) m = S.pushLatPlan(m, (0xa00000 + i).toString(16), 1, now + i); check('기기 최대 10대', Object.keys(m).length === 10);
   check('대표 표시는 대표 카카오 확인 때만(부르는 조건 그대로)', (gs.match(/ownerCurBind\(/g) || []).length === 3 && /if \(own === 1\) \{ try[^\n]*ownerCurBind/.test(gs) && /if \(own === 1\) ownerCurBind/.test(gs));
 
-  const M = await import(pathToFileURL(path.join(ROOT, 'worker/src/morning.js')).href), T0 = Date.parse('2026-12-29T08:01:00+09:00'), text = '가'.repeat(60) + '\n' + '나'.repeat(30);
+  const M = await import(pathToFileURL(path.join(ROOT, 'worker/src/morning.js')).href), T0 = Date.parse('2026-12-29T08:31:00+09:00'), text = '가'.repeat(60) + '\n' + '나'.repeat(30);
   const dy = { v: 2, day: '2026-12-29', id: 'daily-20261229-v1', text, sha256: await M.sha256hexBytes(text) }, calls = [];
   let n = 0; await M.dailyMorning({}, T0, { dy, clock: () => T0, gas: async b => b.action === 'pushDailyTargets' ? { ok: true, proto: 2, request: b.request, items: n++ ? [] : [{ id: SB }], left: 0 } : { ok: true }, sendOne: async (...a) => { calls.push(a); return { ok: true, code: 201 }; } });
   check('공용 원고: 4시간 보관·바꿔치기 없음', calls.length === 1 && calls[0][5] === '' && calls[0][6] === 4 * 3600, calls.map(c => c.slice(5)));

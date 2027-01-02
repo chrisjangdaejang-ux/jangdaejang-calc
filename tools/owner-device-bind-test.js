@@ -130,7 +130,7 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
     const f1 = c1.find(b => b.action === 'pushOmLedger' && !b.claim);
     check('② wk15 Cloudflare 08:00: 정해진 대표 기기 1대에만 보냄 · 결과에 기기 번호(to)', r.act === 'send' && r.n === 1 && s1.join() === INEW && f1 && f1.to.join() === INEW && f1.n === 1, { r, f1 }); }
   /* 08:20 */
-  const T8 = Date.parse('2026-12-23T08:01:00+09:00'), c2 = [], s2 = [];
+  const T8 = Date.parse('2026-12-23T08:31:00+09:00'), c2 = [], s2 = [];
   const gas2 = async b => {
     c2.push(b);
     if (b.action === 'pushTestStatus') return { ok: true, ledger: [{ day: '2026-12-23', status: 'accepted', mid: MID, msha: om.sha256, at: T8, done: T8, recv: 0, noack: 0 }] };

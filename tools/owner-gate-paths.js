@@ -79,7 +79,7 @@ async function pathsCheck(c, site, outDir, o) {
     let base = 0, real0 = Date.now();
     const at = ms => { base = ms; real0 = Date.now(); }, now = () => base + (Date.now() - real0);
     const sim = SIM.make({ now });
-    const ACC = kst(day, '08:00:20'), OPEN = P.beforeAcc ? kst(day, '07:58:00') : kst(day, '08:15:00') + (P.later || 0);
+    const ACC = kst(day, '08:30:20'), OPEN = P.beforeAcc ? kst(day, '08:28:00') : kst(day, '08:45:00') + (P.later || 0);
     /* 발송 워크플로가 하는 그대로: pushTestClaim(원고 id·해시·날짜) → 알림 중계 접수 → pushTestDone accepted */
     const accept = () => {
       const t = now(), cl = sim.post({ action: 'pushTestClaim', tok: sim.token, request: '4917' + (t % 1e6) + '-1', sha: 'd'.repeat(40), at: t, mid: c.id, msha: c.sha256, mday: c.date });

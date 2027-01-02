@@ -181,7 +181,7 @@
   const tradeRows = (rows, n, render) => rows.map((t, i) => i < n ? render(t) : render(t).replace(/^<tr>/, '<tr class="jps-more" hidden>')).join('');
   const tradeMore = (rows, n) => rows.length > n ? `<button type="button" class="jps-morebtn" data-jps-more>더보기 (${rows.length - n}건 더)</button>` : '';
 
-  const spans = (n, cur, attr) => `<div class="seg2" role="group" aria-label="기간">${[12, 36].filter(m => m < n).map(m => ({ s: m, l: m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-${attr}="${b.s}" class="${b.s === cur || (!b.s && cur >= n) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
+  const spans = (n, cur, attr) => `<div class="seg2" role="group" aria-label="기간">${[6, 12, 36].filter(m => m < n).map(m => ({ s: m, l: m < 12 ? m + '개월' : m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-${attr}="${b.s}" class="${b.s === cur || (!b.s && cur >= n) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
   const pctY = v => (Math.round(v * 10) / 10).toFixed(1).replace(/\.0$/, '') + '%';
   function drawCharts() {
     if (!CUR || !CUR.u || !P()) return;

@@ -251,7 +251,7 @@
       lines, tip: P().tipFn({ months, rows, cnt, cntK: '매매', noFill: true }) });
   }
   const COL = { all: '#087F60', com: '#B8942A', res: '#0E9F6E', etc: '#8B95A1' };
-  const spans = (n, cur) => `<div class="seg2" role="group" aria-label="기간">${[12, 36].filter(m => m < n).map(m => ({ s: m, l: m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-cmspan="${b.s}" class="${b.s === cur || (!b.s && (!cur || cur >= n)) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
+  const spans = (n, cur) => `<div class="seg2" role="group" aria-label="기간">${[6, 12, 36].filter(m => m < n).map(m => ({ s: m, l: m < 12 ? m + '개월' : m / 12 + '년' })).concat([{ s: 0, l: '전체' }]).map(b => `<button type="button" data-cmspan="${b.s}" class="${b.s === cur || (!b.s && (!cur || cur >= n)) ? 'on' : ''}" aria-pressed="${b.s === cur}">${b.l}</button>`).join('')}</div>`;
   const cut = (a, months, span) => { if (!span || span >= months.length) return { a, months }; const k = months.length - span; return { a: a.map(x => x.slice(k)), months: months.slice(k) }; };
   const m2fmt = v => manK(v);
   const perM2 = v => '3.3㎡당 ' + K.perM2(v);   // 그래프 값은 이미 3.3㎡당으로 바꾼 값(PYA) — 대표 12/26 13:03

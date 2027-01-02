@@ -3,11 +3,11 @@
 'use strict';
 const SIM = require('./owner-server-sim.js');
 let ok = 0, bad = 0; const check = (n, c, d) => { if (c) ok++; else { bad++; console.log('실패: ' + n, d !== undefined ? JSON.stringify(d).slice(0, 300) : ''); } };
-let t = Date.parse('2026-12-15T07:59:00+09:00');
+let t = Date.parse('2026-12-15T08:29:00+09:00');
 const s = SIM.make({ now: () => t }), mid = 'owner-20261215-v1', msha = 'ab'.repeat(32), sha = 'c'.repeat(40);
 check('대표 기기 번호 = 실제 pushId(알림 주소) 32자', /^[a-f0-9]{32}$/.test(s.devId) && s.prop('PUSH_TEST_DEVICE_ID') === s.devId);
 check('접수 전 ownerToday: 원고 없음', JSON.stringify(s.post({ action: 'ownerToday' })) === '{"ok":true,"fresh":false}');
-t = Date.parse('2026-12-15T08:00:20+09:00');
+t = Date.parse('2026-12-15T08:30:20+09:00');
 const cl = s.post({ action: 'pushTestClaim', tok: s.token, request: '1-1', sha, at: t, mid, msha, mday: '2026-12-15' });
 check('접수(pushTestClaim): 실제 ownerTestPlan 이 대표 기기 주소를 줌', cl.ok === true && cl.item && cl.item.e === s.endpoint, cl);
 check('인증 없는 접수 요청은 거절', s.post({ action: 'pushTestClaim', tok: 'x', request: '2-1', sha, at: t, mid, msha, mday: '2026-12-15' }).err === 'auth');
