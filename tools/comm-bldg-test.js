@@ -33,6 +33,12 @@ t(S && S.months[0] === '202605' && S.months.length === 4 && Math.round(S.a[0]) =
 t(CB.find(L, '가나동 9901-1')[0] === A && CB.find(L, '9902')[0] === Bb, '지번으로 찾기(동+지번, 지번만)');
 t(CB.find(L, '시험타워 상가')[0] === A && CB.find(L, '시험아파트 상가 시세')[0] === Bb, '건물 이름으로 찾기(상가·시세 낱말은 빼고)');
 t(CB.find(L, '가나동 상가').length === 0, "동 이름만 적으면 건물이 아니라 동 요약으로('가나동'이 든 이름을 찾지 않음)");
+{ // 공개 거래 한 건을 두 번 쓰지 않음: 일곱 면적 × 양쪽 1~3건의 모든 조합을 따로 만든 답(모든 짝을 다 해 봄)과 견줌
+  const V = [0, 1, 2, 3, 4, 5, 6].map(i => Math.round((100 + i * .02) * 100) / 100), pick = n => { const o = [], f = (s, a) => { if (a.length === n) { o.push(a); return; } for (let i = s; i < V.length; i++) f(i, a.concat(V[i])); }; f(0, []); return o; };
+  const S = [].concat(pick(1), pick(2), pick(3)), all = (D, R) => !D.length || R.some((r, i) => Math.abs(r - D[0]) <= 0.051 && all(D.slice(1), R.filter((_, j) => j !== i)));
+  const ans = (D, R) => { const P = R.map(a => ({ a, r: 1 })).concat(D.map(a => ({ a }))), z = new Map(), seen = new Set(); for (const p of P) { if (seen.has(p)) continue; const C = [p]; seen.add(p); for (let i = 0; i < C.length; i++) for (const q of P) if (!seen.has(q) && !q.r !== !C[i].r && Math.abs(q.a - C[i].a) <= 0.051) { seen.add(q); C.push(q); } const d = C.filter(q => !q.r).map(q => q.a), ok = d.length && all(d, C.filter(q => q.r).map(q => q.a)); d.forEach(a => z.set(a, ok ? '10-2' : '')); } return z; };
+  let n = 0, bad = 0; for (const D of S) for (const R of S) { const dl = D.map(a => ({ k: 'c', dong: '동', date: 20260510, amt: 9000, area: a, floor: 3, flag: 0 })), f = CB.linker({ units: [{ d: '동', j: '10-2', t: R.map(a => [20260510, a, 3, 9000, 0, 0]) }] }, dl), w = ans(D, R); n++; if (dl.some(d => f(d) !== w.get(d.area))) bad++; }
+  t(n === 14161 && !bad, '거래와 공개 거래의 일대일 짝짓기(모든 조합 ' + n + ')', bad); }
 { const D = [{ k: 'c', dong: '가나동', date: 20260510, amt: 9000, area: 30.0, floor: 3, flag: 0 }], f = CB.linker(doc, D); t(f(D[0]) === '9901-1' && f(Object.assign({}, D[0], { k: 'g' })) === '' && f(Object.assign({}, D[0], { area: 45 })) === '' && f(Object.assign({}, D[0], { flag: 4 })) === '', '동 카드 상가 목록 줄에 지번 잇기(값이 모두 같은 구분상가만 — 통건물·공장·창고·면적 다른 줄은 아님)'); }
 /* 이번 달 신고 거래 이어 붙이기(12/26 D) */
 {

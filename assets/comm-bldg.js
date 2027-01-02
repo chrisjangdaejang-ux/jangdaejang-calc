@@ -100,10 +100,17 @@
   }
   const title = b => b.name ? `${b.name}` : `${b.dong} ${b.jibun}`;
 
+  /** 지도 거래마다 서로 다른 공개 거래를 하나씩(면적 차이 0.051㎡ 안) 짝지을 수 있는가. 허용 폭이 모두 같으므로 작은 면적부터 아직 안 쓴 가장 작은 것을 주면 가장 많이 짝지어짐 */
+  function paired(D, R) {
+    const num = (x, y) => x - y; D = D.slice().sort(num); R = R.slice().sort(num); let j = 0;
+    for (const d of D) { while (j < R.length && R[j] < d && Math.abs(R[j] - d) > 0.051) j++; if (j >= R.length || Math.abs(R[j] - d) > 0.051) return false; j++; }
+    return true;
+  }
+
   /** 거래 → 국토교통부가 공개한 지번 | ''. 거래를 건물에 잇는 길은 이 함수 하나(지도 점 · 상세 단추 · 통합 지도 카드, ChatGPT #1092 반례)
       먼저 원천과 종류를 나눔: 여기 문서(units)는 '상업업무용 · 집합'뿐 → 통건물(k g)과 '공장·창고' 자료의 거래(표시 4)는 값이 모두 같아도 잇지 않음.
       그다음 동·계약일·금액·층·직거래/지분 표시가 모두 같은 것끼리 모으고, 면적이 0.05㎡ 안(지도 자료는 소수 한 자리)으로 닿는 거래와 공개 거래를 한 묶음으로 봄.
-      묶음 안 공개 거래의 지번이 하나뿐이고 지도 거래 수가 공개 거래 수를 넘지 않을 때만 이음 — 공개 거래 한 건을 지도 거래 둘이 나눠 쓰지 않게(ChatGPT 12:59Z: 100.0·100.1㎡ 가 100.05㎡ 한 건에 함께 이어지던 것). 모호하면 묶음 전체를 잇지 않고 거래는 목록에 그대로 */
+      묶음 안 공개 거래의 지번이 하나뿐이고 지도 거래마다 서로 다른 공개 거래를 하나씩 실제로 짝지을 수 있을 때만(paired — 수만 맞는 것으로는 부족, ChatGPT 13:09Z) 이음 — 공개 거래 한 건을 지도 거래 둘이 나눠 쓰지 않게(ChatGPT 12:59Z: 100.0·100.1㎡ 가 100.05㎡ 한 건에 함께 이어지던 것). 모호하면 묶음 전체를 잇지 않고 거래는 목록에 그대로 */
   const srcOf = d => !d || d.k !== 'c' ? '' : (+d.flag & 4) ? 'indu' : 'comm';
   function linker(doc, deals) {
     const G = new Map(), OUT = new Map(), fl = v => v == null || v === '' ? '' : String(v), key = (d, t, a, f, g) => [d, t, a, fl(f), (+g || 0) & 3].join('|'), dk = d => key(d.dong, d.date, d.amt, d.floor, d.flag);
@@ -115,7 +122,7 @@
       for (const p of P) { if (seen.has(p)) continue; const C = [p]; seen.add(p);
         for (let i = 0; i < C.length; i++) for (const q of P) if (!seen.has(q) && ('j' in q) !== ('j' in C[i]) && Math.abs(q.a - C[i].a) <= 0.051) { seen.add(q); C.push(q); }      // 거래 ↔ 공개 거래로만 이어 감
         const R = C.filter(q => 'j' in q), D = C.filter(q => !('j' in q)), J = new Set(R.map(q => q.j));
-        if (D.length && J.size === 1 && D.length <= R.length && !/\*/.test(R[0].j)) for (const q of D) OUT.set(k + '|' + q.a, R[0].j); } }
+        if (D.length && J.size === 1 && !/\*/.test(R[0].j) && paired(D.map(q => q.a), R.map(q => q.a))) for (const q of D) OUT.set(k + '|' + q.a, R[0].j); } }
     return d => srcOf(d) === 'comm' ? OUT.get(dk(d) + '|' + (+d.area)) || '' : '';
   }
 
