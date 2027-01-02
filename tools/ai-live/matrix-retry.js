@@ -31,7 +31,12 @@ function plan(n, seed, ledger) {
   const pending = prior.pending.slice(), review = prior.review.slice();
   const limit = Math.ceil(n * 0.8);
   /* 1/2: 한 건이 복원되지 않아도 시험 전체를 멈추지 않음 — 그 건은 broken 으로 따로 남기고(통과로 치지 않음) 나머지는 그대로 */
-  const selected = [], tests = [], broken = (prior.broken || []).slice();
+  const selected = [], tests = [], broken = [];
+  /* 전에 뺀 broken 중 지금 복원되는 건(도구를 고친 뒤 등)은 재시험 맨 앞으로 되돌림 — 그 전에는 해결·통과로 세지 않음(ChatGPT 1/2) */
+  for (const b of prior.broken || []) {
+    const { broken: why, ...it } = b;
+    try { restore(it); pending.unshift(it); } catch (e) { broken.push(b); }
+  }
   let taken = 0;
   for (const it of pending) {
     if (selected.length === limit) break;

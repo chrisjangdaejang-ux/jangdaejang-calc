@@ -52,12 +52,12 @@ function mask(t) {
 /* JSON 글: 한글이 든 문자열 값만 가림(열쇠·코드 값 '11-110' 같은 구조 값은 그대로 — 다음 실행이 이어받는 기록부가 깨지지 않게) */
 /* 숫자만 든 지번·PNU·호수·연락처는 글만 봐서는 코드 값과 구별되지 않으므로 칸 이름으로 가림(12/29 ChatGPT #945 — v2 도구 인자의 '10-1'·19자리 PNU 가 그대로 남던 것).
    tool = 도구 인자·결과 안(res·args·r): 그 안에서는 칸 이름이 달라도 '12-3'·'산 12-3' 꼴 전체 값을 가림(밖의 '11-110' 같은 기록부 열쇠는 그대로). 5자리 지역 코드·금액·날짜는 그대로 */
-const FIELD = /^(jibun\w*|lots?|lot_?no|bunji|bonbun|bubun|main_?no|sub_?no|pnu|ho|hosu|ho_?no|dongho|room|tel|phone|mobile|hp|contact|e_?mail|mail|biz_?no|ssn|rrn|지번|번지|본번|부번|호수|동호수|전화|전화번호|연락처|휴대폰|이메일|주민번호|사업자번호)$/i, ADDR = /^(addr\w*|address|road\w*|full_?addr|주소|도로명|도로명주소|소재지)$/i, PNU = /(?<!\d)\d{19}(?!\d)/g, LOT = /^\s*(산\s*)?\d{1,4}\s*-\s*\d{1,4}(\s*번지)?\s*$/, TOOL = /^(res|args|r)$/, CODE = /^(code|sgg|bjd\w*|lawd\w*|sid|seed|id|key|asOf|digest|sha\w*|hash)$/i, HASH = /^[0-9a-f]{32,}$/i;
+const FIELD = /^(jibun\w*|lots?|lot_?no|bunji|bonbun|bubun|main_?no|sub_?no|pnu|ho|hosu|ho_?no|dongho|room|tel|phone|mobile|hp|contact|e_?mail|mail|biz_?no|ssn|rrn|지번|번지|본번|부번|호수|동호수|전화|전화번호|연락처|휴대폰|이메일|주민번호|사업자번호)$/i, ADDR = /^(addr\w*|address|road\w*|full_?addr|주소|도로명|도로명주소|소재지)$/i, PNU = /(?<!\d)\d{19}(?!\d)/g, LOT = /^\s*(산\s*)?\d{1,4}\s*-\s*\d{1,4}(\s*번지)?\s*$/, TOOL = /^(res|args|r)$/, CODE = /^(code|sgg|bjd\w*|lawd\w*|sid|seed|id|key|asOf)$/i, DIGEST = /^(digest|sha256)$/i, SHA256 = /^[0-9a-f]{64}$/;
 function maskValue(v, key, tool) {   // tool === 'lot': 지번으로 건물을 찾는 도구의 결과 — 괄호 속 숫자는 연도처럼 보여도 번지
   const k0 = String(key == null ? '' : key), t = tool || TOOL.test(k0);
   if (typeof v === 'string') {
     if (FIELD.test(k0) && /\d|@/.test(v)) return '○';
-    if (HASH.test(v)) return v;   // 1/2: 32자 이상 16진수 지문(sha256 등)은 개인정보가 아님 — 안의 19자리 숫자를 PNU 로 보고 가려 기록부 지문이 깨지던 것(run 53084413742)
+    if (!t && DIGEST.test(k0) && SHA256.test(v)) return v;   // 1/2: 기록부 지문(칸 이름 digest·sha256, 정확히 소문자 16진수 64자)만 그대로 — 안의 19자리 숫자를 PNU 로 보고 가려 지문이 깨지던 것(run 53084413742). 도구 인자·결과 안, 다른 칸, 다른 길이는 전과 같이 가림(ChatGPT 1/2 HOLD)
     if (t && /^\s*[[{]/.test(v)) { try { return JSON.stringify(maskValue(JSON.parse(v), '', t)); } catch (e) { /* 줄인 글이라 JSON 이 아니면 글로 */ } }   // 결과를 글자로 담은 칸
     if (t && !CODE.test(k0) && LOT.test(v)) return '○';
     let s = v.replace(PNU, '○'); if (t && /[가-힣]/.test(s)) s = s.replace(PLACE, (m, a, sp) => a + (sp || ' ') + '○');   // 도구 결과 안에서는 땅 이름 뒤 수는 모두 번지로 봄(번지 목록에 없어도)

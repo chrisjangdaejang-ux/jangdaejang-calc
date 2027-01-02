@@ -40,5 +40,10 @@ assert.equal(new Set(b.tests.map(R.digest)).size,60);
   const q2=R.settle(c,rows2,'Actions 998',true);
   assert.equal(q2.broken.length,1); assert.equal(q2.pending.length,seeds.length-49); assert.ok(!q2.review.some(x=>x.sid===seeds[0].sid));
   assert.ok(/복원 안 돼 뺀 대화 1건/.test(R.note(q2)));
-  assert.throws(()=>R.restore({...seeds[0],digest:'changed'})); }
+  assert.throws(()=>R.restore({...seeds[0],digest:'changed'}));
+  /* broken 되살리기: 지금 복원되면 재시험 맨 앞으로, 아니면 broken 그대로(통과·검토 아님) */
+  const r1=R.plan(60,'2026-12-19',{...M.emptyLedger(),recheck:{pending:seeds.slice(1),review:[],broken:[{...seeds[0],broken:'x'}]}});
+  assert.equal(r1.selected[0].sid,seeds[0].sid); assert.equal(r1.broken.length,0); assert.equal(r1.selected[0].broken,undefined);
+  const r2=R.plan(60,'2026-12-19',{...M.emptyLedger(),recheck:{pending:seeds.slice(1),review:[],broken:[{...seeds[0],digest:'0'.repeat(64),broken:'x'}]}});
+  assert.equal(r2.broken.length,1); assert.ok(!r2.selected.some(x=>x.sid===seeds[0].sid)); }
 console.log('120대화 422턴 복원·107실패 377턴·재시도·누락·중단·비교 검증 통과');
