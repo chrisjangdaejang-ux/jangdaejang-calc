@@ -470,14 +470,12 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   return { ok: false, code: 'bad', why: st || String(r.status) };
 }
 
-/** 알림형(변수 FCM_FORM='notice' 일 때만, 기본은 데이터형): 앱이 깨어나지 못해도 휴대폰이 바로 띄움. 대신 제목·글이 구글을 지나고, 앱이 안 깨면 '도착' 확인이 없음(누르면 확인됨).
-    그래서 사이트에 이미 공개된 아침 원고(om·dy)와 시험 알림(omt)에만 씀. 사람마다 다른 소식(제보 회신·중요 소식)은 늘 잠근 데이터형 */
+/** 알림형(변수 FCM_FORM='notice' 일 때만, 기본은 데이터형): 앱이 깨어나지 못해도 휴대폰이 바로 띄움. 대신 앱이 안 깨면 '도착' 확인이 없음(누르면 확인됨).
+    구글을 지나는 제목·글은 늘 정해진 안내 문장뿐 — 원고 내용은 어느 종류든 잠근 칸(c)에만 있고, 눌러서 앱이 열 때 보임(#1054 지적). 사람마다 다른 소식(제보 회신·중요 소식)은 늘 데이터형 */
 export function noticeOf(text, env) {
   if (!env || env.FCM_FORM !== 'notice') return null;
-  let o; try { o = JSON.parse(text); } catch (e) { return null; }
-  if (!o || !/^(om|dy|omt)$/.test(String(o.t))) return null;
-  const cut = (v, n) => String(v || '').slice(0, n);
-  return { title: o.t === 'omt' ? cut(o.ti, 60) || '집예보 비서 시험 알림' : '집예보 비서', body: cut(o.bd, 160) || cut(o.ti, 60) || '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.' };
+  let t; try { t = JSON.parse(text).t; } catch (e) { return null; }
+  return t === 'om' || t === 'dy' ? { title: '집예보 비서', body: '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.' } : t === 'omt' ? { title: '집예보 비서 시험 알림', body: '이 휴대폰으로 알림이 잘 와요.' } : null;
 }
 /** morning.js 가 아는 결과 모양 {ok, gone, code(번호)} 로 — 안 나간 것이 확실하면 429(다시 해도 됨)·host(보낼 수 없음), 갔을 수도 있으면 예외(불명) */
 export async function sendApp(t, text, env, now, fetchF, ttl) {
