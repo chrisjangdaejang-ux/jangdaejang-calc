@@ -23,6 +23,16 @@
   }
   /** 화면에 적은 부동산 이름 → 그 부동산 상세로 가는 이름(이을 수 없으면 글자 그대로). html 은 이미 글자 처리한 이름, base 는 사이트 처음 주소('../' 등) */
   function a(p, html, base, track) { const h = (linkOf(p).href || '').replace(/&from=asst$/, ''); return h ? `<a class="plk" href="${(base || '') + h.replace(/&/g, '&amp;').replace(/"/g, '%22')}"${track ? ` data-track="${track}"` : ''}>${html}</a>` : html; }
+  /** 지번이 없는 목록(모닝 브리핑의 순위·전세가율 등)의 이름: 화면에 보일 때 그 시·군·구 시세 파일에서 같은 동·같은 이름의 단지를 찾아, 지번이 하나로 정해질 때만 이음. 둘 이상이거나 못 받으면 글자 그대로
+      nameTag(p, html) 로 적어 두고 fill(칸, 자료 주소, 사이트 주소) 를 부름 */
+  const nameTag = (p, html) => (G5.test(S(p.g)) && p.d && p.n ? `<span data-plq="${[p.g, p.d, p.b || '', p.n].map(x => S(x).replace(/[&"<>|]/g, '')).join('|')}">${html}</span>` : html);
+  function oneJibun(units, d, n) { const J = new Set((Array.isArray(units) ? units : []).filter(u => u && u[1] === d && S(u[2]).replace(/[&"<>|]/g, '') === n).map(u => S(u[8]))); return J.size === 1 && open([...J][0]) ? [...J][0] : ''; }
+  const PF = {};
+  function fill(box, data, base) {
+    const L = [...box.querySelectorAll('[data-plq]:not([data-pls])')]; if (!L.length || typeof fetch !== 'function') return;
+    const go = el => { const [g, d, b, n] = el.getAttribute('data-plq').split('|'); (PF[g] = PF[g] || fetch(data + 'price/' + g + '.json').then(r => (r.ok ? r.json() : Promise.reject(r.status))).catch(e => { delete PF[g]; throw e; })).then(j => { const k = oneJibun(j && j.units, d, n), u = k && j.units.find(x => x[1] === d && S(x[8]) === k), h = k ? (linkOf({ k: 'apt', g, d, j: k, n: u[2], b }).href || '').replace(/&from=asst$/, '') : ''; if (!h || !el.isConnected) return; const A = document.createElement('a'); A.className = 'plk'; A.href = (base || '') + h; A.setAttribute('data-track', 'name_fill'); while (el.firstChild) A.appendChild(el.firstChild); el.replaceWith(A); }).catch(() => { el.removeAttribute('data-pls'); }); };
+    const io = root.IntersectionObserver ? new root.IntersectionObserver(Z => Z.forEach(z => { if (z.isIntersecting) { io.unobserve(z.target); go(z.target); } }), { rootMargin: '250px' }) : null; L.forEach(el => { el.setAttribute('data-pls', '1'); io ? io.observe(el) : go(el); });
+  }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
@@ -162,7 +172,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { nameTag, oneJibun, fill, a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
