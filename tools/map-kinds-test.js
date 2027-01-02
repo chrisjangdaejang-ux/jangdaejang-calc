@@ -135,7 +135,7 @@ has('카드 높이·위 칸이 바뀌어도 고른 건물 말풍선을 다시 �
 has('고른 말풍선이 예전 거래(na)여도 고른 색 바탕(흰 바탕에 흰 글자 막기)', /\.jm-b\.dj\.na\.sel\{background:var\(--brand\)[\s\S]*\.jm-b\.dj\.kd\.na\.sel\{background:var\(--kc/);
 has('예전 값 말풍선: 실제 마지막 계약일이면 \'YY.MM.DD 거래\', 날짜를 모르는 시세 달이면 \'기준\'(12/26)', /x\.kv\.at \+ \(x\.kv\.deal \|\| x\.d\.bld \? ' 거래' : ' 기준'\)/);
 { const K3 = require('../assets/map-kinds.js'); check('오피스텔: 최근 3개월 매매가 없고 엔진 마지막 매매 칸이 있으면 그 날짜·금액(거래)', (() => { const v = K3.valueOf({ kind: 'o', sale: null, saleOld: { v: 50000, at: '202212' }, lastS: { d: 20221215, v: 48000 }, rent: [] }, 's'); return [v.old, v.at, !!v.deal]; })(), ['4.8억', '22.12.15', true]); }
-has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src, miss\)[\s\S]*참고로 마지막 \$\{dl\}는[\s\S]*kdEmpty\(it, deal, src, miss\)/);
+has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src, miss\)[\s\S]*참고로 마지막 \$\{dl\}는[\s\S]*kdEmpty\(it, deal, src, st === 'miss'\)/);
 has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
@@ -262,9 +262,28 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
     for (const x of [o, vb]) for (const dl of ['s', 'j', 'w']) { for (const z of ['s', 'l']) for (const miss of [false, true]) { n++; const t = run({ t: 'size', v: z }, x, dl, miss); if (/7000|777/.test(t)) leak.push(t); } const t = run({ t: 'all' }, x, dl, false); if (!/84/.test(t) || !/7000|777/.test(t)) named.push(t); if (!/7000|777/.test(run({ t: 'size', v: 'm' }, x, dl, false))) named.push('중형 ' + dl); }
     ok(`빈 목록 안내에 다른 평형 값이 없음(${n}조합)`, n === 24 && !leak.length, leak.slice(0, 2)); ok('같은 평형·전체 보기에서는 면적과 함께 적음', !named.length, named); ok('자료 파일이 없으면 거래 없음이라고 하지 않음', /확인하지 못했어요/.test(run({ t: 'all' }, o, 's', true)) && !/계약이 없어요/.test(run({ t: 'all' }, o, 's', true)), ''); }
   has('마지막 월세 시세 줄에도 평형 이름', /r\.wOld\.rent\)\)\} · \$\{esc\(basis\)\}/);
-  has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*KG\.list = list; KG\.lab = cs\.label/);
+  has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*chart\(st, list\)/);
 }
+/* 목록과 그래프가 자료 상태를 똑같이 말함(독립 시험 72조합 + 단독·다가구) — 실제 pubFile·kindDeals·kindChart 를 모의 화면으로 실행 */
+const srcTest = (async () => {
+  const ok = (n, v, got) => check(n + (v ? '' : ' ' + JSON.stringify(got)), !!v, true), M0 = require('../assets/mine-core.js'), cut = (a, b) => html.slice(html.indexOf(a), html.indexOf(b, html.indexOf(a)));
+  const code = cut('const PUBF = {};', "const P0 = ()") + cut('let KDSEQ = 0;', 'async function kindDeals(') + cut('async function kindDeals(', '/** 카드의 평형 단추') + cut('const KG = {', '/* end = 실거래 자료의') + cut('function kindSeries(', 'function kindChart()') + cut('function kindChart()', 'function houseRentChart(');
+  const bad = []; let n = 0, stale = 0; const RW = { units: [['가동', '탑', '84㎡대', '1', 84, 1, 1, [], [], [], []]] }, OS = { units: [{ d: '가동', j: '1', n: '탑', t: [[20261201, 84, 3, 100000, 0, 0]] }] }, VS = { ta: { '가동|1|탑': [[20261201, 84, 3, 100000, 0]] } }, HS = { ta: [[20261201, '가동', '단독', '1*', 90, 100, '1990', 100000, '']] };
+  for (const g of ['11680', '26350', '50110']) for (const kind of ['o', 'v', 'd']) for (const dl of ['j', 'w']) for (const mode of ['0건', '404', '전월세만404', '모양다름', '500', '깨진글']) {
+    if (kind === 'd' && mode === '전월세만404') continue; n++;
+    const el = {}, $ = id => el[id] = el[id] || { innerHTML: '', querySelector: () => el.ch = { innerHTML: '', insertAdjacentHTML(p, t) { this.innerHTML += t; } } }; let phase = 's';
+    const res = (s, j) => ({ ok: s === 200, status: s, json: () => j === undefined ? Promise.reject(new SyntaxError('x')) : Promise.resolve(j) }), sale = u => /offi\//.test(u) && !/rent/.test(u) ? OS : /villa\/h/.test(u) ? VS : /villa\//.test(u) ? { b: [] } : /house/.test(u) ? HS : null;
+    const fetch = async u => { const S = sale(u); if (phase === 's') return S ? res(200, S) : res(404); if (S && kind !== 'd') return mode === '404' ? res(404) : res(200, S); return mode === '0건' ? res(200, kind === 'd' ? { e: {}, rr: [] } : kind === 'v' ? { units: [] } : RW) : /404/.test(mode) ? res(404) : mode === '모양다름' ? res(200, {}) : mode === '500' ? res(500) : res(200, undefined); };
+    const it = { kind, code: g, dong: '가동', jibun: '1', bname: '탑', bld: kind === 'v', zone: kind === 'd', area: 84, rent: [] }, win = { JDJ_PRICE: { wireMore() {}, mount(b) { b.innerHTML = '그림'; }, tipFn() {} } };
+    const F = new Function('K', 'M', '$', 'fetch', 'DATA', 'window', 'document', 'it', 'esc', 'ymdK', 'ymL', 'wonM', 'atText', 'houseRentChart', 'JDJ_PRICE', 'let KSEL = it, CSZ = { t: "all" }, IX = { months: ["202612"] }; const drawKdSz = () => {};' + code + '; return { kindDeals, KG, clear: () => { for (const k in PUBF) delete PUBF[k]; }, kindChart };')(K, M0, $, fetch, '', win, { getElementById: () => null }, it, x => String(x), String, String, String, String, (a, b, c, box) => { box.innerHTML = '그래프로 보여 드릴 계약이 없어요.'; }, win.JDJ_PRICE);
+    await F.kindDeals(it, 's'); const first = el.ch.innerHTML; F.clear(); phase = 'r'; const p = F.kindDeals(it, dl); if (/그림/.test(el.ch.innerHTML)) stale++; await p; F.KG.span = 6; F.kindChart();
+    const A = el.kdB.innerHTML, G = el.ch.innerHTML, say = t => /불러오지 못/.test(t) ? '못 받음' : /확인하지 못|아직 없어/.test(t) ? '모름' : /계약이 없/.test(t) ? '없음' : '값', want = mode === '0건' ? '없음' : /404/.test(mode) ? '모름' : '못 받음';
+    if (!/그림/.test(first) || say(A) !== want || say(G) !== want || /그림/.test(G) || new RegExp('매매').test(el.kgV.innerHTML)) bad.push([g, kind, dl, mode, say(A), say(G), want, A.slice(0, 80)]); }
+  ok(`목록 = 그래프: 자료 상태 ${n}조합(정상 0건·404·전월세만 404·모양 다름·500·깨진 글)`, n === 102 && !bad.length, bad.slice(0, 3)); ok('거래를 바꾸는 순간 앞 거래의 그래프가 남지 않음', stale === 0, stale);
+})().catch(e => check('자료 상태 시험이 멈춤 ' + e.stack.slice(0, 300), false, true));
+srcTest.then(() => {
 const bad = rows.filter(r => !r.ok);
 for (const r of rows) console.log((r.ok ? '통과 ' : '실패 ') + r.name + (r.ok ? '' : ` — 받은 값 ${JSON.stringify(r.got)}, 기대 ${JSON.stringify(r.want)}`));
 console.log(`\n${rows.length - bad.length}/${rows.length} 통과`);
 process.exit(bad.length ? 1 : 0);
+});

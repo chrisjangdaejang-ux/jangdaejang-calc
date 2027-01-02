@@ -343,6 +343,26 @@
     return out.length > 2 || !now.all ? out : [];
   }
 
+  /** 거래 파일의 상태 하나 → 목록과 그래프가 같은 말을 하게(1/2 독립 시험 72조합). 'ok' 볼 수 있음(0건이면 정말 없음) · 'miss' 그 지역·그 거래의 자료가 없음 · 'bad' 받았지만 약속한 모양이 아님
+      F = {od offi, rd rent/o·rent/v, vd villa, hd villa/h, hs house}(404 는 null) */
+  function srcState(it, deal, F) {
+    const ob = x => !!x && typeof x === 'object' && !Array.isArray(x), units = d => d == null ? 'miss' : ob(d) && Array.isArray(d.units) ? 'ok' : 'bad';
+    if (it.kind === 'o') {
+      if (deal === 's') return units(F.od);
+      const r = units(F.rd); if (r !== 'miss') return r;
+      /* 전월세 파일이 없을 때: 매매 파일에 그 거래의 대체 칸(전세 jl · 월세 wr)이 실제로 있을 때만. 칸이 없으면 0건이 아니라 모르는 것 */
+      const o = units(F.od); if (o !== 'ok') return o; const u = F.od.units.find(x => x && x.d === it.dong && jbN(x.j) === jbN(it.jibun) && (!it.okey || O().keyOf(x) === it.okey));
+      return u && Array.isArray(deal === 'j' ? u.jl : u.wr) ? 'ok' : 'miss';
+    }
+    if (it.kind === 'v') {
+      if (deal !== 's') return units(F.rd);
+      if (ob(F.hd) && ob(F.hd.ta) || ob(F.vd) && Array.isArray(F.vd.b)) return 'ok';
+      return F.hd == null && F.vd == null ? 'miss' : 'bad';
+    }
+    const h = F.hs; if (h == null) return 'miss';
+    return ob(h) && (deal === 's' ? Array.isArray(h.ta) || Array.isArray(h.rt) : ob(h.e) || Array.isArray(h.rr)) ? 'ok' : 'bad';
+  }
+
   const escH = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const ymdT = d => { const t = String(d || ''); return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}.${t.slice(4, 6)}.${t.slice(6, 8)}` : t; };
   const won = v => M().won(Math.round(v));
@@ -390,7 +410,7 @@
   }
 
   const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
-    rentRow, rentDeals, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
+    rentRow, rentDeals, srcState, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
