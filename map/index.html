@@ -1322,11 +1322,12 @@ function render(){
   let showName = false;
   saveUrl(z);
   let msg = '';
+  const wwhy = lv === 'danji' ? '' : C.wideWhy(lv, { mode: S.mode, dl: S.dl, size: S.size, price: S.price, age: S.age, hh: S.hh, jg: S.jg, stn: S.stn, hq: HQQ });   // 이 단계가 고른 거래·평형·조건을 못 따르면 까닭
   if (S.mode === 'reg') { futShapes(new Set()); return renderReg(z, lv, bb, next); }
   if (lv === 'sido') {
     for (const s of IX.sido) {
       const g = GEO && GEO.sido[s.id]; if (!g) continue;
-      const r = s.r || {}, v = S.mode === 'jr' ? (r.jr != null ? `전세 ${Math.round(r.jr)}%` : '') : S.mode === 'price' ? (r.mom != null ? `1년 ${r.mom > 0 ? '+' : ''}${r.mom}%` : '') : '';
+      const r = s.r || {}, v = wwhy ? '' : S.mode === 'jr' ? (r.jr != null ? `전세 ${Math.round(r.jr)}%` : '') : S.mode === 'price' ? (r.mom != null ? `1년 ${r.mom > 0 ? '+' : ''}${r.mom}%` : '') : '';
       gl.push({ k: 'S' + s.id, lat: g.c[1], lng: g.c[0], cls: 'gp sd', name: s.short, v, p: (s.units || 0) * (s.id === 's00' ? 100 : 1),   // 겹치면 서울을 먼저(경기 가운데와 가까움)
       tap: () => MAP.setView(g.c[1], g.c[0], C.LV.sido + 2) });
     }
@@ -1340,7 +1341,8 @@ function render(){
       const c = GEO.sgg[code]; if (!C.inBox(bb, c[1], c[0], 0.1)) continue;
       const g = sggOf(code); if (!g.name) continue;
       let v = '';
-      if (S.mode === 'price') { const s = g.s || []; for (let i = s.length - 1; i >= Math.max(0, s.length - 3); i--) if (s[i] > 0) { v = C.ppyText(s[i]); break; } }
+      if (wwhy) v = '';
+      else if (S.mode === 'price') { const s = g.s || []; for (let i = s.length - 1; i >= Math.max(0, s.length - 3); i--) if (s[i] > 0) { v = C.ppyText(s[i]); break; } }
       else if (S.mode === 'jr') v = g.r && g.r.jr != null ? `전세 ${Math.round(g.r.jr)}%` : '';
       let cls = 'gp';
       if (S.mode === 'fv' && gsBy[code] != null && PL && PL.regionPlace) { const rp = PL.regionPlace(IX, code, gsBy[code]); if (rp) { v = `${rp.n}곳 중 ${/약 /.test(rp.text) ? '약 ' : ''}${rp.r}위`; cls += rp.pos === '상위권' ? ' t5' : rp.pos === '하위권' ? ' t1' : ' t3'; } }
@@ -1361,7 +1363,8 @@ function render(){
         if (S.jg && (!HJ[d.code] || HJ[d.code] === 'wait')) jgCodes.add(d.code); if (HQQ && (HQQ._none || !hqOk(d))) continue; const b = C.pick(d, IX.months, fo); if (b) items.push({ d, b }); }
     }
     let kitems = [];                                                   // 오피스텔·빌라 동·단독·다가구 동
-    if (!HQQ) for (const it of kInView(bb)) { const v = K.valueOf(it, S.dl); if (!v.main && !v.old) continue; kitems.push({ d: it, b: { fv: null, jr: null, band: v.band || '', ppy: 0, price: v.v, u: [] }, kv: v }); }
+    if (!HQQ) for (const it of kInView(bb)) { if (S.size && S.kd === 'all' && (it.kind === 'bld' || it.kind === 'land')) continue;   // 상가·건물·토지는 평형이 없어 평형을 고르면 뺌
+      const v = K.valueOf(it, S.dl, S.kd === 'bld' || S.kd === 'land' ? '' : S.size); if (!v.main && !v.old) continue; kitems.push({ d: it, b: { fv: null, jr: null, band: v.band || '', ppy: 0, price: v.v, u: [] }, kv: v }); }
     const BMV = lv === 'danji' ? bMove(bb, kitems) : new Map();     // 상가·건물·토지: 가운데가 화면 밖인 동은 화면 안 그 동 쪽으로 옮김(옮길 자리가 없으면 주거와 같이 화면 가장자리 안쪽)
     /* 전세가율 보기: 내 집 시세와 같은 기준 값으로 바꿔 씀(구 파일을 받는 중이면 잠시 '불러오는 중') */
     let jrWait = jgCodes.size ? ensureHJ([...jgCodes]) : 0;
@@ -1372,7 +1375,7 @@ function render(){
     if (lv === 'dong') {
       for (const x of kitems) if (x.d.zone && !x.d.approx) { const v = vOf(x); gl.push({ k: 'K' + x.d.key, lat: x.d.lat, lng: x.d.lng, cls: 'gp kg kd-' + x.d.kind, name: x.d.name, v: v.main || (v.old ? v.old + ' ' + v.oldAt : ''), sub: x.d.kind === 'v' ? '동 요약' : '동 요약', p: x.d.n || 0, tap: () => openKindCard(x.d) }); }
       for (const g of C.groups(items, 'dong')) {
-        const v = C.groupText(S.mode, g);
+        const v = wwhy ? '' : C.groupText(S.mode, g);
         gl.push({ k: 'D' + g.k, lat: g.lat, lng: g.lng, cls: 'gp', name: g.dong, v, sub: `단지 ${g.n}`, p: g.n, tap: () => MAP.setView(g.lat, g.lng, C.LV.dong + 1) });
       }
       msg = !showA && S.mode === 'price' ? INFO(`${kindName} 동 시세 요약은 동 가운데에 점선으로 보여요(개별 위치가 아니에요). 오피스텔은 더 확대하면 건물별로 보여요.`, '동 시세 요약', `${kindName} · 점선 = 동 시세 요약`)
@@ -1420,6 +1423,7 @@ function render(){
   else if (!msg && S.nb && LAY.nb && LAY.nb.st === 'err') msg = '신축 공사 중 자료는 아직 준비 중이에요.';
   else if (!msg && S.bun && z < 12 && lv !== 'sido') msg = '분양 단지는 조금 더 확대하면 보여요.';
   else if (!msg && S.nb && z < 13 && lv !== 'sido') msg = '신축 공사 중 현장은 조금 더 확대하면 보여요.';
+  if (wwhy && showA && !/불러오/.test(typeof msg === 'string' ? msg : '')) msg = INFO(C.WIDE_WHY[wwhy], '값을 비운 까닭', wwhy === 'deal' ? `${S.dl === 'j' ? '전세' : '월세'} 값은 단지까지 확대하면 보여요` : '고른 조건은 더 확대하면 걸러져요');
   if (!showA && (lv === 'sido' || lv === 'sgg') && S.mode === 'price') {   // 아파트를 뺀 종류: 구·시·도 숫자는 아파트 자료라 비우고 확대 안내
     const bk = (S.kd === 'bld' || S.kd === 'land') && lv === 'sgg' ? bIndex() : null;
     for (const o of gl) { o.v = ''; if (bk && typeof bk === 'object' && o.k[0] === 'G') { const n = MB.sggCount(bk, o.k.slice(1), S.kd); o.v = n ? `${n.toLocaleString()}건` : ''; o.sub = n ? '최근 3년 거래' : ''; } }

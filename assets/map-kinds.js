@@ -154,7 +154,14 @@
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
      (예전: 자료 끝에서 3년보다 오래된 값은 말풍선에서 뺐음 → 거래가 드문 오피스텔·빌라·단독 동이 지도에서 사라졌음) */
-  function valueOf(it, deal) { return valueOf0(it, deal); }
+  /** size("s"|"m"|"l")를 주면 그 평형의 값만. 나눠 볼 수 없으면 값 없음 — 모든 평형을 합친 값을 그 평형 값처럼 보이지 않음(1/2) */
+  function valueOf(it, deal, size) { return size ? sizedOf(it, deal, size) : valueOf0(it, deal); }
+  function sizedOf(it, deal, size) {
+    const C = root.JDJ_MAPC || (typeof require === 'function' ? require('./map-core.js') : null), none = { main: '', old: '', at: '', v: 0 };
+    if (it.kind === 'o') return deal === 's' ? (C.sizeOf(it.area) === size ? valueOf0(it, deal) : none) : valueOf0(Object.assign({}, it, { rent: (it.rent || []).filter(r => C.sizeOf(r.area) === size) }), deal);
+    if (it.kind === 'v' && it.bld) { const L = it.last && it.last[deal]; return L && C.sizeOf(+L.area) === size ? valueOf0(it, deal) : none; }
+    return none;
+  }
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return null;

@@ -309,6 +309,15 @@
     if (mode === 'jr') return b.jr != null ? '전세 ' + pct(b.jr) : '';
     return eokShort(b.price);
   }
+  /* 넓은 단계(시·도·구·동) 말풍선이 고른 조건을 못 따르는 까닭('' = 따름). 이 단계의 자료는 '아파트 매매, 모든 평형' 하나뿐이라,
+     다른 것을 골랐을 때 그 값을 그대로 보이면 전세가 매매 값처럼 틀리게 읽힘(1/2 발견) → 값을 비우고 까닭을 적음 */
+  function wideWhy(lv, o) {
+    if (o.mode !== 'price' && o.mode !== 'jr') return '';
+    if (o.mode === 'price' && o.dl !== 's') return 'deal';
+    if (lv === 'dong') return '';                       // 동 단계 매매는 걸러진 단지들의 평균이라 평형·조건을 따름
+    return o.size ? 'size' : o.price || o.age || o.hh || o.jg || o.stn || o.hq ? 'cond' : '';
+  }
+  const WIDE_WHY = { deal: '전세·월세 값은 단지까지 확대하면 보여요. 지금 단계에는 매매 자료만 있어 값을 비워 뒀어요.', size: '평형별 값은 더 확대하면 보여요. 지금 단계 값은 모든 평형을 합친 것이라 비워 뒀어요.', cond: '고른 조건은 더 확대해야 걸러져요. 지금 단계 값은 조건을 거르지 않은 것이라 비워 뒀어요.' };
   function groupText(mode, g) {
     if (mode === 'fv') return g.fv != null ? `평균 ${Math.round(g.fv)}점` : '';
     if (mode === 'jr') return g.jr != null ? `전세 ${pct(g.jr)}` : '';
@@ -344,7 +353,7 @@
   const shortGu = n => { const t = String(n || '').split(' '); return t.length > 1 ? t[t.length - 1] : t[0]; };
 
   const API = { circleBox, shortGu, gather, declutter, settle, textW, fontScale, boxSize, LV, level, kakaoToZoom, zoomToKakao, SIZES, sizeOf, PRICES, priceOf, priceId, priceOk, AGES, STATION, HHS, JRS, jrOk, danjiOk, MODES, danjiList, bandInfo, pick, mergeGu, periodPick, PERIOD_MIN, gusIn, oldText, ymShort, ymdShort, lastAt, lastReal, quietText, groups, cluster, sidosIn, inBox,
-    eokShort, ppyText, pct, tone, TONES, mainText, groupText, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
+    eokShort, ppyText, pct, tone, TONES, mainText, groupText, wideWhy, WIDE_WHY, mineUrl, CMP_KEY, CMP_MAX, cmpId, cmpAdd, askUrl, mean };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
