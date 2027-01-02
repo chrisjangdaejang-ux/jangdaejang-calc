@@ -261,9 +261,9 @@
     const rep = G.regReport(sum, { dep: dep0 });
     box.innerHTML = '<div data-ru-dg></div>' + G.easyView(reg, { brand: typeof opt.brand === 'function' ? opt.brand() : opt.brand }) + `<section class="sim" aria-labelledby="simT"><h3 id="simT">내 보증금 순서 — 참고 계산</h3>
       <small>집이 경매로 팔린다고 가정하고, 나보다 앞선 권리(을구 근저당·전세권 등 합계)를 먼저 빼면 내 보증금이 얼마나 남는지 단순하게 계산해요. 법률 판단이 아니라 참고 계산이에요.</small>
-      <div class="g"><div><label for="simP">집값(시세, 만원)</label><input id="simP" inputmode="numeric" value="${price0 ? Math.round(price0).toLocaleString() : ''}" placeholder="예: 50,000"></div>
+      <div class="g"><div><label for="simP">집값(시세, 만원)</label><input id="simP" inputmode="numeric" data-num="dec" value="${price0 ? Math.round(price0).toLocaleString() : ''}" placeholder="예: 50,000"></div>
         <div><label for="simR">경매에서 팔릴 비율(%)</label><input id="simR" inputmode="numeric" value="80"></div>
-        <div><label for="simD">내 보증금(만원)</label><input id="simD" inputmode="numeric" value="${dep0 ? Math.round(dep0).toLocaleString() : ''}" placeholder="예: 30,000"></div></div>
+        <div><label for="simD">내 보증금(만원)</label><input id="simD" inputmode="numeric" data-num="dec" value="${dep0 ? Math.round(dep0).toLocaleString() : ''}" placeholder="예: 30,000"></div></div>
       <div class="out" data-sim-out aria-live="polite"></div>
       <small>가정: 경매에서 시세의 80%에 팔린다고 놓았어요(지역·시기마다 크게 달라요 — 직접 바꿔 보세요). 경매 비용, 집주인 세금(당해세), 소액 임차인 최우선변제, 나보다 먼저 들어온 다른 세입자 보증금은 넣지 않았어요. 내 전입·확정일자가 근저당보다 빠르면 그 근저당은 나보다 뒤예요.</small></section>
       <section class="tk" aria-labelledby="tkT"><h3 id="tkT">계약서에 넣을 만한 특약 문구 예시</h3><ol>${G.clauses(sum).map(c => `<li>${G.esc(c)}</li>`).join('')}</ol>

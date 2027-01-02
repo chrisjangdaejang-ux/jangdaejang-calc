@@ -19,7 +19,9 @@
   /** 금액 글자 → 만원: '3억' 30000 · '3억 2,000' 32000 · '2억5천' 25000 · '30,000' 30000 · '1.5억' 15000. 못 읽으면 null */
   function money(v) {
     if (v == null) return null; if (typeof v === 'number') return isFinite(v) ? v : null;
-    var s = String(v).replace(/[,\s원]/g, ''); if (!s) return null;
+    var J = (typeof window !== 'undefined' && window.JDJ_NUM) || null; if (J && J.money) return J.money(v);   // 화면에서는 입력칸 관문과 같은 함수로 읽음
+    if (/원\s*$/.test(String(v)) && !/[억만]\s*원\s*$/.test(String(v))) return null;   // '300000원'을 30억으로 읽지 않음
+    var s = String(v).replace(/[,\s원]/g, '').replace(/^\+/, ''); if (!s) return null;
     var neg = /^[-−]/.test(s); s = s.replace(/^[-−]/, '');
     var m = /^(?:(\d+(?:\.\d+)?)억)?(?:(\d+(?:\.\d+)?)천)?(?:(\d+(?:\.\d+)?)만?)?$/.exec(s);
     if (!m || !(m[1] || m[2] || m[3])) return null;

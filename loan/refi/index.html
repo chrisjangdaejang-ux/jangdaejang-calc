@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../assets/num-in.js?v=1"></script>
 <link rel="manifest" href="../../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
@@ -127,7 +128,7 @@
       <div class="fl"><label for="bal">남은 대출금</label><div class="box"><input id="bal" inputmode="numeric" value="30000"><span>만 원</span></div><div class="conv" id="balC"></div></div>
       <div class="fl"><label for="cur">지금 금리</label><div class="box"><input id="cur" inputmode="decimal" value="4.5"><span>%</span></div></div>
       <div class="fl"><label for="nw">새 대출 금리</label><div class="box"><input id="nw" inputmode="decimal" value="3.9"><span>%</span></div></div>
-      <div class="fl"><label for="yrs">남은 기간</label><div class="box"><input id="yrs" inputmode="numeric" value="25"><span>년</span></div></div>
+      <div class="fl"><label for="yrs">남은 기간</label><div class="box"><input id="yrs" inputmode="numeric" data-num="dec" value="25"><span>년</span></div></div>
       <div class="fl"><label for="ela">대출 받은 지</label><div class="box"><input id="ela" inputmode="numeric" value="12"><span>개월</span></div></div>
       <div class="fl"><label for="typ">갚는 방식</label><div class="box"><select id="typ"><option value="eq">원리금균등</option><option value="pr">원금균등</option><option value="bl">만기일시</option></select></div></div>
     </div>
@@ -157,7 +158,9 @@
   'use strict';
   const R = window.JDJ_REFI, $ = id => document.getElementById(id);
   const won = v => { v = Math.round(v); const s = v < 0 ? '−' : ''; v = Math.abs(v); const w = Math.round(v / 1e4), e = Math.floor(w / 1e4), m = w % 1e4;   /* 만 원 반올림 먼저 — '1억 10,000만 원' 자리올림 방지(calc #481) */ if (e && m) return s + e + '억 ' + m.toLocaleString() + '만 원'; if (e) return s + e + '억 원'; if (m) return s + m.toLocaleString() + '만 원'; return s + v.toLocaleString() + '원'; };
-  const num = id => { const x = parseFloat(String($(id).value).replace(/[^0-9.]/g, '')); return isFinite(x) ? x : NaN; };
+  const num = id => window.JDJ_NUM ? JDJ_NUM.read($(id)) : NaN;   /* 공통 숫자 관문(assets/num-in.js) — 맞지 않는 글자면 NaN, 까닭은 칸 아래에 나옴 */
+  const blank = id => !String($(id).value).trim();
+  const span = m => m % 12 ? (m > 12 ? Math.floor(m / 12) + '년 ' : '') + m % 12 + '개월' : m / 12 + '년';
   const QS = new URLSearchParams(location.search);
   const st = { fee: 0.6, hor: 60 };
   [['bal', 'b'], ['cur', 'c'], ['nw', 'n'], ['yrs', 'y'], ['ela', 'e']].forEach(([id, k]) => { const v = QS.get(k); if (v && isFinite(+v)) $(id).value = v; });
@@ -169,15 +172,16 @@
     $('err').textContent = '';
     const bal = num('bal') * 1e4, yrs = num('yrs');
     $('balC').textContent = bal > 0 ? won(bal) : '';
-    const o = { balance: bal, curRate: num('cur'), newRate: num('nw'), months: Math.round(yrs * 12), type: $('typ').value, feeRate: st.fee, elapsed: num('ela') || 0, otherCost: (num('oth') || 0) * 1e4, horizon: st.hor };
-    if (!(bal > 0) || !(yrs > 0) || !(o.curRate >= 0) || !(o.newRate >= 0)) { $('out').hidden = true; $('err').textContent = bal > 0 || !$('bal').value ? '' : '숫자를 확인해 주세요.'; return; }
-    if (o.curRate > 30 || o.newRate > 30) { $('out').hidden = true; $('err').textContent = '금리는 연 % 숫자로 넣어 주세요(예: 4.5).'; return; }
+    const o = { balance: bal, curRate: num('cur'), newRate: num('nw'), months: Math.round(yrs * 12), type: $('typ').value, feeRate: st.fee, elapsed: blank('ela') ? 0 : num('ela'), otherCost: (blank('oth') ? 0 : num('oth')) * 1e4, horizon: st.hor };
+    if (!(bal > 0) || !(o.months > 0) || !(o.curRate >= 0) || !(o.newRate >= 0) || !(o.elapsed >= 0) || !(o.otherCost >= 0)) { $('out').hidden = true; LAST = null; $('err').textContent = ['bal', 'cur', 'nw', 'yrs'].some(blank) ? '' : '숫자를 확인해 주세요. 고치면 바로 다시 계산해 드려요.'; return; }
+    if (o.curRate > 30 || o.newRate > 30) { $('out').hidden = true; LAST = null; $('err').textContent = '금리는 연 % 숫자로 넣어 주세요(예: 4.5).'; return; }
     const W = R.waitCompare(o), r = W.now; LAST = r;
-    const hl = st.hor ? (st.hor / 12) + '년' : '남은 기간 끝까지';
+    const hl = span(r.horizon), cut = st.hor && r.horizon < st.hor;   /* 고른 기간이 아니라 실제로 셈한 기간(남은 기간이 더 짧으면 그만큼) */
+    const why = o.newRate > o.curRate ? ' 새 금리가 더 높아서 아끼는 이자가 없어요.' : o.newRate === o.curRate ? ' 새 금리가 지금과 같아서 비용을 메울 이자가 생기지 않아요.' : ' 새 금리가 낮지만, 대출이 끝날 때까지 아끼는 이자를 모두 더해도 갈아타는 비용(' + won(r.cost) + ')보다 적어요.';
     const cls = r.verdict === 'gain' ? 'pos' : r.verdict === 'loss' ? 'neg' : '';
     const head = r.verdict === 'gain' ? '갈아타면 ' + hl + ' 동안 <b>' + won(r.net) + '</b> 아껴요' : r.verdict === 'loss' ? '지금 갈아타면 ' + hl + ' 동안 <b>' + won(-r.net) + '</b> 손해예요' : hl + ' 동안 거의 본전이에요';
     $('sum').innerHTML = '<h2>' + hl + ' 기준 손익</h2><div class="big ' + cls + '">' + (r.net >= 0 ? '+' : '') + won(r.net) + '</div><p class="verdict">' + head + '.' +
-      (r.breakEven ? (r.breakEven <= r.horizon ? ' 비용은 <b>' + r.breakEven + '개월</b> 만에 아낀 이자로 메워져요.' : ' 적어도 <b>' + r.breakEven + '개월</b>은 갖고 있어야 본전이에요.') : ' 새 금리가 높거나 같아서 비용을 메우지 못해요.') +
+      (r.breakEven ? (r.breakEven <= r.horizon ? ' 비용은 <b>' + r.breakEven + '개월</b> 만에 아낀 이자로 메워져요.' : ' 적어도 <b>' + r.breakEven + '개월</b>은 갖고 있어야 본전이에요.') : why) + (cut ? ' 대출이 남은 기간이 ' + hl + '이라 ' + hl + '까지만 셈했어요.' : '') +
       (o.type !== 'bl' ? ' 첫 달 납입액은 ' + won(r.payCur) + ' → ' + won(r.payNew) + ' (' + (r.monthlyDiff >= 0 ? '−' : '+') + won(Math.abs(r.monthlyDiff)) + ').' : ' 매달 이자는 ' + won(r.payCur) + ' → ' + won(r.payNew) + '.') + '</p>';
     $('det').innerHTML = '<h2>계산 내용</h2><dl class="kv">' +
       '<dt>아끼는 이자 (' + hl + ')</dt><dd>' + won(r.saved) + '</dd>' +

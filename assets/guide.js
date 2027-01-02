@@ -470,7 +470,7 @@
             body = `<h3>${esc(chips.join(' · '))} — 구별 예상 가격부터 보여 드릴게요</h3><p class="exn">단지별 시세를 불러오는 중이에요. 먼저 구 실거래 중간값(3.3㎡당) × ${st.area || 84}㎡로 계산한 예시예요.</p>
               <ul class="gex">${pv.slice(0, 6).map(x => `<li><span class="nm"><b>${esc(x.name)}</b><small>3.3㎡당 ${esc(C().won(x.ppy))}</small></span><span class="v">${esc(C().won(x.price))}</span></li>`).join('')}</ul>${pv.length > 6 ? `<p class="gtn">외 ${pv.length - 6}개 구</p>` : ''}`;
           }
-          const nq = NQ ? `<div class="gnq" data-nk="${esc(nk)}"><p class="t">${esc(NQ.t)}</p><div class="o">${NQ.opts.map(o => `<button type="button" data-nv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${NQ.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" placeholder="직접: 예 8억" aria-label="예산 직접 입력"><button type="button" data-nfree="1">적용</button></span>' : ''}${NQ.free === 'gu' ? `<select aria-label="구 고르기" data-ngu="1"><option value="">다른 구 고르기</option>${Object.keys(IX.sgg).filter(c => IX.sgg[c].sido === st.sido).map(c => IX.sgg[c].name).sort((x, y) => x.localeCompare(y, 'ko')).map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-nskip="1">이대로 보기</button></div>` : '';
+          const nq = NQ ? `<div class="gnq" data-nk="${esc(nk)}"><p class="t">${esc(NQ.t)}</p><div class="o">${NQ.opts.map(o => `<button type="button" data-nv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${NQ.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" data-num="kr" placeholder="직접: 예 8억" aria-label="예산 직접 입력"><button type="button" data-nfree="1">적용</button></span>' : ''}${NQ.free === 'gu' ? `<select aria-label="구 고르기" data-ngu="1"><option value="">다른 구 고르기</option>${Object.keys(IX.sgg).filter(c => IX.sgg[c].sido === st.sido).map(c => IX.sgg[c].name).sort((x, y) => x.localeCompare(y, 'ko')).map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-nskip="1">이대로 보기</button></div>` : '';
           ans.innerHTML = `<section class="ginst"><div class="gi-hd"><span class="bd ${units ? 'ok' : 'ex'}">${units ? '바로 답' : '예시로 먼저'}</span><span class="tt">${esc(sc.t)}</span></div>${body}${nq}
             <div class="gbtn"><a class="p" href="${esc(C().findMapUrl(st, R, BASE))}" data-track="guide_find_map">같은 조건으로 지도에서 보기 ›</a><a href="${esc(BASE + 'buy/report/')}">내 예산 맞춤 단지 ›</a></div>${fbHtml(sc.id, 'top')}</section>`;
           fbWire(ans); ans.dataset.ms = String(Math.round(performance.now() - t0));
@@ -704,7 +704,7 @@
     const lid = 'gq_' + id;
     if (q.type === 'money') {
       const v = val != null && val !== '' ? Number(val).toLocaleString('ko-KR') : '';
-      return `<div class="gq" data-q="${id}"><label class="t" for="${lid}">${esc(q.t)}</label>${hint}<div class="unit"><input id="${lid}" type="text" inputmode="numeric" autocomplete="off" placeholder="예: 30000 또는 3억" value="${esc(v)}"><span>만 원</span></div><p class="pre" aria-live="polite">${v ? esc(C().won(+val)) : ''}</p>${memNote}</div>`;
+      return `<div class="gq" data-q="${id}"><label class="t" for="${lid}">${esc(q.t)}</label>${hint}<div class="unit"><input id="${lid}" type="text" inputmode="numeric" data-num="kr" autocomplete="off" placeholder="예: 30000 또는 3억" value="${esc(v)}"><span>만 원</span></div><p class="pre" aria-live="polite">${v ? esc(C().won(+val)) : ''}</p>${memNote}</div>`;
     }
     if (q.type === 'num') return `<div class="gq" data-q="${id}"><label class="t" for="${lid}">${esc(q.t)}</label>${hint}<div class="unit"><input id="${lid}" type="number" inputmode="decimal" step="any" value="${esc(val != null ? val : (q.def != null ? q.def : ''))}"><span>${esc(q.unit || '')}</span></div>${memNote}</div>`;
     if (q.type === 'date') return `<div class="gq" data-q="${id}"><label class="t" for="${lid}">${esc(q.t)}</label>${hint}<input id="${lid}" type="date" min="1990-01-01" max="2100-12-31" value="${esc(val || '')}">${memNote}</div>`;
@@ -747,11 +747,8 @@
       <div class="lb">공시가격(만 원, 선택 — 종부세 계산)</div><input type="text" inputmode="numeric" aria-label="${N} 집 공시가격(만 원)" data-hf="pub" value="${h.pub ? Number(h.pub).toLocaleString('ko-KR') : ''}"></div>`;
   }
   /* 금액 글자 → 만원: '30000', '3억 5천', '3억', '2,500' */
-  function moneyIn(t) {
-    t = String(t || '').trim(); if (!t) return null;
-    if (/^[\d,]+(\.\d+)?$/.test(t)) return Math.round(parseFloat(t.replace(/,/g, '')));
-    const m = C().moneys(t + (/[억천만]$/.test(t) ? '' : '만')); return m.length ? m[0].v : null;
-  }
+  /** 금액 칸 → 만 원. 읽기는 입력칸 관문(num-in.js)과 같은 함수 하나 */
+  const moneyIn = t => (root.JDJ_NUM ? root.JDJ_NUM.money(t) : null);
 
   function mountFlow(el) {
     if (!el) return;

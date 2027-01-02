@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../../assets/num-in.js?v=1"></script>
 <link rel="manifest" href="../../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../../assets/icons/zy-favicon-48.png">
@@ -120,7 +121,7 @@ h1{font-size:clamp(26px,6.5vw,34px);margin:8px 0 10px}
           <div class="rad"><label><input type="radio" name="ap" value="y" checked> 승인받았어요</label><label><input type="radio" name="ap" value="n"> 아직이에요</label></div>
           <small>승인 전에도 신청은 받아요. 주택은 공고 승인 뒤부터 노출돼요(오피스텔·상가는 아래 분양신고 기준).</small></div>
         <div class="f" id="pdateBox"><label for="pdate">입주자모집공고일 <i>*</i></label><input id="pdate" type="date"></div>
-        <div class="f full"><label for="no">청약홈 공고번호 (주택, 선택)</label><input id="no" inputmode="numeric" maxlength="10" placeholder="예: 2026000373"><small>숫자 10자리 · 적어 주시면 분양가·세대수·일정을 청약홈 공고 그대로 보여 드려요(지도 위치도 자동)</small></div>
+        <div class="f full"><label for="no">청약홈 공고번호 (주택, 선택)</label><input id="no" data-num="id" inputmode="numeric" maxlength="10" placeholder="예: 2026000373"><small>숫자 10자리 · 적어 주시면 분양가·세대수·일정을 청약홈 공고 그대로 보여 드려요(지도 위치도 자동)</small></div>
         <div class="f full"><label for="url">공고문 또는 홈페이지 주소 <i>*</i></label><input id="url" type="url" inputmode="url" maxlength="300" required placeholder="https://"><small>https:// 로 시작하는 주소만 받을 수 있어요</small></div>
         <div class="f full"><label for="img">대표 이미지 주소 (선택)</label><input id="img" type="url" inputmode="url" maxlength="300" placeholder="https://…jpg"><small>https 이미지 주소 · 조감도 등 공고 내용과 맞는 이미지</small></div>
       </div>

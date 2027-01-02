@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="../assets/num-in.js?v=1"></script>
 <link rel="manifest" href="../manifest.webmanifest">
 <meta name="theme-color" content="#FFFFFF">
 <link rel="icon" type="image/png" href="../assets/icons/zy-favicon-48.png">
@@ -141,9 +142,9 @@ table.cards td[data-k]:before{content:attr(data-k);display:block;font-size:12px;
   <div class="grid">
     <form class="panel" id="form" onsubmit="return false">
       <h2>내 조건<small>입력한 값은 이 기기 화면에서만 계산하고 어디에도 보내지 않아요.</small></h2>
-      <div class="field"><label for="cash">쓸 수 있는 현금</label><div class="inp"><input id="cash" inputmode="numeric" placeholder="예: 30000"><span class="unit">만 원</span></div><div class="hint">전세·월세 보증금을 돌려받아 쓸 돈도 넣어 주세요.</div></div>
-      <div class="field"><label for="income">연 소득(세전, 부부 합산)</label><div class="inp"><input id="income" inputmode="numeric" placeholder="예: 7000"><span class="unit">만 원</span></div></div>
-      <div class="field"><label for="debt">다른 대출 1년 원리금</label><div class="inp"><input id="debt" inputmode="numeric" placeholder="없으면 0"><span class="unit">만 원</span></div></div>
+      <div class="field"><label for="cash">쓸 수 있는 현금</label><div class="inp"><input id="cash" inputmode="numeric" data-num="dec" placeholder="예: 30000"><span class="unit">만 원</span></div><div class="hint">전세·월세 보증금을 돌려받아 쓸 돈도 넣어 주세요.</div></div>
+      <div class="field"><label for="income">연 소득(세전, 부부 합산)</label><div class="inp"><input id="income" inputmode="numeric" data-num="dec" placeholder="예: 7000"><span class="unit">만 원</span></div></div>
+      <div class="field"><label for="debt">다른 대출 1년 원리금</label><div class="inp"><input id="debt" inputmode="numeric" data-num="dec" placeholder="없으면 0"><span class="unit">만 원</span></div></div>
       <div class="field"><span class="lb">주택 보유</span><div class="seg" id="own"><button type="button" data-v="first" class="on">생애최초</button><button type="button" data-v="none">무주택</button><button type="button" data-v="one">1주택(팔 예정)</button></div><div class="hint">생애최초 = 본인·배우자 모두 집을 가진 적이 없음</div></div>
       <div class="field"><span class="lb">가구</span>
         <label class="ck"><input type="checkbox" id="newly"> 신혼(혼인 7년 안)</label>

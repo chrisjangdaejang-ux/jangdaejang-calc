@@ -457,14 +457,10 @@
   function nqHtml(id, st, H) {
     const k = next(id, st); if (!k) return '';
     const q = Q[k], gus = H.IX && H.IX.sgg ? Object.keys(H.IX.sgg).filter(c => /^11/.test(c)).map(c => H.IX.sgg[c].name).sort((x, y) => x.localeCompare(y, 'ko')) : [];
-    return `<div class="gnq" data-rk="${esc(k)}"><p class="t">${esc(q.t)}</p>${q.hint ? `<p class="h">${esc(q.hint)}</p>` : ''}<div class="o">${q.opts.map(o => `<button type="button" data-rv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${q.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" placeholder="직접: 예 4억" aria-label="금액 직접 입력"><button type="button" data-rfree="1">적용</button></span>' : ''}${q.free === 'gu' ? `<select aria-label="구 고르기" data-rgu="1"><option value="">다른 구 고르기</option>${gus.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-rskip="1">이대로 보기</button></div>`;
+    return `<div class="gnq" data-rk="${esc(k)}"><p class="t">${esc(q.t)}</p>${q.hint ? `<p class="h">${esc(q.hint)}</p>` : ''}<div class="o">${q.opts.map(o => `<button type="button" data-rv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${q.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" data-num="kr" placeholder="직접: 예 4억" aria-label="금액 직접 입력"><button type="button" data-rfree="1">적용</button></span>' : ''}${q.free === 'gu' ? `<select aria-label="구 고르기" data-rgu="1"><option value="">다른 구 고르기</option>${gus.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-rskip="1">이대로 보기</button></div>`;
   }
-  function moneyIn(t) {
-    const s = String(t || '').replace(/[,\s원]/g, ''); if (!s) return null;
-    const m = /^(\d+(?:\.\d+)?)억(?:(\d+)(천)?(만)?)?$/.exec(s); if (m) return Math.round(+m[1] * 10000 + (m[2] ? (m[3] ? +m[2] * 1000 : +m[2]) : 0));
-    const n = /^(\d+(?:\.\d+)?)(천만|천|만)?$/.exec(s); if (!n) return null; const v = +n[1];
-    return n[2] === '천만' || n[2] === '천' ? v * 1000 : n[2] === '만' ? v : v <= 100 ? Math.round(v * 10000) : Math.round(v);
-  }
+  /** 금액 칸 → 만 원(단위 없이 100 이하면 억). 읽기는 입력칸 관문(num-in.js)과 같은 함수 하나 */
+  function moneyIn(t) { return typeof window !== 'undefined' && window.JDJ_NUM ? window.JDJ_NUM.money(t, 100) : null; }
   /** 다음 단계(값 채운 링크) */
   function nextLinks(id, st, R, H) {
     const B = H.BASE, r0 = R.rows[0], L = [];
