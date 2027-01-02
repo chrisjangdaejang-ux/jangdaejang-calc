@@ -120,12 +120,22 @@
   }
 
   /** 달별 시세(전용 3.3㎡당, 3개월 이동 가운데값) — s = [시작 칸, ㎡당…], 칸 0 = hm(YYYYMM) → {months, a} */
-  function series(b, hm) {
-    const s = b && b.u && b.u.s; if (!Array.isArray(s) || s.length < 2 || !/^\d{6}$/.test(String(hm || ''))) return null;
+  /*  end(YYYYMM, 선택) = 자료 기준 달: 공개 파일의 월별 값(s)은 파일을 만든 달에서 끝나는데 거래 목록(t)에는 그 뒤 새 거래(mergeTx)가 붙음(1/2 ChatGPT #1034)
+      → 그 달까지 늘리고, s 에 값이 없는데 실제 거래가 있는 달은 같은 규칙(그 달까지 3개월, 지분·면적 없는 거래 뺀 가운데값)으로 실제 거래에서 냄. 거래가 없는 달은 0 그대로.
+      cnt = 그 달 신고 건수 전부, ok = 그중 값을 낼 수 있는 건수(지분·면적 없음 뺌) — '거래 없음'과 '거래는 있는데 값을 못 냄'을 가름 */
+  function series(b, hm, end) {
+    const E = /^\d{6}$/.test(String(end || '')), s = b && b.u && b.u.s, has = Array.isArray(s) && s.length >= 2 && /^\d{6}$/.test(String(hm || '')), first = E && b && b.u ? (b.u.t || []).map(t => String(t[0]).slice(0, 6)).sort()[0] : '';
+    if (!has && !/^\d{6}$/.test(first || '')) return null;
     const add = (ym, n) => { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return String(y) + String(m + 1).padStart(2, '0'); };
     const months = [], a = [];
-    for (let i = 1; i < s.length; i++) { months.push(add(hm, s[0] + i - 1)); a.push(s[i] > 0 ? Math.round(s[i] * PY) : 0); }
-    return { months, a };
+    if (!has) { months.push(first); a.push(0); }   // 공개 파일 뒤에 처음 거래된 건물은 월별 값(s)이 아직 없음 → 거래 목록만으로
+    else for (let i = 1; i < s.length; i++) { months.push(add(hm, s[0] + i - 1)); a.push(s[i] > 0 ? Math.round(s[i] * PY) : 0); }
+    if (!E) return { months, a };
+    while (months[months.length - 1] < String(end)) { months.push(add(months[months.length - 1], 1)); a.push(0); }
+    const by = new Map(), cnt = months.map(() => 0), ok = months.map(() => 0), ix = new Map(months.map((ym, i) => [ym, i]));
+    for (const t of b.u.t || []) { const ym = String(t[0]).slice(0, 6), i = ix.get(ym); if (i !== undefined) cnt[i]++; if ((t[5] & 2) || !(t[1] > 0) || !(t[3] > 0)) continue; if (i !== undefined) ok[i]++; (by.get(ym) || by.set(ym, []).get(ym)).push(t[3] / t[1] * PY); }
+    months.forEach((ym, i) => { if (a[i] > 0 || !ok[i]) return; const w = [0, -1, -2].reduce((L, k) => L.concat(by.get(add(ym, k)) || []), []); a[i] = Math.round(med(w)); });
+    return { months, a, cnt, ok };
   }
 
   /** 찾기: 건물 이름 일부 또는 '동 지번'·'지번' → 맞는 건물(거래 많은 순) */
