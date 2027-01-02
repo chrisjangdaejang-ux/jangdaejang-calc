@@ -1,5 +1,5 @@
 /* engine #333 매트릭스 4회차 '표 없는 턴 33개' 원인별 고침 — 자료·계산이 있는데 표가 없던 것
-   ① 주택 외(오피스텔·상가·건물·토지) 취득세 계산표 ② 땅 면적 + 용도지역 → 최대 규모 계산표 ③ 동 거래를 못 찾으면 시·군·구 전체 숫자를 대신 내지 않음(area_trades) · 실행: node tools/table-gaps-1223-test.js */
+   ① 주택 외(오피스텔·상가·건물·토지) 취득세 계산표 ② 땅 면적 + 용도지역 → 최대 규모 계산표 ③ 동 거래가 없으면 그 동의 사실 먼저 + 참고로 시·군·구 전체(area_trades) · 실행: node tools/table-gaps-1223-test.js */
 'use strict';
 require('../assets/zone-ord-data.js');
 const AT = require('../assets/assistant-tools.js'), T = require('../tax/tax-engine.js'), RT = require('../assets/asst-rule-tools.js'), G = require('../assets/guide-core.js'), fs = require('fs'), path = require('path');
@@ -57,6 +57,6 @@ const E = { T, today: '2026-12-23', ADJ: { isAdjusted: () => false } };
   const sdN = await AT.run({ id: 'x', tool: 'transfer_tax', args: { acq: '2017', acqp: 60000, salep: 120000, hh: 1, live: 'acq', gu: '마포구', sale_date: '2027' } }, EA);
   check('⑰ 판 날을 올해(\'2026\')만 말하면 오늘(2026-12-23)로 — 12월 31일로 잡지 않음 · 다른 해는 그해 12월 31일', sdY.ok && sdY.value.saleDate === '2026-12-23' && sdN.ok && sdN.value.saleDate === '2027-12-31', [sdY.value && sdY.value.saleDate, sdN.value && sdN.value.saleDate]);
   const AS = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-tools.js'), 'utf8');
-  check('③ area_trades: 동 거래를 못 찾으면 시·군·구 전체 숫자를 대신 내지 않고 그렇다고 밝힘(1/2 바뀜 — 실제 동작 시험은 ri-scope-test)', /dong_none: a\.dong/.test(AS) && !/전체로 보여 드려요/.test(AS.slice(AS.indexOf('TOOLS.area_trades')))); 
+  check('③ area_trades: 동 거래가 없으면 그 동의 사실 먼저 + 참고로 시·군·구 전체(1/2 세 도구 같은 함수 — 실제 동작 시험은 ri-scope-test)', /H0\.dongFacts\(/.test(AS) && /TLr\.refTable\(/.test(AS)); 
   console.log(`\n${n - fail}/${n} 통과`); process.exit(fail ? 1 : 0);
 })();

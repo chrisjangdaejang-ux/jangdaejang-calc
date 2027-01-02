@@ -21,6 +21,8 @@
     if (!r) return ''; const k = RK[kind] || kind, rent = !!RK[kind], l = linkOf({ k, g, gu, d: r.dong, j: r.jibun, n: r.name, a: k === 'apt' ? r.area : '', b: k === 'apt' || rent ? bandOf(r.area) : '', deal: rent ? (+r.mon > 0 ? 'w' : 'j') : 's' });
     return (l.href || '').replace(/&from=asst$/, '');
   }
+  /** 화면에 적은 부동산 이름 → 그 부동산 상세로 가는 이름(이을 수 없으면 글자 그대로). html 은 이미 글자 처리한 이름, base 는 사이트 처음 주소('../' 등) */
+  function a(p, html, base, track) { const h = (linkOf(p).href || '').replace(/&from=asst$/, ''); return h ? `<a class="plk" href="${(base || '') + h.replace(/&/g, '&amp;').replace(/"/g, '%22')}"${track ? ` data-track="${track}"` : ''}>${html}</a>` : html; }
   /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
   function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
@@ -35,7 +37,8 @@
       return { href: 'mine/?' + q({ sd: /^s\d{2}$/.test(S(p.sd)) ? p.sd : '', d: [g, d, j, n].join('|'), b: S(p.b), a: +p.a > 0 ? Math.round(+p.a * 100) / 100 : '', from: 'asst' }) };
     }
     if (rent && (k === 'offi' || k === 'villa') && d && open(j)) return { href: 'jeonse/?' + q({ k: k === 'offi' ? 'o' : 'v', g, d: [d, j, n].join('|'), b: S(p.b), from: 'asst' }) };   // 매매 없이 전월세만 있는 건물을 내 집 시세로 보내면 빈 화면(1/2 제주 포레팰리스)
-    if (k === 'offi' && d && (open(j) || (!j && n))) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + (open(j) ? j : '#' + n), from: 'asst' }) };
+    if (rent && (k === 'offi' || k === 'villa' || k === 'apt')) return { href: '', why: '지번 비공개' };   // 전월세 줄은 전월세 상세로만. 지번을 모르면 이름이 같아도 매매 화면으로 보내지 않음(1/2 반례: 학익동 빈 지번 오피스텔 전월세 543건이 매매 상세로)
+    if (k === 'offi' && d && open(j)) return { href: 'mine/?' + q({ t: 'o', og: g, ob: d + '|' + j, from: 'asst' }) };
     if (k === 'villa' && d && open(j)) return { href: 'mine/?' + q({ t: 'v', vg: g, vb: [d, j, n].join('|'), from: 'asst' }) };
     if (/^(comm|shop)$/.test(k) && open(j) && d) return { href: 'mine/?' + q({ t: 'c', cg: g, cb: d + '|' + j, from: 'asst' }) };   // 상가 건물: 공개 자료로 그 건물 거래·그래프(대장·토지는 그 화면 단추로)
     const tk = k === 'villa' ? 'villa' : k === 'offi' ? 'offi' : k === 'apt' ? 'apt' : TLK[k], T = tl();
@@ -159,7 +162,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { a, rowHref, bandOf, uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

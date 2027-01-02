@@ -956,8 +956,8 @@ async function homeEntry(p, base, C) {
   let scr = 0;
   if (!process.env.CAT_BASE && !process.env.CAT_NO_SCREEN) {
     const { execFile } = require('child_process'), L = ['setjump-visible-test.js', 'toend-cover-test.js', 'foot-tap-test.js', 'visible-controls-test.js', 'owner-gate-dom-test.js', 'asst-mydj-test.js'];
-    const run = t => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)], { timeout: 175000, maxBuffer: 1e8 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })));
-    const R = await Promise.all(L.map(run)); R.push(await run('name-links-screen-test.js'));   // 이름 누르기는 비서·상세 화면을 실제로 여는 무거운 시험이라 다른 화면 시험이 끝난 뒤 혼자
+    const run = (t, a) => new Promise(r => execFile(process.execPath, [path.join(__dirname, t)].concat(a || []), { timeout: 175000, maxBuffer: 1e8 }, (e, o, x) => r({ t, ok: !e && !/건너뜀/.test(o), o: String(o || '') + String(x || '') })));
+    const R = await Promise.all(L.map(run)); { const rest = Math.floor(288 - process.uptime()); R.push(await run('name-links-screen-test.js', ['--dev=alt', '--sec=' + Math.max(40, Math.min(150, rest))])); }   /* 이 작업은 300초에 끊기므로 남은 시간만 씀 — 다 못 돌리면 시험이 '못 돌린 것'으로 실패를 알림. 종류마다 휴대폰·PC 를 번갈아(두 기기 모두는 전국 실행 --sd=all 에서) */   // 이름 누르기는 비서·상세 화면을 실제로 여는 무거운 시험이라 다른 화면 시험이 끝난 뒤 혼자
     R.forEach(r => console.log(`${r.ok ? '통과' : '실패'} 화면 시험 ${r.t}: ${r.ok ? r.o.trim().split('\n').slice(-1)[0] : '\n' + r.o.trim()}`)); scr = R.filter(r => !r.ok).length;
   }
   process.exit(nOk === all.length - nNa && !scr ? 0 : 1);

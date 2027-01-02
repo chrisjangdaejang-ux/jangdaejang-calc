@@ -129,7 +129,9 @@
   function riScope(F, want) { const m = /^([가-힣0-9]+(?:읍|면)) ([^,]+)$/.exec(String(want || '').trim()); if (!m || !F) return null;
     if (F.er) return { dong: m[0], emd: m[1], ri: m[2], e: F.er[m[0]] || null, has: !!F.er[m[0]], say: '' };
     return { dong: m[1], emd: m[1], ri: '', say: `이 자료는 ${m[1]}까지만 적혀 있어 ${m[2]}만 따로 셀 수 없어요. ${m[1]} 전체 결과예요` }; }
-  const Z25 = () => new Array(25).fill(0);   // er 가 있는데 그 리가 없으면 25달 동안 0건(자료 약속)
+  /** er 에 없는 리의 25달: 원자료를 다 받은 달만 0건, 못 받은 달(erx[칸])은 null(모름). erx 칸이 없는 예전 파일은 모두 모름(engine #647) */
+  const zeroOf = (F, k) => { const X = F && F.erx, L = X && typeof X === 'object' ? X[k] : null; return new Array(25).fill(0).map((_, i) => (!X || (Array.isArray(L) && L.map(String).indexOf(String(ymAdd(F.to, i - 24))) >= 0) ? null : 0)); };
+  const riMiss = (RS, d) => (RS && RS.ri && !d ? `${RS.dong} 거래량은 원자료를 다 받지 못해 아직 알 수 없어요(0건이라는 뜻이 아니에요). 아래는 시·군·구 전체 숫자예요` : '');
   function dongIn(text, file) {
     const f = String(text || '').replace(/\s/g, ''); let best = '';
     Object.keys((file && file.e) || {}).forEach(d => {
@@ -238,7 +240,7 @@
     let dsum = null, dong = ''; const RS = F1 && o.dong ? riScope(F1, o.dong) : null;
     if (F1 && o.dong) {
       dong = RS ? RS.dong : F1.e && F1.e[o.dong] ? o.dong : dongIn(o.dong, F1);
-      const e = RS && RS.ri ? { n: RS.has ? RS.e.n : Z25() } : dong && F1.e[dong], dc = e && cmp(e.n, to, ok, n);
+      const e = RS && RS.ri ? { n: RS.has ? RS.e.n : zeroOf(F1, 'n') } : dong && F1.e[dong], dc = e && cmp(e.n, to, ok, n);
       if (dc) dsum = { dong, now: dc.now, yago: dc.yago, pct: dc.pct, from: dc.from, to: dc.to, months: n };
     }
     /* 말한 읍·면·동을 자료에서 못 찾으면 시군구 전체 숫자라는 걸 밝힘(조용히 바꿔 답하지 않음 — engine #239) */
@@ -281,7 +283,7 @@
     const basis = [`${area} ${KO} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (hs) basis.push(`그중 지분 거래(땅 일부만 사고판 것) ${n0(hs.now)}건(1년 전 ${n0(hs.yago)}건)`);
     if (ru && jm && jm !== '대') basis.push(`임야·논밭 등(임야·밭·논·과수원·목장용지·잡종지를 모두 합친 것${jm === 'farm' ? ' — 농지(밭·논·과수원)만 센 숫자가 아님' : ''}) ${span(ru.from, ru.to)} ${n0(ru.now)}건 — 1년 전 ${n0(ru.yago)}건`);
-    if (RS && RS.say) { value.scope_note = RS.say; basis.unshift(RS.say); }
+    { const sy = (RS && RS.say) || riMiss(RS, dsum); if (sy) { value.scope_note = sy; basis.unshift(sy); } }
     if (dsum) basis.push(`${dong} ${span(dsum.from, dsum.to)} ${n0(dsum.now)}건 — 1년 전 같은 때 ${n0(dsum.yago)}건`);
     if (years) basis.push(`${area} ${JIMOK_KO[jm] || jm} 연도별 일반 거래(지분 거래 뺌): ${yTxt(years)}`);
     if (dongYears) basis.push(`${dsum.dong} ${JIMOK_KO[jm] || jm} 연도별 일반 거래(지분 거래 뺌): ${yTxt(dongYears)}`);
@@ -499,7 +501,7 @@
     if (!c) return { ok: false, why: 'nodata' };
     const area = nm || (F && F.nm) || '전국';
     /* 동: 최근 12개월 vs 그 전 12개월(동 칸이 그 기간만 있음) */
-    if (RS && RS.ri) { const A = RS.e || {}, ks = K.f === 'house' ? [o.kind === 'house_rent' ? 'r' : 't'] : o.kind === 'bunyang' ? ['b'] : o.kind === 'ipju' ? ['i'] : ['b', 'i'], S = ks.map(k => (RS.has ? A[k] : Z25())), dc = S.every(Array.isArray) ? cmp(S[0].map((_, i) => (S.some(a => a[i] == null) ? null : S.reduce((s, a) => s + a[i], 0))), to, ok, 12) : null;
+    if (RS && RS.ri) { const A = RS.e || {}, ks = K.f === 'house' ? [o.kind === 'house_rent' ? 'r' : 't'] : o.kind === 'bunyang' ? ['b'] : o.kind === 'ipju' ? ['i'] : ['b', 'i'], S = ks.map(k => (RS.has ? A[k] : zeroOf(F, k))), dc = S.every(Array.isArray) ? cmp(S[0].map((_, i) => (S.some(a => a[i] == null) ? null : S.reduce((s, a) => s + a[i], 0))), to, ok, 12) : null;
       if (dc) dsum = { dong, now: dc.now, yago: dc.yago, pct: dc.pct, from: dc.from, to: dc.to, p36: null, pp36: null }; }
     else if (dong && F && F.e[dong]) {
       const e = F.e[dong];
@@ -521,13 +523,13 @@
       .map(r => K.f === 'house' ? { date: r[0], dong: r[1], type: r[2], area: r[4], land: r[5], amt: r[7] } : { date: r[0], dong: r[1], apt: r[2], area: r[4], floor: r[5], amt: r[6], kind: r[7] === '입' ? '입주권' : '분양권' }) : [];
     const rrent = F && o.kind === 'house_rent' ? (F.rr || []).filter(r => !dong || inR(r, 7)).slice(0, 3).map(r => ({ date: r[0], dong: r[1], type: r[2], area: r[3], dep: r[4], rent: r[5] })) : [];
     const tk = o.kind === 'ipju' ? x => x.i12 : o.kind === 'bunyang' ? x => x.b12 : x => x.b12 + x.i12;   // 물어본 종류 거래가 많은 단지 순
-    const top = F && K.f === 'presale' ? (F.cx || []).filter(x => (!dong || x.e === dong) && tk(x) > 0).sort((a, b) => tk(b) - tk(a)).slice(0, 3).map(x => ({ apt: x.a, dong: x.e, b12: x.b12, i12: x.i12 })) : [];
+    const top = F && K.f === 'presale' ? (F.cx || []).filter(x => (!dong || (RS && RS.ri ? x.e === RS.emd && x.q === RS.ri : x.e === dong)) && tk(x) > 0).sort((a, b) => tk(b) - tk(a)).slice(0, 3).map(x => ({ apt: x.a, dong: x.q ? `${x.e} ${x.q}` : x.e, b12: x.b12, i12: x.i12 })) : [];
     const value = { kind: o.kind, kindKo: K.nm, area, sd: ((I.sid || {})[((I.g || {})[code] || {}).sid] || {}).nm || '', code, dong: dsum ? dong : '', months: n, now: c.now, yago: c.yago, prev: c.prev, pct: c.pct, from: c.from, to: c.to, few: c.few,
       say: dirKo(c), monthly, med, recent: recent.concat(rrent), top, dongSum: dsum };
     const basis = [`${area} ${K.nm} ${span(c.from, c.to)} 계약 ${n0(c.now)}건 — 1년 전 같은 때(${span(c.yfrom, c.yto)}) ${n0(c.yago)}건`];
     if (dsum) basis.push(`${dong} 최근 12개월(${span(dsum.from, dsum.to)}) ${n0(dsum.now)}건 — 그 전 12개월 ${n0(dsum.yago)}건`);
     if (med) basis.push(`가운데 거래가 ${won(med.v)}(${ymKo(med.ym)} 계약${K.f === 'presale' ? ', 크기 섞임' : ', 집 크기 섞임'})`);
-    if (RS && RS.say) { value.scope_note = RS.say; basis.unshift(RS.say); }
+    { const sy = (RS && RS.say) || riMiss(RS, dsum); if (sy) { value.scope_note = sy; basis.unshift(sy); } }
     return { ok: true, value, basis, asOf: `${ymKo(c.to)} 계약까지(자료 ${String((F && F.v) || I.v || '').replace(/-/g, '.')})`,
       assume: [`가장 최근 달(${ymKo(to)})은 신고(계약 뒤 30일 안)가 아직 들어오는 중이라 비교에서 뺐어요`, '계약 해제된 거래는 뺐어요', c.few ? '거래가 적어 한두 건으로도 비율이 크게 바뀌어요' : '', '거래 건수는 값이 오르거나 내린다는 뜻이 아니에요'].filter(Boolean),
       src: [SRC] };

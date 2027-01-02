@@ -139,7 +139,7 @@
      구역 이름이 단지 여럿('우성1·2차')이면 하나로 정하지 않음 · 대표 지번을 알면 같은 동·같은 지번(산 구별)이면서 이름도 통하는 단지가 하나뿐일 때만 · 대표 지번을 모르면 이름이 똑같은 단지가 그 시·군·구에 하나뿐일 때만
      · 지번을 가린 단지, 재개발처럼 여러 집이 섞인 구역은 잇지 않음. units = price/{구}.json units [구, 동, 단지, 면적대, 전용, …, 8 지번] · umd = 구역 동 이름(알 때) */
   var APX = /아파트|맨션|맨숀|재건축|정비사업|정비구역|\s|[()\-.]/g, nj = function (x) { return String(x || '').replace(/\s+/g, ''); };
-  var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)/g, '$1'); };
+  var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)(?=\d)/g, '$1-').replace(/(\d+)(단지|차)/g, '$1'); };   // '1차2단지'는 '1-2' — 번호를 붙여 '12단지'로 만들지 않음
   /* 단지가 여럿인 이름: 번호 사이 이음표('1·2차'·'1/2차'·'1-2차'·'1차 및 제2차'), '차'나 '단지'가 두 번('1차 2차'), 이름 두 개('가람1차와 나람2차') */
   var MANY = function (n) { n = String(n || '').replace(/제\s*(?=\d)/g, ''); return /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\/+\-]|및|와|과)\s*[가-힣]*\d/.test(n) || /[·,ㆍ&\/]/.test(n) || (n.match(/\d\s*차/g) || []).length > 1 || (n.match(/\d\s*단지/g) || []).length > 1; };
   function aptOf(z, units, umd) {
