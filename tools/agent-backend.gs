@@ -15199,6 +15199,11 @@ function pushKeyCell(k) {
   const p = String(k.p || ''), a = String(k.a || '');
   return /^[A-Za-z0-9_-]{80,100}$/.test(p) && /^[A-Za-z0-9_-]{16,32}$/.test(a) ? JSON.stringify({ p: p, a: a }) : '';
 }
+/** 키 칸에 브라우저 종류(w: sb 삼성 인터넷·cr 크롬·ff·sf·ot)를 함께 — 도착률을 길별로 나누기 위함. 진단이 없으면 예전 값을 그대로 */
+function pushKeyWay(ky, dg, old) {
+  if (!ky) return ky; const J = v => { try { return JSON.parse(String(v || '')) || {}; } catch (e) { return {}; } }, m = /^(sb|cr|ff|sf|ot)/.exec(String(dg || '')), w = m ? m[1] : J(old).w || '', y = J(ky);
+  if (!w || !y.p) return ky; y.w = w; return JSON.stringify(y);
+}
 /** 대표 표시: 미리 보기 기기(pv)가 대표 카카오 운영자 계정(BRIEF_ADMIN_IDS) 세션을 함께 보냈을 때만 1. 세션이 있는데 운영자가 아니면 0, 세션이 없으면 null(그대로 둠) */
 function pushOwnerOf(b) {
   if (!b || !b.s) return null;
@@ -16106,11 +16111,6 @@ function kDay(now) { return new Date(now + 9 * 3600000).toISOString().slice(0, 1
 function kCell(v) { return v instanceof Date ? ymd(v) : String(v || ''); }   // 시트가 날짜로 바꿔도 같은 글자로
 /** 대표 원고 장부를 속성 한 칸(9KB) 안에 맞춤 — 오래된 줄부터 덜어 냄(마지막 5줄은 남김) */
 function ownerLedgerText(L) { let a = L.slice(-60), t = JSON.stringify(a); while (t.length > 8500 && a.length > 5) { a = a.slice(1); t = JSON.stringify(a); } return t; }
-/** 키 칸에 브라우저 종류(w: sb 삼성 인터넷·cr 크롬·ff·sf·ot)를 함께 — 도착률을 길별로 나누기 위함. 진단이 없으면 예전 값을 그대로 */
-function pushKeyWay(ky, dg, old) {
-  if (!ky) return ky; const m = /^(sb|cr|ff|sf|ot)/.exec(String(dg || '')), o = parseJ(old, null), w = m ? m[1] : o && o.w || '', y = parseJ(ky, null);
-  if (!w || !y) return ky; y.w = w; return JSON.stringify(y);
-}
 /** 길 종류: app 앱 · ios 애플 웹 푸시(아이폰 홈 화면 앱, 맥 사파리 포함) · sb · cr · ff · etc 모름(다음에 앱을 열 때 채워짐) */
 function pushWayOf(r) {
   const e = String(r && r[1] || '').replace(/^'/, ''), y = parseJ(r && r[7], null), w = y && y.w;
@@ -16209,7 +16209,7 @@ function pushRatePlan(rows, first, two, arr) {
   const by = {}; first.forEach(f => { if (['accepted', 'unknown', 'claimed'].indexOf(f.st) < 0) return; const q = f.kind + '|' + f.who; if (!by[q] || f.at < by[q].at) by[q] = f; });
   Object.keys(by).forEach(q => { const f = by[q], g = f.kind + '|' + pushWayOf(of[f.k]), z = G[g] = G[g] || [0, 0, 0, 0, 0, 0, 0], s = two.find(x => x.who === f.who && x.kind === f.kind && (x.st === 'accepted' || x.st === 'unknown' || x.st === 'claimed'));
     const t = Math.min.apply(null, [f.k].concat(devs[f.who] || [], s ? [s.k] : []).map(k => A[f.kind + k] || Infinity)), m = (t - f.at) / 60000;
-    z[0]++; if (m <= 10) z[1]++; if (m <= 60) z[2]++; else if (t < Infinity) z[3]++; else z[4]++; if (s) { z[5]++; if (t < Infinity && t >= s.at - 60000) z[6]++; } });
+    z[0]++; if (m < 10) z[1]++; if (m < 60) z[2]++; else if (t < Infinity) z[3]++; else z[4]++; if (s) { z[5]++; if (t < Infinity && t >= s.at - 60000) z[6]++; } });
   return Object.keys(G).sort().map(g => g.split('|').concat(G[g]));
 }
 /** 09:10 뒤 대표 원고 확인 없는 날 기록·메일, 10:10 뒤 도착률 한 번(기록만 — 다시 보내지 않음) */

@@ -12,7 +12,7 @@ import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 import { histOp, purgeGone, HIST } from './chatstore.js';
-import { morning, omTest, omAckCheck, ready as omReady , kstMin, SEND_TO, SECOND_FROM } from './morning.js';
+import { morning, omTest, omAckCheck, ready as omReady, kstMin, SEND_TO, SECOND_FROM } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
 export { ChatStore } from './chatstore.js';
