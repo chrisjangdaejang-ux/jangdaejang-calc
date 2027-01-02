@@ -34,7 +34,8 @@ function make(o) {
     out: x => x,   // ContentService 대신 그대로(아래 post 가 JSON 으로)
     PropertiesService: { getScriptProperties: () => ({ getProperty: k => props.has(k) ? props.get(k) : null, setProperty: (k, v) => { props.set(k, String(v)); }, deleteProperty: k => { props.delete(k); } }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, tryLock() { return true; }, releaseLock() {} }) },
-    Utilities: {
+    MailApp: { getRemainingDailyQuota: () => 50 },   // 메일은 bOps 에서만(아래 기록). 남은 한도만 봄
+    Utilities: { getUuid: () => require('crypto').randomUUID(),
       DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' },
       computeDigest: (alg, s) => Array.from(crypto.createHash(alg).update(String(s), 'utf8').digest()).map(b => b > 127 ? b - 256 : b),
       formatDate: (d, tz, f) => { const k = new RealDate(+d + 9 * 3600e3); if (f !== 'yyyy-MM-dd') throw Error('formatDate ' + f); return k.getUTCFullYear() + '-' + pad(k.getUTCMonth() + 1) + '-' + pad(k.getUTCDate()); }
