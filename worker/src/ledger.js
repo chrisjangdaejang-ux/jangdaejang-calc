@@ -3,7 +3,8 @@
    한 번에 한 요청씩 처리(Durable Object) → 구글 서버의 잠금(withLock)과 같은 효과. 응답 경로에서 구글 서버를 기다리지 않음. */
 import { DurableObject } from 'cloudflare:workers';
 import { makeEnv } from './gasenv.js';
-import { dailyMorning, dailyRid, phaseOf } from './morning.js';
+import { urgentApp, urPhase } from './urgent.js';
+import { dailyMorning, dailyRid, phaseOf, secondMorning, FCM_REST } from './morning.js';
 const DAILY_RETRY = 20, DAILY_WAIT = 10000, dayOf = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);   // 연결 문제로 멈추면 10초 뒤 다시, 잇달아 20번까지(09:00 전에만)
 
 /* 구글 서버 스크립트 속성 중 새 서버가 따라 쓰는 값(10분마다 동기화 — 대표가 Apps Script 에서 바꾸면 새 서버도 따라감) */
@@ -29,7 +30,30 @@ export class Ledger extends DurableObject {
     if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
     return true;
   }
+  /** 앱 기기 중요 알림(18:10~) 이어 보내기 — 'urgent-app' 이름의 객체만(아침 원고·예산 장부와 따로). 같은 날 시간 안에서만, 쉬는 중이면 1분 뒤 다시 */
+  async urgentArm() { await this.ctx.storage.put('urgent', { n: 0 }); if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100); return true; }
+  async urgentRun(u) {
+    const st = this.ctx.storage; let r = null; if (urPhase(Date.now()) && u.n < 400) { try { r = await urgentApp(this.env, Date.now()); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('ur', JSON.stringify(r)); }
+    const at = r && r.more ? Date.now() + 500 : r && r.wait ? Date.now() + FCM_REST + 1000 : 0;
+    if (at && urPhase(at)) { await st.put('urgent', { n: u.n + 1 }); await st.setAlarm(at); } else await st.delete('urgent');
+  }
+  /** 1/2 둘째 길 — 'second-send' 이름의 객체만. 알람 한 번 = 새 실행이라 사람이 많아도 나눠서 이어 감. 주소·기기 정보는 저장하지 않음(답을 못 받은 번호만) */
+  async secondArm() {
+    const o = await this.ctx.storage.get('second'), day = dayOf(Date.now());
+    await this.ctx.storage.put('second', { n: 0, day, pend: o && o.day === day && o.pend || '' });
+    if (await this.ctx.storage.getAlarm() == null) await this.ctx.storage.setAlarm(Date.now() + 100);
+    return true;
+  }
+  async secondAlarm(s) {
+    const st = this.ctx.storage, now = Date.now(); let r;
+    try { r = await secondMorning(this.env, now, { pend: s.day === dayOf(now) ? s.pend : '', begin: async () => { await st.put('second', { n: s.n, day: s.day, pend: '' }); await st.sync(); } }); } catch (e) { r = { act: 'skip', why: 'err' }; }
+    if (r.act !== 'skip' || r.why && !/^(off|none|not_time)$/.test(r.why)) console.log('p2', JSON.stringify({ act: r.act, why: r.why, n: r.n, okN: r.okN, unk: r.unk, bad: r.bad, late: r.late, recorded: r.recorded, r: r.r }));
+    if (r.more && s.n < 400) { await st.put('second', { n: s.n + 1, day: s.day, pend: r.pend || '' }); await st.setAlarm(Date.now() + (r.pend ? DAILY_WAIT : 500)); }
+    else if (r.pend) await st.put('second', { n: 0, day: s.day, pend: r.pend }); else await st.delete('second');
+  }
   async alarm() {
+    const ur = await this.ctx.storage.get('urgent'); if (ur) return this.urgentRun(ur);
+    const s2 = await this.ctx.storage.get('second'); if (s2) return this.secondAlarm(s2);
     const st = this.ctx.storage, d = await st.get('daily'); if (!d) return;
     let r = null;
     if (phaseOf(Date.now()) === 'send' && d.n < 400) { try { r = await dailyMorning(this.env, Date.now(), { run: d.run, pend: d.pd === dayOf(Date.now()) ? d.pend : undefined }); } catch (e) { r = { act: 'skip', why: 'err' }; } console.log('dy', JSON.stringify(r)); }
@@ -38,6 +62,8 @@ export class Ledger extends DurableObject {
     if (!cur || cur.run !== d.run) return;   // 그사이 10분 예약 실행이 새로 맡김 — 알람은 이미 잡혀 있음
     if (r && r.retry) { const e = (d.e || 0) + 1; await st.put('daily', Object.assign({ run: d.run, n: d.n + 1, e }, pd)); if (e <= DAILY_RETRY) await st.setAlarm(Date.now() + DAILY_WAIT); else await this.dailyFail('retry_limit', r); }   // 스무 번 넘게 안 되면 다음 10분 예약 실행이 같은 번호로 이어 감
     else if (r && r.more && (r.act === 'send' && r.recorded || r.act === 'skip' && r.why === 'moved')) { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(Date.now() + 500); }
+    /* 앱 발송 설정 고장(인증·권한)으로 앱 기기만 못 보냄: 웹은 이미 보냈고, 쉬는 시간(1분)이 끝나면 앱만 다시 봄. 마감까지 안 풀리면 못 보낸 대수를 남김(정상 종료로 보이지 않게 — ChatGPT #998) */
+    else if (r && r.wait > 0) { const at = Date.now() + FCM_REST + 1000; if (phaseOf(at) === 'send') { await st.put('daily', { run: d.run, n: d.n + 1 }); await st.setAlarm(at); } else { await this.dailyFail('app_rest', Object.assign({}, r, { total: r.wait })); await st.delete('daily'); } }
     else { if (r && (r.why === 'targets' || r.why === 'ledger' || r.why === 'err' || /^server_old|^targets_bad/.test(r.why || ''))) await this.dailyFail(r.why, r); await st.delete('daily'); }
   }
   /** 다 보내지 못하고 멈춘 까닭을 남김(정상 종료와 구분 — 개수만, 기기 정보 없음). 로그에서도 'dy-fail' 로 찾음 */

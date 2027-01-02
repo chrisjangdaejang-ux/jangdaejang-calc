@@ -89,6 +89,13 @@
   function hexOf(t) { try { return root.crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(t))).then(function (h) { return Array.prototype.map.call(new Uint8Array(h), function (b) { return ('0' + b.toString(16)).slice(-2); }).join(''); }).catch(function () { return ''; }); } catch (e) { return Promise.resolve(''); } }
   function proof(a, ep) { return /^[A-Za-z0-9_-]{16,32}$/.test(String(a || '')) ? hexOf(a + '|' + ep) : Promise.resolve(''); }
   function proofOff(a, id) { return proof(a, 'off|' + id); }
+  /** 이 휴대폰에 깔린 집예보 앱으로 지금 화면을 여는 주소(#1017). 이 브라우저의 기기 번호와, 이 기기에만 있는 auth 로 만든 한 번 쓰는 증명(auth 자체는 넣지 않음)을 함께 넘김
+      → intent 주소는 같은 휴대폰의 앱만 열 수 있으므로, 앱이 서버에 '같은 휴대폰'이라고 확실하게 알릴 수 있음. 알림을 켠 기기가 아니면 증명 없이 화면만 엶 */
+  function appLink(path) {
+    var s = load(), b = new Uint8Array(16); root.crypto.getRandomValues(b);
+    var n = Array.prototype.map.call(b, function (x) { return ('0' + x.toString(16)).slice(-2); }).join(''), q = 'p=' + encodeURIComponent(path || '');
+    return (s.id && !s.bad ? proof(s.a, 'same|' + n) : Promise.resolve('')).then(function (p) { return 'intent://open?' + q + (p ? '&w=' + s.id + '&n=' + n + '&s=' + p : '') + '#Intent;scheme=zipyebo;package=com.zipyebo.app;end'; });
+  }
   function keep(id, a, k) { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pset', id && a ? { id: id, a: a, vk: String(k || '') } : null); } catch (e) {} }
   /** 구독 얻기: 있으면 그대로, 다른 열쇠로 만든 옛 구독이거나 renew 면 끊고 새로 */
   function take(r, k, renew) {
@@ -122,7 +129,7 @@
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
-                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
+                ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 offFlush({ e: String(sub.endpoint || ''), id: res.id });
                 return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 };
               });
@@ -234,6 +241,10 @@
   }
   /** 앱을 열 때: 조용히 확인하고, 며칠째 도착 기록이 없으면 묻지 않고 새 주소로 다시 연결(7일에 한 번까지). 아이폰은 새 구독이 막힐 수 있어 스스로 끊지 않고 결과만 알림 */
   function tend() {
+    /* 알림의 [여기서는 그만 받기]를 누른 기기(kv/pstop = 누른 시각): 허용이 그대로여도 다시 연결하지 않고 남은 기록만 지움. 그 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음 */
+    return peekOf('pstop').then(function (t) { var s = load(); return s.id && +t > (+s.on || 0) ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend1(); });
+  }
+  function tend1() {
     /* 껐는데 확인이 덜 됐거나, 끈 뒤 서비스 워커가 늦게 옮긴 주소(pset)가 남았으면 마저 지움(새로 구독하지 않음) */
     if (!load().id) return (ls.get(OFFP) === '1' ? Promise.resolve(1) : peekOf('poff').then(function (o) { return o === 1 ? peekOf('pset') : null; })).then(function (z) { return z ? unsubscribe().then(function () { return { ok: true, act: 'none' }; }) : tend2(); });
     return tend2();
@@ -259,7 +270,7 @@
     }).catch(function () { return { ok: false, why: 'support' }; });
   }
 
-  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
+  var API = { dgOf: dgOf, idOf: idOf, STORE: STORE, support: support, ios: ios, standalone: standalone, state: state, subscribe: subscribe, keysOf: keysOf, unsubscribe: unsubscribe, touch: touch, heal: heal, tend: tend, offLeft: function () { return offList().length; }, proof: proof, appLink: appLink, test: test, subBody: subBody, unsubBody: unsubBody, openBody: openBody };
   root.JDJ_APUSH = API;
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
 })(typeof window !== 'undefined' ? window : globalThis);
