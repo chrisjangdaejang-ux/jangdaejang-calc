@@ -326,7 +326,7 @@ tbody tr:last-child th,tbody tr:last-child td{border-bottom:0}
   $('out').innerHTML = '<div class="cols"><div>' + H.filter(function (h) { return !/id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div><div>' + H.filter(function (h) { return /id="s-(near|lp|bld|landarea)"/.test(h); }).join('') + '</div></div>';
   /* 확정 실거래 표(종류 단추) */
   if (o.exact) {
-    var SHOW = 12, cur = '', lim = SHOW, uk = many ? UT[o.kind] : '', mine = function (r) { return !uk || r.kind === uk || r.loc === 'confirmed'; };
+    var SHOW = 12, cur = '', lim = SHOW, uk = many ? UT[o.kind] : '', mine = function (r) { return !uk || r.kind === uk; };
     var draw = function () {
       var L = o.exact.rows.filter(function (r) { return r.deal === cur && mine(r); });
       var multi = o.exact.kinds.length > 1;

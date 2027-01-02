@@ -459,7 +459,9 @@ function djOn(){
 }
 
 /* ---------- 결과: 아파트·빌라·오피스텔 ---------- */
+let UNIT_N = 0;
 async function showUnit(key, band, opt){
+  const my = ++UNIT_N;      // 먼저 누른 단지의 답이 늦게 와도 나중에 고른 단지를 덮지 않게
   const kind = S.kind; let units, meta, grpD;
   if (kind === 'a'){
     const d0 = (GA[S.sd] || new Map()).get(key); if (!d0) return;
@@ -467,7 +469,7 @@ async function showUnit(key, band, opt){
     if ($('sgg').value !== d0.code){ $('sgg').value = d0.code; fillDanji(key); }
     if ($('danji').value !== key) $('danji').value = key;
     $('res').hidden = false; if (!CUR || CUR.key !== key) $('res').innerHTML = '<div class="loading">시세를 불러오는 중이에요…</div>';
-    try { meta = await kindUnits('a', d0.code); } catch (e) { $('res').innerHTML = '<div class="empty">전월세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
+    try { meta = await kindUnits('a', d0.code); } catch (e) { if (my === UNIT_N) $('res').innerHTML = '<div class="empty">전월세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
     const parts = key.split('|');   // 구|동|지번|단지
     units = meta.units.filter(u => u[0] === parts[1] && String(u[3]) === parts[2] && u[1] === parts[3]);
     grpD = { dong: d0.dong, jibun: d0.jibun, name: d0.apt };
@@ -477,6 +479,7 @@ async function showUnit(key, band, opt){
     if ($('dong').value !== d0.dong){ $('dong').value = d0.dong; pickDong(); }
     if ($('danji').value !== key) $('danji').value = key;
   }
+  if (my !== UNIT_N) return;
   if (!units.length){ $('res').hidden = false; $('res').innerHTML = '<div class="empty">이 단지의 전월세 자료를 찾지 못했어요.</div>'; return; }
   units = units.slice().sort((a, b) => a[4] - b[4]);
   if (!band || !units.some(u => u[2] === band)){ const b84 = units.find(u => u[2] === '84㎡대'); band = (b84 || units.slice().sort((a, b) => (b[5] + b[6]) - (a[5] + a[6]))[0])[2]; }
@@ -937,6 +940,7 @@ async function fillAgents(c){
 }
 
 /* ---------- 시작 ---------- */
+const PICKED = { on: false }; for (const i of ['sido', 'sgg', 'danji', 'sres', 'ktabs']) for (const ev of ['change', 'click']) $(i).addEventListener(ev, e => { if (ev === 'change' || e.target.closest('button')) PICKED.on = true; }, true);      // 사람이 고르면 그 순간 적어 둠 — 늦게 끝난 지번 조회가 덮지 않게
 async function init(){
   try { [IX, RX] = await Promise.all([getJ('index.json'), getJ('rent/index.json')]); }
   catch (e) { $('loadMsg').textContent = '전월세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; drawTabs(); return; }
@@ -965,7 +969,7 @@ async function init(){
   if (S.sd === sd && S.kind === 'a' && qd && GA[sd] && GA[sd].has(qd)) showUnit(qd, S.band);
   else if (S.sd === sd && S.kind === 'a' && qd && GA[sd]) {       // 빈 화면으로 두지 않음(engine #508 — 원래 지번으로 들어왔는데 전월세는 대표 지번 쪽에만 있던 것)
     const LK = window.JDJ_LOTKEEP, h = await getJ('price/h/' + qd.split('|')[0] + '.json').catch(() => null), r = LK.find(qd, GA[sd], h && h.mv);
-    if (S.sd !== sd || S.kind !== 'a' || S.key) { /* 기다리는 사이 사람이 다른 것을 골랐으면 그대로 둠 */ }
+    if (PICKED.on || S.sd !== sd || S.kind !== 'a' || S.key) { /* 기다리는 사이 사람이 다른 것을 골랐으면 그대로 둠 */ }
     else if (r.key) { if (r.st === 'main') S.lot = { key: r.key, t: LK.mainSay(r) }; await showUnit(r.key, S.band); }
     else { $('res').hidden = false; $('res').innerHTML = `<div class="empty" role="status">${LK.noneHtml(r, '전월세')}</div>`; $('res').querySelectorAll('[data-lk]').forEach(b => { b.onclick = () => showUnit(b.dataset.lk, '', {scroll:true}); }); }
   }

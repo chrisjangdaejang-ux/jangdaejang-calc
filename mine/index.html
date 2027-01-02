@@ -1301,6 +1301,7 @@ function navSetup(){
 }
 
 /* ---------- 시작 ---------- */
+const PICKED = { on: false }; for (const i of ['sido', 'sgg', 'danji', 'sres']) for (const ev of ['change', 'click']) $(i).addEventListener(ev, e => { if (ev === 'change' || e.target.closest('button')) PICKED.on = true; }, true);      // 사람이 고르면 그 순간 적어 둠 — 늦게 끝난 지번 조회가 덮지 않게
 async function init(){
   try { const r = await fetch(DATA + 'index.json', {cache:'no-cache'}); if (!r.ok) throw 0; IX = await r.json(); }
   catch (e) { $('loadMsg').textContent = '시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
@@ -1333,7 +1334,7 @@ async function init(){
   else if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
   else if (qd && GROUPS[sd]) {                                     // 목록에 없는 열쇠: 같은 지번에서 이름만 바뀐 단지는 바로, 대표 지번으로 묶인 단지는 밝히고, 이름만 같은 다른 지번은 고르게(engine #508 — 말없이 다른 지번을 열지 않음)
     const LK = window.JDJ_LOTKEEP, h = await fetch(DATA + 'price/h/' + code + '.json').then(r => r.ok ? r.json() : null).catch(() => null), r = LK.find(qd, GROUPS[sd], h && h.mv);
-    if (S.sd !== sd || S.dkey) { /* 기다리는 사이 사람이 다른 단지나 시·도를 골랐으면 그대로 둠 */ }
+    if (PICKED.on || S.sd !== sd || S.dkey) { /* 기다리는 사이 사람이 다른 단지나 시·도를 골랐으면 그대로 둠 */ }
     else if (r.key) { if (r.st === 'main') S.lot = { key: r.key, t: LK.mainSay(r) }; await showDanji(r.key, q.get('b')); }
     else {
       $('res').hidden = false;
