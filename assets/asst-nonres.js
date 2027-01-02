@@ -55,7 +55,7 @@
     jeonse: { f: 'rent', t: '전세(아파트·빌라·오피스텔)', unit: '', src: '국토교통부 아파트·연립다세대·오피스텔 전월세 실거래' }
   };
   /** 만 원 → '12억 3,000만 원' */
-  function won(m) { m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`; }
+  function won(m) { if (+m > 0 && +m < 0.95) { const w = Math.round(m * 1e4); return w >= 1000 ? `${Math.round(w / 1000)}천 원` : `${w.toLocaleString('ko-KR')}원`; } m = Math.round(+m || 0); const e = Math.floor(m / 10000), r = m % 10000; return e && r ? `${e.toLocaleString('ko-KR')}억 ${r.toLocaleString('ko-KR')}만 원` : e ? `${e.toLocaleString('ko-KR')}억 원` : `${r.toLocaleString('ko-KR')}만 원`; }
   const ymd8 = v => { const s = String(v || ''); return s.length >= 8 ? `${s.slice(0, 4)}.${s.slice(4, 6)}.${s.slice(6, 8)}` : s.length >= 6 ? `${s.slice(0, 4)}.${s.slice(4, 6)}` : s; };
   const ymKo = ym => { const s = String(ym || ''); return s.length >= 6 ? `${s.slice(0, 4)}년 ${+s.slice(4, 6)}월` : s; };
   function ymAdd(ym, k) { let y = +String(ym).slice(0, 4), m = +String(ym).slice(4, 6) + k; while (m < 1) { m += 12; y--; } while (m > 12) { m -= 12; y++; } return `${y}${String(m).padStart(2, '0')}`; }

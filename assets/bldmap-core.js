@@ -84,14 +84,17 @@
   const plain = d => !(d.flag & 2);
 
   /* ---------- 글자 ---------- */
+  const lt1 = m => { const w = Math.round(m * 1e4); return w >= 1000 ? `${Math.round(w / 1000)}천 원` : `${w.toLocaleString('ko-KR')}원`; };   // 1만 원이 안 되는 값(땅 3.3㎡당 3천 원 등)을 0원으로 만들지 않음 — 거래 목록·지도·비서가 같은 글자
   /** 만원 → 지도 말풍선용 짧은 금액: 125000 → '12.5억', 9500 → '9,500만' */
   function shortWon(man) {
+    if (+man > 0 && +man < 0.95) return lt1(+man).replace(' 원', '');
     man = Math.round(+man || 0);
     if (man >= 10000) { const e = man / 10000; return (e >= 100 ? Math.round(e).toLocaleString('ko-KR') : (Math.round(e * 10) / 10).toString()) + '억'; }
     return man.toLocaleString('ko-KR') + '만';
   }
   /** 만원 → '12억 3,400만 원' */
   function won(man) {
+    if (+man > 0 && +man < 0.95) return lt1(+man);
     man = Math.round(+man || 0); const e = Math.floor(man / 10000), r = man % 10000;
     return man ? (e ? e.toLocaleString('ko-KR') + '억' : '') + (r ? (e ? ' ' : '') + r.toLocaleString('ko-KR') + '만' : '') + ' 원' : '0원';
   }
