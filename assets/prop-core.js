@@ -148,6 +148,7 @@
   const AMT_T = '국토교통부 신고 실거래';
 
   /** 확정 매매 → 연도별 3.3㎡당 가운데값(그래프) */
+  const UNIT_T = { apt: '아파트', offi: '오피스텔', villa: '연립·다세대', store: '구분상가·사무실', etc: '지번 가림 거래' };      // exactTrades 의 종류 이름
   function saleTrend(rows) {
     const g = {};
     (rows || []).filter(r => r.deal === '매매' && r.amt > 0 && r.area > 0 && !r.share).forEach(r => { const y = r.date.slice(0, 4); (g[y] = g[y] || []).push(r.amt * PY / r.area); });
@@ -247,12 +248,18 @@
     out.exact = ex && ex.rows.length ? ex : null;
     if (out.exact && !(out.bld && out.bld.name) && ex.name) out.name = ex.name;
     else out.name = out.bld ? out.bld.name : '';
-    out.trend = out.exact ? saleTrend(out.exact.rows) : [];
-    if (out.exact && out.exact.rows.some(r => r.loc === 'exact')) { const ks = out.exact.kinds; out.kind = ks.indexOf('아파트') >= 0 ? 'apt' : ks.indexOf('오피스텔') >= 0 ? 'offi' : ks.indexOf('연립·다세대') >= 0 ? 'villa' : out.kind === 'bldg' ? 'store' : out.kind; }
+    /* 한 지번에 종류가 여럿이면(상가가 있는 아파트·오피스텔 등 — 전국 구분상가 지번의 절반쯤) 누르고 들어온 종류(E.want)를 그대로 지킴. 종류를 모르고 들어왔을 때만 아파트 → 오피스텔 → 빌라 → 구분상가 차례 */
+    { const ks = out.exact ? out.exact.kinds : [], want = E && E.want !== 'etc' && UNIT_T[E.want] ? E.want : ''; out.units = ['apt', 'offi', 'villa', 'store'].filter(k => ks.indexOf(UNIT_T[k]) >= 0);
+      if ((out.units.length || want) && ks.indexOf(UNIT_T.etc) >= 0) out.units.push('etc');      // 위치만 확인되고 종류가 적히지 않은 거래는 어느 종류에도 섞지 않고 따로
+
+      if (want) { out.kind = want; out.miss = out.units.indexOf(want) < 0; }      // 그 종류 거래를 확인하지 못해도 다른 종류로 바꿔 열지 않음 — 화면이 밝히고 다른 종류는 고르게 함
+      else if (out.units.length) out.kind = out.units[0]; }
+    /* 연도별 가운데값은 한 종류 안에서만(아파트와 상가 매매가 한 선에 섞이지 않게) */
+    out.trend = out.exact ? saleTrend(UNIT_T[out.kind] ? out.exact.rows.filter(r => r.kind === UNIT_T[out.kind]) : out.exact.rows) : [];
     /* 아파트 단지는 단지 화면이 더 정확(같은 평형) — 이어 볼 질문 */
     out.danjiAsk = B && B.rewrite ? B.rewrite : '';
     /* 이 동네 같은 종류 거래(지번 가린 종류 — 이 필지 거래 아님)·추정: 집합 건물(아파트·빌라·오피스텔·구분상가)에는 통건물 비교·추정을 붙이지 않음 */
-    const unitBld = out.kind === 'apt' || out.kind === 'villa' || out.kind === 'offi' || !!(out.exact && out.exact.rows.some(r => r.loc === 'exact'));   // 지번이 공개되는 거래가 이 지번에 있으면 집합 건물(한 칸씩 사고파는 건물)
+    const unitBld = out.kind === 'apt' || out.kind === 'villa' || out.kind === 'offi' || out.kind === 'store' || !!(out.exact && out.exact.rows.some(r => r.loc === 'exact'));   // 지번이 공개되는 거래가 이 지번에 있으면 집합 건물(한 칸씩 사고파는 건물)
     out.area = null; out.est = null; out.yield = null;
     if (B && B.msgs && !unitBld) {
       const T = (B.msgs[0].hy.tradeTables || []).slice(1);   // [0] 은 필지·건물 정보 표(위 칸들로 따로 보여 줌)
@@ -283,16 +290,16 @@
   /** 상세 묶음 → AI·다른 화면에 넘길 짧은 근거(지번·도로명 번호 없음 — asst-parcel 의 AI 근거 규칙과 같게) */
   function brief(o) {
     if (!o || !o.ok) return null;
-    const ex = o.exact ? o.exact.rows : [];
-    return { 지역: String(o.label || '').replace(/\s*(산\s*)?\d.*$/, '') + '(번지 가림)', 종류: o.kind, 건물: o.bld ? { 주용도: o.bld.use, 연면적: o.bld.area, 대지: o.bld.plat, 건폐율: o.bld.bc, 용적률: o.bld.vl, 사용승인: o.bld.year, 층: o.bld.floors } : null,
-      이_건물_확정_실거래: ex.slice(0, 8).map(r => ({ 구분: r.deal, 계약일: r.date, 금액: r.amt || null, 보증금: r.dep || null, 월세: r.rent || null, 전용: r.area, 위치: LOC_T[r.loc] || '' })),
+    const all = o.exact ? o.exact.rows : [], t0 = UNIT_T[o.kind], ex = t0 ? all.filter(r => r.kind === t0) : all, etc = {}; all.forEach(r => { if (ex.indexOf(r) < 0) etc[r.kind] = (etc[r.kind] || 0) + 1; });      // 다른 종류의 거래를 이 종류처럼 섞어 넘기지 않음
+    return { 지역: String(o.label || '').replace(/\s*(산\s*)?\d.*$/, '') + '(번지 가림)', 종류: o.kind, 종류_확인: o.miss ? `이 지번에서 ${UNIT_T[o.kind]} 실거래를 확인하지 못함(없다고 단정하지 말 것)` : undefined, 같은_지번의_다른_종류_거래수: Object.keys(etc).length ? etc : undefined, 건물: o.bld ? { 주용도: o.bld.use, 연면적: o.bld.area, 대지: o.bld.plat, 건폐율: o.bld.bc, 용적률: o.bld.vl, 사용승인: o.bld.year, 층: o.bld.floors } : null,
+      이_건물_확정_실거래: ex.slice(0, 8).map(r => ({ 부동산_종류: r.kind, 구분: r.deal, 계약일: r.date, 금액: r.amt || null, 보증금: r.dep || null, 월세: r.rent || null, 전용: r.area, 위치: LOC_T[r.loc] || '' })),
       근처_추정_위치_거래: (o.nearEst || []).slice(0, 5).map(r => ({ 계약일: r.date, 금액: r.amt, 대지: r.land, 연면적: r.area, 용도: r.use, 거리_m: r.dm, 금액_구분: '국토교통부 신고 실거래', 위치_구분: '추정 위치(이 필지 거래로 붙이지 않음)' })),
       공시지가: o.lp.slice(-5),
       동네_토지_거래_묶음: o.landArea && o.landArea.rows.length ? { 범위: o.landArea.emd + ' 최근 3년(거래 한 건씩 아님)', 단위: '원/㎡', 지목별: o.landArea.rows.map(r => ({ 지목: r.jimok, 거래: r.n, 가운데: r.med })) } : null,
       가까운_역: o.life && o.life.st.length ? o.life.st.map(x => ({ 역: x.n, 노선: x.line, 직선_m: x.dm })) : null, 주의: '통건물·단독·공장·토지의 주변 거래는 이 필지 거래가 아님(국토교통부가 지번을 가림)' };
   }
 
-  const API = { luseGroups, LU_LAW, NEAR_MIN, parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, landArea, nearLife, energy, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
+  const API = { luseGroups, LU_LAW, NEAR_MIN, parseQ, pnuParts, normJ, dongOk, exactTrades, confirmedTrades, nearEst, landArea, nearLife, energy, UNIT_T, saleTrend, nearPlans, bound, get, brief, LOC_T, AMT_T };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PROP = API;
 })(typeof window !== 'undefined' ? window : globalThis);

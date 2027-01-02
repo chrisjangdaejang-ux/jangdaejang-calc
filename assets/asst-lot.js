@@ -44,6 +44,17 @@
     return out;
   }
 
+  const realName = (name, jibun) => { const n = String(name || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(); return n && n !== jibun && !/^(산\s*)?\d+(-\d+)?$/.test(n) ? n : ''; };   // 이름 칸이 '(33-5)'처럼 괄호 지번이거나 끝에 '(지번)'이 붙은 것도 지번으로(villa-core nameOf 와 같은 규칙)   // 엔진은 이름 없는 건물의 이름 칸에 지번을 넣음
+  /** 같은 동·지번의 목록 L 에서 찾은 건물 b 와 같은 건물 하나 | null — 원문 이름이 똑같은 것이 하나 → 정리한 이름이 똑같은 것이 하나 → 한쪽에 이름이 없고 후보가 하나.
+      같은 지번에 여럿인데 이름으로 가려지지 않으면 첫 줄을 고르지 않고 null(ChatGPT #1072) */
+  function oneOf(L, nameOf, b) {
+    const raw = (b.raw || []).map(r => r[2]), e = L.filter(x => raw.includes(String(nameOf(x) || ''))); if (e.length) return e.length === 1 ? e[0] : null;
+    const rn = x => realName(nameOf(x), b.jibun), m = L.filter(x => b.name && rn(x) === b.name); if (m.length) return m.length === 1 ? m[0] : null;
+    return L.length === 1 && (!b.name || !rn(L[0])) ? L[0] : null;
+  }
+  /** 다른 화면으로 넘길 단지 열쇠: 화면에 보이는 정리한 이름이 아니라 자료에 적힌 원문 그대로 */
+  const rawKey = b => (b.raw && b.raw[0] || [b.dong, b.jibun, b.name || '']).join('|');
+
   async function find(E, q) {
     if (!E || !E.loadNR || !q || !/^\d{5}$/.test(String(q.code || '')) || (!q.main && !q.name)) return { ok: false, why: 'args' };
     const want = q.main ? (q.san ? '산' : '') + String(+q.main) + (q.sub && q.sub !== '0' ? '-' + String(+q.sub) : '') : '', wantMain = q.main ? (q.san ? '산' : '') + String(+q.main) : '';
@@ -56,8 +67,7 @@
       [RV, RO, RA].forEach(doc => doc && Array.isArray(doc.units) && doc.units.forEach(u => Array.isArray(u) && hit(u[1], u[0], u[3]))); if (VB && Array.isArray(VB.b)) VB.b.forEach(v => v && hit(v.n, v.d, v.j)); }
     const jOk = (d, j) => { const x = normJ(j); if (!x) return false; if (nameJ) return nameJ.has(d + '|' + x); return x === want || mainOf(x) === wantMain; };
     const B = new Map();
-    const realName = (name, jibun) => { const n = String(name || '').replace(/\(\s*(산\s*)?\d+(-\d+)?\s*\)$/, '').trim(); return n && n !== jibun && !/^(산\s*)?\d+(-\d+)?$/.test(n) ? n : ''; };   // 이름 칸이 '(33-5)'처럼 괄호 지번이거나 끝에 '(지번)'이 붙은 것도 지번으로(villa-core nameOf 와 같은 규칙)   // 엔진은 이름 없는 건물의 이름 칸에 지번을 넣음
-    const put = (kind, dong, jibun, name) => { const nm = realName(name, jibun), k = [kind, dong, normJ(jibun), nm].join('|'); if (!B.has(k)) B.set(k, { kind, dong, jibun: normJ(jibun), name: nm, bands: [] }); return B.get(k); };
+    const put = (kind, dong, jibun, name) => { const nm = realName(name, jibun), k = [kind, dong, normJ(jibun), nm].join('|'); if (!B.has(k)) B.set(k, { kind, dong, jibun: normJ(jibun), name: nm, bands: [], raw: [] }); const b = B.get(k), w = [dong, jibun, name].map(x => String(x == null ? '' : x)); if (!b.raw.some(x => x.join('|') === w.join('|'))) b.raw.push(w); return b; };
     const scanRent = (doc, kind) => { if (!doc || !Array.isArray(doc.units)) return; const to = String(doc.to || '');
       doc.units.forEach(u => { if (!Array.isArray(u) || !dongOk(u[0])) return; if (!jOk(u[0], u[3])) return;
         const b = put(kind, u[0], u[3], u[1]); b.bands.push({ band: u[2], area: +u[4] || undefined, lease: leaseOf(u[10], to) }); }); };
@@ -125,7 +135,7 @@
     lot_lookup: { t: '지번·건물 이름으로 건물 찾기(전월세·매매·구분상가 실거래)', d: '지번(번지)·건물 이름으로 건물을 물을 때("○○동 123-45 전세"·"○○동 123 상가 시세"). region 시·군·구, dong 동, jibun 사용자 지번 그대로(본번-부번·산), 이름만이면 name. 본번만 맞으면 후보(need pick)를 보여 주고 되물으세요. 이름 없는 건물은 label(동 + 지번)로. 직전 목록의 “지번건물N”은 jibun 에 그 표 그대로.',
       args: { region: { type: 'str' }, dong: { type: 'str' }, jibun: { type: 'str' }, name: { type: 'str', max: 30 }, code: { type: 'code' } }, run: lotLookup }
   };
-  const API = { DEFS, find, parseJibun, lotInText, leaseOf, lotLookup, normJ };
+  const API = { DEFS, find, oneOf, rawKey, realName, parseJibun, lotInText, leaseOf, lotLookup, normJ };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_XLOT = API;
 })(typeof window !== 'undefined' ? window : globalThis);

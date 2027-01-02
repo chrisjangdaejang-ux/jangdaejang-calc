@@ -152,14 +152,15 @@
     return row ? m.histSeries(h, row, u[4]) : null;
   }
   const baseName = s => String(s || '').replace(/\s*\([^()]*\d+\s*동[^()]*\)\s*$/, '');
-  /** 단지·평형 찾기: 지번까지 맞으면 그것, 아니면 같은 동·이름(괄호 동 표기 차이 허용) 중 거래 많은 것 */
+  /** 단지·평형 찾기. 지번을 알면 그 지번만(이름이 같아도 다른 지번 단지로 바꾸지 않음 — engine #508). 공개 자료가 공식 근거로 묶은 단지면 대표 지번 행(행 끝 정보의 lots 에 신고된 지번이 적힘). 지번을 모르면 같은 동·이름(괄호 동 표기 차이 허용) 중 거래 많은 것 */
   function findUnit(units, q) {
-    const same = u => u[0] === q.sgg && u[1] === q.dong && u[3] === q.band;
-    let c = units.filter(u => same(u) && u[2] === q.apt);
-    if (!c.length) c = units.filter(u => same(u) && baseName(u[2]) === baseName(q.apt));
-    if (q.jibun) { const j = c.find(u => u[8] === q.jibun); if (j) return j; }
-    return c.sort((a, b) => b[5] - a[5])[0] || null;
+    const same = u => u[0] === q.sgg && u[1] === q.dong && u[3] === q.band, j = String(q.jibun || ''), at = u => !j || String(u[8]) === j || lotsOf(u).some(l => String(l[0]) === j), L = units.filter(u => same(u) && at(u));
+    let c = L.filter(u => u[2] === q.apt); if (!c.length) c = L.filter(u => baseName(u[2]) === baseName(q.apt));
+    return c.sort((a, b) => (j ? (String(b[8]) === j) - (String(a[8]) === j) : 0) || b[5] - a[5])[0] || null;
   }
+  const lotsOf = u => { const h = u && u[12]; return h && Array.isArray(h.lots) ? h.lots : []; };
+  /** 묶인 단지를 다른 지번으로 찾아 들어왔을 때 밝히는 말 | '' */
+  const lotSay = (u, j) => u && j && String(u[8]) !== String(j) ? `신고된 지번은 ${j}이고, 대표 지번 ${u[8]}으로 묶어 보여 드려요.` : '';
 
   /* ---------- 개별 거래 표 (mine/ 화면도 같이 씀) ---------- */
   /** u 의 개별 거래 표 HTML. 개별 거래가 없는 자료면 월별 요약으로 대신. opts.show: 처음 보일 건수(기본 10) */
@@ -825,6 +826,7 @@
       const u = findUnit(g.units, q);
       if (!u) { box.innerHTML = '<p class="jps-note" style="font-size:15px">최근 3년 동안 이 단지·평형의 거래 기록을 찾지 못했어요.</p>'; return; }
       box.innerHTML = body(u, ix, q, g);
+      { const say = lotSay(u, q.jibun); if (say) box.insertAdjacentHTML('afterbegin', `<p class="jps-note" role="status" style="font-size:15px">${esc(say)}</p>`); }
       const sgg = ix.sgg && ix.sgg[u[0]], pc = box.querySelector('.jps-pc');
       if (pc) mountPpy(pc, M().trend(u, sgg, ix.months, 36), { name: sgg && sgg.name, sparse: M().isSparse(u[6]) });
       mine.querySelector('#jpsT').textContent = u[2];
@@ -909,7 +911,7 @@
       + `<p>전셋값이 집값에 가까우면 집값이 조금만 내려도 집을 팔아 보증금을 다 돌려받기 어려울 수 있어요(깡통전세). 주택도시보증공사(HUG) 전세보증금반환보증은 보증금과 선순위채권(근저당 등)을 더한 금액이 주택가격의 ${lim}% 이내여야 가입할 수 있어요. 이 값은 실거래 시세로 계산한 것이라, 실제 계약하는 집의 가격·근저당은 따로 확인해야 해요.</p>`
       + `<a href="${esc(href || '../jeonse/checklist/')}" data-track="jr_chip_to_checklist">전세 계약 전 체크리스트 보기 →</a></div>`;
   }
-  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, bandRep, REP_MIN, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
+  const API = { RECX, PTO, recLoad, withRecent, sggLast, bandRecent, bandRep, REP_MIN, rangeTxt, jrCalc, jrRecent, jrSay, JR_MIN, unitStats, SUPX, supAt, supLoad, rentIdentity, rentRows, rentTableHtml, renewTxt, rentHref, lotSay, rentQPath, jrChip, jrLimit, niceTicks, eokAxis, open, close, btn, loanHref, loadSgg, loadHist, histOf, scoreUnits, findUnit, tradesHtml, pastYearsHtml, wireMore, miniChart, histChart, histNote, linePaths, mountBars, SPARSE, SPARSE_PTS, GAP_MIN, highsHtml, spanBtns, baseName, plot, mount, tipFn, histTip, histSpec, refCut, mountHist, cntMap, eok, guOf, guNote, ppySpec, mountPpy };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_PRICE = API;
 })(typeof self !== 'undefined' ? self : this);

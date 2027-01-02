@@ -112,6 +112,17 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
     check('⑥-4 에너지: 시험 창구', (await P.energy('9999910100100120003', { bldEnergy: async () => ({ ok: true, elec: [['202610', 100]] }) })).elec[0][1] === 100);
     check('⑥-4 서버 bldEnergy 동작', /act === 'bldEnergy'/.test(fs.readFileSync(path.join(__dirname, '..', 'tools/agent-backend.gs'), 'utf8'))); }
 
+  /* ⑫ 한 지번에 종류가 여럿(상가가 있는 아파트·오피스텔): 누르고 들어온 종류를 지키고, 연도별 값은 한 종류 안에서만 */
+  { const D12 = { comm: { units: [{ d: '가상동', j: '12-3', u: '판매', t: [['20260301', 30, 1, 90000, 0, 0]] }] }, rent: { units: [['가상동', '가상아파트', '84㎡대', '12-3', 84, 0, 0, 0, 0, 0, [['20260201', 84, 3, 50000, 0, 0]]]] }, offi: { units: [{ d: '가상동', j: '12-3', n: '가상오피스텔', t: [['20260101', 30, 2, 10000, 0, 0]] }] } };
+    const g12 = (want, docs) => P.get('가상시 가상구 가상동 12-3', Object.assign({}, E2, { want, loadNR: async (f, c) => c === '99999' ? (docs || D12)[f] || null : null })), v = o => [o.kind, o.units, o.trend.map(t => t[1] + ':' + t[2])];
+    const PY = 3.305785, r = x => Math.round(x * PY);
+    check('⑫ 구분상가로 들어오면 구분상가', JSON.stringify(v(await g12('store'))) === JSON.stringify(['store', ['apt', 'offi', 'store'], ['1:' + r(3000)]]), v(await g12('store'))); check('⑫ 오피스텔로 들어오면 오피스텔 값만', JSON.stringify(v(await g12('offi'))) === JSON.stringify(['offi', ['apt', 'offi', 'store'], ['1:' + r(10000 / 30)]]), v(await g12('offi')));
+    check('⑫ 종류를 모르면 아파트 먼저(상가 값이 아파트 선에 섞이지 않음)', JSON.stringify(v(await g12())) === JSON.stringify(['apt', ['apt', 'offi', 'store'], []]), v(await g12())); { const one = { store: { comm: D12.comm }, offi: { offi: D12.offi }, apt: { rent: D12.rent }, villa: { villa: { b: [{ d: '가상동', j: '12-3', n: '가상빌라', tr: [['20260105', 30000, 50, 20, '3', 0]] }] } } }; let bad = [];
+      for (const w of Object.keys(one)) for (const h of Object.keys(one)) { const o = await g12(w, one[h]); if (w === h ? o.kind !== w || o.miss : o.kind !== w || !o.miss || o.units.join() !== h || o.trend.length) bad.push([w, h, o.kind, o.miss, o.units, o.trend]); } check('⑫ 없는 종류로 들어오면 다른 종류로 바꾸지 않고 확인 안 됨(4종류 × 4종류)', !bad.length, bad);
+      const e = await g12('store', {}); check('⑫ 아무 거래도 없으면 통건물 비교·추정을 대신 붙이지 않음', e.kind === 'store' && e.miss && !e.units.length && !e.area && !e.est, [e.kind, e.miss, e.area]); }
+    { const cf = { v: 1, rows: { '9999910100100120003': [['매매', '20260801', 999999, 5000, 1800, null, 'pub']] } }, W = ['apt', 'offi', 'villa', 'store'], bad = []; for (const w of W) { const o = await P.get('가상시 가상구 가상동 12-3', Object.assign({}, E2, { want: w, ixP: async () => ({ txloc: ['99999'] }), loadNR: async (f, c) => c === '99999' ? (f === 'txloc' ? cf : D12[f] || null) : null })), b = P.brief(o); if (JSON.stringify(b.이_건물_확정_실거래).includes('999999') || o.units.indexOf('etc') < 0 || (b.같은_지번의_다른_종류_거래수 || {})['지번 가림 거래'] !== 1 || o.trend.some(t => t[2] > 1e5)) bad.push([w, o.units, b]); } check('⑫ 종류가 안 적힌 위치 확인 거래는 어느 종류에도 섞지 않음', !bad.length, bad); }
+    { const b = P.brief(await g12('store')); check('⑫ 비서에게는 그 종류만, 줄마다 종류를 적고 다른 종류는 건수로', b.이_건물_확정_실거래.length === 1 && b.이_건물_확정_실거래[0].부동산_종류 === '구분상가·사무실' && JSON.stringify(b.같은_지번의_다른_종류_거래수) === JSON.stringify({ 아파트: 1, 오피스텔: 1 }), b); const m = P.brief(await g12('villa')); check('⑫ 확인 못 한 종류는 그렇다고 넘김', !m.이_건물_확정_실거래.length && /확인하지 못함/.test(m.종류_확인), m); }
+    check('⑫ 구분상가 거래만 있으면 대장 용도와 상관없이 구분상가', (await g12('', { comm: D12.comm })).kind === 'store'); }
   { const o6 = await P.get('가상군 가상읍 가상1리 12-3', Object.assign({}, E2, { loadNR: async (f, c) => f === 'villa' && c === '99999' ? { b: [{ n: '리빌라', d: '가상읍 가상1리', j: '12-3', tr: [['20260105', 30000, 50, 20, '3', 0]] }] } : null, landAddrFull: async () => Object.assign({}, base, { label: '가상군 가상읍 가상1리 12-3', emd: '가상읍', ri: '' }) }));
     check('⑥-5 숫자가 든 리(가상1리)도 이 건물 실거래', o6.ok && o6.ri === '가상1리' && o6.exact && o6.exact.rows.length === 1, o6.ri); }
 
@@ -125,7 +136,7 @@ const check = (name, ok, got) => { n++; if (!ok) { fail++; console.log('실패:'
   const mp = rd('map/index.html'), me = rd('assets/map-engine.js');
   check('⑦ 지도 빈 곳 누르기 → 필지 상세', /function lotTap\(ll\)/.test(mp) && /@xy:/.test(mp) && /MAP\.onTap\(ll =>/.test(mp));
   check('⑦ 지도 엔진이 누른 자리를 넘김', /e\.latlng \? \{ lat: e\.latlng\.lat/.test(me) && /ll\.getLat\(\)/.test(me));
-  check('⑦ 구분상가 건물 카드 → 건물 상세(지번 공개 건물만)', /class="cb-detail"/.test(mp) && /jdj_parcel_q', \[sdn, sggName\(b\.code\), b\.dong, b\.jibun\]/.test(mp));
+  check('⑦ 구분상가 건물 카드 → 건물 상세(지번 공개 건물만)', /class="cb-detail"/.test(mp) && /const ad = \[sdn, sggName\(b\.code\), b\.dong, b\.jibun\][^;]*; sessionStorage\.setItem\('jdj_parcel_q', ad\); sessionStorage\.setItem\('jdj_parcel_k', 'store\|' \+ ad\)/.test(mp));
   { const est = (mp.match(/function openEstCard[\s\S]*?\n\}/) || [''])[0]; check('⑦ 통건물 추정 카드는 상세로 넘기지 않음', !/jdj_parcel_q/.test(est)); }
   const pg = rd('parcel/index.html');
   check('⑦ 필지 상세가 prop-core 를 씀', /prop-core\.js\?v=\d+/.test(pg) && /PC\.get\(q, E\)/.test(pg));
