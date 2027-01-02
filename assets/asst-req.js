@@ -151,7 +151,7 @@
     if (how === 'py') return { py: b.py };
     if (how === 'ex') return { py: 0 };
     if (how === 'both') { if (py === b.py) return { py };
-      const k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', PV.length > 1 ? mo || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py }; }
+      const k = ['tw', args.deal || 'sale', c ? P.indexOf(c) : '', PV.length > 1 ? mo || '' : ''].join('|'), n = (seen.get(k) || 0) + 1; seen.set(k, n); return { py: n % 2 ? 0 : b.py, undo: () => seen.set(k, seen.get(k) - 1) }; }
     return { ask: `질문에 '${b.said}'(공급 평형)와 '${e.said}'(전용면적)이 함께 있는데 이 호출이 어느 쪽인지 알 수 없어 부르지 않았어요. 지역(region·dong) 하나와 질문의 기간(months)을 적고, ${b.said}면 pyeong ${b.py} 을 넣고 전용면적이면 pyeong 없이 다시 부르세요` };
   }
   /** 이번 턴에 면적만 다르게 나눠 조회한 실거래 표를 모두 — 붙은 표(tables)와 종류·거래·지역·기간이 같고 면적만 다른 성공 조회를 부른 순서대로(각 표에 제 근거 주소). 둘 이상일 때만, 아니면 그대로 */
@@ -224,7 +224,7 @@
         if (here.length && okC && here.some(m => +v >= +m.v * 0.7 && +v <= +m.v * 1.3)) return;   /* '5억쯤'을 범위로 */ if (carry(k, v, pm.some(m => near(m, +v) || (+v >= m * 0.7 && +v <= m * 1.3)))) return; bad.push(k); }
       else if (AREAS[k] && +v > 0) { if (nums.some(n => near(n, +v)) || S.some(z => (z.nums || []).some(n => Math.abs(n - +v) <= n * 0.12)) || S.some(z => (z.lo || z.hi) && +v >= (z.lo || 0) * 0.99 && (!z.hi || +v <= z.hi * 1.01)) || (!S.length && !negNum(t, Math.round(+v)) && new RegExp('(^|[^\\d.])' + Math.round(+v) + '(?![\\d.]|\\s*(억|천|만|년|개월|층|위|곳))').test(String(t))) || (AW.test(t) && okC && !/\d/.test(cs))) return; if (carry(k, v, pa.some(n => Math.abs(n - +v) <= Math.max(6, n * 0.15)) || prev.some(x => x.indexOf(String(Math.round(+v))) >= 0))) return; bad.push(k); }
       else if (PERIODS[k]) { const M = k === 'months' ? (o.months || []) : [], nw = k === 'months' ? new RegExp(`(?<!\\d)${+v}\\s*(?:개월|달)` + (+v % 12 ? '' : `|(?<!\\d)${+v / 12}\\s*년`)) : null; if (nw && M.indexOf(+v) < 0 && negWord(t, nw)) { bad.push(k); return; } if (M.length && !o.other && M.indexOf(+v) < 0 && !(okC && !/\d/.test(cs))) { bad.push(k); return; } if ((o.months || []).length || (/\d/.test(t) && /년|월|개월|달|분기/.test(t)) || /올해|작년|지난|최근|이번\s*달|상반기|하반기|연간|역대|분기/.test(t) || okC) return; if (carry(k, v, prev.some(x => /년|월|개월|달|분기|올해|작년|최근/.test(x)))) return; bad.push(k); }
-      else if (NAMES[k]) { const re = NAMES[k][v]; if (!re || (re.test(t) && !negWord(t, re)) || (okC && !re.test(t))) return; if (carry(k, v, prev.some(x => re.test(x)))) return; bad.push(k); }
+      else if (NAMES[k]) { const re = NAMES[k][v]; if (!re || (re.test(t) && !negWord(t, re)) || (okC && !re.test(t))) return; if (k === 'metric' && !prev.some(x => re.test(x))) return;   /* 순서는 거르는 조건이 아님 — 앞 대화에서 끌어온 순서만 대조 */ if (carry(k, v, prev.some(x => re.test(x)))) return; bad.push(k); }
       else if (FREE[k]) { const L = String(v).split(/[,·\s]+/).map(x => x.replace(/(동|읍|면|리|가|역|구|시)$/, '')).filter(x => x.length > 1); if (v === 'y' || !L.length || L.some(x => T.indexOf(fl(x)) >= 0) || okC) return; if (/^(dong|dongs|near)$/.test(k) && !(o.places || []).length) return;   /* 이번 말에 새 지역이 없으면 지역 이어받기는 지역 대조가 봄 */ if (carry(k, v, prev.some(x => L.some(y => fl(x).indexOf(fl(y)) >= 0)))) return; bad.push(k); } });
     const again = '조건을 빼거나 고쳐 같은 도구를 다시 부르세요. 코드가 대신 고치지 않아요';
     if (dir.length) return { kept, stop: { ok: false, why: 'cond_dir', value: { msg: `이번 질문의 ${dir.map(([k, v, d]) => `'${W(+v)} ${d === 'lo' ? '이상' : '이하'}'을 ${k}(${PRICE[k] === 'lo' ? '하한' : '상한'})에 넣었어요`).join(' · ')} — ${again}` } } };

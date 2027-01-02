@@ -507,7 +507,7 @@
       /* 사용자 금액의 10·100배로 넣은 값(6회차 l001-1 '통건물 25억' → price 2,500,000(250억)): 사용자 말에 그 1/10·1/100 금액만 있으면 그 값으로 */
       { const G1 = root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null);
         if (G1 && G1.moneys) { const said = []; (uSents || []).forEach(x => (G1.moneys(G1.spokenFix ? G1.spokenFix(String(x)).text : String(x)) || []).forEach(m => said.push(+m.v)));
-          ['price', 'salep', 'acqp', 'max', 'min'].forEach(k => { const v = +args[k]; if (!(v > 0) || !spec[k] || said.some(s0 => Math.abs(s0 - v) < 1)) return;
+          ['price', 'salep', 'acqp'].forEach(k => {   /* 찾기 조건(max·min)은 고치지 않고 condSource 가 돌려줌 */ const v = +args[k]; if (!(v > 0) || !spec[k] || said.some(s0 => Math.abs(s0 - v) < 1)) return;
             const f = [10, 100].find(d => said.some(s0 => Math.abs(s0 * d - v) < 1)); if (f) args[k] = v / f; }); } }
       Object.keys(args).forEach(k => { const sp = spec[k]; if (!sp || typeof args[k] !== 'number') return; if (!(sp.type === 'money' || (sp.type === 'int' && MAN_KEYS[k]))) return;
         const v = args[k]; if (v >= 1e7 && v % 1e4 === 0) args[k] = v / 1e4; });
@@ -685,7 +685,7 @@
           const rf = P1 && P1.dong ? P1 : null, rg = P1 ? P1.region : '';
           /* 시·군·구 하나로 정해질 때만(시·도 전체는 거래 목록이 없음). market_lookup 은 지역 시세일 때만(단지 이름이 적힌 질문은 그 도구 몫) */
           if (A1.length === 1 && rg && (!kd0.length || (kd0.length === 1 && kd0[0] === 'apt')) && (name === 'price_trend' || !danjiSaid(t))) {
-            name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: /(전세|월세|전월세|반전세|임대)/.test(t) && !/매매/.test(t) ? 'rent' : 'sale', region: rg }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, args.months != null ? { months: args.months } : {}, AREQ.argsOf(A1[0])); } }
+            name = 'area_trades'; args = Object.assign({ kind: 'apt', deal: /(전세|월세|전월세|반전세|임대)/.test(t) && !/매매/.test(t) ? 'rent' : 'sale', region: rg }, rf ? { dong: rf.dong } : typeof args.dong === 'string' && args.dong ? { dong: args.dong } : {}, args.months != null ? { months: args.months } : APER && APER.sure(t, args) ? { months: APER.sure(t, args) } : {}, AREQ.argsOf(A1[0])); } }
         { const gd = guardArgs(name, args, uSents, t, used); if (gd) { used.push({ tool: name, args, r: gd }); return gd; } }
         const prevA = KEPT.length ? uAll.slice().reverse() : [];   // 면적 대조도 이어받은 조건이 있을 때만 앞 말을 봄
         if (AREQ && AREQ.pyCheck) { const pc = AREQ.pyCheck(name, args, t, prevA, used); if (pc && pc.stop) { used.push({ tool: name, args, r: pc.stop }); return pc.stop; } }   // 평형대(공급)·전용면적 기준을 질문 말로 확정
@@ -889,16 +889,17 @@
       const MEMO = new Map(), stable = v => Array.isArray(v) ? '[' + v.map(stable).join(',') + ']' : v && typeof v === 'object' ? '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}' : JSON.stringify(v);
       const TWIN = new Map();
       const run = async (name, args0) => {
+        let undoTw = null;
         /* '40평대와 전용 90~125㎡ 비교'를 AI 가 어느 쪽인지 안 적고 부른 것(차례로든 한꺼번에든): 여기서 기준을 정함 — 중복으로 버리거나 양쪽이 같은 전용 결과가 되지 않게(#976) */
         { const Gb = E.G || root.JDJ_GUIDE_CORE || (typeof require === 'function' ? (() => { try { return require('./guide-core.js'); } catch (e) { return null; } })() : null), gx = x => { let e = null; try { e = Gb && Gb.extract ? Gb.extract(String(x || ''), { sgg: E.sggList || [], sido: E.sidoList || [] }) : null; } catch (er) { e = null; } return e && e.region ? `${e.region.sido || ''} ${e.region.name}`.trim() : ''; };
           const tw = AREQ && AREQ.pyTwin ? AREQ.pyTwin(name, args0, t, name === 'area_trades' ? placesOf(t, gx) : [], TWIN) : null;
           if (tw && tw.ask) { const ar = { ok: false, why: 'area_need', value: { msg: tw.ask } }; used.push({ tool: name, args: args0, r: ar }); return ar; }
-          if (tw) { args0 = Object.assign({}, args0); if (tw.py) args0.pyeong = tw.py; else delete args0.pyeong; } }
+          undoTw = (tw && tw.undo) || null; if (tw) { args0 = Object.assign({}, args0); if (tw.py) args0.pyeong = tw.py; else delete args0.pyeong; } }
         const dk = name + ' ' + stable(args0 || {});
         if (MEMO.has(dk)) { let p0 = null; try { p0 = await MEMO.get(dk); } catch (e) { p0 = null; }
           if (p0 && p0.again) { const P2 = run1(name, args0); MEMO.set(dk, P2); return P2; }   // 종류를 한 번 확인시킨 호출 — 같은 호출을 다시 하면 그대로 실행(#934)
           if (p0 && (p0.ok || !/^(fail|error|timeout|empty)$/.test(String(p0.why || '')))) return { ok: !!p0.ok, dup: 1, why: p0.ok ? undefined : p0.why, value: { msg: '이번 질문에서 이 도구를 같은 조건으로 이미 불렀어요 — 다시 부르지 말고 앞 결과(같은 값)로 바로 답하세요' } }; }
-        const P = run1(name, args0); MEMO.set(dk, P); return P;
+        const P = run1(name, args0); MEMO.set(dk, P); if (undoTw) { const r0 = await P; if (r0 && /^cond_/.test(String(r0.why || ''))) undoTw(); }   /* 조건이 맞지 않아 돌려준 호출은 두 기준 중 하나를 쓴 것으로 세지 않음 */ return P;
       };
       let r = null;
       /* 비교 시험용 '도구 없는 같은 모델'(일반 AI 기준답) — 시험 브라우저(jdj_ai_runner)만 noTools 를 켬. 운영 사용자에게는 쓰지 않음 */

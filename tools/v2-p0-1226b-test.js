@@ -29,7 +29,7 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   t(ran(r, 'recent_trades').length === 1 && ran(r, 'recent_trades')[0][1].danji.code === '50110', 'd14 단지 찾기 결과(제주 50110)를 그대로 넣으면 통과', r.seen);
   r = await go('제주시 외도일동 부영(2차) 매물 4억 7천 적당해?', [], [['danji_find', { name: '부영(2차)' }], ['price_check', { danji: DJ_MOK, price: 47000, area: 84 }]], { find: () => ({ ok: true, value: Object.assign({}, DJ_MOK) }) });
   t(!ran(r, 'price_check').length && r.out.some(o => o.why === 'danji_region_conflict'), 'd14 단지 찾기가 다른 지역 단지를 줘도 제주 질문이면 price_check 막음(지역 대조)', r.out);
-  r = await go('부영(2차) 시세', [{ r: 'u', t: '제주시 외도일동 아파트 알아보는 중' }, { r: 'b', t: '네' }], [['recent_trades', { danji: DJ_MOK, area: 84 }]]);
+  r = await go('부영(2차) 시세', [{ r: 'u', t: '제주시 외도일동 아파트 알아보는 중' }, { r: 'b', t: '네' }], [['recent_trades', { danji: DJ_MOK }]]);
   t(!ran(r, 'recent_trades').length && r.out.some(o => o.why === 'danji_unfound'), 'd14 단지 찾기 없이 지어낸 단지(목동) → 한 번 찾아 같은 단지 아니면 막음', r.out);
   r = await go('양천구 목동 부영2 와 제주시 외도일동 부영(2차) 비교', [], [['danji_find', { name: '부영2', region: '양천구' }], ['recent_trades', { danji: DJ_MOK }]], { find: () => ({ ok: true, value: Object.assign({}, DJ_MOK) }) });
   t(ran(r, 'recent_trades').length === 1, '비교 질문에서 사용자가 직접 말한 지역(양천구) 단지는 통과', r.out);
@@ -47,17 +47,17 @@ const ran = (r, tool) => r.seen.filter(x => x[0] === tool);
   r = await go('2억에 사서 3억에 팔면 양도세는?', [], [['transfer_tax', { acq: '2021-05', acqp: 20000, salep: 30000, hh: 1 }]]);
   t(ran(r, 'transfer_tax').some(x => x[1].salep === 30000), '말한 판 값은 그대로', r.seen);
   /* 금액 조건 */
-  r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50400 }]]);
-  t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 50000, '상한 1% 오차 없음: 50400 → 50000', r.seen);
-  r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale' }]]);
-  t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 50000, '상한 누락 → 사용자 말 5억을 넣음', r.seen);
-  r = await go('대구 수성구 아파트 5억 이상', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', min: 30000 }]]);
-  t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].min === 50000, '하한도 오차 없이: 30000 → 50000', r.seen);
-  r = await go('대구 수성구 아파트 전세 보증금 2억 이하', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'jeonse', max: 25000 }]]);
-  t(ran(r, 'budget_search')[0] && ran(r, 'budget_search')[0][1].max === 20000, '전세 보증금 상한은 보증금 값(2억)으로', r.seen);
+  r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50400 }], ['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50000 }]]);
+  t(ran(r, 'budget_search').length === 1 && ran(r, 'budget_search')[0][1].max === 50000, '상한 50400 은 조회하지 않고 다시 부르게 → 5억으로 한 번만 조회', r.seen);
+  r = await go('대구 수성구 아파트 5억 이하 추천', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale' }], ['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', max: 50000 }]]);
+  t(ran(r, 'budget_search').length === 1 && ran(r, 'budget_search')[0][1].max === 50000, '상한 누락 → 알려 주고 다시 부르게(코드가 넣지 않음)', r.seen);
+  r = await go('대구 수성구 아파트 5억 이상', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', min: 30000 }], ['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'sale', min: 50000 }]]);
+  t(ran(r, 'budget_search').length === 1 && ran(r, 'budget_search')[0][1].min === 50000, '하한 30000 → 다시 부르게 → 5억', r.seen);
+  r = await go('대구 수성구 아파트 전세 보증금 2억 이하', [], [['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'jeonse', max: 25000 }], ['budget_search', { region: '대구 수성구', kind: 'apt', deal: 'jeonse', max: 20000 }]]);
+  t(ran(r, 'budget_search').length === 1 && ran(r, 'budget_search')[0][1].max === 20000, '전세 보증금 상한 2억 5천 → 다시 부르게 → 2억', r.seen);
   /* 예산 상한 가까운 순 */
   r = await go('대구 수성구 빌라 1억 5천 이하 있어?', [], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_max: 15000, metric: 'lo' }]]);
-  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].metric === 'hi', '상한만 말하면 상한에 가까운 순(lo → hi)', r.seen);
+  t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].metric === 'lo', '순서도 코드가 바꾸지 않음(AI 가 정한 순서 그대로)', r.seen);
   r = await go('대구 수성구 빌라 1억 5천 이하 제일 싼 곳', [], [['nonres_rank', { region: '대구 수성구', kind: 'villa', price_max: 15000, metric: 'lo' }]]);
   t(ran(r, 'nonres_rank')[0] && ran(r, 'nonres_rank')[0][1].metric === 'lo', "'제일 싼'을 물으면 낮은 순 그대로", r.seen);
   /* 장소 근처 */
