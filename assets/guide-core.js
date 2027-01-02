@@ -360,7 +360,7 @@
     return { choice: { name: '광주', amb: 1, gj: 1, districts: all.map(dd), lab: all.map(lab), ask: '광주광역시와 경기 광주시 중 어디인가요?' } };
   }
   /** 'A 말고'의 A 가 지역이 아니라 종류·계약 말로 끝나면('강남구 아파트 말고 빌라' · '제주도 전세 신규 계약 말고 갱신') 그 지역까지 버리지 않음 — 뒤에 새 지역이 없을 때만 앞 지역을 씀 */
-  function extract(text, ctx) { const e = extract0(text, ctx); if (e.region || e.sido || e.cityChoice) return e; const m = /(?:^|[,.!?]\s*)([^,.!?\d]*?)\s*(?:계약|신규|갱신|직거래|중개\s*거래|전세|월세|매매|아파트|빌라|연립|다세대|오피스텔|단독주택|다가구|상가|사무실|건물|빌딩|토지|땅|공장|창고)\s*(?:은|는)?\s*(?:말고(?!도)|아니고|아니라)(?=\s)/.exec(String(text || '')); if (!m || !m[1].trim()) return e;
+  function extract(text, ctx) { const e = extract0(text, ctx); if (e.region || e.sido || e.cityChoice) return e; const m = /(?:^|[,.!?]\s*)([^,.!?\d]*?)\s*(?:계약|신규|갱신|직거래|중개\s*거래|전세|월세|매매|아파트|빌라|연립|다세대|오피스텔|단독주택|다가구|상가|사무실|건물|빌딩|토지|땅|공장|창고|것|거|곳|순|조건|가격|비싼|싼)\s*(?:은|는)?\s*(?:말고(?!도)|아니고|아니라)(?=\s)/.exec(String(text || '')); if (!m || !m[1].trim()) return e;
     const p = extract0(m[1], ctx); ['region', 'sido', 'cityChoice', 'dong'].forEach(k => { if (p[k] != null && e[k] == null) e[k] = p[k]; }); return e; }
   function extract0(text, ctx) {
     /* 'A 말고 B'·'A 아니고 B'·'A 아니라 B'(6회차 qb05 '경기도 광주 말고 전남 쪽 광주광역시야' — 부정한 A 를 지역·조건으로 읽음): 부정한 앞부분은 빼고 읽음('말고도'는 그대로) */
