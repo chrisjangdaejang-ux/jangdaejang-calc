@@ -112,11 +112,11 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     const loaded = (t, i, g) => { const b = C.rowOf(t, i), p = C.parsePnu(b.pnu); b.st = p && C.sure(b.st) ? b.st : C.sure(b.st) ? 'x' : b.st || 'x'; if (!C.sure(b.st)) b.pnu = ''; b.bjd = p && b.pnu ? p.bjd : ''; b.lot = b.pnu ? p.lot : String(b.lt || ''); b.g = g || ''; return b; };
     function open(b, at, t, i) {
       const o = { ab: true, key: 'ab|' + b.id, zone: b.loc === 'no', lat: at ? at.lat : null, lng: at ? at.lng : null }; SEL = { o, t: t || null, i, b };
-      H.select(o); show(b, { st: 'wait' }, true); if (at && b.loc !== 'no') H.reveal(at.lat, at.lng);
-      look(b);
+      H.select(o); show(b, { st: b.part ? 'part' : 'wait' }, true); if (at && b.loc !== 'no') H.reveal(at.lat, at.lng);
+      if (!b.part) look(b);      // 찾기에서 고른 건물은 지도 칸의 주소와 같은지 본 뒤에(pend) 거래를 찾음
     }
     function show(b, d, first) {
-      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
+      const X = C.card(b, NM, b.g), pnu = b.pnu || C.rowKey(b.bjd, b.st, b.lot), near = (!b.part && !b.fail && pnu && LINK.get(pnu)) || [], T = C.dealText(d.st, d.list, d.miss);
       const dd = (v, s) => `<b class="ab-v${/확인 중$|불러오는/.test(v) ? ' ab-w' : ''}">${esc(v)}</b>${s ? `<small>${esc(s)}</small>` : ''}`;
       const go = near.slice(0, 4).map((x, i) => `<button type="button" class="ab-go" data-ab-near="${i}">${esc(x.t)} 시세·거래 보기 ›</button>`).join('') || (T.yes && X.where.ok ? '<button type="button" class="ab-go" data-ab-find>이 지번의 거래 찾아보기 ›</button>' : '') + (T.retry ? '<button type="button" class="ab-go" data-ab-again>거래 자료 다시 불러오기</button>' : '');
       const html = `<p class="meta">${esc(b.nm ? X.where.short || X.where.full : C.KIND[b.k] || '건물 정보')}</p>
@@ -128,7 +128,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       el.querySelectorAll('[data-ab-near]').forEach(z => { z.onclick = () => near[+z.dataset.abNear].open(); });
       const on1 = (s, f) => { const z = el.querySelector(s); if (z) z.onclick = f; };
       on1('[data-ab-find]', () => H.search(X.where.full)); on1('[data-ab-land]', () => root.JDJ_PSEARCH.go(X.where.full)); on1('[data-ab-again]', () => { LF.clear(); show(b, { st: 'wait' }); look(b); });
-      on1('[data-ab-more]', () => { b.fail = false; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(PIN); ST.want([PIN]); refresh(); });
+      on1('[data-ab-more]', () => { b.fail = false; b.part = true; show(b, d); want = { b, at: { lat: b.lat, lng: b.lng } }; ST.retry(PIN); ST.want([PIN]); refresh(); });
     }
 
     /* ---------- 거래 유무: 공개 실거래 7갈래(assets/allbld-core.js SRC)를 모두 확인. 하나라도 못 받으면 '없다'고 하지 않음 ---------- */
@@ -139,7 +139,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       const t = SEL && SEL.t, i = SEL && SEL.i; if (!t || i == null) return Promise.resolve(null); const B = t.box, x = B[i * 4], y = B[i * 4 + 1]; let g = '', m = Infinity;
       for (let j = 0; j < t.n; j++) { const c = String(t.r[j][t.c.pnu] || '').slice(0, 5); if (!NM.sgg(c)) continue; const d = (B[j * 4] - x) ** 2 + (B[j * 4 + 1] - y) ** 2; if (d < m) { m = d; g = c; } }
       if (!g) g = H.here(); if (!g || !NM.sgg(g)) return Promise.resolve(null);
-      return new Promise(ok => { const t0 = Date.now(); (function w() { const X = index(g); if (X.st === 'ok') { const r = (X.s || []).find(z => z[0] === b.id); return ok(r ? Object.assign({ g }, C.dongOf(r, g, NM)) : null); } if (X.st === 'err' || Date.now() - t0 > 45000) return ok(null); setTimeout(w, 200); })(); });
+      return new Promise(ok => { const t0 = Date.now(); (function w() { const X = index(g); if (X.st === 'ok') { const r = (X.s || []).find(z => z[0] === b.id); return ok(r && C.same(b, { bjd: r[1], st: r[8] || 'x', lot: r[2] }) ? Object.assign({ g }, C.dongOf(r, g, NM)) : null); } if (X.st === 'err' || Date.now() - t0 > 45000) return ok(null); setTimeout(w, 200); })(); });
     }
     /** 이름표를 받은 뒤 거래 확인 — 그사이 다른 카드로 바뀌었으면 아무것도 하지 않음(늦게 온 답이 다른 카드를 덮지 않게) */
     function look(b) {
@@ -160,8 +160,9 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     /** 찾기에서 고른 건물: 그 칸을 받은 뒤 자세한 내용으로 바꿈 */
     function pend() {
       if (!want) return; const w = want, v = ST.get(PIN); if (!SEL || SEL.b !== w.b || H.sel() !== SEL.o) { want = null; PIN = ''; return; } if (!v || v.st === 'wait' || v.st === 'again') return;
-      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (!b.pnu || w.b.dong) { b.st = w.b.st; b.bjd = w.b.bjd; b.lot = b.lot || w.b.lot; b.dong = w.b.dong; } want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); look(b); return; } }
-      want = null; w.b.fail = true; w.b.part = false; w.b.lat = w.at.lat; w.b.lng = w.at.lng; show(w.b, { st: 'wait' }); look(w.b);
+      if (v.st === 'ok') { const i = v.t.r.findIndex(r => r[v.t.c.id] === w.b.id); if (i >= 0) { const b = loaded(v.t, i, w.b.g); if (C.same(b, { bjd: w.b.bjd0, st: w.b.st, lot: w.b.lot })) { b.bjd = w.b.bjd; b.dong = w.b.dong; } else { b.st = 'x'; b.pnu = b.bjd = b.lot = b.dong = ''; b.tried = true; }      // 지도와 색인의 주소가 다르면 확인 안 된 건물로 둠(색인 값으로 되살리지 않음)
+        want = null; PIN = ''; SEL.t = v.t; SEL.i = i; SEL.b = b; refresh(); show(b, { st: 'wait' }); look(b); return; } }
+      want = null; w.b.fail = true; w.b.part = false; w.b.lat = w.at.lat; w.b.lng = w.at.lng; show(w.b, { st: 'part' });
     }
     function pick(r, g) {
       $('sres').innerHTML = ''; $('q').blur(); const b = Object.assign({ g }, r);
@@ -181,7 +182,8 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
         if (s !== null && !Array.isArray(s)) throw new Error('색인 모양');
         /* 파일이 없을 때 원래 빈 곳인지 못 받은 것인지는 자료와 함께 나온 집계(count.json)로만 가림 */
         /* 200 으로 왔어도 줄 수가 집계와 다르면 잘린 것 — '찾지 못했어요'라고 하지 않고 못 받은 것으로 침(집계를 못 받아도 확인할 수 없으므로 같음) */
-        const c = await count(), e = c && c.sgg && c.sgg[g]; if (!e || (s ? s.length : 0) !== (e.ok || 0)) throw new Error('색인 줄 수'); if (u !== 'bad' && (u ? u.length : 0) !== (e.u || 0)) u = 'bad'; if (!(e.ok > 0)) s = null;
+        const c = await count(), e = C.tally(c && c.sgg && c.sgg[g]); if (!e || (s ? s.length : 0) !== e.ok) throw new Error('색인 줄 수'); if (u !== 'bad' && (!(u === null || Array.isArray(u)) || (u ? u.length : 0) !== e.u)) u = 'bad'; if (!C.uniq(s, u === 'bad' ? null : u)) throw new Error('건물 번호가 겹침');
+        s = e.ok || e.u ? s || [] : null;      // 지도에 있는 건물이 없어도 위치 미확인 건물이 있으면 그것을 찾아 줌
         v.ubad = !Array.isArray(u) && u !== null; v.s = s; v.u = Array.isArray(u) ? u : [];
         if (tidy) for (const a of [v.s || [], v.u]) for (const r of a) if (String(r[3]).indexOf('(') >= 0) r[3] = tidy(r[3]);
         v.st = 'ok'; while (IX.size > (phone ? 1 : 2)) IX.delete(IX.keys().next().value); later(0);

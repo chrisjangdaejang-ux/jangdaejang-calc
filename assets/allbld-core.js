@@ -56,6 +56,16 @@
   const sure = st => st === '1' || st === '2', special = st => /^[3-9]$/.test(st || '');
   /** 색인·지도 줄 → 필지번호. 찾기·지도·거래 연결이 모두 이 열쇠 하나를 씀. 확인된 일반·산 번지가 아니면 '' → 아무 거래와도 잇지 않음(엔진 key_of 와 같은 규칙) */
   function rowKey(bjd, st, lot) { const l = normLot(lot); return sure(st) && l && (l[0] === '산') === (st === '2') ? pnuOf(bjd, l) : ''; }
+  /** 지도에서 온 건물 b{pnu, st, lot}와 색인 줄 {bjd(원본 코드), st, lot}의 주소가 똑같은가 — 번호만 같고 주소가 어긋나면 어느 쪽도 확정하지 않음 */
+  const same = (b, r) => sure(b.st) ? !!b.pnu && b.pnu === rowKey(r.bjd, r.st, r.lot) : !sure(r.st) && b.st === r.st && String(b.lot || '') === String(r.lot || '');
+  /** count.json 의 시·군·구 집계 → {ok, u} | null(믿을 수 없음). 엔진은 0인 칸을 적지 않으므로, 칸이 없을 때는 원본 줄 수(src)가 나머지 합과 똑같을 때만 0으로 봄 */
+  function tally(e) {
+    if (!e || typeof e !== 'object' || Array.isArray(e)) return null; const I = v => Number.isInteger(v) && v >= 0, x = Object.keys(e).filter(k => k.startsWith('x:')).map(k => e[k]), ok = e.ok === undefined ? 0 : e.ok, u = e.u === undefined ? 0 : e.u;
+    if (!I(ok) || !I(u) || !x.every(I)) return null; if (e.src === undefined) return e.ok === undefined || e.u === undefined ? null : { ok, u };
+    return I(e.src) && e.src === ok + u + x.reduce((a, b) => a + b, 0) ? { ok, u } : null;
+  }
+  /** 색인 두 목록의 건물 번호가 모두 적혀 있고 하나씩인가(겹치면 어느 건물인지 알 수 없음) */
+  function uniq(S, U) { const I = new Set(); for (const L of [S || [], U || []]) for (const r of L) { const k = Array.isArray(r) && typeof r[0] === 'string' ? r[0].trim() : ''; if (!k || I.has(k)) return false; I.add(k); } return true; }
   /** 번지 숫자만 견주기('산 10-2임'·'10-2' → '10-2') — 확인 안 된 건물을 '같은 글자'로 따로 보여 줄 때만 씀 */
   const digits = t => { const m = /^\s*(?:산)?\s*(\d+)(?:\s*-\s*(\d+))?/.exec(String(t || '')); return m ? +m[1] + (+m[2] ? '-' + +m[2] : '') : ''; };
   /** 법정동코드 10자리 + 지번 글자 → 필지번호 | '' */
@@ -305,7 +315,7 @@
     for (const r of S || []) see(r, false); for (const r of U || []) see(r, true);
     const exact = q.lot && out[0].length; if (exact) { out[2].length = 0; n = out[0].length; }      // 부번까지 맞는 건물이 있으면 그것만(기존 지번 찾기와 같은 규칙)
     for (const a of out) a.sort((x, y) => x[0] - y[0]);
-    const show = ([, r, u]) => u ? { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: null, lat: null, k: r[4], why: r[5], st: r[6] || 'x' } : Object.assign({ id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: r[4], lat: r[5], k: r[6], st: r[8] || 'x' }, r[7] ? dongOf(r, g, NM) : null);
+    const show = ([, r, u]) => u ? { id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: null, lat: null, k: r[4], why: r[5], st: r[6] || 'x', bjd0: r[1] } : Object.assign({ id: r[0], bjd: r[1], lot: r[2], nm: r[3], lng: r[4], lat: r[5], k: r[6], st: r[8] || 'x', bjd0: r[1] }, r[7] ? dongOf(r, g, NM) : null);
     return { n, list: [].concat(...out).slice(0, lim).map(show), un: un.slice(0, lim).map(show), unN: un.length };      // un = 번지 글자는 같지만 특수지이거나 주소를 확인하는 중인 건물(찾은 건물로 세지 않음)
   }
 
@@ -377,6 +387,7 @@
     const mask = '단독·다가구·통건물·공장 매매는 국토교통부가 지번을 가려 공개해서, 이 건물 거래인지 확인할 수 없어요.';
     if (st === 'wait') return { t: '확인하고 있어요…', s: '' };
     if (st === 'hold') return { t: '확인 중', s: '이 건물은 지번을 확인하는 중이라 거래와 잇지 않았어요. 번지 글자가 같은 다른 땅의 거래를 보여 드리지 않기 위해서예요.' };
+    if (st === 'part') return { t: '확인 중', s: '건물 상세와 주소가 같은지 확인한 뒤에 거래를 찾아 드려요.' };
     if (st === 'special') return { t: '확인 중', s: '블록·가지번처럼 일반 번지가 아닌 특수지예요. 같은 번지 글자의 일반 땅과 달라서 거래와 잇지 않았어요.' };
     if (st === 'old') return { t: '확인 중', s: '주소가 바뀐 곳이라 공식 주소가 확인된 뒤에 거래를 찾아 드려요.' };
     const no = miss && miss.length ? `아직 확인하지 못한 자료: ${miss.join(', ')}` : '';
@@ -385,7 +396,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
