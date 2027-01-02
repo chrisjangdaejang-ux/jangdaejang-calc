@@ -268,7 +268,7 @@ self.addEventListener('push', e => {
   const show = (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
     .then(t => pushShow(t))
     .then(se => pushAckSend(om, '', se));
-  e.waitUntil(Promise.all([self.JDJ_ACKQ ? self.JDJ_ACKQ.flush() : 0, rx.catch(() => 0), show.catch(() => 0)]).then(() => om ? self.JDJ_ACKQ.soon().catch(() => 0) : 0).then(() => show));
+  e.waitUntil(Promise.all([self.JDJ_ACKQ ? self.JDJ_ACKQ.flush() : 0, rx.catch(() => 0), show.catch(() => 0)]).then(() => om && self.JDJ_ACKQ ? self.JDJ_ACKQ.soon().catch(() => 0) : 0).then(() => show));
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
    예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요

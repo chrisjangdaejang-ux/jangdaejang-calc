@@ -3451,7 +3451,7 @@ function wdAudit() {
   Object.keys(hit).forEach(n => { (n === SH_HT ? keep : rows)[n] = Object.keys(hit[n]).length; });
   const ids = (n, c) => { const o = {}; val(n).forEach(r => { o[String(r[c])] = 1; }); return o; }, orphan = (n, c, par) => { const k = val(n).filter(r => has(r[c]) && !par[String(r[c])]).length; if (k) child[n] = k; };
   const room = ids(SH_CSRM, CSRMC['id']), sub = ids(SH_AX, AXC['id']); orphan(SH_CSM, CSMC['방id'], room); orphan(SH_CSV, 1, room); orphan(SH_AXL, 1, sub); orphan(SH_AXS, 1, sub);
-  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5], [SH_2ND, 1]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !(n === SH_2ND && /^d[0-9a-f]{32}$/.test(String(r[c]))) && !ph[String(r[c])]).length; if (k) child[n] = k; }); { const k = (ownerTestLedger(PropertiesService.getScriptProperties()) || []).filter(e => e && has(e.ac) && !ph[String(e.ac)]).length; if (k) child['대표 발송 장부'] = k; }
+  const ph = {}; ks.forEach(k => { ph[hashOf('push|' + k).slice(0, 25)] = 1; }); [[SH_PUSH, 9], [SH_DYC, 5], [SH_2ND, 1]].forEach(([n, c]) => { const k = val(n).filter(r => has(r[c]) && !(n === SH_2ND && /^(d[0-9a-f]{32}|lost)$/.test(String(r[c]))) && !ph[String(r[c])]).length; if (k) child[n] = k; }); { const k = (ownerTestLedger(PropertiesService.getScriptProperties()) || []).filter(e => e && has(e.ac) && !ph[String(e.ac)]).length; if (k) child['대표 발송 장부'] = k; }
   const P = PropertiesService.getScriptProperties(), used = {}, unknown = ['대화 기록 서버(회원별 저장소 목록을 볼 수 없음 — 365일 쓰지 않으면 스스로 지움)', '이미 줄까지 지워진 파일 중 폴더 밖에 있는 것', '구글 드라이브 휴지통'];
   wdStores('k0').forEach(t => (t.file || []).forEach(c => val(t.n).forEach(r => { if (has(r[c])) used[String(r[c])] = 1; }))); val(SH_DPP).forEach(r => { if (has(r[DPPC['사진']])) used[String(r[DPPC['사진']])] = 1; });
   [['CM_VERIFY_FOLDER', '실거주 인증 사진'], ['CS_PROOF_FOLDER', '전문가 증빙'], ['MV_FILE_FOLDER', '이사업체 증빙'], ['DP_PHOTO_FOLDER', '동네 파트너 사진']].forEach(([key, nm]) => { const id = P.getProperty(key); if (!id) return;
@@ -16237,7 +16237,7 @@ function pushMorningSum(P, now) {
     const sec = z ? '둘째 길(' + (z.way === 'same' ? '같은 길 다시' : '다른 길') + '): ' + ({ accepted: '푸시 서비스 접수, 확인 없음', unknown: '결과 불명', failed: '보내기 실패', late: '마감이 지나 보내지 않음', claimed: '보내다 멈춤(결과 없음)' }[z.st] || z.st) : push2On(P) ? '둘째 길: 보낼 수 있는 길이 없었음' : '둘째 길: 꺼져 있음';
     out.noany = 1; if (bOps('owner-noany-' + day, ymd(new Date(now)), '대표 비서톡 도착 확인 없는 날 — ' + day, [x.mid + ': 푸시 서비스는 받았지만 휴대폰 확인(도착·표시·누름·앱에서 봄)이 ' + hmK(now) + ' 까지 하나도 없어요.', sec + '.', '이 시각 뒤로는 다시 보내지 않아요.'])) ownerSendNote(P, { mid: x.mid, result: 'noany:' + (z ? z.way + ':' + z.st : push2On(P) ? 'none' : 'off') });
   }
-  if (m >= 610) { out.rate = [2, 1, 0].map(n => pushRateSave(P, rows, now - n * 864e5, now)).pop(); push2Trim(P, now); }
+  if (m >= 610) { [2, 1].forEach(n => { try { pushRateSave(P, rows, now - n * 864e5, now); } catch (e) {} });   /* 지난 날을 못 고쳐도 오늘 것은 적음 — 다음 집계 때 다시 */ out.rate = pushRateSave(P, rows, now, now); push2Trim(P, now); }
   return out;
 }
 function hmK(ms) { return new Date((+ms || 0) + 9 * 3600000).toISOString().slice(11, 16); }

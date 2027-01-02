@@ -113,7 +113,7 @@ function mkSW(opt) {
       class FD extends Date { constructor(...a) { if (a.length) super(...a); else super(nowMs); } static now() { return nowMs; } } const ctx = vm.createContext({ console, crypto: crypto.webcrypto, TextEncoder, AbortSignal, setTimeout, clearTimeout, URL, Date: FD, indexedDB: fakeIDB(store), OMSRC: 'today', PUSH: { STORE: 'jdj_apush' }, LSO: { getItem: () => TH({ id: dev }) }, st: { get: () => null }, preview: () => true, morningTarget: () => ({ querySelector: () => 1 }), document: { addEventListener() {} },
         fetch: async (u, q) => { const b = JSON.parse(q.body); T.t = nowMs; if (c.down > 0) { c.down--; posts.push([b, 'fail']); return { ok: true, json: async () => ({ ok: false, err: 'server' }) }; } const r = sv.post(b); posts.push([b, r.saved]); return { ok: true, json: async () => r }; } });
       ctx.window = ctx.self = ctx; ctx.addEventListener = () => {}; ctx.location = new URL('https://x.test/jangdaejang-calc/assistant/'); ctx.JDJ_AGENTS = { api: API }; ctx.JDJ_AUTH = { sessTok: () => sess }; ctx.JDJ_ACK_WAIT = o.wait || [10, 10, 10];
-      vm.runInContext(AQ + '\n(function () {' + fsrc.replace('setTimeout(function () { JDJ_ACKQ.flush(); }, 4000);', '') + '\nthis.omShown = omShown; }).call(this);', ctx); if (!o.noShow) ctx.omShown(cfg); await new Promise(r => setTimeout(r, 260));
+      vm.runInContext(AQ + '\n(function () {' + fsrc.replace('setTimeout(function () { JDJ_ACKQ.flush(); }, 4000);', '') + '\nthis.omShown = omShown; }).call(this);', ctx); if (!o.noShow) ctx.omShown(cfg); for (let i = 0; i < 40; i++) await new Promise(r => setTimeout(r, 12));   // 흉내 서버가 무거워 시간이 아니라 차례로 기다림
       return { sv, store, posts, ctx, left: () => (store.ackq || []).length, seen: () => sv.seen()[0], set: (k, v) => { if (k === 'at') nowMs = v; else if (k === 'sess') sess = v; else c[k] = v; } }; };
     const S0 = require('./owner-server-sim.js').make({ now: () => D0 }).session, GUEST = 'd'.repeat(64);
     let p = await page({ dev: 'ok' }); check('④ 알림 기기: 한 번 보고 · 줄 비움', p.posts.length === 1 && p.seen().shown === D0 && !p.left(), p.posts);
@@ -122,11 +122,11 @@ function mkSW(opt) {
     p = await page({ dev: 'other', sess: S0, down: 1 }); check('④ 다른 알림 번호의 화면: 기기 번호는 대상 아님 → 로그인 화면 보고로 저장', p.posts.map(x => x[1]).join() === 'fail,false,true' && p.seen().shownBy === 'pv' && !p.left(), p.posts);
     p = await page({ dev: 'none' }); check('④ 구독도 로그인도 없는 화면은 보고하지 않음', !p.posts.length && !p.left() && !p.seen().shown, p.posts);
     p = await page({ dev: 'none', sess: S0, down: 99, wait: [5] }); const kept = p.store.ackq; check('④ 끝내 안 되면 기기에 남김 · 원래 시각·원고 · 세션 값은 적지 않음', kept.length === 1 && kept[0].at === D0 && kept[0].b.mid === 'owner-20261227-v1' && !TH(kept).includes(S0) && kept[0].sg.length === 16, kept);
-    const w = mkSW({ net: { ok: true, agents: true }, store: p.store }); await w.nav(); check('④ 서비스 워커는 로그인 화면 보고를 건드리지 않음', !w.posts.length && p.store.ackq.length === 1, w.posts);
+    const at0 = kept[0].at; p.store.ackq[0].at = Date.now(); const w = mkSW({ net: { ok: true, agents: true }, store: p.store }); await w.nav(); check('④ 서비스 워커는 로그인 화면 보고를 건드리지 않음', !w.posts.length && p.store.ackq.length === 1 && p.store.ackq[0].n === kept[0].n, w.posts); p.store.ackq[0].at = at0;
     p.set('down', 0); p.set('sess', GUEST); p.set('at', D0 + 30 * 60000); await p.ctx.JDJ_ACKQ.flush(); check('④ 그사이 다른 사람이 로그인 → 보내지 않고 남김', p.store.ackq.length === 1 && !p.seen().shown, p.posts.slice(-1));
     p.set('sess', S0); await p.ctx.JDJ_ACKQ.flush(); check('④ 같은 로그인으로 돌아오면 원래 본 시각으로 저장', !p.left() && p.seen().shown === D0, [p.seen(), p.posts.slice(-1)]);
     p = await page({ dev: 'ok', down: 99, wait: [1, 1, 1] }); for (let i = 0; i < 30; i++) await p.ctx.JDJ_ACKQ.flush(); check('④ 다시 보내기는 모두 12번까지', p.posts.length === 12 && !p.left(), [p.posts.length, p.store.ackq]);
-    p = await page({ dev: 'ok', down: 99, wait: [1] }); const m = mkSW({ net: { ok: true, agents: true }, store: p.store }); await m.nav(); check('④ 알림 기기의 화면 보고는 서비스 워커도 이어서 보냄(같은 줄)', m.posts.length === 1 && m.posts[0].b.action === 'pushTestShown' && !p.store.ackq.length, m.posts); }
+    p = await page({ dev: 'ok', down: 99, wait: [1] }); p.store.ackq[0].at = Date.now() - 5 * 60000; const m = mkSW({ net: { ok: true, agents: true }, store: p.store }); await m.nav(); check('④ 알림 기기의 화면 보고는 서비스 워커도 이어서 보냄(같은 줄)', m.posts.length === 1 && m.posts[0].b.action === 'pushTestShown' && m.posts[0].b.late === 5 && !p.store.ackq.length, m.posts); }
 
   /* ② 서버(실제 doPost) */
   const SIM = require('./owner-server-sim.js');

@@ -38,7 +38,7 @@
       try {
         const j = await Q.post(x); if (j.wait) return j;
         const next = j.ok && j.saved === false && x.alt ? { b: x.alt.b, sg: x.alt.sg, at: x.at, n: 0 } : null;
-        await edit(a => { const o = a.filter(y => key(y) !== k); if (!j.ok) o.push(Object.assign({}, x, { n: (+x.n || 0) + 1, fe: x.fe || j.fe })); if (next) o.push(next); return o; });
+        await edit(a => { const o = a.filter(y => key(y) !== k); if (!j.ok && (+x.n || 0) + 1 < TRY) o.push(Object.assign({}, x, { n: (+x.n || 0) + 1, fe: x.fe || j.fe })); if (next) o.push(next); return o; });
         return next ? Q.run(next) : j;
       } finally { delete busy[k]; }
     },
