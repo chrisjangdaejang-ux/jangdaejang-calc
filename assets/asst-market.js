@@ -385,7 +385,7 @@
     if (deal === 'sale' && E.preSupply) await Promise.all(codes.map(g => Promise.resolve(E.preSupply(g)).catch(() => null)));   // 평형(공급면적) — 없으면 '평형 확인 중'
     let all = [];
     files.forEach(F => { if (F) all = all.concat(TL.rowsOf(kind, F)); });
-    all = all.filter(r => (!dong || r.dong === dong) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
+    all = all.filter(r => (!dong || TL.dongIs(r.dong, dong)) && (deal === 'sale' ? r.amt > 0 && !r.share : deal === 'jeonse' ? r.mon === 0 && r.dep > 0 : r.mon > 0 && r.dep != null));
     if (!all.length) return null;
     all.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
     const G = grpOfBand(band), gRows = G ? all.filter(r => r.area > G.lo && r.area <= G.hi) : all;
