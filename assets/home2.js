@@ -168,7 +168,7 @@
     m.innerHTML =
       /* ① 통합 검색 */
       '<section class="h2-ask" aria-labelledby="h2T">'
-      + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span></p>'
+      + '<p class="h2-hi"><span id="h2Hi">' + esc(greet()) + '</span> · 오늘의 집값, 내일의 집예보</p>'
       + '<h1 id="h2T">부동산 무엇이든 물어보세요</h1>'
       + '<p class="h2-sub">건물 이름·지번·도로명 주소나 궁금한 질문을 바로 적어 보세요.</p>'
       + '<form class="h2-f" id="h2F" role="search" novalidate>' + svg('find', 'h2-ai-ic')
