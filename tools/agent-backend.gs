@@ -2939,7 +2939,7 @@ function adInquiry(b) {
          → 서버가 만든 무작위 세션 토큰을 화면에 주고, 시트에는 그 해시만 저장
    저장: '회원'(카카오 회원번호·닉네임·저장 자료) · '세션'(세션 해시) · '관심알림'(알림 신청) — 탈퇴 시 세 시트에서 바로 삭제
    ===================================================================== */
-const USER_ACTIONS = { kakaoLogin: 1, userLoad: 1, chatAuth: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
+const USER_ACTIONS = { appleNonce: 1, appleLogin: 1, appleJoin: 1, appleLink: 1, appleUnlink: 1, appleNotify: 1, kakaoLogin: 1, userLoad: 1, chatAuth: 1, userSave: 1, alertSubscribe: 1, userLogout: 1, userDelete: 1 };
 // 카카오 로그인 돌아올 주소: 예전 주소와 새 도메인 둘 다 허용(바꾸는 날 로그인이 끊기지 않게). 카카오 개발자 콘솔 [Redirect URI]에도 둘 다 등록.
 const KAKAO_REDIRECTS = [WEB_ROOT + 'login/', 'https://chrisjangdaejang-ux.github.io/jangdaejang-calc/login/', 'https://zipyebo.com/login/'].filter((u, i, a) => a.indexOf(u) === i);
 const SH_U = '회원', SH_S = '세션', SH_UA = '관심알림';
@@ -2953,6 +2953,7 @@ const ALERT_KIND = { trade: '이 단지 새 실거래', high: '이 단지 신고
 function userDispatch(b) {
   try {
     if (b.action === 'kakaoLogin') return kakaoLogin(b);           // 카카오 확인(네트워크)은 잠금 밖, 시트 쓰기만 잠금 안
+    if (/^apple/.test(b.action)) return appleDispatch(b);            // Apple로 로그인(속성 APPLE_LOGIN_ON=1 일 때만)
     if (b.action === 'userLoad') return userLoad(b);
     if (b.action === 'chatAuth') return chatAuth(b);                 // v143 대화 기록 서버(Worker)가 세션·동의 확인(읽기만)
     return withLock(() => {
@@ -3025,17 +3026,24 @@ function kakaoLogin(b) {
   const prof = (me.j.kakao_account && me.j.kakao_account.profile) || {};
   const nick = uText(prof.nickname || (me.j.properties && me.j.properties.nickname) || '', 30) || '카카오 회원';
   return withLock(() => {
-    const w0 = wdOf(uKey(id));           // 지우는 중에 다시 가입하면 새 자료가 섞이므로 먼저 마저 지움
+    const kid = uKey(id), lk = lkFind('kakao', kid), me0 = lk ? lk.k : kid;   // 다른 방법으로 먼저 가입한 분이 카카오를 연결했으면 그 회원으로
+    if (b.linkS) return lkAdd(sessionUser(b.linkS).k, 'kakao', kid);   // 로그인한 상태에서 카카오 연결: 세션과 카카오 로그인을 둘 다 확인한 때만
+    const w0 = wdOf(me0);           // 지우는 중에 다시 가입하면 새 자료가 섞이므로 먼저 마저 지움
     if (w0 && !wdRun(w0).done) throw new Error('탈퇴하신 자료를 지우는 중이에요. 20분쯤 뒤에 다시 로그인해 주세요.');
-    const k = uKey(id), sh = uSheet(SH_U, UH), rows = sh.getDataRange().getValues();
+    return memberIn(me0, nick);
+  });
+}
+/** 로그인 확인이 끝난 회원 번호 k 로 회원 줄과 세션을 만듦(잠금 안에서). nick 이 비면 이름은 그대로 둠 */
+function memberIn(k, nick) {
+    const sh = uSheet(SH_U, UH), rows = sh.getDataRange().getValues();
     let row = 0, isNew = false;
     for (let i = 1; i < rows.length; i++) if (String(rows[i][UC['카카오id']]) === k) { row = i + 1; break; }
     const now = new Date();
     if (row) {
-      sh.getRange(row, UC['닉네임'] + 1).setValue(cellSafe(nick));
+      if (nick) sh.getRange(row, UC['닉네임'] + 1).setValue(cellSafe(nick)); else nick = String(rows[row - 1][UC['닉네임']]).replace(/^'/, '');
       sh.getRange(row, UC['최근로그인'] + 1).setValue(now);
     } else {
-      isNew = true;
+      isNew = true; nick = nick || '집예보 회원';
       const r = []; r[UC['카카오id']] = k; r[UC['닉네임']] = cellSafe(nick); r[UC['가입일']] = now; r[UC['최근로그인']] = now; r[UC['저장자료']] = ''; r[UC['수정일']] = '';
       sh.appendRow(UH.map((h, i) => r[i] === undefined ? '' : r[i]));
     }
@@ -3048,6 +3056,91 @@ function kakaoLogin(b) {
     const r = []; r[SC['세션해시']] = hashOf('ses|' + s); r[SC['카카오id']] = k; r[SC['만든날']] = now; r[SC['만료일']] = exp;
     ss.appendRow(SSH.map((h, i) => r[i] === undefined ? '' : r[i]));
     return { ok: true, s: s, nick: nick, isNew: isNew, exp: ymd(exp) };
+}
+
+/* ===== 로그인 방법은 여러 개, 회원은 하나 — Apple로 로그인(대표 결정 2027-01-02) =====
+   회원 번호는 바꾸지 않음(다른 표가 모두 그 번호로 이어짐). '로그인연결' = 어느 로그인 방법이 어느 회원인지. 카카오 회원은 줄이 없으면 지금처럼 k+번호.
+   - 이메일·이름이 같다고 합치지 않음. 연결은 두 로그인을 모두 확인한 때만(애플 확인표 t + 로그인한 세션 s, 또는 세션 + 카카오 로그인).
+   - 애플 번호(sub)는 그대로 적지 않고 서버 비밀값과 섞은 값만(같은 번호인지 견줄 수 있으므로 익명 정보는 아님). 이메일은 받아도 저장하지 않음.
+   - 확인: 애플이 공개한 열쇠로 서명 · 우리 앱 이름 · 기한 · 서버가 내준 한 번만 쓰는 값(nonce). 비밀 열쇠가 필요 없음.
+   - 꺼 둠: 속성 APPLE_LOGIN_ON=1 · APPLE_AUD(앱 이름표, 쉼표로 여럿)가 있어야 열림. 탈퇴 때 애플 쪽 연결 끊기(토큰 취소)는 애플 열쇠가 나온 뒤 붙임 — 그 전에는 켜지 않음. */
+const SH_LK = '로그인연결', LKH = ['방법', '방법번호', '회원', '연결한날'], APPLE_ISS = 'https://appleid.apple.com', APPLE_MIN = 10;
+function lkRows() { const sh = book().getSheetByName(SH_LK), n = sh ? sh.getLastRow() : 0; return n < 2 ? [] : sh.getRange(2, 1, n - 1, LKH.length).getValues().map((r, i) => ({ row: i + 2, way: String(r[0]), no: String(r[1]), k: String(r[2]), at: new Date(r[3]).getTime() || 0 })).filter(x => x.k); }
+function lkFind(way, no) { return lkRows().find(x => x.way === way && safeEq(x.no, no)) || null; }
+function lkOf(k, way) { return lkRows().find(x => x.k === k && x.way === way) || null; }
+/** 이 회원이 쓰는 카카오 번호(k+숫자) | '' */
+function lkKakao(k) { const x = lkOf(k, 'kakao'); return x ? x.no : /^k\d+$/.test(k) ? k : ''; }
+/** 연결(잠금 안에서): 그 번호가 다른 회원 것이면 옮기지 않고 거절. 같은 회원에 같은 방법은 하나만 */
+function lkAdd(k, way, no) {
+  const x = lkFind(way, no), name = way === 'apple' ? 'Apple' : '카카오', used = { ok: false, code: 'used', err: '이 ' + name + ' 계정은 이미 다른 집예보 계정에서 쓰고 있어요. 저절로 합치지 않아요.' };
+  if (x) return x.k === k ? { ok: true, linked: way, again: true } : used;
+  if (way === 'kakao' && no !== k) { const sh = book().getSheetByName(SH_U); if (wdOf(no) || sh && sh.getDataRange().getValues().some((r, i) => i && String(r[UC['카카오id']]) === no)) return used; }
+  if (way === 'kakao' ? lkKakao(k) : lkOf(k, way)) return way === 'kakao' && lkKakao(k) === no ? { ok: true, linked: way, again: true } : { ok: false, code: 'has', err: '이미 다른 ' + name + ' 계정이 연결돼 있어요. 먼저 연결을 풀어 주세요.' };
+  uSheet(SH_LK, LKH).appendRow([way, no, k, new Date()]);
+  return { ok: true, linked: way };
+}
+function b64uBytes(s) { return Utilities.base64DecodeWebSafe(s + '==='.slice((s.length + 3) % 4)).map(x => x & 255); }
+function b64uJson(s) { return JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(s + '==='.slice((s.length + 3) % 4))).getDataAsString()); }
+function bytesHex(a) { return a.map(x => ('0' + x.toString(16)).slice(-2)).join(''); }
+/** RS256 서명 확인(공개 열쇠 n·e). 채움 글자까지 통째로 견줌 */
+function rs256Ok(text, sig, jwk) {
+  const nb = b64uBytes(String(jwk.n)), sb = b64uBytes(sig), len = nb.length; if (len < 256 || sb.length !== len) return false;
+  const n = BigInt('0x' + bytesHex(nb)); let e = BigInt('0x' + bytesHex(b64uBytes(String(jwk.e)))), m = BigInt('0x' + bytesHex(sb)), v = BigInt(1); if (m >= n || e < BigInt(3)) return false;
+  while (e > BigInt(0)) { if (e & BigInt(1)) v = v * m % n; m = m * m % n; e >>= BigInt(1); }
+  const h = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, text, Utilities.Charset.UTF_8)), t = '3031300d060960864801650304020105000420' + h, want = '0001' + 'f'.repeat(len * 2 - 6 - t.length) + '00' + t;
+  return safeEq(v.toString(16).padStart(len * 2, '0'), want);
+}
+function appleKeys(fresh) {
+  const C = CacheService.getScriptCache(), c = !fresh && C.get('apl|keys'); if (c) return JSON.parse(c);
+  const r = kakaoFetch(APPLE_ISS + '/auth/keys', { method: 'get' }), L = r.code === 200 && Array.isArray(r.j.keys) ? r.j.keys.filter(x => x && x.kty === 'RSA' && x.kid && x.n && x.e).map(x => ({ kid: x.kid, n: x.n, e: x.e })) : [];
+  if (!L.length) throw new Error('애플 확인 정보를 받지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+  C.put('apl|keys', JSON.stringify(L), 21600); return L;
+}
+/** 애플이 서명한 글(로그인 확인표·계정 변경 알림) → 안의 내용. 하나라도 틀리면 오류 */
+function appleJwt(t) {
+  const bad = () => new Error('Apple 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.'), p = String(t || '').split('.'); if (p.length !== 3 || String(t).length > 8000 || !p.every(x => /^[A-Za-z0-9_-]+$/.test(x))) throw bad();
+  let h, c; try { h = b64uJson(p[0]); c = b64uJson(p[1]); } catch (e) { throw bad(); } if (!h || !c || h.alg !== 'RS256' || !h.kid) throw bad();
+  const key = appleKeys().find(x => x.kid === h.kid) || appleKeys(true).find(x => x.kid === h.kid); if (!key || !rs256Ok(p[0] + '.' + p[1], p[2], key)) throw bad();
+  const aud = String(PropertiesService.getScriptProperties().getProperty('APPLE_AUD') || '').split(',').map(x => x.trim()).filter(Boolean), now = Date.now() / 1000;
+  if (c.iss !== APPLE_ISS || aud.indexOf(String(c.aud)) < 0 || typeof c.iat !== 'number' || c.iat > now + 300) throw bad();
+  return c;
+}
+/** 한 번만 쓰는 값: 꺼내면서 지움(잠금 안에서) */
+function onceTake(k) { const C = CacheService.getScriptCache(), v = C.get(k); if (v) C.remove(k); return v; }
+function appleDispatch(b) {
+  const P = PropertiesService.getScriptProperties(); if (P.getProperty('APPLE_LOGIN_ON') !== '1' || !P.getProperty('APPLE_AUD')) return { ok: false, code: 'closed', err: 'Apple 로그인은 아직 준비 중이에요.' };
+  const C = CacheService.getScriptCache(), late = { ok: false, code: 'late', err: '시간이 지났어요. Apple 로그인을 처음부터 다시 해 주세요.' }, tk = /^[0-9a-f]{64}$/.test(String(b.t || '')) ? 'apt|' + hashOf('apt|' + b.t) : '';
+  if (b.action === 'appleNonce') { const n = newToken(); C.put('apn|' + n, '1', APPLE_MIN * 60); return { ok: true, nonce: n }; }
+  if (b.action === 'appleLogin') {
+    const n = String(b.nonce || ''); if (!/^[0-9a-f]{64}$/.test(n)) return late;
+    const c = appleJwt(b.idToken), want = hex(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, n, Utilities.Charset.UTF_8));
+    if (!/^[\w.-]{6,120}$/.test(String(c.sub || '')) || !(c.exp > Date.now() / 1000) || !(safeEq(c.nonce, want) || safeEq(c.nonce, n))) throw new Error('Apple 로그인 정보를 확인하지 못했어요. 다시 시도해 주세요.');
+    const no = hashOf('apple|' + c.sub);
+    return withLock(() => {
+      if (!onceTake('apn|' + n)) return late;
+      const x = lkFind('apple', no); if (x) { const w0 = wdOf(x.k); if (w0 && !wdRun(w0).done) throw new Error('탈퇴하신 자료를 지우는 중이에요. 20분쯤 뒤에 다시 로그인해 주세요.'); if (!w0) return memberIn(x.k, ''); }
+      const t = newToken(); C.put('apt|' + hashOf('apt|' + t), no, APPLE_MIN * 60); return { ok: true, need: 'choose', t: t };   // 처음 보는 애플 계정: 새 회원을 바로 만들지 않고 먼저 물음
+    });
+  }
+  if (b.action === 'appleNotify') return appleNotify(b);
+  return withLock(() => {
+    if (b.action === 'appleJoin') { const no = tk && onceTake(tk); if (!no) return late; if (lkFind('apple', no)) return late; const k = 'm' + newToken().slice(0, 24); lkAdd(k, 'apple', no); return memberIn(k, uText(b.nick, 30)); }
+    if (b.action === 'appleLink') { const u = sessionUser(b.s), no = tk && onceTake(tk); return no ? lkAdd(u.k, 'apple', no) : late; }
+    if (b.action === 'appleUnlink') { const u = sessionUser(b.s), x = lkOf(u.k, 'apple'); if (!x) return { ok: true }; if (!lkKakao(u.k)) return { ok: false, code: 'last', err: '하나뿐인 로그인 방법이라 풀 수 없어요. 먼저 카카오를 연결해 주세요.' }; book().getSheetByName(SH_LK).deleteRow(x.row); return { ok: true }; }
+    return { ok: false, err: 'unknown' };
+  });
+}
+/** 애플이 보내는 계정 변경 알림(연결 끊김·애플 계정 삭제). 여러 번 와도 결과가 같고, 다시 연결하기 전의 옛 알림은 무시.
+    모든 기기에서 로그아웃 · 카카오도 쓰는 회원은 애플 연결만 지우고 자료는 남김 · 애플뿐인 회원은 연결 끊김이면 다시 로그인할 수 있게 줄을 두고, 애플 계정 삭제면 들어올 길이 없어 탈퇴와 같이 지움 */
+function appleNotify(b) {
+  const c = appleJwt(b.payload); let ev = c.events; if (typeof ev === 'string') ev = parseJ(ev, {}); ev = ev || {};
+  if (['consent-revoked', 'account-delete'].indexOf(ev.type) < 0 || !ev.sub) return { ok: true, skip: 1 };
+  return withLock(() => {
+    const x = lkFind('apple', hashOf('apple|' + ev.sub)), at = Number(ev.event_time) || 0, ms = at > 1e12 ? at : at * 1000; if (!x || !(ms >= x.at)) return { ok: true, skip: 1 };
+    if (!lkKakao(x.k) && ev.type === 'account-delete') { const o = wdOf(x.k) || wdNew(x.k, ''); return { ok: true, done: wdRun(o).done }; }
+    const ss = book().getSheetByName(SH_S), v = ss ? ss.getDataRange().getValues() : []; for (let i = v.length - 1; i >= 1; i--) if (String(v[i][SC['카카오id']]) === x.k && (new Date(v[i][SC['만든날']]).getTime() || 0) <= ms) ss.deleteRow(i + 1);
+    if (lkKakao(x.k)) book().getSheetByName(SH_LK).deleteRow(x.row);
+    return { ok: true };
   });
 }
 
@@ -3325,7 +3418,7 @@ function wdStores(k) {
     { n: SH_HT, c: HTC['회원'], id: cs, blank: [HTC['회원']] },                 // 하트 결제 기록은 법정 보관 — 회원번호만 뺌
     { n: SH_LDL, c: LDLC['회원'], id: cs, blank: F(LDLC, ['연락처', '이름', '메일', '확인토큰']) }, { n: SH_LDA, c: LDAC['회원'], id: cs, blank: [LDAC['알림메일']] },
     { n: SH_PXP, c: PXPC['회원'], id: ptUid(k) }, { n: SH_PX, c: PXC['파트너'], id: ptUid(k) },
-    { n: SH_U, c: UC['카카오id'], id: k }, { n: SH_S, c: SC['카카오id'], id: k }
+    { n: SH_LK, c: 2, id: k }, { n: SH_U, c: UC['카카오id'], id: k }, { n: SH_S, c: SC['카카오id'], id: k }
   ];
 }
 /** 이 표에 남은 줄: 줄째 지울 것은 모두, 칸만 비울 것은 글자가 남은 것만 */
@@ -3371,18 +3464,19 @@ function wdRun(o) {
   const k = String(o.r[WDC['카카오id']] || ''), prev = wdLeft(o), left = [], bad = {}; if (!k) return { done: true, left: [] };
   const add = n => { if (left.indexOf(n) < 0) left.push(n); };
   if (prev.indexOf('대화') >= 0 && !wdChatNow(o) && !wdChatNow(o)) add('대화');      // 가장 먼저: 대화 기록 서버에 바로 알려 모든 기기의 읽기·쓰기를 막고 지움. 못 닿으면 10분마다 다시
+  const n = Number(o.r[WDC['횟수']] || 0); let keep = 0;   // keep: 카카오를 나중에 연결한 회원 — 카카오 쪽 연결을 끊기 전에는 그 번호가 적힌 줄을 남겨 둠
+  if (prev.indexOf('카카오연결') >= 0) { const kid = lkKakao(k), admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
+    if (admin && kid) { let ok = false; try { ok = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: kid.slice(1) } }).code === 200; } catch (e) {}
+      if (!ok && n < 20) { add('카카오연결'); if (kid !== k) keep = 1; } } }
   WD_CUR = String(o.r[WDC['id']]);
   try {
     wdSteps(k).forEach(st => {
+      if (st[0] === SH_LK && keep) return;
       if ((st[0] === SH_AX && bad['알림기록']) || (st[0] === SH_CSRM && bad['상담'])) { add(st[0]); return; }   // 앞 단계가 이 줄의 번호로 다시 찾아야 하면 줄을 남겨 둠
       try { st[1](); } catch (e) { bad[st[0]] = 1; add(st[0]); }
     });
     try { trsAdopt(k, WD_CUR); if (trashFlush(WD_CUR) > 0) add('사진'); } catch (e) { add('사진'); }
   } finally { WD_CUR = ''; }
-  const n = Number(o.r[WDC['횟수']] || 0);
-  if (prev.indexOf('카카오연결') >= 0) { const admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
-    if (admin) { let ok = false; try { ok = kakaoFetch('https://kapi.kakao.com/v1/user/unlink', { method: 'post', headers: { Authorization: 'KakaoAK ' + admin }, payload: { target_id_type: 'user_id', target_id: k.slice(1) } }).code === 200; } catch (e) {}
-      if (!ok && n < 20) add('카카오연결'); } }
   const old = Date.now() - new Date(o.r[WDC['시작']]).getTime() >= WD_RECHECK_MIN * 60000;
   if (!left.length && !old) add('재확인');                                 // 탈퇴를 누를 때 이미 처리 중이던 저장이 뒤늦게 들어왔을 수 있어 10분 뒤 한 번 더
   const x = { '횟수': n + 1, '마지막': new Date(), '남은곳': left.join(','), '상태': WD_ON };
@@ -3390,15 +3484,18 @@ function wdRun(o) {
   try { wdPut(o, x); if (!left.length) try { trsClean(String(o.r[WDC['id']])); } catch (e) {} } catch (e) { add('기록'); }                            // 못 적으면 줄이 그대로라 다음에 처음부터 다시(각 단계는 여러 번 해도 같음)
   return { done: !left.length, left: left };
 }
+/** 탈퇴 줄을 새로 적음(잠금 안에서) → 그 줄 */
+function wdNew(k, h) {
+  const r = [], kakao = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY') && lkKakao(k);
+  r[WDC['id']] = 'W' + newToken().slice(0, 12); r[WDC['시작']] = new Date(); r[WDC['카카오id']] = k; r[WDC['세션해시']] = h; r[WDC['남은곳']] = '대화' + (kakao ? ',카카오연결' : ''); r[WDC['횟수']] = 0; r[WDC['마지막']] = ''; r[WDC['상태']] = WD_ON; r[WDC['끝남']] = '';
+  uSheet(SH_WD, WDH).appendRow(r); return wdOf(k);
+}
 /** 탈퇴 요청. 같은 요청이 다시 와도(응답 유실·두 번 누름) 새로 시작하지 않고 진행 상태를 알려 줌 */
 function userDelete(b) {
   const t = String(b.s || ''); if (!/^[0-9a-f]{64}$/.test(t)) throw authErr();
   const h = hashOf('ses|' + t); let o = wdLive().find(x => safeEq(String(x.r[WDC['세션해시']]), h));
   if (!o) {
-    const u = sessionUser(t), r = [], admin = PropertiesService.getScriptProperties().getProperty('KAKAO_ADMIN_KEY');
-    r[WDC['id']] = 'W' + newToken().slice(0, 12); r[WDC['시작']] = new Date(); r[WDC['카카오id']] = u.k; r[WDC['세션해시']] = h; r[WDC['남은곳']] = '대화' + (admin ? ',카카오연결' : ''); r[WDC['횟수']] = 0; r[WDC['마지막']] = ''; r[WDC['상태']] = WD_ON; r[WDC['끝남']] = '';
-    uSheet(SH_WD, WDH).appendRow(r);
-    o = wdOf(u.k); if (!o) throw new Error('탈퇴를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    o = wdNew(sessionUser(t).k, h); if (!o) throw new Error('탈퇴를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요.');
   }
   const x = wdRun(o), wait = ['대화', '재확인', '카카오연결', '사진'];
   return { ok: true, done: x.done, checking: x.left.length > 0, left: x.left.filter(v => wait.indexOf(v) < 0).length, unlinked: x.left.indexOf('카카오연결') < 0 };
