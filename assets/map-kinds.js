@@ -87,9 +87,10 @@
   const sure = q => q.many > 1 ? 2 : q.many < 0 ? 1 : 0;
   const putPos = (d, doc, lng, lat, by) => { const p = lng != null && lat != null ? posOf(doc, d.dong, d.jibun, d.apt) : null; if (!p) return d;
     const same = d.pos && Math.abs(d.lng - lng) < 2e-6 && Math.abs(d.lat - lat) < 2e-6;
-    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
+    if (same) { if (sure(p) > sure(d.pos)) d.pos = p; else if (sure(p) === 2 && p.many !== d.pos.many) d.pos = { ex: true, many: Math.max(p.many, d.pos.many), differ: true };      // 두 문서의 동 수가 다르면 어느 수도 적지 않고 '여러 동'이라고만
+      if (by === 's') d.posBy = 's'; } else if (!d.pos || by === 's' && d.posBy !== 's') { d.lng = lng; d.lat = lat; d.pos = p; d.posBy = by; } return d; };
   /** 카드 안내 한 줄. was = 예전 자료일 때 글 */
-  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.many.toLocaleString('ko-KR')}동 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
+  const posNote = (p, was) => !p ? was || '' : p.many > 1 ? `이 지번에는 건물이 ${p.differ ? '여러 동' : p.many.toLocaleString('ko-KR') + '동'} 있어요. 어느 건물인지 공개 자료로 확인되지 않아 그중 한 건물 자리에 표시했어요.` : p.many < 0 ? '이 지번의 땅 안에 표시한 지번 위치예요. 공개 건물 자료에 이 지번의 건물 모양이 없어요.' : '이 지번에 실제로 서 있는 건물 자리예요(국토교통부 건물 자료).';
   /* ---------- 오피스텔(pmap/o/{구}.json) ---------- */
   /** 건물 한 줄 → 지도 항목 {kind:'o', key, name, dong, jibun, lat, lng, n, by, area, sale:{v, at, stale}|null, saleOld, rent:[rentOf…]} */
   function offiItem(r, doc, code) {
