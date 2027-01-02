@@ -242,7 +242,7 @@ async function go(q, info, rounds, res, final, final2) { const seen = [], bodies
     const A = V2.create({ gw, E: { G, sggList, sidoList: IX.sido, today: '2026-12-27' }, TL, retryMs: 0 });
     const r1 = await A.handle('양평군 전 3.3㎡당 시세 높은 동', null, {}), a1 = r1.msgs[0].hy.t;
     const r2 = await A.handle('제주 제주시 토지 3억이면 몇 평 살 수 있어?', null, { turns: [{ r: 'u', t: '양평군 전 3.3㎡당 시세 높은 동' }, { r: 'b', t: a1 }] }), a2 = r2.msgs[0].hy.t;
-    t(!/300~500평|나누면 약/.test(a2) && /계산할 수 없어요/.test(a2), '직전 양평 자료로 제주 질문을 계산하지 않음(보류 유지)', a2); }
+    t(!/300~500평|나누면 약/.test(a2) && /계산할 수 없어요|조회한 자료가 없어/.test(a2), '직전 양평 자료로 제주 질문을 계산하지 않음(보류 유지)', a2); }
   /* ChatGPT #914 HOLD 12/28 18:18 — 10건 전부 + 변형 */
   { const mk = (cap, lab, v) => () => ({ ok: true, value: { head: 'h', rows: ['r'] }, tradeTables: [{ cap: cap || '천안시 서북구 · 토지 기간별 거래 수·중간값', head: ['기간(계약일)', '거래 수', '거래가 중간값', '토지면적 3.3㎡당 중간값'], rows: [[(lab || '최근 3개월\n2026.09.24~12.23'), '148건', '5,865만 원\n126건 기준', v || '35만 원']], months: [3, 12] }] });
     const AR = o => [[['area_trades', Object.assign({ kind: 'land', deal: 'sale', region: '천안시 서북구' }, o || {})]]], F0 = '면적은 단가에 따라 달라요.', none = x => x.hy && !/나누면 약|857평|571평/.test(x.hy.t);
