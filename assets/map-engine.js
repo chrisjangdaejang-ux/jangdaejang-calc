@@ -24,6 +24,16 @@
     return new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.async = true; s.onload = () => ok(); s.onerror = () => no(new Error(src)); document.head.appendChild(s); });
   }
   function css(href) { if (document.querySelector('link[href="' + href + '"]')) return; const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = href; document.head.appendChild(l); }
+  /* 지도 회사(카카오)의 답을 기다리는 가장 긴 시간. 보통 1초 안에 오고, 이보다 늦으면 기본 지도로 먼저 보여 줌(2027-01-03: 주소가 답이 없으면 끝없이 기다려 지도 표시가 하나도 안 나오던 결함) */
+  const WAIT = 6000;
+  const within = (p, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error('map wait')), ms); p.then(v => { clearTimeout(t); ok(v); }, e => { clearTimeout(t); no(e); }); });
+  /** 지도 위 작은 알림 한 줄(까닭 + 그대로 되는 것). 글이 비면 지움 */
+  function note(el, txt) {
+    if (typeof document === 'undefined' || !el || !el.appendChild) return; let n = el.querySelector(':scope > .jm-note'); if (!txt) { if (n) n.remove(); return; }
+    if (!n) { n = document.createElement('div'); n.className = 'jm-note'; n.setAttribute('role', 'status'); n.style.cssText = 'position:absolute;left:50%;bottom:112px;width:max-content;transform:translateX(-50%);z-index:900;max-width:86%;box-sizing:border-box;padding:8px 12px;border-radius:10px;background:rgba(255,255,255,.96);box-shadow:0 1px 6px rgba(0,0,0,.25);color:#1F2937;font-size:13px;line-height:1.5;text-align:center;word-break:keep-all;cursor:pointer';
+      n.addEventListener('click', e => { e.stopPropagation(); n.remove(); }); el.appendChild(n); }
+    n.textContent = txt; return n;
+  }
   /** 어떤 엔진·타일을 쓸지(화면에 표시·테스트용) */
   function plan(cfg) {
     cfg = cfg || CFG;
@@ -49,6 +59,9 @@
     if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
       let bad = 0; layer.on('tileerror', () => { if (++bad === 6) { map.removeLayer(layer); const o = TILES.osm(); L.tileLayer(o.url, o.o).addTo(map); } });
     }
+    /* 배경 그림이 하나도 안 오면 까닭을 밝힘. 표시·검색·목록은 배경과 상관없이 됨. 한 장이라도 오면 지움 */
+    let bg = 0; map.on('layeradd', e => { if (e.layer && e.layer.on && e.layer.getTileUrl) hear(e.layer); }); const hear = l => l.on('tileload', () => { if (!bg) { bg = 1; if (el.dataset.jmBg) { delete el.dataset.jmBg; note(el, ''); } } }); hear(layer);
+    setTimeout(() => { if (!bg && el.isConnected) { el.dataset.jmBg = '1'; note(el, '지도 배경 그림을 아직 받지 못했어요. 가격 표시·검색·목록은 그대로 쓸 수 있어요.'); } }, 7000);
     map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
     const pane = map.getPane('markerPane');
     return {
@@ -85,14 +98,16 @@
 
   /* ---------- 카카오맵 ---------- */
   let kakaoShapeTap = 0;
-  async function kakao(el, v) {
+  async function kakaoSdk() {
     const key = String(CFG.KAKAO_JS_KEY || '').trim();
     if (!(root.kakao && root.kakao.maps && root.kakao.maps.Map)) {
       await script('https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&libraries=services&appkey=' + encodeURIComponent(key));   // services = 주소 찾기(지도 빈 곳 채우기 assets/map-live.js)
       /* 카카오 본체(kakao.js)가 막히거나 늦으면 load() 가 영영 안 불려 '지도를 준비하고 있어요…'에서 멈췄음(2026-12-20 운영 점검에서 발견)
-         → 15초 안에 안 되면 실패로 보고 아래 기본 지도(Leaflet)로 바꿔 그림 */
+         → 전체를 WAIT 안에 못 마치면 아래 기본 지도(Leaflet)로 바꿔 그림 */
       await new Promise((ok, no) => { if (!(root.kakao && root.kakao.maps)) return no(new Error('kakao')); const t = setTimeout(() => no(new Error('kakao timeout')), 15000); root.kakao.maps.load(() => { clearTimeout(t); ok(); }); });
     }
+  }
+  async function kakao(el, v) {
     const K = root.kakao.maps, ev = K.event;
     const map = new K.Map(el, { center: new K.LatLng(v.lat, v.lng), level: ZK(v.zoom) });
     map.setMinLevel(1); map.setMaxLevel(13);
@@ -132,8 +147,9 @@
   async function create(el, v) {
     const p = plan();
     if (p.kind === 'kakao') {
-      try { return await kakao(el, v); } catch (e) { el.innerHTML = ''; }
-      return leaflet(el, v, String(CFG.VWORLD_KEY || '').trim() ? 'vworld' : 'osm');
+      const slow = setTimeout(() => note(el, '지도를 받고 있어요. 늦어지면 기본 지도로 먼저 보여 드려요.'), 2000);
+      try { await within(kakaoSdk(), WAIT); clearTimeout(slow); note(el, ''); return await kakao(el, v); } catch (e) { clearTimeout(slow); el.innerHTML = ''; }
+      const m = await leaflet(el, v, String(CFG.VWORLD_KEY || '').trim() ? 'vworld' : 'osm'), n = note(el, '카카오 지도가 답하지 않아 기본 지도로 보여 드려요. 가격 표시·검색·목록은 그대로예요.'); if (n) setTimeout(() => { if (n.isConnected && /카카오/.test(n.textContent)) n.remove(); }, 6000); return m;
     }
     return leaflet(el, v, p.tiles);
   }
