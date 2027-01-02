@@ -76,5 +76,7 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
   for (const f of ['buy/report/index.html', 'switch/index.html']) { const x = rd(f), i = x.indexOf('assets/rep-core.js'), j = x.indexOf('assets/rec-core.js'); t(f + ' rep-core 먼저', i > 0 && j > i, true); t(f + ' attach 부름', /JDJ_REP\.attach\(/.test(x) || /REP\(?\)?\.attach\(/.test(x), true); }
   t('길잡이 attach', /R\.attach\(X\.units/.test(rd('assets/guide-budget.js')), true);
   t('갈아타기: 옛 기준(점수 파일 3개월 값)으로 단지를 빼지 않음', /REC\.lastNZ\(series\)|recentCnt\(cnt\) < 1/.test(rd('switch/switch-core.js')), false);
+  { const m = rd('mine/index.html'), k = rd('ask/index.html');   // 운영 점검(1/2)에서 잡힌 것: 헬리오시티 84㎡ 내 집 28억 6,000만인데 세금 칸·단지 비교는 28억 6,100만
+    t('내 집 → 세금·정책 칸에 넘기는 집값도 대표값', (m.match(/price: \(rr \? rr\.med : 0\) \|\| sm\.price/g) || []).length, 4); t('단지 비교 최근 시세 = 대표값', /P\.bandRep\(u, sg\.units\)/.test(k) && /price: rr \? \{ v: rr\.med/.test(k), true); }
   console.log(`rep-same: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();
