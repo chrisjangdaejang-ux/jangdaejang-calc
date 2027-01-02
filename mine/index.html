@@ -633,6 +633,14 @@ function runSearch(){
 }
 
 /* ---------- 결과 ---------- */
+/* 사람이 시·도·구·단지를 고른 순간: 이미 받는 중이던 단지는 버림(새 단지를 아직 안 골랐어도). '불러오는 중'만 떠 있던 자리와 그 단지의 주소도 비움 */
+let SHOW_N = 0;
+function picked(){
+  PICKED.on = true; SHOW_N++;
+  if (!$('res').querySelector(':scope > .loading')) return;
+  $('res').hidden = true; $('res').innerHTML = ''; CUR = null; S.dkey = '';
+  const u = new URL(location.href); ['d', 'b', 'a'].forEach(k => u.searchParams.delete(k)); history.replaceState(null, '', u);
+}
 async function showDanji(key, band, opt){
   const g = GROUPS[S.sd]; if (!g) return;
   const d0 = g.get(key); if (!d0) return;
@@ -646,7 +654,7 @@ async function showDanji(key, band, opt){
   if ($('sgg').value !== d0.code){ $('sgg').value = d0.code; fillDanji(key); }
   if ($('danji').value !== key) $('danji').value = key;
   setUrl();
-  const sd = S.sd;
+  const sd = S.sd, my = ++SHOW_N;
   if (!CUR || CUR.d.key !== key){ $('res').hidden = false; $('res').innerHTML = '<div class="loading">시세를 불러오는 중이에요…</div>'; }
   let su, map = null, sg = null, hf = null, scoreP = null;
   try {
@@ -655,8 +663,8 @@ async function showDanji(key, band, opt){
        이미 받아 둔 시·도면 바로 쓰고, 처음이면 시세·추이·실거래를 먼저 그린 뒤 점수가 오면 같은 자리에 점수만 채워 다시 그림(숫자는 그대로) */
     hf = await P.loadHist(sg);
     if (d0.bands.some(M.hasScore)) { if (SMAP[sd]) map = SMAP[sd]; else scoreP = scoreMap(sd).catch(() => null); }
-  } catch (e) { if (S.dkey === key) $('res').innerHTML = '<div class="empty">시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
-  if (S.dkey !== key || S.sd !== sd || S.band !== band) return;
+  } catch (e) { if (my === SHOW_N) $('res').innerHTML = '<div class="empty">시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.</div>'; return; }
+  if (my !== SHOW_N || S.dkey !== key || S.sd !== sd || S.band !== band) return;
   const byKey = new Map(su.map(x => [M.unitKey(x), x]));
   const d = Object.assign({}, d0, { bands: d0.bands.map(b => byKey.get(M.unitKey(b))).filter(Boolean) });
   if (!d.bands.length){ $('res').innerHTML = '<div class="empty">이 단지의 시세 자료를 찾지 못했어요.</div>'; return; }
@@ -1301,7 +1309,7 @@ function navSetup(){
 }
 
 /* ---------- 시작 ---------- */
-const PICKED = { on: false }; for (const i of ['sido', 'sgg', 'danji', 'sres']) for (const ev of ['change', 'click']) $(i).addEventListener(ev, e => { if (ev === 'change' || e.target.closest('button')) PICKED.on = true; }, true);      // 사람이 고르면 그 순간 적어 둠 — 늦게 끝난 지번 조회가 덮지 않게
+const PICKED = { on: false }; for (const i of ['sido', 'sgg', 'danji', 'sres']) for (const ev of ['change', 'click']) $(i).addEventListener(ev, e => { if (ev === 'change' || e.target.closest('button')) picked(); }, true);      // 사람이 고르면 그 순간 적어 둠 — 늦게 끝난 지번 조회가 덮지 않게
 async function init(){
   try { const r = await fetch(DATA + 'index.json', {cache:'no-cache'}); if (!r.ok) throw 0; IX = await r.json(); }
   catch (e) { $('loadMsg').textContent = '시세 자료를 불러오지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
@@ -1330,7 +1338,7 @@ async function init(){
   $('q').addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); runSearch(); } });
   $('sres').addEventListener('click', e => { const b = e.target.closest('button[data-k]'); if (!b) return; $('sres').innerHTML = ''; $('q').value = ''; showDanji(b.dataset.k, '', {scroll:true}); });
   await pickSido(sd, /^\d{5}$/.test(code) ? code : '', qd);
-  if (S.sd !== sd) { /* 처음 목록을 받는 사이 사람이 다른 시·도를 골랐으면 처음 단지 열기는 건너뜀 */ }
+  if (S.sd !== sd || PICKED.on) { /* 처음 목록을 받는 사이 사람이 시·도나 구·단지를 골랐으면 처음 단지 열기는 건너뜀 */ }
   else if (qd && GROUPS[sd] && GROUPS[sd].has(qd)) showDanji(qd, q.get('b'), {ar: +q.get('a') || 0});
   else if (qd && GROUPS[sd]) {                                     // 목록에 없는 열쇠: 같은 지번에서 이름만 바뀐 단지는 바로, 대표 지번으로 묶인 단지는 밝히고, 이름만 같은 다른 지번은 고르게(engine #508 — 말없이 다른 지번을 열지 않음)
     const LK = window.JDJ_LOTKEEP, h = await fetch(DATA + 'price/h/' + code + '.json').then(r => r.ok ? r.json() : null).catch(() => null), r = LK.find(qd, GROUPS[sd], h && h.mv);
