@@ -28,7 +28,7 @@ const outsOf = bodies => [].concat(...bodies.map(b => (b.items || []).filter(i =
   /* qb17-3: 계산 카드 실패 → 화면은 다시 부르지 않고 직전 조건만 알려 줌 → AI 가 직접 다시 부르면 표·값이 붙음(정상 재질문 — ChatGPT 2차 통과 2건과 변형) */
   for (const q2 of ['면적당 가격, 면적 없으면 계산 안 해', '면적당 가격 계산해 줘', '동홍동 토지 3억이면 몇 평이야?', '최근 2년 기준으로 3.3㎡당 가격 계산해 줘', '그 자료로 3억이면 몇 평인지 계산해 줘']) {
     const res = c => c.tool === 'area_trades' ? LAND : { ok: false, why: 'nomatch' }, Q1 = '제주 서귀포시 동홍동 대지 매매 최근 2년 실거래';
-    const M = mk([{ calls: [['area_trades', A1]] }, { final: '동홍동 대지 최근 2년 거래는 11건이고, 토지면적 3.3㎡당 중간값은 372만 원이에요.' }, { calls: [['calc_card', { q: '3억으로 살 수 있는 면적' }]] }, { calls: [['area_trades', A1]] }, { final: '동홍동 토지 3.3㎡당 중간값은 372만 원(최근 2년 11건)이에요.' }], res);
+    const M = mk([{ calls: [['area_trades', A1]] }, { final: '동홍동 대지 최근 2년 거래는 11건이고, 토지면적 3.3㎡당 중간값은 372만 원이에요.' }, { calls: [['calc_card', { q: '3억으로 살 수 있는 면적' }]] }, { calls: [['area_trades', Object.assign({}, A1, { carry_said: (/면적당 가격|그 자료로|최근 2년 기준|3억이면 몇 평/.exec(q2) || [])[0] })]] }, { final: '동홍동 토지 3.3㎡당 중간값은 372만 원(최근 2년 11건)이에요.' }], res);
     const x1 = await M.ask(Q1), n0 = M.seen.length, b0 = M.bodies.length;
     const x2 = await M.ask(q2, { turns: [{ r: 'u', t: Q1 }, { r: 'b', t: x1.hy.t }] });
     const o = outsOf(M.bodies.slice(b0)).find(z => z.value && z.value.prev_query), s2 = M.seen.slice(n0);
