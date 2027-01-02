@@ -94,10 +94,16 @@
     const jr = calc === 'jeonse_safety' && +s.dep > 0 && +s.kb > 0 ? (() => { const pct = Math.round(+s.dep / +s.kb * 1000) / 10, wn = v => (G && G.won ? G.won(v) : (v >= 10000 ? `${Math.floor(v / 10000)}억${v % 10000 ? ' ' + (v % 10000).toLocaleString('ko-KR') + '만' : ''} 원` : `${v.toLocaleString('ko-KR')}만 원`));
       const lv = pct >= 90 ? '위험 신호' : pct >= 80 ? '주의' : '보통';
       return { pct, lv, k: `전세가율(보증금 ÷ 말씀하신 매매가) · ${lv}`, v: `${pct}%`, s: `보증금 ${wn(+s.dep)} ÷ 매매가 ${wn(+s.kb)}${pct >= 90 ? ' — 90% 이상이면 집값이 조금만 내려도 보증금을 다 돌려받기 어려워요(깡통전세 위험)' : pct >= 80 ? ' — 80% 이상이면 주의가 필요해요' : ''} · 같은 건물 실거래가가 아니라 말씀하신 값 기준` }; })() : null;
-    if (miss.length) return Object.assign({ ok: false, why: 'need', need: miss.slice(0, 3), ask: { key: miss[0], t: qOf(miss[0]) } }, jr ? { value: { jeonse_ratio: { pct: jr.pct, level: jr.lv, say: `${jr.k}: ${jr.v} (${jr.s})` }, use: '되묻기 전에 이 전세가율을 먼저 말하세요(선순위 채권은 위험을 더 키울 수 있어 이어서 확인)' } } : {});
+    /* 12/29 전국 조합 시험(engine #367 ② 전세 안전 — MX001 부산진·MX017 달서·MX031 달성): 공시가격·선순위를 몰라 되묻기만 하고 '지금 할 확인'(다른 세입자 보증금·계약 전 반환보증 가입 확인·채권최고액·확정일자)이 빠져
+       일반 AI보다 못함 → 전세 안전 점검 화면의 '다음 할 일'(jsafe-core todoOf — 같은 글) 핵심만 함께 줌. 판정·권유 없음, 확인 방법만 */
+    const ckNow = calc === 'jeonse_safety' ? (() => { const J = root.JDJ_JSAFE || req('./jsafe-core.js'); if (!J || !J.todoOf) return null;
+      const kd = ({ apt: 'a', villa: 'v', offi: 'o', house: 'd' })[String(s.htype || '')] || 'a', T = J.todoOf({ kind: kd }), pick = ['reg', 'prior', 'hug', 'move', 'bld', 'tax'];
+      const L = pick.map(id => T.find(x => x.id === id)).filter(Boolean).map(x => ({ t: x.t, s: x.s, where: x.ln, url: /^https?:/.test(x.href || '') ? x.href : '' }));
+      return L.length ? { items: L, before: '계약금을 보내기 전에 확인해요. 반환보증 가입 가능 여부는 계약 전에 미리 알아보고, 가입이 안 되면 계약을 없던 일로 하고 계약금을 돌려받는다는 특약을 넣는 방법이 있어요. 등기부 채권최고액은 실제 남은 대출보다 크게 잡혀 있을 수 있어요.', use: '값이 없어 계산을 못 해도 "알려 주세요"로만 끝내지 말고, 이 확인 목록(check_now — 전세 안전 점검 화면과 같은 글) 가운데 사용자 상황(단독·다가구면 먼저 들어온 세입자 보증금, 집주인이 법인이면 등기부 소유자·법인 명의 계좌)에 맞는 것을 먼저 말한 뒤 필요한 값을 물으세요' } : null; })() : null;
+    if (miss.length) return Object.assign({ ok: false, why: 'need', need: miss.slice(0, 3), ask: { key: miss[0], t: qOf(miss[0]) } }, jr || ckNow ? { value: Object.assign(jr ? { jeonse_ratio: { pct: jr.pct, level: jr.lv, say: `${jr.k}: ${jr.v} (${jr.s})` }, use: '되묻기 전에 이 전세가율을 먼저 말하세요(선순위 채권은 위험을 더 키울 수 있어 이어서 확인)' } : {}, ckNow ? { check_now: ckNow } : {}) } : {});
     const r = G.solve(sc, Object.assign({}, s, { facts: {} }), E2);
     if (!r || r.err) return { ok: false, why: 'fail', tool: group };
-    if (r.need && r.need.length) return { ok: false, why: 'need', need: r.need.slice(0, 3), ask: { key: r.need[0], t: qOf(r.need[0]) } };
+    if (r.need && r.need.length) return Object.assign({ ok: false, why: 'need', need: r.need.slice(0, 3), ask: { key: r.need[0], t: qOf(r.need[0]) } }, ckNow ? { value: { check_now: ckNow } } : {});
     const nums = (r.nums || []).map(n => ({ k: n.k, v: n.v, s: n.s || '' }));
     /* 화면 계산(nums·head)은 그대로 두고(고민 해결 화면과 같은 답 — tool-screen-equiv), 말씀하신 값 기준 전세가율은 따로 칸에 */
     return { ok: true, value: Object.assign(jr ? { jeonse_ratio: { pct: jr.pct, level: jr.lv, say: `${jr.k}: ${jr.v} (${jr.s})` }, use: '답 첫머리에 jeonse_ratio(말씀하신 매매가 기준 전세가율)를 먼저 말하세요' } : {}, { calc, head: r.head, nums, ex: r.ex || '', steps: (r.steps || r.todo || []).slice ? (r.steps || r.todo || []).slice(0, 6) : [] }),
