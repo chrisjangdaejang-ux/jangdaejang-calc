@@ -135,7 +135,7 @@ has('카드 높이·위 칸이 바뀌어도 고른 건물 말풍선을 다시 �
 has('고른 말풍선이 예전 거래(na)여도 고른 색 바탕(흰 바탕에 흰 글자 막기)', /\.jm-b\.dj\.na\.sel\{background:var\(--brand\)[\s\S]*\.jm-b\.dj\.kd\.na\.sel\{background:var\(--kc/);
 has('예전 값 말풍선: 실제 마지막 계약일이면 \'YY.MM.DD 거래\', 날짜를 모르는 시세 달이면 \'기준\'(12/26)', /x\.kv\.at \+ \(x\.kv\.deal \|\| x\.d\.bld \? ' 거래' : ' 기준'\)/);
 { const K3 = require('../assets/map-kinds.js'); check('오피스텔: 최근 3개월 매매가 없고 엔진 마지막 매매 칸이 있으면 그 날짜·금액(거래)', (() => { const v = K3.valueOf({ kind: 'o', sale: null, saleOld: { v: 50000, at: '202212' }, lastS: { d: 20221215, v: 48000 }, rent: [] }, 's'); return [v.old, v.at, !!v.deal]; })(), ['4.8억', '22.12.15', true]); }
-has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src\)[\s\S]*참고로 마지막/);
+has('한 건씩 목록이 비면 범위를 밝히고 마지막 시세를 날짜와 함께', /function kdEmpty\(it, deal, src, miss\)[\s\S]*참고로 마지막 \$\{dl\}는[\s\S]*kdEmpty\(it, deal, src, miss\)/);
 has('카드: 첫 표(최근 실거래) 먼저 — 학군·역·버스·관리비·시설·전세가율은 표가 뜬 뒤', /const extras = \(\) => \{ if \(exOn[\s\S]*setTimeout\(extras, 2500\);\n  cardTrades\(d, b, extras\);/);
 check('종류 화면 문구에 실시간 없음', /실시간/.test(fs.readFileSync(path.join(__dirname, '../assets/map-kinds.js'), 'utf8')), false);
 
@@ -249,6 +249,18 @@ has('단독·다가구 전월세는 동 요약 면적대별 월별 값으로 대
   const v = K.cardSel({ kind: 'v', bld: true }, 'j', { t: 'size', v: 'm' }); ok('빌라는 크기로 나눔 · 면적을 모르는 거래는 빼 둠', v.keep({ area: 70 }) && !v.keep({ area: 40 }) && !v.keep({}), v.label);
   ok('단독·다가구는 평형이 없어 전체 면적', K.cardSel({ kind: 'd' }, 'j', { t: 'size', v: 's' }).label === '전체 면적', '');
   const ls = { kind: 'o', area: 84, sale: null, lastS: { d: 20250101, v: 9000, area: 30 }, rent: [] }; ok('마지막 매매 말풍선은 그 매매의 면적으로 가름', !K.valueOf(ls, 's', 'm').old && !!K.valueOf(ls, 's', 's').old, '');
+  /* 계약 파일(rent/o)을 못 쓸 때의 대체 자료(offi jl·wr)에는 평형 이름이 없음 → 면적 경계로 정함(독립 시험 36조합: 0/36 이던 것) */
+  { const ar = { '40㎡ 이하': 30, '49㎡대': 49, '59㎡대': 59, '74㎡대': 74, '84㎡대': 84.9, '114㎡대': 120 }, B = Object.keys(ar), od = { units: [{ d: '가동', j: '1', n: '탑', jl: B.map((b, i) => [20261201, ar[b], 1, 10000 * (i + 1), 0]), wr: B.map((b, i) => [20261201, ar[b], 1, 1000, 10 * (i + 1), 0]) }] };
+    const item = { kind: 'o', code: '11110', dong: '가동', jibun: '1', area: 30, rent: B.map((b, i) => R0(b, ar[b], 10000 * (i + 1), 10 * (i + 1))) }, wrong = []; let n = 0;
+    for (const dl of ['j', 'w']) for (const sel of [{ t: 'size', v: 's' }, { t: 'size', v: 'm' }, { t: 'size', v: 'l' }].concat(B.map(b => ({ t: 'band', v: b })))) for (const d of [null, { units: [] }]) { n++; const cs = K.cardSel(item, dl, sel), L = K.offiDeals(item, od, d, dl).filter(cs.keep), want = dl === 'j' ? cs.row.j.v : cs.row.wr.v;
+      if (L.length !== 1 || (dl === 'j' ? L[0].dep : L[0].rent) !== want || L[0].area !== cs.row.area) wrong.push([dl, sel, L.map(x => x.area)]); }
+    ok(`대체 자료에서도 요약 = 목록(${n}조합)`, n === 36 && !wrong.length, wrong.slice(0, 3)); }
+  ok('평형 경계: 44.99 · 45 · 54.99 · 64.99 · 79.99 · 89.99 · 105 · 150', JSON.stringify([44.99, 45, 54.99, 64.99, 79.99, 89.99, 105, 150, 0].map(K.bandOf)) === JSON.stringify(['40㎡ 이하', '49㎡대', '49㎡대', '59㎡대', '74㎡대', '84㎡대', '114㎡대', '150㎡ 이상', '']), '');
+  /* 빈 목록 안내: 실제 kdEmpty 를 돌려, 고른 평형이 아닌 값은 적지 않고 전체 보기에서는 면적을 적는지 · 자료 없음과 거래 없음을 구분하는지 */
+  { const src = /function kdEmpty\(it, deal, src, miss\)\{[\s\S]*?\n\}/.exec(html)[0], run = (CSZ, it, dl, miss) => new Function('K', 'CSZ', 'ymL', 'ymdK', 'wonM', src + '; return kdEmpty;')(K, CSZ, x => String(x), x => String(x), v => v + '만')(it, dl, '자료(최근 3년)', miss);
+    const o = { kind: 'o', area: 84, sale: { v: 70000, at: '202612' }, rent: [R0('84㎡대', 84, 70001, 777)] }, vb = { kind: 'v', bld: true, last: { s: { v: 70000, d: 20261201, area: 84 }, j: { v: 70001, d: 20261201, area: 84 }, w: { dep: 1, rent: 777, d: 20261201, area: 84 } } }, leak = [], named = []; let n = 0;
+    for (const x of [o, vb]) for (const dl of ['s', 'j', 'w']) { for (const z of ['s', 'l']) for (const miss of [false, true]) { n++; const t = run({ t: 'size', v: z }, x, dl, miss); if (/7000|777/.test(t)) leak.push(t); } const t = run({ t: 'all' }, x, dl, false); if (!/84/.test(t) || !/7000|777/.test(t)) named.push(t); if (!/7000|777/.test(run({ t: 'size', v: 'm' }, x, dl, false))) named.push('중형 ' + dl); }
+    ok(`빈 목록 안내에 다른 평형 값이 없음(${n}조합)`, n === 24 && !leak.length, leak.slice(0, 2)); ok('같은 평형·전체 보기에서는 면적과 함께 적음', !named.length, named); ok('자료 파일이 없으면 거래 없음이라고 하지 않음', /확인하지 못했어요/.test(run({ t: 'all' }, o, 's', true)) && !/계약이 없어요/.test(run({ t: 'all' }, o, 's', true)), ''); }
   has('마지막 월세 시세 줄에도 평형 이름', /r\.wOld\.rent\)\)\} · \$\{esc\(basis\)\}/);
   has('카드: 요약·목록·그래프가 고른 평형 하나(CSZ)를 읽음', /list = cs\.all \? ALL : ALL\.filter\(cs\.keep\)[\s\S]*KG\.list = list; KG\.lab = cs\.label/);
 }

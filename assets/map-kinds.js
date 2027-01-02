@@ -318,6 +318,9 @@
      오피스텔 전월세는 말풍선에 나온 바로 그 평형(rentPick)까지 좁힘 — 평형 이름은 지도 자료와 계약 파일이 같음. 매매와 빌라는 평형 이름이 없어 크기(소형·중형·대형)로 나눔. 단독·다가구는 평형이 없어 늘 전체 면적
      → {all, label, row(오피스텔 전월세 요약 줄 | null), size, keep(거래) 참이면 이 평형} */
   const SIZE_T = { s: '소형(전용 60㎡ 미만)', m: '중형(전용 60~85㎡)', l: '대형(전용 85㎡ 초과)' };
+  /* 전용㎡ → 평형 이름(엔진 build_site BINS 와 같은 경계, 오피스텔 전국 계약 820,506건의 이름과 모두 같음 1/2). 계약 파일이 없어 대체 자료(offi jl·wr)를 쓸 때 줄마다 평형을 정함 */
+  const BINS = [[0, 45, '40㎡ 이하'], [45, 55, '49㎡대'], [55, 65, '59㎡대'], [65, 80, '74㎡대'], [80, 90, '84㎡대'], [90, 105, '99㎡대'], [105, 125, '114㎡대'], [125, 150, '135㎡대'], [150, Infinity, '150㎡ 이상']];
+  const bandOf = a => +a > 0 ? (BINS.find(b => +a >= b[0] && +a < b[1]) || [])[2] || '' : '';
   const szOf = a => (root.JDJ_MAPC || require('./map-core.js')).sizeOf(+a);
   function cardSel(it, deal, sel) {
     const t = sel && sel.t, rent = it.kind === 'o' && deal !== 's', L = it.rent || [], yes = () => true;
@@ -326,7 +329,7 @@
     const br = t === 'band' ? L.find(r => r.band === sel.v) || null : null, size = t === 'band' ? (br ? szOf(br.area) : '') : sel.v;
     if (rent) {
       const row = t === 'band' ? br : rentPick(L.filter(r => szOf(r.area) === size), deal), band = row ? row.band : t === 'band' ? sel.v : '';
-      return { all: false, label: band || SIZE_T[size] || '', row, size, keep: d => band && d.band ? d.band === band : szOf(d.area) === size };
+      return { all: false, label: band || SIZE_T[size] || '', row, size, keep: d => band ? (d.band || bandOf(d.area)) === band : szOf(d.area) === size };
     }
     return { all: false, label: SIZE_T[size] || '', row: null, size, keep: d => !!size && szOf(d.area) === size };
   }
@@ -387,7 +390,7 @@
   }
 
   const API = { ymdS, oldD, newPick, RENT_MIN, KINDS, DEALS, kindOk, dealOk, shows, prOk, prRange, monthsFrom, lastAny, rentU, rentOf, rentPick, aptU, offiItem, villaDong, villaBld, houseDong, houseSale, houseRentPick, valueOf, lastOf, mergeRent, aptRent, search, pageUrl, ymS, wolse,
-    rentRow, rentDeals, cardSel, cardSizes, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
+    rentRow, rentDeals, cardSel, cardSizes, bandOf, szOf, offiDeals, villaDeals, houseDeals, houseRentScope, dealsHtml };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
