@@ -57,6 +57,8 @@
   /** 색인·지도 줄 → 필지번호. 찾기·지도·거래 연결이 모두 이 열쇠 하나를 씀. 확인된 일반·산 번지가 아니면 '' → 아무 거래와도 잇지 않음(엔진 key_of 와 같은 규칙) */
   function rowKey(bjd, st, lot) { const l = normLot(lot); return sure(st) && l && (l[0] === '산') === (st === '2') ? pnuOf(bjd, l) : ''; }
   /** 지도에서 온 건물 b{pnu, st, lot}와 색인 줄 {bjd(원본 코드), st, lot}의 주소가 똑같은가 — 번호만 같고 주소가 어긋나면 어느 쪽도 확정하지 않음 */
+  /** 시·군·구 색인 줄 → Map(필지번호 → 그 필지 건물들의 자리) — 주소가 확인된 건물만 */
+  function lotSpots(S) { const M = new Map(); for (const r of S || []) { const k = rowKey(r[1], r[8], r[2]); if (!k) continue; const p = { lat: +r[5], lng: +r[4] }; if (!(p.lat && p.lng)) continue; const a = M.get(k); if (a) a.push(p); else M.set(k, [p]); } return M; }
   const same = (b, r) => sure(b.st) ? !!b.pnu && b.pnu === rowKey(r.bjd, r.st, r.lot) : !sure(r.st) && b.st === r.st && String(b.lot || '') === String(r.lot || '');
   /** count.json 의 시·군·구 집계 → {ok, u} | null(믿을 수 없음). 엔진은 0인 칸을 적지 않으므로, 칸이 없을 때는 원본 줄 수(src)가 나머지 합과 똑같을 때만 0으로 봄 */
   function tally(e) {
@@ -396,7 +398,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, sure, special, rowKey, lotSpots, same, tally, uniq, digits, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -293,6 +293,22 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
       else if (d.abNm != null && job && job.N) { const r = job.N.rows[+d.abNm]; go = NM.place(r.g) + ' ' + r.nm + '|' + r.g; H.search(NM.place(r.g) + ' ' + r.nm); } else if (d.abAll != null) { all = true; append(); } else if (d.abNearGo != null) { region = 1; go = $('q').value.trim() + '|' + H.here(); append(); } else if (d.abNames != null) { NX = null; NB.clear(); append(); } else if (d.abOnly != null && job && job.N) { only = job.N.rows[+d.abOnly].nm; more = 0; append(); } else if (d.abRoad) { $('q').value = d.abRoad; askRoad(C.road(d.abRoad, NM)); H.search(d.abRoad); } else if (d.abRoad != null) askRoad(job.rd); else if (d.abParcel != null) root.JDJ_PSEARCH.tryGo($('q').value);
       else if (d.abQ) H.search(d.abQ); else if (d.abGo) { go = d.abGo; append(); } else if (d.abMore != null) { more = more * 2 + 30; append(); } else if (d.abRe) { IX.delete(d.abRe); CNT = null; append(); }
     });
+    /* 지번 → 그 지번에 선 건물들의 자리(거래 지도가 위치 없는 줄을 채울 때, assets/map-live.js). [] = 자료를 다 받았고 확인된 건물이 없음 · null = 못 받음.
+       색인은 한 번에 한 시·군·구씩 차례로 받고, 사람이 찾는 중인 색인을 끊지 않음. 공식 필지번호가 똑같을 때만 */
+    const LS = new Map(), nap = ms => new Promise(r => setTimeout(r, ms)); let chain = Promise.resolve();
+    async function spotsOf(g) {
+      const t0 = Date.now(), late = () => Date.now() - t0 > 45000; if (!boot) begin(); while (boot === 'wait' && !late()) await nap(60); if (boot !== 'ok') return null;
+      const v = SRC.v + '|' + SRC.g, h = LS.get(g); if (h && h.v === v) return h.m;
+      for (;;) {
+        if (late()) return null;
+        const o = [...IX].find(([k, x]) => k !== g && x.st === 'wait'); if (o) { await nap(120); continue; }
+        const X = index(g); if (X.st === 'err') return null; if (X.st !== 'ok') { await nap(120); continue; }
+        if (SRC.v + '|' + SRC.g !== v) return null;
+        const m = C.lotSpots(X.s); LS.delete(g); LS.set(g, { v, m }); while (LS.size > (phone ? 1 : 2)) LS.delete(LS.keys().next().value); return m;
+      }
+    }
+    root.JDJ_LOTXY = q => { const g = String(q && q.code || ''); if (!/^\d{5}$/.test(g)) return Promise.resolve(null);
+      const run = chain.then(async () => { const nm = await ready(), k = C.pnuFor(nm, g, q.dong, q.jibun); if (!k) return []; const m = await spotsOf(g); return m ? (m.get(k) || []).map(p => ({ lat: p.lat, lng: p.lng })) : null; }).catch(() => null); chain = run; return run; };
     refresh();
     return { refresh, tap, each, zoom: C.ZOOM, stat: () => Object.assign({}, perf, ST.stat(), { link: LINK.size, ix: [...IX.keys()], sel: SEL && SEL.b && SEL.b.id || '' }) };
   }
