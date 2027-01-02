@@ -8,7 +8,10 @@ const fn = n => { const m = new RegExp('^(?:function|const|var) ' + n + '\\b[\\s
   const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'app-')); fs.copyFileSync(path.join(ROOT, 'worker/src/morning.js'), path.join(TMP, 'm.mjs')); const M = await import(path.join(TMP, 'm.mjs'));
   const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 }), T0 = Date.parse('2026-12-29T08:30:00+09:00');
   const env = { FCM_SA_JSON: JSON.stringify({ client_email: 'x@p.iam.gserviceaccount.com', private_key: privateKey.export({ type: 'pkcs8', format: 'pem' }), project_id: 'zy-test' }), GAS_URL: 'https://x', PUSH_TOKEN: 'k', VAPID_PUBLIC_KEY: 'p', VAPID_PRIVATE_KEY: 'q' };
-  const tok = i => 'dGVzdC10b2tlbg' + i + ':APA91b' + 'x'.repeat(120), ep = i => M.APP_PUSH + tok(i), dev = i => ({ id: sha(ep(i)).slice(0, 32), e: ep(i), p: 'P', a: 'A' });
+  /* 휴대폰 흉내: 비밀 키를 가진 쪽만 여는지(RFC 8291) — 진짜 앱 코드와의 맞춤은 engine app/tests/seal-test.mjs */
+  const PH = crypto.createECDH('prime256v1'); PH.generateKeys(); const AU = crypto.randomBytes(16), hk = (s, k, i, n) => Buffer.from(crypto.hkdfSync('sha256', k, s, i, n));
+  const unseal = c => { const b = Buffer.from(c, 'base64url'), as = b.subarray(21, 86), ikm = hk(AU, PH.computeSecret(as), Buffer.concat([Buffer.from('WebPush: info\0'), PH.getPublicKey(), as]), 32), d = crypto.createDecipheriv('aes-128-gcm', hk(b.subarray(0, 16), ikm, 'Content-Encoding: aes128gcm\0', 16), hk(b.subarray(0, 16), ikm, 'Content-Encoding: nonce\0', 12)); d.setAuthTag(b.subarray(-16)); const t = Buffer.concat([d.update(b.subarray(86, -16)), d.final()]); return t.subarray(0, t.lastIndexOf(2)).toString(); };
+  const tok = i => 'dGVzdC10b2tlbg' + i + ':APA91b' + 'x'.repeat(120), ep = i => M.APP_PUSH + tok(i), dev = i => ({ id: sha(ep(i)).slice(0, 32), e: ep(i), p: PH.getPublicKey().toString('base64url'), a: AU.toString('base64url') });
   let calls = [], how = () => [200, { name: 'projects/zy-test/messages/1' }], auth = 200;
   const google = async (u, o) => { calls.push({ u, o }); await new Promise(r => setImmediate(r)); if (/oauth2/.test(u)) return new Response(JSON.stringify(auth === 200 ? { access_token: 'AT', expires_in: 3599 } : {}), { status: auth }); const r = how(u, o); if (r === 'throw') throw Error('timeout'); return new Response(JSON.stringify(r[1] || {}), { status: r[0] }); };
   const txt = JSON.stringify({ t: 'dy', mid: 'daily-20261229-v1', msha: 'a'.repeat(64), day: '2026-12-29', ti: '제목', bd: '둘째 줄', st: 29000000 });
@@ -17,7 +20,9 @@ const fn = n => { const m = new RegExp('^(?:function|const|var) ' + n + '\\b[\\s
   let r = await one(env), m = JSON.parse(calls[1].o.body).message, jwt = decodeURIComponent(/assertion=([^&]+)/.exec(calls[0].o.body)[1]).split('.'), v = crypto.createVerify('RSA-SHA256'); v.update(jwt[0] + '.' + jwt[1]);
   check('① 접수', r.ok === true && r.code === 200, r); check('① 서명이 서비스 계정 키로 맞음', v.verify(publicKey, Buffer.from(jwt[2], 'base64url')));
   check('① 우선순위 높음 · 4시간 보관 · 알림 칸 없음(앱이 직접 띄움) · 바꿔치기 없음', m.android.priority === 'HIGH' && m.android.ttl === '14400s' && !m.notification && !m.android.collapse_key && m.token === tok(1), m);
-  check('① 내용은 웹 알림과 같은 칸, 값은 모두 글자', JSON.stringify(m.data) === JSON.stringify({ t: 'dy', mid: 'daily-20261229-v1', msha: 'a'.repeat(64), day: '2026-12-29', ti: '제목', bd: '둘째 줄', st: '29000000' }), m.data);
+  check('① 구글로 나가는 칸은 v·c 둘뿐 · 제목·내용·원고 번호가 보이지 않음', Object.keys(m.data).sort().join() === 'c,v' && m.data.v === '1' && !/제목|둘째 줄|daily-2026|aaaaaaaa/.test(calls[1].o.body), m.data);
+  check('① 그 휴대폰의 비밀 키로 열면 웹 알림과 똑같은 내용', unseal(m.data.c) === txt);
+  for (const [nm, t] of [['키 없음', { p: '', a: '' }], ['깨진 키', { p: 'P', a: 'A' }]]) { M.fcmReset(); calls = []; const z = await M.sendOne(Object.assign(dev(1), t), txt, env, T0, google, '', 60); check('① ' + nm + ' → 잠그지 않은 채 보내지 않음 · 그 기기만 실패', calls.length === 0 && M.dailyClass(z) === 'bad', z); }
   for (const [nm, h, cls, a] of [['만료', () => [404, { error: { details: [{ errorCode: 'UNREGISTERED' }] } }], 'gone'], ['404 인데 토큰 만료라는 말이 없음(설정 오류)', () => [404, { error: { status: 'NOT_FOUND', message: 'Requested entity was not found' } }], 'held'], ['본문 없는 404', () => [404, {}], 'held'], ['권한 없음 403', () => [403, {}], 'held'], ['다른 앱의 토큰(그 기기만)', () => [403, { error: { details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } }], 'bad'], ['한도', () => [429, {}], 'rej'], ['구글 장애', () => [503, {}], 'unk'], ['내용 거절', () => [400, { error: { status: 'INVALID_ARGUMENT' } }], 'bad'], ['응답 없음', () => 'throw', 'throw'], ['인증 실패(안 나감)', () => [200, {}], 'held', 401]]) { how = h; auth = a || 200; r = await one(env); check('② ' + nm + ' → ' + cls, (r === 'throw' ? 'throw' : M.dailyClass(r)) === cls, r); }
   how = () => [200, {}]; auth = 200; r = await one({}); check('② 비밀값이 없으면 호출 0 · 보낼 수 없음', calls.length === 0 && r.code === 'rest', r);
   { M.fcmReset(); calls = []; await Promise.all([1, 2, 3, 4, 5].map(i => M.sendOne(dev(i), txt, env, T0, google, '', 14400))); check('③ 5대를 동시에 보내도 구글 인증은 한 번', calls.filter(c => /oauth2/.test(c.u)).length === 1 && calls.length === 6, calls.length); }
@@ -65,6 +70,15 @@ const fn = n => { const m = new RegExp('^(?:function|const|var) ' + n + '\\b[\\s
   /* ⑧ 한 휴대폰에 두 번 오는 일(#1017): 계정 표식이 둘 다 있으면 한 대, 한쪽이 로그인 전이면 같은 사람인지 알 수 없어 두 대 → 그쪽에서 로그인하면 바로 한 대 */
   { const t = (wac, aac) => S.pushDailyTargetsPlan([row(W, k1, { 9: wac }), row(ep(1), k2, { 9: aac })], '', [], '', '', opt).items.length;
     check('⑧ 앱·웹 모두 로그인 → 한 대', t(AC, AC) === 1); check('⑧ 앱만 로그인·웹은 로그인 전 → 두 대(#1017 에서 [여기서는 그만 받기]로 다룸)', t('', AC) === 2); check('⑧ 다른 계정은 각각 한 대', t('h' + 'b'.repeat(24), AC) === 2); }
+
+  /* ⑨ 알림형(FCM_FORM='notice') — 앱이 깨어나지 않아도 휴대폰이 바로 띄움. 공개된 아침 원고·시험 알림에만 */
+  { const J = (t, x) => JSON.stringify(Object.assign({ t, ti: '첫 줄', bd: '둘째 줄' }, x)), N = { FCM_FORM: 'notice' };
+    check('⑨ 기본(변수 없음)은 데이터형', M.noticeOf(J('dy'), {}) === null && M.noticeOf(J('om'), { FCM_FORM: 'data' }) === null);
+    check('⑨ 아침 원고·시험 알림은 정해진 안내 문장만', ['om', 'dy', 'omt'].every(t => /알림|소식/.test(M.noticeOf(J(t), N).body) && !/첫 줄|둘째 줄/.test(JSON.stringify(M.noticeOf(J(t), N)))));
+    check('⑨ 사람마다 다른 소식(제보 회신·중요 소식)은 늘 잠근 데이터형', ['rp', 'ur', 'x', ''].every(t => M.noticeOf(J(t, { re: '개인 답' }), N) === null) && M.noticeOf('깨진 글', N) === null);
+    for (const form of [{}, N]) for (const t of ['om', 'dy', 'omt', 'rp', 'ur', 'zz']) { M.fcmReset(); let all = ''; await M.sendApp({ e: ep(1), p: k1.p, a: k1.a }, JSON.stringify({ t, mid: 'PRIVATE_MID', ti: 'PRIVATE_TITLE', bd: 'PRIVATE_TEST_BODY', re: 'PRIVATE_RE' }), Object.assign({}, env, form), Date.now(), async (u, o) => { if (!/oauth2/.test(u)) all += o.body; return new Response(JSON.stringify({ access_token: 'x', expires_in: 3600, name: 'p/m/1' }), { status: 200 }); }, 60); check('⑨ 구글로 나가는 전체 글에 원고 내용 없음 · ' + (form.FCM_FORM || 'data') + ' · ' + t, all.length > 100 && !/PRIVATE/.test(all), all.slice(0, 300)); }
+    M.fcmReset(); const out = [], f = async (u, o) => { out.push([String(u), o]); return new Response(JSON.stringify(/oauth2/.test(u) ? { access_token: 'x', expires_in: 3600 } : { name: 'p/m/1' }), { status: 200 }); }, r = await M.sendApp({ e: ep(1), p: k1.p, a: k1.a }, J('dy', { mid: 'daily-20270102-v1' }), Object.assign({}, env, N), Date.now(), f, 14400), m = JSON.parse(out[1][1].body).message;
+    check('⑨ 실제 보내는 모양: HIGH · 알림 종류·자리 이름이 앱과 같음 · 잠근 내용도 함께(누르면 앱이 열어 원고로)', r.ok && m.android.priority === 'HIGH' && m.android.notification.channel_id === 'asst' && m.android.notification.tag === 'jdj-asst' && m.data.v === '1' && m.data.c.length > 50, m); M.fcmReset(); }
 
   console.log('안드로이드 앱 알림: ' + pass + '개 통과, ' + fail + '개 실패'); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

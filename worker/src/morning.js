@@ -392,10 +392,11 @@ export async function omAckCheck(env, now, deps) {
 }
 
 /* 집예보 안드로이드 앱 알림(FCM HTTP v1) 보내기 — morning.js sendOne 이 앱 기기일 때만 씀. 웹 기기 길은 그대로.
-   - 앱 기기도 웹과 같은 '알림 신청' 한 줄: 주소 = APP_PUSH + FCM 토큰, 번호 = 그 주소의 SHA-256 앞 32자, 키 칸 = 앱이 만든 공개 키·증명값(암호화에는 안 쓰고, 주소가 바뀔 때 같은 기기임을 증명하는 데 씀).
+   - 앱 기기도 웹과 같은 '알림 신청' 한 줄: 주소 = APP_PUSH + FCM 토큰, 번호 = 그 주소의 SHA-256 앞 32자, 키 칸 = 앱이 만든 공개 키·증명값(내용을 잠그고, 주소가 바뀔 때 같은 기기임을 증명하는 데 씀. 여는 비밀 키는 그 휴대폰에만 있음).
      → 명단·한 계정 한 대·대표 기기·발송 기록·수신 확인·끄기를 서버가 웹과 똑같이 처리(중복 발송 없음)
    - 비밀값 FCM_SA_JSON(Firebase 서비스 계정 키 JSON)이 없으면 한 대도 보내지 않음
-   - 데이터 메시지(notification 칸 없음) + 우선순위 HIGH + ttl. 칸은 웹 푸시 내용과 같고 값은 모두 글자. 앱이 직접 띄우고 수신 확인을 보냄
+   - 데이터 메시지(notification 칸 없음) + 우선순위 HIGH + ttl. 칸은 {v:'1', c: 잠근 내용} 둘뿐 — 웹 푸시와 같은 방식(aes128gcm)으로 잠가 구글은 제목·내용·원고 번호를 볼 수 없음. 앱이 열어 직접 띄우고 수신 확인을 보냄.
+     잠글 수 없는 키면 잠그지 않은 채 보내지 않고 '보낼 수 없음(bad)'
    - 결과 code: 'ok' | 'gone' 토큰 만료 | 'retry' 429·5xx | 'net' 응답을 못 받음(갔을 수도) | 'bad' 400 등 | 'auth' 구글 인증 실패(안 나감) | 'nokey' 비밀값 없음(안 나감) */
 export const APP_PUSH = 'https://fcm.googleapis.com/zyapp/';
 export const isAppPush = e => String(e || '').indexOf(APP_PUSH) === 0;
@@ -441,7 +442,8 @@ async function newToken(env, t, fetchF) {
 export function fcmResting(now) { return !!fcmBad && now >= fcmBad.at && now - fcmBad.at < FCM_REST; }
 export function fcmReset() { fcmTok = null; wait = null; fcmBad = null; }
 
-/** data: 웹 푸시와 같은 칸 객체. opt: { ttl(초), collapse(같은 원고 다시 보냄이 첫 발송을 바꿔치기하지 않게 기본 없음) } */
+export const FCM_MAX = 3800;   // 잠근 내용 길이 한도(구글 한도 4,096바이트에서 칸 이름 등 여유를 뺌)
+/** data: 글자 칸 객체(sendApp 이 {v, c} 로 줌). opt: { ttl(초), collapse(같은 원고 다시 보냄이 첫 발송을 바꿔치기하지 않게 기본 없음) } */
 export async function fcmSend(env, token, data, opt, fetchF, now) {
   if (!env || !env.FCM_SA_JSON) { fcmBad = { at: now || Date.now(), why: 'nokey' }; return { ok: false, code: 'nokey' }; }
   if (!/^[A-Za-z0-9_:\-]{20,4096}$/.test(String(token || ''))) return { ok: false, code: 'bad', why: 'token' };
@@ -449,9 +451,10 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   let a;
   try { a = await fcmAccess(env, now, fetchF); } catch (e) { if (!/held|late/.test(String(e && e.message))) fcmBad = { at: t0, why: 'token' }; return { ok: false, code: 'auth', why: String(e.message || e).slice(0, 40) }; }
   const d = {};
-  Object.keys(data || {}).forEach(k => { if (/^[a-z]{1,8}$/.test(k) && data[k] != null) d[k] = String(data[k]).slice(0, 700); });
+  Object.keys(data || {}).forEach(k => { if (/^[a-z]{1,8}$/.test(k) && data[k] != null) d[k] = String(data[k]).slice(0, k === 'c' ? FCM_MAX : 700); });
   const android = { priority: 'HIGH', ttl: Math.max(0, Math.min(2419200, (opt && opt.ttl) || 4 * 3600)) + 's' };
   if (opt && opt.collapse) android.collapse_key = String(opt.collapse).slice(0, 60);
+  if (opt && opt.notice) android.notification = { title: opt.notice.title, body: opt.notice.body, channel_id: 'asst', tag: 'jdj-asst', icon: 'ic_stat_zy', notification_priority: 'PRIORITY_HIGH' };
   const r = await (fetchF || fetch)('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(a.pid) + '/messages:send', {
     method: 'POST', headers: { Authorization: 'Bearer ' + a.tok, 'Content-Type': 'application/json' },
     body: JSON.stringify({ message: { token, data: d, android } }), signal: AbortSignal.timeout(15000)
@@ -467,9 +470,19 @@ export async function fcmSend(env, token, data, opt, fetchF, now) {
   return { ok: false, code: 'bad', why: st || String(r.status) };
 }
 
+/** 알림형(변수 FCM_FORM='notice' 일 때만, 기본은 데이터형): 앱이 깨어나지 못해도 휴대폰이 바로 띄움. 대신 앱이 안 깨면 '도착' 확인이 없음(누르면 확인됨).
+    구글을 지나는 제목·글은 늘 정해진 안내 문장뿐 — 원고 내용은 어느 종류든 잠근 칸(c)에만 있고, 눌러서 앱이 열 때 보임(#1054 지적). 사람마다 다른 소식(제보 회신·중요 소식)은 늘 데이터형 */
+export function noticeOf(text, env) {
+  if (!env || env.FCM_FORM !== 'notice') return null;
+  let t; try { t = JSON.parse(text).t; } catch (e) { return null; }
+  return t === 'om' || t === 'dy' ? { title: '집예보 비서', body: '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.' } : t === 'omt' ? { title: '집예보 비서 시험 알림', body: '이 휴대폰으로 알림이 잘 와요.' } : null;
+}
 /** morning.js 가 아는 결과 모양 {ok, gone, code(번호)} 로 — 안 나간 것이 확실하면 429(다시 해도 됨)·host(보낼 수 없음), 갔을 수도 있으면 예외(불명) */
 export async function sendApp(t, text, env, now, fetchF, ttl) {
-  const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), JSON.parse(text), { ttl }, fetchF, now);
+  if (env && env.FCM_SA_JSON && fcmResting(now || Date.now())) return { ok: false, code: 'rest' };
+  let c = '';
+  if (env && env.FCM_SA_JSON) { try { c = b64u(await encryptPayload(text, t.p, t.a)); } catch (e) {} if (!c || c.length > FCM_MAX) return { ok: false, code: 400 }; }   // 잠그지 못하거나 너무 길면 보내지 않음(내용을 그대로 내보내지 않음)
+  const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), { v: '1', c }, { ttl, notice: noticeOf(text, env) }, fetchF, now);
   if (r.code === 'net') throw Error('fcm_net');
   const code = { ok: 200, gone: 404, bad: 400, auth: 'rest', nokey: 'rest' }[r.code];
   return { ok: r.ok, gone: r.code === 'gone', code: code !== undefined ? code : r.why === '429' || r.why === 'QUOTA_EXCEEDED' || r.why === 'RESOURCE_EXHAUSTED' ? 429 : 503 };
