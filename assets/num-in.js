@@ -66,16 +66,21 @@
   }
   function css() {
     if (document.getElementById('jnum-css')) return; var s = document.createElement('style'); s.id = 'jnum-css';
-    s.textContent = '.jnum-msg{display:block;flex-basis:100%;margin:6px 0 0;font-size:14px;line-height:1.5;font-weight:700;color:#B42318;text-align:left;white-space:normal;word-break:keep-all}.jnum-stale{display:none!important}input.jnum-bad{outline:2px solid #B42318!important;outline-offset:2px}'; (document.head || document.documentElement).appendChild(s);
+    s.textContent = '.jnum-msg{display:block;flex-basis:100%;margin:6px 0 0;font-size:14px;line-height:1.5;font-weight:700;color:#B42318;text-align:left;white-space:normal;word-break:keep-all}.jnum-stale{display:none!important}.jnum-bad{outline:2px solid #B42318!important;outline-offset:1px}'; (document.head || document.documentElement).appendChild(s);
   }
-  /* 알림 글 자리: 입력칸과 단위를 한 줄로 묶은 상자가 있으면 그 상자 아래 */
-  function spot(el) { var n = el; for (var i = 0; i < 3 && n.parentElement; i++) { var p = n.parentElement, c = getComputedStyle(p); if (!/flex|grid/.test(c.display) || /column/.test(c.flexDirection) && /flex/.test(c.display) || p.querySelectorAll('input,select').length > 1) break; n = p; } return n; }
+  /* 알림 글 자리: 입력칸과 단위만 든 상자면 그 상자 바로 아래. 단추나 다른 칸이 함께 든 줄(지울 수 있는 목록 등)이면 그 줄 안 —
+     줄 사이에 끼워 넣으면 줄을 세는 화면 코드(세금 공시가격 목록)가 글을 한 줄로 잘못 읽음 */
+  function put(el, n, s) {
+    var p = el.parentElement, c = getComputedStyle(p), row = /flex/.test(c.display) && !/column/.test(c.flexDirection), solo = row && p.querySelectorAll('input,select,textarea,button').length === 1 && p.parentElement, at = solo ? p : el, q = at.parentElement, d = getComputedStyle(q);
+    s.box = solo ? p : el; if (/flex/.test(d.display) && !/column/.test(d.flexDirection)) { s.wrap = [q, q.style.flexWrap]; q.style.flexWrap = 'wrap'; q.appendChild(n); return; }
+    if (/grid/.test(d.display)) n.style.gridColumn = '1 / -1'; q.insertBefore(n, at.nextSibling);
+  }
   function say(el, s, m) {
-    css(); var n = s.note; if (!n || !n.isConnected) { n = s.note = document.createElement('small'); n.className = 'jnum-msg'; n.setAttribute('role', 'alert'); n.id = 'jnum' + Math.random().toString(36).slice(2, 8); var p = spot(el); p.parentNode.insertBefore(n, p.nextSibling); }
-    if (n.textContent !== m) n.textContent = m; if (!s.bad) { s.desc = el.getAttribute('aria-describedby'); el.setAttribute('aria-describedby', n.id); } el.setAttribute('aria-invalid', 'true'); el.classList.add('jnum-bad');
+    css(); var n = s.note; if (!n || !n.isConnected) { n = s.note = document.createElement('small'); n.className = 'jnum-msg'; n.setAttribute('role', 'alert'); n.id = 'jnum' + Math.random().toString(36).slice(2, 8); put(el, n, s); }
+    if (n.textContent !== m) n.textContent = m; if (!s.bad) { s.desc = el.getAttribute('aria-describedby'); el.setAttribute('aria-describedby', n.id); } el.setAttribute('aria-invalid', 'true'); s.box.classList.add('jnum-bad');
   }
   function clear(el, s) {
-    s.bad = false; if (s.note) s.note.remove(); s.note = null; el.removeAttribute('aria-invalid'); el.classList.remove('jnum-bad'); if (s.desc) el.setAttribute('aria-describedby', s.desc); else el.removeAttribute('aria-describedby');
+    s.bad = false; if (s.note) s.note.remove(); s.note = null; if (s.wrap) { s.wrap[0].style.flexWrap = s.wrap[1]; s.wrap = null; } el.removeAttribute('aria-invalid'); if (s.box) s.box.classList.remove('jnum-bad'); if (s.desc) el.setAttribute('aria-describedby', s.desc); else el.removeAttribute('aria-describedby');
     BAD = BAD.filter(function (x) { return x !== el; }); live(); if (!BAD.length) { STALE.forEach(function (n) { n.classList.remove('jnum-stale'); }); STALE = []; if (watch) { watch.disconnect(); watch = null; } }
   }
   function live() { BAD = BAD.filter(function (x) { return x.isConnected; }); return BAD; }
