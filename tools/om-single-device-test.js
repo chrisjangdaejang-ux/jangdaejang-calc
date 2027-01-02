@@ -143,7 +143,7 @@ const check = (n, ok, got) => { if (ok) pass++; else { fail++; console.log('  �
     check('② v234 wk15+ 가 unk:0(명시적 거절)을 보낸 때만 failed', r2.status === 'failed', r2);
     check('② v234 unk 가 문자열·null 이면 불명', S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0, unk: '0' }), T0).status === 'unknown' && S.pushOmLedgerPlan([cl], Object.assign(B({}), { request: cl.request, n: 1, okN: 0, unk: null }), T0).status === 'unknown'); }
   { const src = cut('function pushOmLedger(b)', '/* v170 모든 사용자'); const props = { PUSH_TEST_LEDGER: '{깨진' }; const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = v; } };
-    const fL = new Function('PropertiesService', 'ownerTestLedger', 'pushOmLedgerPlan', 'ownerSendNote', 'bOps', 'ymd', 'book', 'pushRows', 'SH_PUSH', src + '\nreturn pushOmLedger;')({ getScriptProperties: () => P }, () => null, S.pushOmLedgerPlan, () => {}, () => {}, () => day, () => null, () => [], '알림신청');
+    const fL = new Function('PropertiesService', 'ownerTestLedger', 'pushOmLedgerPlan', 'ownerSendNote', 'bOps', 'ymd', 'book', 'pushRows', 'SH_PUSH', 'pushCloseFirst', src + '\nreturn pushOmLedger;')({ getScriptProperties: () => P }, () => null, S.pushOmLedgerPlan, () => {}, () => {}, () => day, () => null, () => [], '알림신청', () => {});
     const rr = fL(B({ claim: true }));
     check('② v220 원장 손상(읽기 실패) → 칸 거절(ledger_invalid) · 원장 덮어쓰지 않음(ChatGPT #625 반례 1)', rr.ok === false && rr.err === 'ledger_invalid' && props.PUSH_TEST_LEDGER === '{깨진', rr); }
   /* v236(12/27 ChatGPT engine #132 8082590607 P0 반례): ⑴ okN 누락(n=1·unk=0) ⑵ 단일 기기 규칙 어긋난 n=2(okN=0·unk=0) → failed 아님(불명) · ⑶ okN 문자열 '0' 도 불명 · 정상(n=1·okN=0·unk=0)만 failed */

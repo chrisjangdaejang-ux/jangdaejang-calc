@@ -37,7 +37,7 @@ function mkGas(rows, o) {
   const P = { getProperty: k => G.props[k] == null ? null : G.props[k], setProperty: (k, v) => { if (G.propFail > 0) { G.propFail--; throw Error('속성 저장 실패'); } if (G.propSkip && --G.propSkip === 0) throw Error('속성 저장 실패'); if (String(v).length > 9000) throw Error('9KB'); G.props[k] = String(v); } };
   const env = {
     Utilities: { DigestAlgorithm: { SHA_256: 'sha256' }, Charset: { UTF_8: 'utf8' }, computeDigest: (a, s) => [...crypto.createHash(a).update(String(s), 'utf8').digest()].map(x => x > 127 ? x - 256 : x) },
-    bAdminIds: () => G.admin || [], hashOf: t => 'h' + crypto.createHash('sha256').update(t).digest('hex'), Date: D, PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: n => G.sheets[n] || null }), uSheet: n => G.sheets[n] = G.sheets[n] || mkSheet(G), SpreadsheetApp: { flush: () => { G.dirty = false; } },
+    pushCloseFirst: () => {}, bAdminIds: () => G.admin || [], hashOf: t => 'h' + crypto.createHash('sha256').update(t).digest('hex'), Date: D, PropertiesService: { getScriptProperties: () => P }, book: () => ({ getSheetByName: n => G.sheets[n] || null }), uSheet: n => G.sheets[n] = G.sheets[n] || mkSheet(G), SpreadsheetApp: { flush: () => { G.dirty = false; } },
     LockService: { getScriptLock: () => ({ waitLock() { if (G.lock) throw Error('잠김'); G.lock = true; }, releaseLock() { if (G.dirty) G.stale++; G.lock = false; } }) }
   };
   const disp = new Function(...Object.keys(env), SRC + '\nreturn pushDispatch;')(...Object.values(env));

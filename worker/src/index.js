@@ -12,7 +12,7 @@ import { sha256hex, eqConst } from './sha256.js';
 import { GAS_SHA } from './gas.gen.js';
 export { Ledger } from './ledger.js';
 import { histOp, purgeGone, HIST } from './chatstore.js';
-import { morning, omTest, omAckCheck, ready as omReady, kstMin, SEND_TO, SECOND_FROM, CLOSE_FROM, CLOSE_TO } from './morning.js';
+import { morning, omTest, omAckCheck, ready as omReady, kstMin, SEND_TO, SECOND_FROM, CLOSE_FROM, CLOSE_TO, gasReady } from './morning.js';
 import { replies } from './reply.js';
 import { txFile } from './txfile.js';
 export { ChatStore } from './chatstore.js';
@@ -356,7 +356,7 @@ export default {
     if (omReady(env)) ctx.waitUntil(morning(env, ev && ev.scheduledTime || Date.now(), { dailyNow: Date.now, dailyArm: () => env.LEDGER.get(env.LEDGER.idFromName('daily-send'), { locationHint: env.LEDGER_HINT || 'apac' }).dailyArm() }).then(r => { if (r && (r.act !== 'skip' || r.dy && r.dy.act !== 'skip')) console.log('om', JSON.stringify(r)); }).catch(e => console.log('om-err', String(e && e.message || e).slice(0, 80))));   // 대표 아침 비서톡 08:00 직접 발송·07:00 점검(대표 12/18)
     if (omReady(env)) ctx.waitUntil(omTest(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('omt', JSON.stringify(r)); }).catch(e => console.log('omt-err', String(e && e.message || e).slice(0, 80))));   // wk7 대표 휴대폰 시험 알림(요청이 있을 때만)
     if (omReady(env)) ctx.waitUntil(omAckCheck(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act !== 'skip') console.log('oma', JSON.stringify(r)); }).catch(e => console.log('oma-err', String(e && e.message || e).slice(0, 80))));   // wk9 기기 수신 확인 점검(08:00~10:59)
-    if (omReady(env)) ctx.waitUntil(secondCron(env, ev && ev.scheduledTime || Date.now()).catch(e => console.log('p2-err', String(e && e.message || e).slice(0, 80))));   // 1/2 둘째 길(기본 꺼짐)·확인 없는 날
+    if (gasReady(env)) ctx.waitUntil(secondCron(env, ev && ev.scheduledTime || Date.now()).catch(e => console.log('p2-err', String(e && e.message || e).slice(0, 80))));   // 1/2 둘째 길(기본 꺼짐)·확인 없는 날
     if (omReady(env)) ctx.waitUntil(replies(env, ev && ev.scheduledTime || Date.now()).then(r => { if (r && r.act === 'send') console.log('rp', JSON.stringify(r)); }).catch(e => console.log('rp-err', String(e && e.message || e).slice(0, 80))));   // 고객 제보 회신(engine #410)
   }
 };

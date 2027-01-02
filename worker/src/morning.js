@@ -124,7 +124,8 @@ async function gas(env, body, ms) {
     return r.ok ? await r.json() : null;
   } catch (e) { return null; }
 }
-export function ready(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
+export function gasReady(env) { return !!(env && env.GAS_URL && env.PUSH_TOKEN); }   // 발송 키가 없어도 기록 정리·판단은 함
+export function ready(env) { return !!(gasReady(env) && env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY); }
 /** 발송 08:30~08:59(09:00 이후 뒤늦은 발송 없음) · 원고 점검 07:50(고칠 시간 40분)·08:20(발송 직전). 당일 아침 뉴스를 넣어 원고가 늦게 확정되므로 06:40·07:30 점검은 없앰(12/30) */
 export const SEND_FROM = 510, SEND_TO = 540;
 /** 이번 예약 실행에서 할 일: 'send'(08:30~08:59, 오늘 아직 안 보냄) · 'check'(07:00~07:09) · 'pre'(07:50·08:20) · '' */
@@ -387,16 +388,17 @@ export async function omAckCheck(env, now, deps) {
 /* ---------- 1/2 둘째 길 — 모든 사람 공통(서버 속성 PUSH_SECOND 가 켜졌을 때만, 기본 꺼짐) ----------
    누구에게·어느 길로 보낼지는 서버(pushSecond)가 잠금 안에서 정하고 사람×날짜 줄을 먼저 적음. 여기서는 받은 것만 한 번씩 보냄. 08:39~08:59.
    잡은 답이 유실되면 같은 번호로 다시 물음(보내기 전이라 안전, 끝내 못 받으면 pend 로 남겨 다음 실행이 이어 감). 보낸 뒤에는 결과가 무엇이든 다시 보내지 않음.
-   08:10·08:20: 어제 판단을 끝내고 어제의 표시·누름 기록을 지움(처리방침 '다음 아침 소식을 보낼 때까지' — 발송 08:30 과 겹치지 않는 시각).
+   08:10·08:20: 어제 판단을 끝내고 어제의 표시·누름 기록을 지움(처리방침 '다음 아침 소식을 보낼 때까지' — 발송 08:30 과 겹치지 않는 시각). 둘 다 못 하면 구글 서버가 그날 첫 발송을 잡기 전에 스스로 지움.
    09:10~10:59: 확인 없는 날 판단을 서버에 맡김(둘째 길이 꺼져 있어도) */
 export const SECOND_TTL = 3600, SECOND_FROM = SEND_FROM + 9, SECOND_MAX = 5, CLOSE_FROM = 490, CLOSE_TO = 510;
 export async function secondMorning(env, now, deps) {
   deps = deps || {}; now = now || Date.now();
-  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
+  if (!gasReady(env)) return { act: 'skip', why: 'no_secrets' };
   const t0 = Date.now(), clock = deps.clock || (() => now + Date.now() - t0), m = kstMin(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
-  if (m >= CLOSE_FROM && m < CLOSE_TO) { const r = await call({ action: 'pushSecond', step: 'close' }, 40000); return { act: 'close', r: r && r.ok ? 'ok' : 'err' }; }
+  if (m >= CLOSE_FROM && m < SECOND_FROM) { const r = await call({ action: 'pushSecond', step: 'close' }, 40000); return { act: 'close', r: r && r.ok ? 'ok' : 'err' }; }
   if (m >= 550 && m < 660) { const r = await call({ action: 'pushSecond', step: 'sum' }, 40000); return { act: 'sum', r: r && r.ok ? { noany: r.noany || 0, skip: r.skip || '' } : 'err' }; }
   if (!(m >= SECOND_FROM && m < SEND_TO)) return { act: 'skip', why: 'not_time' };
+  if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
   const open = () => phaseOf(clock()) === 'send' && clock() - now <= DAILY_MS, max = deps.maxReq || Number(env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, unk: 0, bad: 0, late: 0 };
   const om = 'om' in deps ? deps.om : await fetchJson(RAW, now), dy = 'dy' in deps ? deps.dy : await fetchJson(RAW_DAILY, now), text = {}, msg = {};
   if (!await checkMsg(om, day)) { msg.om = { mid: om.id, msha: om.sha256 }; text.om = JSON.stringify(payloadOf(om, 'r', now)); }
