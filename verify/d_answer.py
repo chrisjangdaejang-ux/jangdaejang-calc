@@ -5,13 +5,14 @@ import calendar, datetime, gzip, hashlib, json, os, re, statistics as st, sys, t
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
 PUB = 'https://chrisjangdaejang-ux.github.io/jangdaejang-data/data/'; TXB = 'https://jipyebo-ai.chrisjangdaejang.workers.dev/'
-SHA, NOTE = hashlib.sha1(), []
+MD, NOTE = {}, []
 
 
 def get(f, base=PUB, none=True):
     for i in range(4):
         try:
             b = urllib.request.urlopen(urllib.request.Request(base + f, headers={'User-Agent': 'Mozilla/5.0'}), timeout=60).read()
+            MD[f.split('?')[0]] = hashlib.md5(b).hexdigest()      # 받은 파일마다 지문 — 결과의 판 표시는 이것만 모아 만듦(다시 받아 본 횟수와 상관없게)
             if b[:2] == b'\x1f\x8b': b = gzip.decompress(b)
             return json.loads(b)
         except urllib.error.HTTPError as e:
@@ -39,6 +40,7 @@ def NF(k):
     return _F[k]
 
 
+AREA = {'apt': 4, 'rent': 4, 'offi': 4, 'orent': 4, 'villa': 4, 'vrent': 4, 'house': 4, 'hrent': 3, 'comm': 5, 'bldg': 5, 'indu': 5, 'land': 5}
 KS = ('apt', 'rent', 'offi', 'orent', 'villa', 'vrent', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land')
 
 
@@ -47,8 +49,8 @@ def tx(k, g, E):
     for i in range(3):
         try: return tx1(k, g, E)
         except Mismatch as e:
-            if i == 2: raise SystemExit(str(e))
-            time.sleep(45)
+            if i == 2: NOTE.append([k, g, 1, str(e)]); return None      # 이 종류만 확인 못 함 — 다른 종류는 계속 봄
+            time.sleep(20)
 
 
 class Mismatch(Exception): pass
@@ -57,16 +59,17 @@ class Mismatch(Exception): pass
 def tx1(k, g, E):
     ix = get(f'tx/{k}/{g}.json?t={int(time.time())}')
     if not ix or not ix.get('to'): NOTE.append([k, g, 0, '거래 파일 없음']); return None
-    SHA.update(json.dumps(ix, sort_keys=True).encode()); L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
+    L = str(ix['to']); end = L if L >= back(E, 3) else E; a12 = back(end, 12); R = []
     if str(ix.get('k')) != k or str(ix.get('g')) != g: raise SystemExit(f'다른 종류·지역의 색인: {k} {g}')
-    Y = ix.get('y') or {}
+    Y, YD, RAW = (ix.get(z) or {} for z in ('y', 'yd', 'raw')); top = ''
     if not Y.get(L[:4]): raise SystemExit(f'마지막 계약일 {L} 의 연도 건수가 색인에 없음: {k} {g}')
     for y in range(int(a12[:4]), int(end[:4]) + 1):
         n = Y.get(str(y))
         if not n:
-            if (ix.get('raw') or {}).get(str(y)): NOTE.append([k, g, y, '원자료 줄은 있는데 모두 해제 등으로 빠짐'])
+            if RAW.get(str(y)) and (YD.get(str(y)) or [0, 0, None])[2] != RAW[str(y)]: raise Mismatch(f'원자료 {RAW[str(y)]}건이 있는데 공개 줄이 없고, 모두 해제라는 근거도 없음: {k} {g} {y}')
             continue
         j = get(f'tx/{k}/{g}/{y}.json.gz?t={int(time.time())}', TXB if ix.get('at') == 'r2' else PUB, False)
+        if (YD.get(str(y)) or ['', ''])[1] != MD[f'tx/{k}/{g}/{y}.json.gz']: raise Mismatch(f'연도 파일이 색인이 가리키는 판이 아님(옛 판): {k} {g} {y} 색인 {n}건, 받은 것 {len(j.get("r") or [])}건')
         if str(j.get('k')) != k or str(j.get('g')) != g or str(j.get('y')) != str(y) or len(j.get('r') or []) != n: raise Mismatch(f"연도 파일이 색인과 다름: {k} {g} {y} (색인 {n}건, 받은 것 {j.get('k')} {j.get('g')} {j.get('y')} {len(j.get('r') or [])}건)")
         for r in j['r']:      # 줄 하나하나: 칸 수가 색인의 칸 이름 수와 같고, 달력에 있는 날짜이고, 금액·보증금이 음수가 아님
             if not isinstance(r, list) or len(r) != NF(k): raise SystemExit(f'칸 수가 다른 줄: {k} {g} {y} ({len(r) if isinstance(r, list) else 0}칸, 약속 {NF(k)}칸)')
@@ -74,10 +77,12 @@ def tx1(k, g, E):
             except ValueError: raise SystemExit(f'달력에 없는 날짜: {k} {g} {y} {r[0]}')
             if not (isinstance(r[0], int) and len(str(r[0])) == 8) and not re.fullmatch(r'\d{8}', str(r[0])): raise SystemExit(f'8자리가 아닌 날짜: {k} {g} {y} {r[0]}')
             if any(type(r[c]) not in (int, float) or not 0 <= r[c] < 1e9 for c in MONEY[k]): raise SystemExit(f'금액이 아닌 값: {k} {g} {y} {r[0]}')
+            if len(r) > AREA[k] and r[AREA[k]] is not None and (type(r[AREA[k]]) not in (int, float) or not 0 <= r[AREA[k]] < 1e9): raise SystemExit(f'면적이 아닌 값: {k} {g} {y} {r[0]}')
             if str(r[0]) > L: raise SystemExit(f'색인의 마지막 날보다 늦은 계약: {k} {g} {y} {r[0]} > {L}')
-        SHA.update(json.dumps(j['r'], ensure_ascii=False).encode())
+        top = max([top] + [str(r[0]) for r in j['r']])
         if any(str(r[0])[:4] != str(y) for r in j['r']): raise SystemExit(f'다른 해의 계약이 섞임: {k} {g} {y}')
         R += j['r']
+    if a12 <= L and top != L: raise Mismatch(f'색인의 마지막 계약일 {L} 이 실제 마지막 줄 {top} 과 다름: {k} {g}')
     return {'L': L, 'end': end, 'a3': back(end, 3), 'rows': [r for r in R if a12 <= str(r[0]) <= end]}
 
 
@@ -147,7 +152,7 @@ if __name__ == '__main__':
         NOTE.clear()
         try: o = one(c, {k: K[k]['last'] for k in KS})
         except SystemExit as e: skip.append([c, str(e)]); print('확인 못 함', c, e, file=sys.stderr); continue      # 한 곳 때문에 전국이 멈추지 않게 — 끝 코드와 결과에 확인 못 한 곳으로 남음
-        o['absent'] = sorted({z[0] for z in NOTE if z[3] == '거래 파일 없음'}); json.dump(o, open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+        o['absent'] = sorted({z[0] for z in NOTE if z[3] == '거래 파일 없음'}); o['stale'] = {z[0]: z[3] for z in NOTE if z[2] == 1}; json.dump(o, open(os.path.join(T, c + '.json'), 'w', encoding='utf-8'), ensure_ascii=False)
     codes = [c for c in codes if c not in {z[0] for z in skip}]
     if not codes: raise SystemExit('확인한 시군구가 없음')
-    json.dump({'asof': IX['updated'], 'codes': codes, 'skip': skip, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': SHA.hexdigest()[:12], 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+    json.dump({'asof': IX['updated'], 'codes': codes, 'skip': skip, 'noname': bad, 'sgg': {c: IX['sgg'].get(c) or {'sido': (near.get(c[:2]) or {}).get('sido', '')} for c in codes}, 'E': {k: K[k]['last'] for k in KS}, 'raw_sha': hashlib.sha1('\n'.join(f'{a} {b}' for a, b in sorted(MD.items())).encode()).hexdigest()[:12], 'files': len(MD), 'pub_sha': hashlib.sha1(json.dumps(IX, sort_keys=True).encode()).hexdigest()[:12]}, open(os.path.join(T, 'meta.json'), 'w', encoding='utf-8'), ensure_ascii=False)
