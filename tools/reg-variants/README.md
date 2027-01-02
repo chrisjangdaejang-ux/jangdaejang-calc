@@ -40,6 +40,13 @@
 
 다시 돌리기: `python3 tools/reg-variants/make.py /tmp/rv && python3 tools/reg-variants/run.py /tmp/rv` (Chrome·pdftoppm·Pillow 필요, 약 10분) → `node tools/reg-variants-test.js && node tools/reg-variants-meta-test.js`
 
+## 2026-12-28 근본 수정 뒤(PR #924 후속 브랜치 fix/reg-parse-root-1228)
+
+164키: **pass 93 · 판독 불가로 멈춤 miss 45 · 흐린 사진 safe 26 · 치명 0** (첫 측정 pass 8 · 치명 36). 인터넷등기소 글자층 PDF(pdf·pdf-wide) 52키는 전부 pass.
+남은 miss 는 모두 '판독 불가 — 원본 확인 필요'로 멈춘 것(틀린 단정 없음): 스캔·사진의 1·2번 줄 번호를 둘 다 못 읽음, 표 칸이 깨져 줄이 붙음, 재구성 캡처 일부(신탁 귀속 줄) 등.
+`tools/reg-summary-match-test.js` 가 판독 완료 결과를 기대값·맨 뒤 요약과 ①집주인·단독/공유 ②갑구 기타 권리 ③을구 건수·금액 ④말소 기준으로 100% 대조해요(다름 0).
+'판독 불가라 집주인을 비워 둠'은 틀린 단정이 아니라서 채점 서명이 `held:owner:…`(위험 코드 아님)예요.
+
 ## 2026-12-28 첫 측정(A 길 — B 길도 모든 경우 같은 판정)
 
 ✅ 맞게 다 읽음 · 🟡 판독 불가로 멈춤(흐린 사진 — 허용) · ⬜ 판독 불가·등기부 못 찾음(읽었어야 함) · ❌ 틀린 단정
