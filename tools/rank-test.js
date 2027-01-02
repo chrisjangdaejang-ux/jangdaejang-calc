@@ -74,9 +74,9 @@ check('스파크라인 값 2개 미만이면 없음', R.spark([0, 5], 56, 24), '
   check('sw 첫 화면 목록에 rank/·rank-core', sw.includes("'./rank/'") && sw.includes('rank-core.js?v='), true, '');
   const m = html.match(/rank-core\.js\?v=(\d+)/);
   check('화면·sw 의 rank-core 버전 같음', m && sw.includes('rank-core.js?v=' + m[1]), true, '');
-  const tabs = (tab.match(/^\s*\['[^']*', '[^']+', '/gm) || []).length;
+  const tabs = ((/var T = \[([\s\S]*?)\n  \];/.exec(tab) || [, ''])[1].split('\n').filter(l => /^\s*(\['|MID_VALUE,)/.test(l))).length;   // 아래 탭 목록(T)만 셈 — PC 왼쪽 메뉴에만 있는 통계·세금·대출은 빼고
   /* 하단 탭 = 홈·지도·[내 비서]·내 집·전체(대표 결정 2026-12-07 18:35 — 내 비서 공개 전에는 가운데가 미래가치) — 순위는 '전체'(all/)·'미래가치'(value/)·첫 화면에서 */
-  check('하단 탭 5개 이하, 순위는 전체 기능에서', [tabs <= 5, tab.includes("'all/', '전체'"), fs.readFileSync(path.join(root, 'all', 'index.html'), 'utf8').includes('href="../rank/"')], [true, true, true], 'assets/tabbar.js · all/');
+  check('하단 탭 5개, 순위는 전체 기능에서', [tabs === 5, tab.includes("'all/', '전체'"), fs.readFileSync(path.join(root, 'all', 'index.html'), 'utf8').includes('href="../rank/"')], [true, true, true], 'assets/tabbar.js · all/');
   check('홈에 순위 진입', fs.readFileSync(path.join(root, 'index.html'), 'utf8').includes('href="rank/"'), true, '');
   check('방어적 면책 문구 없음', /투자 권유가 아니|책임지지 않|참고용으로만/.test(html), false, '');
 }
