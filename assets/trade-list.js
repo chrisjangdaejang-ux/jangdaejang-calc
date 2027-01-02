@@ -353,7 +353,7 @@
     let F = await get(false).catch(() => null), same = F && txSame(want, F.ver.md5, F.ver.n);
     if (F && !same) { const F2 = await get(true).catch(() => null); if (F2) { F = F2; same = txSame(want, F.ver.md5, F.ver.n); } }
     if (F && !same && reIdx) { const i2 = await reIdx(), w2 = txWant(i2, y); if (i2 && (w2.md5 || w2.n != null)) { if (txSame(w2, F.ver.md5, F.ver.n)) { want = w2; same = true; } else if (w2.md5 && w2.md5 !== want.md5) { want = w2; const F3 = await get(true).catch(() => null); if (F3) { F = F3; same = txSame(want, F.ver.md5, F.ver.n); } } } }
-    if (!F) return null;
+    if (!F) { if (reIdx) await reIdx(); return null; }   // 파일이 없어진 것일 수도 있어 색인을 새로 받아 봄(바뀌었으면 loadSrc 가 연도부터 다시)
     const j = F.j, L = [];
     L.ver = F.ver; if (!same) L.stale = { y: String(y), got: F.ver.n, want: want.n };
     for (const t of (j && Array.isArray(j.r) ? j.r : [])) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
@@ -363,26 +363,35 @@
       o.getJ(path) = JSON 받기(비서 E.loadAux 등, 'tx/…' 경로) · o.getBin(path) = 바이너리 받기(없으면 fetch) · o.idx = 이미 받은 색인 */
   /* 분양권·입주권: engine presale.py silv/{구}/index.json(years[]·단지 c[]) + silv/{구}/{연도}.json(rows) — presale-core.js 와 같은 파일·같은 칸 */
   async function loadSilv(g, o) {
-    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('silv/' + g + '/index', o.getJ), ix = X.j;
+    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('silv/' + g + '/index', o.getJ); let ix = X.j;
     if (X.st !== 'ok' || !Array.isArray(ix.years)) return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
-    const C = {}; for (const c of Array.isArray(ix.c) ? ix.c : []) if (c && c.id != null) C[c.id] = c;
-    const f = ymd(o.from), t = ymd(o.to), all = ix.years.filter(y => y && (+y.n > 0));
-    const ys = all.map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    const parts = await Promise.all(ys.map(async y => {
-      const key = 'presale|' + g + '|' + y; if (TXC[key] && !TXC[key].stale) return TXC[key];
+    const f = ymd(o.from), t = ymd(o.to), base = dataBase() + 'data/silv/' + g + '/', anew = typeof fetch === 'function' ? p => fetch(base + p + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).catch(() => null) : null;
+    const live = i => i.years.filter(y => y && (+y.n > 0)), inY = i => live(i).map(y => String(y.y)).filter(y => (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
+    /* 색인 판 = 만든 날 + 그 해 줄 + 단지 사전. 판이 같을 때만 외워 둔 줄을 씀 — 건수가 같아도 정정·해제·이름이 바뀐 새 판이면 다시 받음(1/2 ChatGPT #1064: 새 색인 2건인데 옛 1건을 완전하다고 함) */
+    const sigY = (i, y) => JSON.stringify([i.built || i.d || '', i.to || '', i.years.find(v => v && String(v.y) === y) || 0, (Array.isArray(i.c) ? i.c : []).length]);
+    /* 색인 건수(years[].n — 해제 뺀 수, raw — 해제 포함)와 견줌 */
+    const same = (j, yi) => j.rows.length === +yi.n || j.rows.length === +yi.raw || j.rows.filter(r => r && r[6] !== 1).length === +yi.n, good = j => !!j && Array.isArray(j.rows);
+    let fresh = null; const reIdx = () => fresh || (fresh = anew('index').then(i => (i && Array.isArray(i.years) ? i : null)));
+    const readY = async (i, y, re) => {
+      const key = 'presale|' + g + '|' + y, s = sigY(i, y), yi = live(i).find(v => String(v.y) === y) || {}, hit = TXC[key]; if (hit && !hit.stale && hit.sig === s) return hit;
       let j = (await read1('silv/' + g + '/' + y, o.getJ)).j || null;
-      /* 색인 건수(years[].n — 해제 뺀 수, raw — 해제 포함)와 다르면 옛 파일: 캐시를 건너뛰고 한 번 더 */
-      const yi = all.find(x => String(x.y) === y) || {}, wn = +yi.n, okN = x => !!x && Array.isArray(x.rows) && (x.rows.length === wn || x.rows.length === +yi.raw || x.rows.filter(r => r && r[6] !== 1).length === wn);
-      if (j && !okN(j) && typeof fetch === 'function') { const j2 = await fetch(dataBase() + 'data/silv/' + g + '/' + y + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).catch(() => null); if (j2 && Array.isArray(j2.rows)) j = j2; }
-      if (!j || !Array.isArray(j.rows)) return null;
-      const L = []; if (!okN(j)) L.stale = { y, got: j.rows.length, want: wn };
+      const mark = v => { const u = JSON.stringify(v.rows); let h = u.length; for (let k = 0; k < u.length; k++) h = (h * 31 + u.charCodeAt(k)) | 0; return h; };
+      if (hit && good(j) && mark(j) === hit.mark && anew) { const j1 = await anew(y); if (good(j1)) j = j1; }   // 색인은 새 판인데 내용이 옛것 그대로: 캐시일 수 있어 한 번 건너뜀(이 파일에는 지문이 없음)
+      if (good(j) && !same(j, yi) && anew) { const j2 = await anew(y); if (good(j2)) j = j2; if (!same(j, yi) && re) await re(); }
+      if (!good(j)) { if (re) await re(); return null; }
+      const C = {}; for (const c of Array.isArray(i.c) ? i.c : []) if (c && c.id != null) C[c.id] = c;
+      const L = []; L.sig = s; L.mark = mark(j); if (!same(j, yi)) L.stale = { y, got: j.rows.length, want: +yi.n };
       for (const r of j.rows) {
         if (!Array.isArray(r) || r[6] === 1) continue;       // 해제 거래 뺌
         const c = C[r[0]] || {}, d = ymd(r[1]); if (!d || !pos(r[4])) continue;
         L.push({ date: d, dong: c.dong || '', name: c.nm || '', jibun: '', area: pos(r[2]), floor: fl(r[3]), amt: pos(r[4]), sub: r[5] === 'i' ? '입주권' : '분양권', direct: r[7] === 1 ? 1 : r[7] === 0 ? 0 : null, prem: r[9] == null ? null : +r[9] });
       }
       return (TXC[key] = L);
-    }));
+    };
+    const readAll = (i, re) => Promise.all(inY(i).map(y => readY(i, y, re).catch(() => null)));
+    let parts = await readAll(ix, anew ? reIdx : null); const i2 = fresh ? await fresh : null;
+    if (i2 && JSON.stringify([i2.built, i2.to, i2.years]) !== JSON.stringify([ix.built, ix.to, ix.years])) { ix = i2; parts = await readAll(ix, null); }   // 새 색인이면 연도 목록부터 다시(위 연도별 파일과 같은 규칙)
+    const ys = inY(ix), all = live(ix);
     const out = [], fail = [], stale = parts.filter(L => L && L.stale).map(L => L.stale);
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || 0) - (a.amt || 0));
@@ -406,10 +415,15 @@
     if (!K || !K.tx || !/^\d{5}$/.test(g)) return { st: 'na', rows: null };
     const X = o.idx ? { st: 'ok', j: o.idx } : await read1('tx/' + K.tx + '/' + g, o.getJ); let idx = X.j;   // 색인을 새로 받으면 바꿔 낌(#1043)
     if (X.st !== 'ok' || !idx.y || typeof idx.y !== 'object') return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
-    const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    /* 색인 새로 받기(한 번만) — 다시 받은 파일도 안 맞을 때만 */
-    let RI = null; const reIdx = o.getBin ? null : () => RI || (RI = fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).then(i => { if (i && i.y && typeof i.y === 'object') idx = i; return i; }).catch(() => null));
-    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at, idx, reIdx).catch(() => null)));
+    const f = ymd(o.from), t = ymd(o.to), inY = i => Object.keys(i.y).filter(y => /^\d{4}$/.test(y) && i.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
+    /* 색인 세대: 파일이 색인과 안 맞으면 색인을 한 번 새로 받고, 색인이 바뀌었으면 '그 색인으로' 연도 목록부터 다시 잡아 모든 해를 다시 견줌.
+       (처음 잡은 연도 목록을 그대로 쓰면 새 색인에만 있는 새해 파일을 읽지도 않고 0건·완전이라고 말함 — 1/2 ChatGPT #1064) 다시 받은 색인과도 안 맞는 해는 txYear 가 stale 로 밝힘 */
+    const sig = i => JSON.stringify([i.y, i.yd || 0, i.to || '', i.miss || 0]);
+    let fresh = null; const reIdx = o.getBin ? null : () => fresh || (fresh = fetch(dataBase() + 'data/tx/' + K.tx + '/' + g + '.json', { cache: 'reload' }).then(r => r.ok ? r.json() : null).then(i => (i && i.y && typeof i.y === 'object' ? i : null)).catch(() => null));
+    const readAll = (i, re) => Promise.all(inY(i).map(y => txYear(K.tx, g, y, o.getBin, i.at, i, re).catch(() => null)));
+    let parts = await readAll(idx, reIdx); const i2 = fresh ? await fresh : null;
+    if (i2 && sig(i2) !== sig(idx)) { idx = i2; parts = await readAll(idx, null); }
+    const ys = inY(idx);
     const out = [], fail = [], stale = [];
     parts.forEach((L, i) => { if (L && L.stale) stale.push(L.stale); if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
@@ -532,7 +546,7 @@
      '최근 N개월·N년'은 여기서 읽지 않음(자료 마지막 계약일부터 세는 기간 — periodFrom).
      calKey(글) → 열쇠: ty 올해 · ly 작년 · lly 재작년 · y2025 · (앞의 것)-h1/-h2 상·하반기 · -q1~-q4 분기 · -m03 그달 · -m03~06 · tm/pm/ppm 이번·지난·지지난 달 · tq/pq 이번·지난 분기 · th/ph 이번·지난 반기 · tw/pw/ppw 이번·지난·지지난 주(월~일) · h1·h2·q1~q4 해 없이 말한 것(가장 최근에 시작한 것) · a1 1년 전 그달 · ''
      calRange(열쇠, 오늘) → { from, to(그 기간 끝 날), label, future } */
-  const CAL_KEY = /^(?:(?:ty|ly|lly|y\d{4})(?:-(?:h[12]|q[1-4]|m\d\d(?:~\d\d)?))?|ym\d{6}|tm|pm|ppm|tq|pq|th|ph|tw|pw|ppw|h[12]|q[1-4]|a\d{1,2}|r\d{8}-\d{8})$/;
+  const CAL_KEY = /^(?:(?:ty|ly|lly|y\d{4})(?:-(?:h[12]|q[1-4]|m\d\d(?:~\d\d)?))?|(?:ty|ly|lly|y\d{4})-m\d\d\|(?:ty|ly|lly|y\d{4})-m\d\d|ym\d{6}|tm|pm|ppm|tq|pq|th|ph|tw|pw|ppw|h[12]|q[1-4]|a\d{1,2}|r\d{8}-\d{8})$/;
   const CAL_CMP = /(재작년|작년|지난\s*해|전년|올해|전월|지난\s*달|지난\s*주|지난\s*분기|전\s*분기|직전\s*분기)\s*(?:도)?\s*(대비|보다|동기|동월|이맘때|같은\s*(?:때|기간|달|분기)|(?:이랑|랑|하고|과|와|에)\s*(?:비교|비해|비하면|견주|같은))/g;   // 견주는 말('작년보다 늘었어?')은 기간이 아님
   function calKey(text) {
     const s = String(text || '').replace(CAL_CMP, ' '), HAE = '해(?!운대|남|안)';

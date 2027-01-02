@@ -1,0 +1,66 @@
+/* 색인이 새 판으로 바뀌는 순간(해가 바뀔 때·정정·해제·연도 늘고 줄기)에도 옛 거래를 '완전한 자료'로 말하지 않는지 · 실행: node tools/index-turn-test.js
+   1/2 ChatGPT #1064 반례: ① 분양권 새 색인 2건인데 외워 둔 1건을 완전하다고 함 ② 새 색인에만 있는 2027년 파일을 읽지도 않고 0건·완전(7종류). 자료·통신은 모두 가짜 */
+'use strict';
+const zlib = require('zlib'), crypto = require('crypto'), T = require('../assets/trade-list.js'), NR = require('../assets/asst-nonres.js');
+let ok = 0, bad = 0; const check = (n, c, x) => { if (c) ok++; else { bad++; if (bad < 30) console.log('✗ ' + n, x === undefined ? '' : JSON.stringify(x).slice(0, 400)); } };
+const ROW = { villa: d => [d, '가동', '1-1', '가빌라', 50, 30, 2, 20000, 0, '다세대'], house: d => [d, '가동', '단독', '1**', 100, 200, '2000', 50000, 0], land: d => [d, '가동', '1**', '대', '주거', 100, 30000, 0], comm: null, hrent: null };
+/* 종류마다 공용 해석기(txRow)가 읽는 칸 모양을 저장소 시험(trade-state-test)에서 그대로 가져옴 */
+const src = require('fs').readFileSync(require('path').join(__dirname, 'trade-state-test.js'), 'utf8'), m = /ROW = (\{[\s\S]*?\});\n/.exec(src) || /ROW = (\{[^\n]*?\})(?:,|;)/.exec(src); const ROWS = Object.assign({}, ROW, m ? new Function('return ' + m[1])() : {});
+const md5 = b => crypto.createHash('md5').update(b).digest('hex');
+let seq = 60000, W = null, LOG = [];
+/* 가짜 공개 저장소: 처음 reads 번은 옛 색인(캐시), 새로 받으면(reload) 새 색인 */
+globalThis.fetch = async (u, o) => { LOG.push(String(u).split('/data/')[1]); const p = String(u).split('/data/').pop().split('?')[0], v = W(p, (o || {}).cache === 'reload');
+  if (v == null) return { ok: false, status: 404, json: async () => null, arrayBuffer: async () => new ArrayBuffer(0) };
+  const b = Buffer.isBuffer(v) ? v : Buffer.from(JSON.stringify(v)); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.length) }; };
+const KINDS = ['villa', 'house', 'hrent', 'comm', 'bldg', 'indu', 'land'].filter(k => T.KINDS[k] && T.KINDS[k].tx);
+const pack = (k, ds) => zlib.gzipSync(JSON.stringify({ r: ds.map(ROWS[T.KINDS[k].tx]) }));
+const mkIdx = (F, to, sum) => ({ y: Object.fromEntries(Object.keys(F).map(y => [y, F[y].n])), yd: sum ? Object.fromEntries(Object.keys(F).map(y => [y, [0, md5(F[y].b)]])) : undefined, from: '20250101', to });
+const say = (k, R, a, b, last) => T.rangeTables(k, R, { from: a, to: b, last, loadedFrom: '20250101' }).value;
+(async () => {
+  check('연도별 파일을 쓰는 종류 7가지', KINDS.length === 7, KINDS);
+  for (const k of KINDS) for (const sum of [false, true]) {
+    const tag = k + (sum ? ' 지문 있음' : ' 건수만'), F = (o) => Object.fromEntries(Object.entries(o).map(([y, ds]) => [y, { n: ds.length, b: pack(k, ds) }]));
+    const A = F({ 2025: [20250601], 2026: [20260102] }), B = F({ 2025: [20250601], 2026: [20260102, 20261231], 2027: [20270102] }), C = F({ 2026: [20260102, 20261231] });
+    const go = async (Old, New, o) => { const g = String(++seq), i1 = mkIdx(Old, '20261231', sum), i2 = mkIdx(New, '20270102', sum); LOG = [];
+      W = (p, re) => { const y = /\/(\d{4})\.json\.gz$/.exec(p); if (y) return New[y[1]] ? New[y[1]].b : null; return new RegExp(`^tx/[a-z]+/${g}\\.json$`).test(p) ? (re ? (o && o.idx2 !== undefined ? o.idx2 : i2) : i1) : null; };
+      return { R: await T.loadRows(k, g, { idx: i1, from: '20250101', to: '20270102' }), g, i1, i2 }; };
+    /* 해가 늘어남 */
+    let { R } = await go(A, B), v = say(k, R, '20270101', '20270102', '20270102');
+    const has = R.filter(r => r.date === '20270102').length;
+    check(tag + ' · 해가 늘면 새해 파일을 읽음', has === 1 && R.tx.years.includes('2027') && v.n === 1 && v.complete === true, [R.tx.years, v.n, v.complete]);
+    check(tag + ' · 해가 늘면 지난해 정정도 들어옴', R.filter(r => r.date.startsWith('2026')).length === 2 && !R.stale, R.stale);
+    /* 해가 줄어듦: 없어진 해를 못 받음으로 세거나 남기지 않음 */
+    ({ R } = await go(B, C)); check(tag + ' · 해가 줄면 그 해 줄이 안 남음', R.length === 2 && R.tx.years.join() === '2026' && !R.miss, [R.length, R.tx.years, R.miss]);
+    /* 색인을 새로 받지 못함: 완전하다고 하지 않음 */
+    ({ R } = await go(A, B, { idx2: null })); v = say(k, R, '20260101', '20261231', '20261231');
+    check(tag + ' · 색인을 다시 못 받으면 완전하다고 하지 않음', !!R.stale && v.complete === false && !T.coverage(R, '20260101', '20261231').zero, [R.stale, v.complete]);
+    /* 새 색인도 파일과 안 맞음(또 바뀌는 중) */
+    const bad2 = mkIdx(F({ 2025: [20250601], 2026: [20260102, 20261230, 20261231], 2027: [20270102] }), '20270102', sum);
+    ({ R } = await go(A, B, { idx2: bad2 })); check(tag + ' · 새 색인과도 안 맞으면 그렇다고 밝힘', (R.stale || []).some(s => String(s.y) === '2026') && R.filter(r => r.date.startsWith('2027')).length === 1, R.stale);
+    /* 같은 구를 두 곳에서 동시에 */
+    { const g = String(++seq), i1 = mkIdx(A, '20261231', sum), i2 = mkIdx(B, '20270102', sum); W = (p, re) => { const y = /\/(\d{4})\.json\.gz$/.exec(p); return y ? (B[y[1]] || {}).b : re ? i2 : i1; };
+      const P = await Promise.all([1, 2, 3].map(() => T.loadRows(k, g, { idx: i1, from: '20250101', to: '20270102' }))); check(tag + ' · 동시에 읽어도 모두 새 판', P.every(r => r.length === 4 && !r.stale), P.map(r => r.length)); }
+  }
+  /* 분양권·입주권 */
+  const c = [{ id: 1, nm: '가단지', dong: '가동', first: '20250601', last: '20270102' }], r = (d, ty, x, amt) => [1, d, 84, 3, amt || 50000, ty, x || 0, 0, -1, 0, 'e'];
+  const ix = (Y, built) => ({ built, from: '20250601', to: '20270102', c, years: Object.keys(Y).map(y => ({ y, n: Y[y].filter(q => q[6] !== 1).length, raw: Y[y].length })) });
+  for (const viaGetJ of [false, true]) {
+    const tag = '분양권' + (viaGetJ ? ' 비서 길' : ' 화면 길'), g = String(++seq); let Y = { 2026: [r('20260301', 'b')] }, built = '2027-01-01';
+    W = p => { const m2 = /^silv\/\d{5}\/(index|\d{4})\.json$/.exec(p); return !m2 ? null : m2[1] === 'index' ? ix(Y, built) : Y[m2[1]] ? { rows: Y[m2[1]] } : null; };
+    const get = viaGetJ ? { getJ: async p => { const v2 = W(p.replace(/$/, '.json')); if (!v2) throw Object.assign(Error('x'), { status: 404 }); return v2; } } : {}, go = () => T.loadRows('presale', g, Object.assign({ idx: ix(Y, built), from: '20260101', to: '20270102' }, get));
+    check(tag + ' · 처음 1건', (await go()).length === 1);
+    Y = { 2026: [r('20260301', 'b'), r('20260401', 'i')] }; built = '2027-01-02'; let R = await go();
+    check(tag + ' · 새 색인 2건(입주권+분양권) → 2건', R.length === 2 && new Set(R.map(q => q.sub)).size === 2 && say('presale', R, '20260101', '20261231', '20270102').n === 2, R.length);
+    Y = { 2026: [r('20260301', 'b', 0, 51000), r('20260401', 'i')] }; built = '2027-01-03'; R = await go(); check(tag + ' · 건수가 같은 금액 정정도 들어옴', R.some(q => q.amt === 51000) && !R.some(q => q.amt === 50000 && q.sub === '분양권'), R.map(q => q.amt));
+    Y = { 2026: [r('20260301', 'b', 1, 51000), r('20260401', 'i')] }; built = '2027-01-04'; R = await go(); check(tag + ' · 해제되면 빠짐', R.length === 1 && R[0].sub === '입주권', R.length);
+    Y = Object.assign({}, Y, { 2027: [r('20270102', 'b')] }); built = '2027-01-05'; R = await go(); check(tag + ' · 새해 파일이 들어옴', R.length === 2 && R.tx.years.includes('2027'), R.tx.years);
+    /* 색인만 옛것 */
+    const old = ix({ 2026: [r('20260401', 'i')] }, '2027-01-04'); Y = { 2026: [r('20260401', 'i'), r('20261230', 'b')], 2027: [r('20270102', 'b')] }; built = '2027-01-06';
+    R = await T.loadRows('presale', String(++seq), Object.assign({ idx: old, from: '20260101', to: '20270102' }, get)); check(tag + ' · 옛 색인 + 새 파일 → 새 색인으로 연도부터 다시', R.length === 3 && !R.stale, [R.length, R.stale, R.tx && R.tx.years]);
+  }
+  /* 해를 넘는 기간 열쇠를 다시 읽어도 그대로(비서가 만든 열쇠를 도구가 한 번 더 읽음) */
+  for (const q of ['2025년 11월부터 2026년 2월까지 상가 거래', '작년 11월부터 올해 2월까지 토지 거래', '재작년 3월~작년 5월 공장 거래', '작년 상반기', '2026년 3월', '지난 분기', '최근 3개월', '올해 3월~5월', '작년']) { const k1 = NR.periodKey(q, '2027-01-02'), k2 = NR.periodKey(k1, '2027-01-02');
+    check(`기간 열쇠 다시 읽기: ${q}`, !!k1 && k1 === k2 && NR.absKey(k1, '20270102') === NR.absKey(k2, '20270102'), [k1, k2]); }
+  check('해를 넘는 기간이 그 날짜로', NR.absKey(NR.periodKey('y2025-m11|y2026-m02', '20270102'), '20270102') === 'r20251101-20260228', NR.absKey('y2025-m11|y2026-m02', '20270102'));
+  console.log(`index-turn(색인이 바뀌는 순간): ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
+})();
