@@ -57,11 +57,11 @@ check('지도 카드 큰 숫자 = bandRecent 가운데값(3개월 5건 미만이
   const uS = ['88888', '마바동', '마바아파트', '84㎡대', 84.5, 4, [], '', '7', 0, [], [[20261201, 84.5, 3, 100000, 0, 0], [20261101, 84.5, 3, 110000, 0, 0], [20261001, 84.5, 3, 90000, 0, 0], [20260301, 84.5, 3, 80000, 0, 0]]];
   const J = [[20261210, 84.5, 2, 60000, 0, 0], [20261120, 84.5, 2, 50000, 0, 0], [20261020, 84.5, 2, 55000, 0, 0], [20261015, 84.5, 2, 30000, 100, 0], [20260401, 84.5, 2, 40000, 0, 0]];
   const v = P.jrCalc(uS, [uS], J);
-  check('전세가율 3개월: 매매 3건 가운데 10억 · 전세(월세 0만) 3건 가운데 5.5억 → 55%', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to], [3, 3, 100000, 3, 55000, 55, '20260922', '20261221']);
+  check('전세가율: 3개월이 5건씩 안 되면 둘 다 1년(매매 4건 9.5억 · 전세 4건 5.25억 → 55%), 적으면 참고 표시 — 대표값과 같은 규칙', [v.months, v.ns, v.sale, v.nj, v.jeonse, Math.round(v.r * 100), v.from, v.to, v.few], [12, 4, 95000, 4, 52500, 55, '20251222', '20261221', true]);
   const v2 = P.jrCalc(uS, [uS], J.slice(0, 2).concat([J[4]]));
-  check('전세 3개월 2건뿐 → 1년으로 넓힘(매매 4건·전세 3건)', [v2.months, v2.ns, v2.nj, v2.few, v2.from], [12, 4, 3, false, '20251222']);
+  check('갱신 전세는 빼고 신규만', [v2.months, v2.ns, v2.nj, v2.few, P.jrCalc(uS, [uS], J.map(t => t.slice(0, 5).concat([1])))], [12, 4, 3, true, null]);
   check('둘 다 1년에도 없으면 계산 안 함', P.jrCalc(uS, [uS], []), null);
-  check('근거 한 줄', P.jrSay(v), '최근 3개월(2026.09.22~12.21 계약) 전세 가운데값 ' + require('../assets/mine-core.js').won(55000) + '(3건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(100000) + '(3건)');
+  check('근거 한 줄', P.jrSay(v), '최근 3개월 거래가 적어 최근 1년(2025.12.22~2026.12.21 계약) 전세 가운데값 ' + require('../assets/mine-core.js').won(52500) + '(4건) ÷ 매매 가운데값 ' + require('../assets/mine-core.js').won(95000) + '(4건) · 거래가 적어 참고용');
   const at = fs.readFileSync(path.join(__dirname, '../assets/assistant-tools.js'), 'utf8');
   check('지도 카드·내 집·내 비서가 같은 함수', /P\.jrRecent\(u, units \|\| \[\]\)/.test(map) && /P\.jrRecent\(u0, units\)/.test(mine) && /PS\.jrCalc\(pu, punits/.test(at) && /jeonseOf\(dj, u\[3\], \{ price: sm\.price, at: sm\.at, lastOnly \}, E, u, units\)/.test(at), true);
 }

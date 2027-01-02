@@ -80,17 +80,11 @@
   /* 전세가율 하나(대표 원칙 '모든 화면 숫자 같게' 12/26): 매매·전세 모두 같은 기간(시·군·구 공개 자료 마지막 계약일부터 3개월)·같은 평형의 거래 금액 가운데값으로.
      둘 중 하나라도 3건 미만이면 1년으로 넓힘(그래도 둘 다 1건 이상일 때만, few 표시). 지도 카드·내 집·내 비서(recent_trades)가 이 함수 하나를 씀.
      jrows = 공개 전월세 개별 계약(rent/{구}.json 행 칸 10: [계약일, 전용, 층, 보증금, 월세, …]) — 월세 0 = 순수 전세 */
-  const JR_MIN = 3;
-  const medOf = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
+  const JR_MIN = 5;   // 대표값과 같은 기준(3개월 5건) — 계산은 rep-core gapOf 한 곳(신규 전세만)
   function jrCalc(u, units, jrows) {
-    const J = (jrows || []).filter(t => Array.isArray(t) && +t[4] === 0 && +t[3] > 0 && /^\d{8}$/.test(String(t[0])));
-    for (const mo of [3, 12]) {
-      const sl = bandRecent(u, mo, units); if (!sl) return null;
-      const R = J.filter(t => String(t[0]) >= sl.from && String(t[0]) <= sl.to), ok = sl.n >= JR_MIN && R.length >= JR_MIN;
-      if ((ok || (mo === 12 && sl.n > 0 && R.length > 0)) && sl.med > 0) { const jm = Math.round(medOf(R.map(t => +t[3])));
-        return { r: jm / sl.med, months: mo, from: sl.from, to: sl.to, sale: sl.med, ns: sl.n, jeonse: jm, nj: R.length, few: !ok }; }
-    }
-    return null;
+    const R = REP(), to = u && sggLast(u[0], units && units.length ? units : [u]); if (!R || !to) return null;
+    const g = R.gapOf({ sale: withRecent(u)[11] || [], rent: (jrows || []).filter(t => Array.isArray(t)), to, same: true }).gap;   // u = 단지·지번·평형 한 줄이라 같은 건물·같은 면적대
+    return g.ok ? { r: g.r, months: g.m, from: g.from, to: g.to, sale: g.sale, ns: g.ns, jeonse: g.jeonse, nj: g.nj, few: g.few } : null;
   }
   /** 단지·평형(시세 파일 행 u) 전세가율 — 전월세 자료를 받아 jrCalc (Promise → 값 | null) */
   function jrRecent(u, units) {

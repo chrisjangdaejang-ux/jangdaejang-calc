@@ -92,5 +92,22 @@ const want = { many: [3, 5, 120000], few: [12, 3, 80000], direct: [12, 1, 60000]
     const h = K.houseDong(['정관읍', 129, 35, { p36: 11111, n36: 9 }, [['30㎡ 미만', 5, 5, [0, 77777], [0, 1], [0, 1], 25, cell]], null, [[2, 40000, 0], null], cell], doc, G);
     t('단독: 매매 1년 2건도 값(참고 표시) · 전월세는 동 전체 신규 계약 · 면적대도 같은 규칙 · 읍 전체임을 앎', [K.valueOf(h, 's').v, K.houseSale(h).few, K.valueOf(h, 'j').v, K.valueOf(h, 'w').v, h.rent[0].j.v, h.town], [40000, true, 28000, 55, 28000, true]);
     const h0 = K.houseDong(['가동', 129, 35, { p36: 11111, n36: 9 }, [], { s: [20240101, 33333, 90, 80] }, [null, null], null], doc, G); t('단독 매매: 1년에 없으면 3년 값을 대표로 쓰지 않음', [K.valueOf(h0, 's').main, K.valueOf(h0, 's').old !== '', h0.town], ['', true, false]); }
+  /* ---------- 갭·전세가율·수익률 한 함수(gapOf) ---------- */
+  { const S = (n, d, a, v) => Array.from({ length: n }, () => [d, a, 3, v]), Q = (n, d, a, dep, mon, rn) => Array.from({ length: n }, () => ({ date: String(d), area: a, dep, mon, renew: rn || '신규' })), to = 20261230;
+    const sale = [].concat(S(5, 20261201, 84, 100000), S(1, 20260201, 84, 50000), S(3, 20261201, 59, 999), S(4, 20270101, 84, 1), S(4, 20250101, 84, 1)), rent = [].concat(Q(5, 20261201, 84, 60000, 0), Q(9, 20261201, 84, 1, 0, '갱신'), Q(2, 20261201, 84, 20000, 200), Q(1, 20260301, 84, 10000, 300), Q(4, 20261201, 59, 7, 0));
+    const r = R.gapOf({ sale, rent, to, band: [75, 95], same: true });
+    t('갭: 둘 다 3개월 5건 → 3개월 · 다른 면적대·갱신·끝 날 뒤·1년 밖은 안 섞임 · 쓴 면적을 함께', [r.gap.ok, r.gap.m, r.gap.v, r.gap.r, r.gap.ns, r.gap.nj, r.gap.few, r.gap.sa, r.gap.ja], [true, 3, 40000, 0.6, 5, 5, false, 84, 84]);
+    t('수익률: 월세가 적으면 매매도 같은 1년으로', [r.yld.ok, r.yld.m, r.yld.ns, r.yld.nw, r.yld.sale, r.yld.dep, r.yld.mon, +r.yld.v.toFixed(4), r.yld.few], [true, 12, 6, 3, 100000, 20000, 200, 0.03, true]);
+    const w = o => { const z = R.gapOf(Object.assign({ sale, rent, to, band: [75, 95], same: true }, o)); return [z.gap.ok, z.gap.v, z.gap.why !== '', z.yld.ok, z.yld.v, z.yld.why !== '']; }, no = [false, null, true, false, null, true];
+    t('같은 건물이 아니면·자료를 못 받으면·끝 날을 모르면 숫자 없이 까닭', [w({ same: false }), w({ rent: null }), w({ sale: null }), w({ to: '' }), w({ sale: [] }), w({ rent: [] })], [no, no, no, no, no, no]);
+    t('같은 면적대라도 크기가 다르면(22㎡ 매매·44㎡ 전세) 안 견줌', (z => [z.gap.ok, z.gap.v, /크기가 달라/.test(z.gap.why), z.gap.sa, z.gap.ja])(R.gapOf({ sale: S(5, 20261201, 22, 10000), rent: Q(5, 20261201, 44, 15000, 0), to, same: true })), [false, null, true, 22, 44]);
+    t('갱신 전세만 있으면 그렇게 적음 · 구분 없는 계약은 신규로', [R.gapOf({ sale: S(5, 20261201, 84, 100), rent: Q(3, 20261201, 84, 50, 0, '갱신'), to, same: true }).gap.why, R.gapOf({ sale: [[20261201, 84, 1, 100]], rent: [[20261201, 84, 1, 50, 0, 2]], to, same: true }).gap.nj], ['최근 1년에 이 면적의 신규 전세 계약이 없어요(갱신 전세만 3건)', 1]);
+    t('보증금이 매매가보다 크면 수익률을 내지 않음', (z => [z.ok, z.v, /보증금이/.test(z.why)])(R.gapOf({ sale: S(5, 20261201, 84, 1000), rent: Q(5, 20261201, 84, 2000, 10), to, same: true }).yld), [false, null, true]);
+    t('전세가 매매보다 높으면 음수 갭 그대로', (z => [z.ok, z.v, z.r])(R.gapOf({ sale: S(5, 20261201, 84, 1000), rent: Q(5, 20261201, 84, 1200, 0), to, same: true }).gap), [true, -200, 1.2]); }
+  /* ---------- 금액의 구분(실거래 · 마지막 실거래 · 추정) ---------- */
+  { const K = globalThis.JDJ_MAPK, old = { hm: '202610', to: '202612' }, o1 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], [20261215, 5000, 30]], old, G), o2 = K.offiItem(['가동', '1', '가텔', 2010, 30, 127, 37.5, [0, 300, 300, 300], 9, [], null], old, G);
+    t('예전 오피스텔 파일: 면적당 값 × 대표 면적은 대표값으로 안 씀 → 마지막 실거래, 그것도 없으면 추정임을 밝힌 참고', [o1, o2].map(i => { const v = K.valueOf(i, 's'); return [v.main, v.src]; }), [['', 'last'], ['', 'est']]);
+    t('대표값은 deal, 지도 아파트도 구분', [A[0].rep.src, C.bandInfo(Object.assign(U.many.slice(), { q3: A[0].rep }), []).src, C.bandInfo(U.many.slice(), ['202612']).src], ['deal', 'deal', 'est']);
+    t('구분 글자', Object.keys(R.SRC_TXT), ['deal', 'last', 'est']); }
   console.log(`rep-same: ${ok} 통과 · ${bad} 실패`); process.exit(bad ? 1 : 0);
 })();

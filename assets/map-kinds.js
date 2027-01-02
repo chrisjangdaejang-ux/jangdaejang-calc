@@ -87,6 +87,7 @@
     const rmeta = { m0: doc.m0, to: doc.rto || doc.to, pr: prOk(doc.rpr) ? doc.rpr : null };   // rpr = 전월세 구 마지막 계약일 기준 기간(engine #569, 평형 9번째 칸 신규 계약용)
     /* 매매 대표값 = 그 건물의 실제 거래 금액 가운데값(3개월 5건부터 3개월, 아니면 1년 — rep-core 한 계산). 예전 파일(spr 없음)만 월별 ㎡당 값 × 대표 면적 */
     const spr = prOk(doc.spr), sr = spr ? REP().fromCell(r[11], spr) : null;
+    if (!spr) { any = sale || any; sale = null; }   // 면적당 값 × 대표 면적은 추정이라 대표값으로 쓰지 않음(참고로만, 1/2)
     if (spr) { sale = sr ? { v: sr.med, at: sr.to.slice(0, 6), rep: sr } : null; any = null; }
     return { kind: 'o', code, key: 'o|' + code + '|' + O().keyOf(u), okey: O().keyOf(u), name: O().nameOf(u), dong: r[0], jibun: r[1], by: r[3] || null, area: r[4],
       lng: r[5], lat: r[6], n: r[8] || 0, to: doc.to, sale, saleOld: any, lastS: Array.isArray(r[10]) && /^\d{8}$/.test(String(r[10][0])) && +r[10][1] > 0 ? { d: +r[10][0], v: +r[10][1], area: r[10][2] || null } : null, rent: (r[9] || []).map(rb => rentOf(rb, rmeta, r[0], r[2], r[1])) };
@@ -101,9 +102,9 @@
     const pr = prOk(doc.pr), q1 = pr && Array.isArray(r[8]) ? r[8][0] : undefined, q3 = pr && Array.isArray(r[8]) ? r[8][1] : null;
     const use3 = !!(q3 && q3[0] >= 5 && q3[2] > 0), q = use3 ? q3 : q1;
     if (q !== undefined) sum = q ? Object.assign({}, sum || {}, { n: q[0], ppm: q[1], price: q[2], nb: q[3], nx: q[4], m: use3 ? 3 : 12 }) : null;
-    /* 전세·월세 대표값 = 그 동 신규 계약의 가운데값(아파트·오피스텔과 같은 newPick). 예전 파일(rpr 없음)만 건물·평형 값의 가운데값 */
+    /* 전세·월세 대표값 = 그 동 신규 계약의 가운데값(아파트·오피스텔과 같은 newPick). 예전 파일(rpr 없음)의 '건물별 월별 값의 가운데값'은 실거래 가운데값이 아니라 쓰지 않음 → 마지막 계약만 참고 */
     const rpr = prOk(doc.rpr), jn = rpr ? newPick(r[9], rpr, 'j') : null, wn = rpr ? newPick(r[9], rpr, 'w') : null, at = rpr ? String(rpr.to).slice(0, 6) : '';
-    const jv = rpr ? (jn ? { n: jn.n, v: jn.v, at, nw: 1 } : null) : r[5] ? { n: r[5][0], v: r[5][1], at: r[5][2] } : null, wv = rpr ? (wn ? { n: wn.n, dep: wn.dep, rent: wn.mon, at, nw: 1 } : null) : r[6] ? { n: r[6][0], dep: r[6][1], rent: r[6][2], at: r[6][3] } : null;
+    const jv = rpr ? (jn ? { n: jn.n, v: jn.v, at, nw: 1 } : null) : null, wv = rpr ? (wn ? { n: wn.n, dep: wn.dep, rent: wn.mon, at, nw: 1 } : null) : null;
     return { kind: 'v', zone: true, code, jn, wn, rpr, town: isTown(r[0], doc), key: 'v|' + code + '|' + r[0], name: r[0] + ' 빌라', dong: r[0], lng: r[1], lat: r[2], nb: r[4] || (sum && sum.nb) || 0,
       n: (sum && sum.n) || 0, sum, to: doc.to, pr: q !== undefined ? pr : null, j: jv, w: wv, last: lastOf(r[7]) };
   }
@@ -165,7 +166,11 @@
   /** 항목·거래 → {main(최근 값 글자), old(최근 값이 없을 때 참고 글자), at(참고 날짜 'YY.M월'), v(정렬용 숫자)} — 값이 없으면 main·old 모두 '' */
   /* 최근 시세가 없으면 기간 제한 없이 '마지막 거래 + 날짜'(작은 글씨)로 — 대표 12/25 19:53 '모든 종류의 매물 시세 자료가 모두 있어야'.
      (예전: 자료 끝에서 3년보다 오래된 값은 말풍선에서 뺐음 → 거래가 드문 오피스텔·빌라·단독 동이 지도에서 사라졌음) */
-  function valueOf(it, deal) { return valueOf0(it, deal); }
+  /* src = 금액의 구분: 'deal' 실거래 금액 가운데값 · 'last' 마지막 실거래가 · 'est' 추정 · '' 값 없음(rep-core SRC_TXT) */
+  function valueOf(it, deal) {
+    const v = valueOf0(it, deal); if (v.src === undefined) v.src = v.main ? (v.last ? 'last' : 'deal') : !v.old ? '' : v.deal ? 'last' : 'est';
+    return v;
+  }
   /** 마지막 거래 칸(it.last)으로 참고 값 → valueOf 모양 | null */
   function lastVal(it, deal) {
     const L = it.last && it.last[deal]; if (!L) return null;
@@ -199,7 +204,8 @@
     if (it.kind === 'd') {
       if (deal === 's') { const hs = houseSale(it); return hs && !hs.ref ? { main: eok(hs.v), old: '', at: '', v: hs.v, m: hs.m } : lastVal(it, 's') || none; }   // 말풍선도 카드와 같은 기간 규칙(12/26)
       if (it.rpr) { const n = deal === 'j' ? it.jn : it.wn; return !n ? lastVal(it, deal) || none : deal === 'j' ? { main: '전세 ' + eok(n.v), old: '', at: '', v: n.v, m: n.m } : { main: wolse(n.dep, n.mon), old: '', at: '', v: n.mon, m: n.m }; }   // 동 전체 신규 계약 대표값(예전: 계약 많은 면적대 하나의 월별 값)
-      const r = houseRentPick(it, deal); if (!r) return lastVal(it, deal) || none;
+      { const L = lastVal(it, deal); if (L) return L; }   // 예전 파일: 면적대 하나의 월별 값 대신 마지막 실제 계약을 참고로
+      const r = houseRentPick(it, deal); if (!r) return none;
       if (deal === 'j') return r.j ? { main: '전세 ' + eok(r.j.v), old: '', at: '', v: r.j.v, band: r.band } : r.jOld ? { main: '', old: '전세 ' + eok(r.jOld.v), at: oldD(r.jOld.at, r.lastJ) || ymS(r.jOld.at), atYm: r.jOld.at, v: 0, band: r.band } : none;
       return r.wr ? { main: wolse(r.wd.v, r.wr.v), old: '', at: '', v: r.wr.v, band: r.band } : r.wOld ? { main: '', old: wolse(r.wOld.dep, r.wOld.rent), at: oldD(r.wOld.at, r.lastW) || ymS(r.wOld.at), atYm: r.wOld.at, v: 0, band: r.band } : none;
     }
