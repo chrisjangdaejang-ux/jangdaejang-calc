@@ -12,6 +12,8 @@
   const masked = j => /[*＊]/.test(S(j)), open = j => /^(산\s*)?\d+(-\d+)?$/.test(S(j));
   const tl = () => root.JDJ_TLIST || (typeof require === 'function' ? (() => { try { return require('./trade-list.js'); } catch (e) { return null; } })() : null);
   const q = o => Object.keys(o).filter(k => o[k] != null && o[k] !== '').map(k => k + '=' + enc(o[k])).join('&');
+  /** 공식 목록 rows 에서 시·군·구 코드 g 와 이름이 똑같은 곳이 하나뿐이면 그 번호, 없거나 둘 이상이면 '' (비슷한 이름으로 짐작하지 않음) */
+  function uniqueId(rows, g, name, key) { const nz = x => S(x).replace(/\s+/g, ''), n = nz(name), L = new Set(); if (!n) return ''; (Array.isArray(rows) ? rows : []).forEach(x => { if (x && S(x.g) === S(g) && nz(x.n) === n && x[key]) L.add(S(x[key])); }); return L.size === 1 ? [...L][0] : ''; }
   /** place → { href, paddr } · 이을 수 없으면 { href:'' } */
   function linkOf(p) {
     const no = { href: '' }; if (!p || typeof p !== 'object') return no;
@@ -148,7 +150,7 @@
       W.setTimeout(go, 150); };
     go();
   }
-  const API = { clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
+  const API = { uniqueId, clash, wrapText, backMount, nameCell, linkOf, wire, compact, match, wrap, masked };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_PLINK = API;
 })(typeof window !== 'undefined' ? window : globalThis);
