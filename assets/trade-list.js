@@ -171,14 +171,15 @@
 
   /* ---------- 종류별 공개 파일 → 같은 모양의 거래 줄 ----------
      줄 = { date, dong, name, jibun, floor, area, land, amt, dep, mon, renew('신규'|'갱신'|''), direct(1 직거래·0 중개·null 모름), share(지분), sub(유형) } */
-  function rowsOf(kind, data, data2, g) {   // g: 구 코드(전월세 파일에는 구 코드가 없어 평형을 붙일 때 필요)
+  function rowsOf(kind, data, data2, g, min) {   // min: 이 날짜(YYYYMMDD)보다 앞선 계약은 처음부터 뺌(지역 전체 순위처럼 많은 구를 함께 읽을 때)
+      // g: 구 코드(전월세 파일에는 구 코드가 없어 평형을 붙일 때 필요)
     const out = [], K = KINDS[kind];
     if (!K || !data || typeof data !== 'object') return out;
-    const push = r => { r.date = ymd(r.date); if (r.date && (pos(r.amt) || r.dep != null)) out.push(r); };
+    const push = r => { r.date = ymd(r.date); if (r.date && (!min || r.date >= min) && (pos(r.amt) || r.dep != null)) out.push(r); };
     if (kind === 'apt') {
       /* 이번 달(신고 중) 계약을 같은 단지·평형 줄에 더함(REC, preSupply 가 받아 둠). 구 전체 파일(hist 있음)이면 시세 목록에 아직 없는 단지·평형 계약도 더함 */
       const to = data.hist && data.hist.to, seen = new Set(); let pend = '';
-      const one = (g, dong, name, jibun, t, rc) => { push({ date: t[0], dong, name, jibun, floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0,
+      const one = (g, dong, name, jibun, t, rc) => { if (min && String(t[0]) < min) return; push({ date: t[0], dong, name, jibun, floor: fl(t[2]), area: pos(t[1]), amt: pos(t[3]), direct: t[4] === 1 ? 1 : t[4] === 0 ? 0 : null, hi: t[5] === 1 ? 1 : 0,
         sup: supOf(g, dong, jibun, name, t[1]), rc: rc ? 1 : 0 }); if (rc && (!pend || String(t[0]).slice(0, 6) < pend)) pend = String(t[0]).slice(0, 6); };
       for (const u of Array.isArray(data.units) ? data.units : []) {
         if (!Array.isArray(u)) continue;
@@ -278,6 +279,8 @@
     if (kind === 'hrent') return { date: String(t[0]), dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === 1 ? '갱신' : t[6] === 0 ? '신규' : '', direct: null, amt: null, by: t[7] || '' };
     if (kind === 'comm' || kind === 'bldg' || kind === 'indu') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), land: pos(t[6]), floor: fl(t[7]), amt: pos(t[8]), direct: (+t[9] & 1) ? 1 : 0, share: (+t[9] & 2) ? 1 : 0, by: t[10] || '' };
     if (kind === 'villa') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), name: t[3] || '', area: pos(t[4]), land: pos(t[5]), floor: fl(t[6]), amt: pos(t[7]), direct: t[8] === 1 ? 1 : t[8] === 0 ? 0 : null, sub: '' };
+    if (kind === 'offi' || kind === 'apt') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), name: t[3] || '', area: pos(t[4]), floor: fl(t[5]), amt: pos(t[6]), direct: t[7] === 1 ? 1 : t[7] === 0 ? 0 : null };
+    if (kind === 'rent' || kind === 'vrent' || kind === 'orent') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), name: t[3] || '', area: pos(t[4]), floor: fl(t[5]), dep: Number.isFinite(+t[6]) ? +t[6] : null, mon: Number.isFinite(+t[7]) ? +t[7] : null, renew: t[8] === 1 ? '갱신' : t[8] === 0 ? '신규' : '', direct: null, amt: null };   // 지역 전체 순위용(구 파일보다 가벼움 — 강남구 3.3MB → 0.3MB)
     if (kind === 'land') return { date: String(t[0]), dong: t[1], jibun: String(t[2] || ''), sub: t[3] || '', zone: t[4] || '', name: '', area: pos(t[5]), amt: pos(t[6]), direct: (+t[7] & 1) ? 1 : 0, share: (+t[7] & 2) ? 1 : 0 };
     return null;
   }
@@ -315,7 +318,7 @@
       return j && typeof j === 'object' ? { st: 'ok', j } : { st: 'lost' };
     } catch (e) { return { st: e && e.status === 404 ? 'none' : 'lost' }; }
   }
-  async function txYear(kind, g, y, getBin, at) {
+  async function txYear(kind, g, y, getBin, at, keep) {   // keep === false: 기억해 두지 않음(시·도 전체처럼 많은 파일을 한 번 훑을 때)
     const key = kind + '|' + g + '|' + y;
     if (TXC[key]) return TXC[key];
     const p = 'tx/' + kind + '/' + g + '/' + y + '.json.gz';
@@ -323,7 +326,7 @@
     if (!buf) return null;
     const j = await gunzipJson(buf), L = []; if (!j || !Array.isArray(j.r)) return null;   // 모양이 깨진 파일은 '거래 0건'이 아니라 못 읽은 것
     for (const t of j.r) { const r = txRow(kind, t); if (r && ymd(r.date) && (pos(r.amt) || r.dep != null)) { r.date = ymd(r.date); L.push(r); } }
-    return (TXC[key] = L);
+    return keep === false ? L : (TXC[key] = L);
   }
   /** 고른 기간(from·to YYYYMMDD, 비우면 처음·끝)의 거래 줄 — 색인이 없거나 이 종류에 연도 파일이 없으면 null(부르는 쪽이 옛 파일로)
       o.getJ(path) = JSON 받기(비서 E.loadAux 등, 'tx/…' 경로) · o.getBin(path) = 바이너리 받기(없으면 fetch) · o.idx = 이미 받은 색인 */
@@ -361,15 +364,18 @@
   const SHAPE2 = { villa: j => isA(j.b) };
   /** 옛 공개 파일이 덮는 마지막 날 — 파일에 적힌 마지막 달(to), 아파트는 months·hist.to. 적혀 있지 않으면 담긴 마지막 거래 날까지만 */
   function coverEnd(j, R) { const t = String(j.to || (j.hist && j.hist.to) || (isA(j.months) && j.months[j.months.length - 1]) || ''); return /^\d{6}$/.test(t) ? t + String(new Date(Date.UTC(+t.slice(0, 4), +t.slice(4), 0)).getUTCDate()).padStart(2, '0') : ymd(t) || (R.length ? R.reduce((m, r) => r.date > m ? r.date : m, '') : ''); }
+  /** 연도별 색인만 읽기 → {st, j, to 마지막 계약일} — 기간의 끝 날을 먼저 정할 때 */
+  async function loadIdx(kind, g, o) { const K = KINDS[kind] || {}, X = await read1(K.silv ? 'silv/' + g + '/index' : 'tx/' + ((o && o.tx) || K.tx) + '/' + g, o && o.getJ); return { st: X.st, j: X.j, to: X.j ? ymd(X.j.to) : '' }; }
   /** 연도별 파일 읽기의 바탕: {st, rows}. st 'ok' = 색인을 읽음(못 받은 연도는 rows.miss) · 'lost' = 색인을 못 받음 · 'none' = 색인 파일이 없음 · 'na' = 이 종류·지역은 연도별 파일을 안 씀 */
   async function loadSrc(kind, g, o) {
     o = o || {}; const K = KINDS[kind]; g = String(g || '');
     if (K && K.silv && /^\d{5}$/.test(g)) return loadSilv(g, o);
-    if (!K || !K.tx || !/^\d{5}$/.test(g)) return { st: 'na', rows: null };
-    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('tx/' + K.tx + '/' + g, o.getJ), idx = X.j;
+    const TX = o.tx || (K && K.tx);   // o.tx: 구 파일을 쓰는 종류(오피스텔·전월세)도 연도별 파일로 읽고 싶을 때
+    if (!K || !TX || !/^\d{5}$/.test(g)) return { st: 'na', rows: null };
+    const X = o.idx ? { st: 'ok', j: o.idx } : await read1('tx/' + TX + '/' + g, o.getJ), idx = X.j;
     if (X.st !== 'ok' || !idx.y || typeof idx.y !== 'object') return { st: X.st === 'none' ? 'none' : 'lost', rows: null };
     const f = ymd(o.from), t = ymd(o.to), ys = Object.keys(idx.y).filter(y => /^\d{4}$/.test(y) && idx.y[y] > 0 && (!f || y >= f.slice(0, 4)) && (!t || y <= t.slice(0, 4))).sort().reverse();
-    const parts = await Promise.all(ys.map(y => txYear(K.tx, g, y, o.getBin, idx.at).catch(() => null)));
+    const parts = await Promise.all(ys.map(y => txYear(TX, g, y, o.getBin, idx.at, o.keep).catch(() => null)));
     const out = [], fail = [];
     parts.forEach((L, i) => { if (L) for (const r of L) out.push(r); else fail.push(ys[i]); });
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
@@ -394,7 +400,7 @@
     const give = async (v, p, ok) => { const X = v !== undefined ? (v && typeof v === 'object' ? { st: 'ok', j: v } : { st: 'lost' }) : await read1(p, o.getJ); return X.st === 'ok' && !(ok && ok(X.j)) ? { st: 'lost' } : X; }, NO = { st: 'none' };
     const A = K.txOnly ? NO : await give(o.d1, K.file(g), SHAPE[kind]), B = K.file2 && !K.txOnly ? await give(o.d2, K.file2(g), SHAPE2[kind]) : { st: 'ok', j: null };
     if (A.st === 'ok') {
-      const R = (rowsOf(kind, A.j, B.j || null, g) || []), y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
+      const R = (rowsOf(kind, A.j, B.j || null, g, o.min) || []), y0 = R.length ? R.reduce((m, r) => r.date < m ? r.date : m, '9').slice(0, 4) : '9';
       if (!R.length && tx && !tx.miss) return tx;             // 색인이 '거래 없음'이라고 확인해 준 지역
       const newer = S.st === 'lost' || !!(tx && tx.miss), up = newer ? coverEnd(A.j, R) : '';   // 더 새 연도별 파일이 있어야 하는데 못 받음
       const ms = B.st === 'lost' || (newer && !up) ? [ALL_LOST] : ((tx && tx.miss) || []).filter(y => y <= y0);   // 옛 파일이 덮지 못하는(첫 거래 해까지의) 못 받은 연도는 그대로 남김
@@ -642,7 +648,7 @@
   }
 
   const shareIn = (kind, field) => !!(SHARE_UNIT[kind] || {})[field];   // 이 칸의 면적당 값에 지분 거래를 넣는지
-  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
+  const API = { ALL_LOST, loadSrc, loadAll, missYears, missSay, rangeOf, rangeTables, pyBand, tagBands, aptArea, m2Txt, areaQ, areaIn, recent3, rowLink, SHARE_UNIT, shareIn, fewSay, loadTx, loadRows, loadIdx, txUrl, txRow, txSay, gunzipJson, TXC, REC, setRecent, preRecent, recentOf, tradesWithRecent, pendSay, supTxt, SUP, setSupply, loadSupply, preSupply, supOf, pyeong, PYEONG_SAY, SUP_SRC, PY, LATEST, PERIODS, pLabel, periodFrom, monthsOf, statsTable, groups, foldHtml, FOLD_CSS, KINDS, BASIS_SAY, unit, py, won, dateKo, dateLong, areaTxt, med, rowsOf, filter, summary, head, cells, href, HREF_RE, table };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_TLIST = API;
 })(typeof window !== 'undefined' ? window : globalThis);
