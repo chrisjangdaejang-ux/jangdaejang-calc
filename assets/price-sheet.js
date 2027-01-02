@@ -27,7 +27,7 @@
   }
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const C = {};                                    // 불러온 자료(약속) 보관
-  const get = (k, url, pick) => C[k] || (C[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(url); return r.json(); }).then(pick)
+  const get = (k, url, pick) => C[k] || (C[k] = fetch(url, { cache: 'no-cache' }).then(r => { if (!r.ok) throw Object.assign(new Error(url), { status: r.status }); return r.json(); }).then(pick)
     .catch(e => { delete C[k]; throw e; }));
   const M = () => root.JDJ_MINE || (typeof require === 'function' ? require('./mine-core.js') : null);
 
@@ -121,7 +121,7 @@
   }
   /** 건물 하나 → gapBands (Promise → 결과 | { lost: true }) */
   function gapBldg(kind, g, id) {
-    const J = p => get('gp' + p, DATA + p, j => j), soft = p => J(p).catch(() => null);
+    const J0 = p => get('gp' + p, DATA + p, j => j), J = p => J0(p).catch(e => { if (e && e.status === 404) return { units: [], b: [], to: '' }; throw e; }), soft = p => J0(p).catch(() => null);   // 404 = 그 시·군·구 자료가 없음(울릉군 등) → 거래 없음으로, 그 밖의 실패만 '못 받음'
     return (kind === 'o' ? Promise.all([J('offi/' + g + '.json'), J('rent/o/' + g + '.json')]).then(a => ({ offi: a[0], rent: a[1] }))
       : Promise.all([soft('villa/h/' + g + '.json'), J('rent/v/' + g + '.json')]).then(a => (a[0] && a[0].ta && Object.keys(a[0].ta).length ? { vh: a[0], rent: a[1] } : J('villa/' + g + '.json').then(v => ({ villa: v, rent: a[1] })))))
       .then(d => gapBands(kind, d, id)).catch(() => ({ lost: true }));
