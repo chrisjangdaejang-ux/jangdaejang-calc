@@ -177,8 +177,8 @@ const other = (k, v, t) => { const W = WORDS[k], hit = x => { const g = new RegE
   function answer(R, pickA) { const B = base(R), tr = trace(R); if (tr.length) return { ok: false, by: 'stop', bad: tr, text: '계산 결과가 말씀하신 조건과 맞지 않아 숫자를 보여 드리지 않았어요. 다시 한번 물어봐 주세요.', places: [] };
     const p = pickA && typeof pickA === 'object' ? pickA : {}, good = R.parts ? R.state === 'ok' : /^(ok|part)$/.test(R.state) && (R.rows.length || R.n), open = good && OPEN[p.open] ? OPEN[p.open] : '', next = good && NEXT[p.next] && nextOk(R, p.next) ? `\n\n${NEXT[p.next]}` : '', L = B.parts || [B], pl = [];
     const text = L.map(b => { const body = p.open === 'brief' && R.rows.length ? b.t.split('\n\n').filter((x, i) => i !== 1).join('\n\n') : b.t; [...body.matchAll(/\{([A-Z]\d*)\}/g)].forEach(m => { const c = b.M.get(m[1]); if (c && c.pl) pl.push(c.pl); }); return (B.parts ? '- ' : '') + fill(body, b.M); }).join('\n');
-    const PP = [...new Map(pl.map(x => [[x.k, x.g, x.d, x.j, x.n, x.a].join('|'), x])).values()];
-    return { ok: true, by: 'code', bad: [], text: open + B.lead + (B.parts ? '나란히 견줘 봤어요.\n\n' : '') + text + next, places: PP, links: evidence(PP) }; }
+    const PP = [...new Map(pl.slice().reverse().map(x => [[x.k, x.g, x.d, x.j, x.n, x.a].join('|'), x])).values()].reverse();   // 같은 곳이 두 번 나오면 먼저 나온 줄의 기간
+    return { ok: true, by: 'code', bad: [], text: open + B.lead + (B.parts ? '나란히 견줘 봤어요.\n\n' : '') + text + next, places: PP, links: evidence(pl) }; }
   /* ---------- 화면 연결 ---------- 도구 하나(question_frame): AI 는 질문표만 적고, 답은 코드가 만든 글로 나감. assistant-v2 가 E.onepath 를 켰을 때만 씀(기본 꺼짐) */
   const LIST = (x, f) => String(x || '').split(';').map(z => z.trim()).filter(Boolean).map(z => f(z.split('|').map(y => y.trim()))), vs = (v, said) => (v ? { v, said: said || v } : undefined);
   /** 도구 칸(짧은 글) → 질문표 */
