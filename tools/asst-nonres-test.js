@@ -58,20 +58,19 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   /* ② AI 도구 nonres_rank(화면에서 AI 가 고른 도구로 실행) */
   {
     const T = TL.TOOLS.nonres_rank;
-    check('도구: 등록·인자(kind 9종·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 9 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
+    check('도구: 등록·인자(kind 11종 — 분양권·월세 더함·region 선택 — 비우면 서울 기준)', T && T.args.kind.opts.length === 11 && !T.args.region.req && TL.NAMES.indexOf('nonres_rank') >= 0);
     loaded.length = 0;
     const r1 = await T.run({ kind: 'building', region: '서울' }, E);
-    check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구 상업업무용 자료로 순위(통건물 거래는 지도·시세와 같은 bmap 도 함께 — 12/26 SSOT)', r1.ok && /서울특별시 건물/.test(r1.value.head) && r1.value.rows.length === 5 && loaded.filter(x => /^comm\//.test(x)).length === 25 && loaded.every(x => /^(comm|bmap)\/11\d{3}$/.test(x)), { head: r1.value && r1.value.head, n: loaded.length });
+    check('도구: 서울에서 제일 비싼 건물 → 서울 25개 구를 모두 읽음 · 연도별 원자료가 없어 옛 파일만 온 구는 일부라고 밝힘', r1.ok && /서울특별시 건물.*실제 최고 계약/.test(r1.value.head) && r1.value.rows.length === 5 && new Set(loaded.filter(x => /^comm\/11/.test(x))).size === 25 && /받지 못해|일부만/.test((r1.value.notes || []).join()), { head: r1.value && r1.value.head, n: r1.value && r1.value.notes });
     check('도구: 근거·기준 시점·출처(국토교통부)', r1.basis && r1.basis[0] && r1.asOf && /국토교통부/.test(r1.src[0].t));
-    const r2 = await T.run({ kind: 'land', region: '강남구' }, E);
+    const r2 = await T.run({ kind: 'land', region: '강남구', _rep: 1 }, E);
     check('도구: 강남 땅 → 강남구 동별 땅값', r2.ok && /서울 강남구 땅\(대\)/.test(r2.value.head) && r2.value.rows.every(l => /강남구 \S+동/.test(l)), r2.value);
     const r3 = await T.run({ kind: 'building', region: '성동구', dong: '성수동' }, E);
     check('도구: 성수동 건물 → region 성동구 + dong 성수동', r3.ok && r3.value.rows.every(l => /성동구 성수동/.test(l)), r3.value);
     const r4 = await T.run({ kind: 'shop', region: '대구', metric: 'lo' }, E);
-    check('도구: 대구 가장 싼 상가 → 대구 안 상가 낮은 순', r4.ok && /대구광역시 상가·사무실\(구분 호실\) (거래가 )?낮은/.test(r4.value.head), r4.value && r4.value.head);
-    loaded.length = 0;
-    const r5 = await T.run({ kind: 'offi', region: '서울', metric: 'hi' }, E);
-    check('도구: 서울 오피스텔 → 자료가 커서 아파트 값 상위 6개 구 안에서(기준에 밝힘 · 비슷한 종류 단추 확인용 빌라 파일 1개는 따로 — 12/16)', loaded.filter(x => /^offi\//.test(x)).length === 6 && loaded.filter(x => !/^offi\//.test(x)).length <= 1 && (!r5.ok || /6개 구/.test(r5.value.basis)) , { loaded, v: r5.value && r5.value.basis });
+    check('도구: 대구 가장 싼 상가 → 대구 안 상가 낮은 순', r4.ok && /대구광역시 상가·사무실\(구분 호실\) 실제 최저 계약/.test(r4.value.head), r4.value && r4.value.head);
+    const big = []; await T.run({ kind: 'offi', region: '서울', metric: 'hi' }, Object.assign({}, E, { loadAux: async p => { big.push(p); return null; } }));
+    check('도구: 서울 오피스텔 → 일부 구만 보지 않고 25개 구 연도별 색인을 모두 부름', new Set(big.filter(x => /^tx\/offi\/11/.test(x))).size === 25, big.length);
     const r6 = await T.run({ kind: 'building', region: '어딘가' }, E);
     check('도구: 지역을 못 알아들으면 되묻기(이유 한 줄)', r6.ok === false && r6.why === 'need' && /지역/.test(r6.ask.t));
     const a1 = await T.run({ kind: 'building', region: '여의도' }, E);
@@ -79,7 +78,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const a2 = await T.run({ kind: 'building', dong: '성수동' }, E);
     check('도구: dong 만(성수동) → 성동구 성수동1가·2가', a2.ok && /성동구 성수동/.test(a2.value.head), a2.value && a2.value.head);
     const a3 = await T.run({ kind: 'building' }, E);
-    check('도구: 지역 없음(꼬마빌딩 제일 비싼 데) → 되묻지 않고 서울 기준 + 그렇다고 밝힘', a3.ok && /^서울특별시 건물/.test(a3.value.head) && /서울 기준으로 찾았어요/.test(a3.value.basis), a3.value && a3.value.basis);
+    check('도구: 지역 없음(꼬마빌딩 제일 비싼 데) → 되묻지 않고 서울 기준 + 그렇다고 밝힘', a3.ok && /서울특별시 건물/.test(a3.value.head) && /서울 기준으로 찾았어요/.test(a3.value.head), a3.value && a3.value.basis);
     const a4 = await T.run({ kind: 'offi', region: '송도' }, E);
     check('도구: 같은 이름 동네(송도 — 인천 연수구·포항) → 어디인지 묻기', a4.ok === false && a4.why === 'need' && /연수구/.test(a4.ask.t) && /포항/.test(a4.ask.t), a4);
     const a5 = await T.run({ kind: 'building', region: '인천 송도' }, E);
@@ -90,12 +89,15 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     const rpp = await T.run({ kind: 'rent', region: '강남', metric: 'pp' }, E), rv = (rpp.value.rows || []).map(l => +((/임대료 ㎡당 월 ([\d,.]+)천/.exec(l) || [])[1] || '0').replace(/,/g, ''));
     check('도구 rent: 임대료 높은 순 정렬', rpp.ok && rv.every((v, i) => !i || rv[i - 1] >= v), rv);
     check('종류 읽기: 임대수익률 → rent', NR.kindOf('그중 임대수익률이 가장 높은 곳은?') === 'rent');
-    const rj = await T.run({ kind: 'jeonse', region: '강남구', price_min: 72000, price_max: 108000, near: 'y' }, E), mids = (rj.value && rj.value.rows || []).map(l => { const m = /전세 약 (\d+)억(?: ([\d,]+)만)? 원/.exec(l); return m ? +m[1] * 10000 + (m[2] ? +m[2].replace(/,/g, '') : 0) : 0; });
-    check('도구 jeonse(코디네이터 12/12 — 전세는 전세끼리): 강남구 전세 9억 ±20% 안 · 가운데 가까운 순 · 매매 아님 밝힘', rj.ok && /전세 비슷한 곳/.test(rj.value.head) && mids.length >= 3 && mids.every(v => v >= 72000 && v <= 108000) && Math.abs(mids[0] - 90000) <= Math.abs(mids[mids.length - 1] - 90000) && /매매가가 아니라 전세금끼리/.test(rj.value.basis), { head: rj.value && rj.value.head, mids });
+    { const LR = [[20261101, '대치동', '1', '가', 84, 3, 89000, 0, 0], [20261102, '대치동', '2', '나', 84, 3, 100000, 0, 0], [20261103, '대치동', '3', '다', 84, 3, 75000, 0, 1], [20261104, '대치동', '4', '라', 84, 3, 200000, 0, 0]], EL = Object.assign({}, E, { loadAux: async p => (/^tx\/(rent|vrent|orent|hrent)\//.test(p) ? { y: /\/rent\//.test(p) ? { 2026: 4 } : {}, at: 'r2', to: '20261104' } : null), getBin: async () => require('zlib').gzipSync(JSON.stringify({ r: LR })) });
+      const rj = await T.run({ kind: 'jeonse', region: '강남구', price_min: 72000, price_max: 108000, near: 'y' }, EL);
+      check('도구 jeonse: 강남구 전세 9억 ±20% 안 · 말한 금액에 가까운 순', rj.ok && /말한 금액에 가까운/.test(rj.value.head) && rj.value.rows.length === 3 && /8억 9,000만/.test(rj.value.rows[0]) && !/20억/.test(rj.value.rows.join()), rj.value); }
     const rp = await T.run({ kind: 'building', region: '서울', price_min: 500000, price_max: 1500000 }, E);
-    check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원~150억 원/.test(rp.value.head), rp.value && rp.value.head);
+    check('도구: 가격대(50억~150억) 안 거래만', rp.ok && rp.value.rows.length >= 1 && /50억 원 이상 150억 원 이하/.test(rp.value.head), rp.value && rp.value.head);
     const r7 = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, E);
-    check('도구: 동 안에 거래가 없으면 nomatch + 구 전체로 넓히기 안내', r7.ok === false && r7.why === 'nomatch' && /넓혀/.test(r7.value.note), r7);
+    check('도구: 동 안에서 0건인데 못 받은 구가 있으면 0건이라고 하지 않음', r7.ok === false && r7.why === 'nodata' && !/0건/.test(r7.value.head), r7);
+    const r7b = await T.run({ kind: 'building', region: '서울', dong: '없는동' }, Object.assign({}, E, { loadAux: async p => (/^tx\/bldg\//.test(p) ? { y: { 2026: 1 }, at: 'r2', to: '20261101' } : null), getBin: async () => require('zlib').gzipSync(JSON.stringify({ r: [[20261101, '있는동', '1**', '근린', '', 100, 50, null, 10000, 0, 2000]] })) }));
+    check('도구: 모두 읽었는데 동 안에 거래가 없으면 nomatch + 넓히기 안내', r7b.ok === false && r7b.why === 'nomatch' && /0건/.test(r7b.value.head) && /넓혀/.test(r7b.value.note), r7b);
   }
   /* ②-2 AI 인자 확인(assistant-hybrid groundArgs): '마포'를 '마포구'로, '송도'를 '인천 연수구'+'송도동'으로 넣은 것은 지어낸 값이 아님(12/12 실제 화면 시험 ask_user 로 끝나던 것) */
   {
@@ -146,7 +148,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
   }
   /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
   { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, E);
-    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 1년 동안 신고된 거래가 없었어요/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
+    check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 1년 안에는 계약이 없어/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);
 })();

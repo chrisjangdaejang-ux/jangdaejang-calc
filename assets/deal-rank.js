@@ -33,9 +33,9 @@
   const monthEnd = ym => { ym = S(ym).slice(0, 6); return /^\d{6}$/.test(ym) ? ym + String(new Date(Date.UTC(+ym.slice(0, 4), +ym.slice(4), 0)).getUTCDate()).padStart(2, '0') : ''; };
   /** 공개 자료의 끝 날 — 자료 마지막 달의 말일(dataTo)과 실제 마지막 계약일 중 늦은 날, 오늘을 넘지 않음 */
   function endOf(dataTo, lasts, today) { const L = [monthEnd(dataTo)].concat(lasts || []).map(S).filter(x => /^\d{8}$/.test(x)).sort(), e = L.pop() || '', t = S(today).replace(/\D/g, '').slice(0, 8); return e && t.length === 8 && e > t ? t : e; }
-  /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
+  /** 동 이름 맞추기: '성수동'·'성수' = '성수동1가', '애월읍' = '애월읍 하귀1리'. '수성동4가'처럼 가까지 말하면 그 가만. '중동'이 '중앙동'에 걸리지 않게 글자 앞부분 비교는 하지 않음 */
   const dBase = s => S(s).trim().split(/\s+/)[0].replace(/\d+가$/, '').replace(/동$/, '');
-  function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || dBase(d) === dBase(x)); }); }
+  function inDong(d, L) { if (!L || !L.length) return true; const p = S(d).split(/\s+/); return L.some(x => { x = S(x).trim(); return !!x && (S(d) === x || p.indexOf(x) >= 0 || (!/\d가$/.test(x) && dBase(d) === dBase(x))); }); }
 
   /** 한 시·군·구의 줄 → 순위에 필요한 것만(줄 전부를 들고 있지 않음 — 휴대폰 메모리) */
   function reduce(rows, src, g, o, W) {

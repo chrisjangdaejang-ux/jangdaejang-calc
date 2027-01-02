@@ -4,7 +4,7 @@
    정답은 이 파일이 만든 거래를 날짜마다 직접 세어 구함(화면 계산 함수를 쓰지 않음). ROOT=다른 작업 폴더 로 고치기 전 코드에도 돌릴 수 있음 */
 'use strict';
 const fs = require('fs'), path = require('path'), ROOT = process.env.ROOT || path.join(__dirname, '..'), A = p => require(path.join(ROOT, 'assets', p));
-const V = A('asst-view.js'), T = A('trade-list.js'), F = A('asst-facts.js'), R = A('asst-rank.js'), M = A('mine-core.js'), G = A('guide-core.js');
+const V = A('asst-view.js'), T = A('trade-list.js'), F = A('asst-facts.js'), DRK = A('deal-rank.js'), M = A('mine-core.js'), G = A('guide-core.js');
 const IX = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'owner-seq', 'index.json'), 'utf8')), CODES = Object.keys(IX.sgg).sort();
 global.fetch = async () => ({ ok: false, json: async () => null, arrayBuffer: async () => null });
 const sec = {}; let cur = '';
@@ -106,19 +106,12 @@ const withFetch = async (W, f) => { const o = global.fetch; global.fetch = async
   for (let i = 0; i < CODES.length; i++) { const g = CODES[i], U = [], all = [];
     for (let a = 0; a < 7; a++) { const area = [59.9, 84.8, 114.2, 49.5][a % 4], base = 10000 + rnd(90000), L = []; const n = a === 6 ? 1 : 4 + rnd(4); for (let t = 0; t < n; t++) L.push([+add(E0, -rnd(85)), area, 1 + rnd(20), Math.round(base * (0.9 + rnd(25) / 100)), rnd(5) ? 0 : 1, 0]); if (a === 0) L.push([+add(E0, -300), area, 3, base * 3, 0, 0]); all.push(...L.map(t => ({ t, a, apt: `단지${a}` }))); U.push(unit(g, '가동', `단지${a}`, '84㎡대', area, L)); }
     const f = startOf(E0, 3), W = all.filter(x => String(x.t[0]) >= f), ok = W.filter(x => x.a !== 6);
-    for (const m of ['hi', 'lo', 'pp']) { const r = R.rank(U, MS, M, { metric: m, n: 5, codes: [g] }), key = t => m === 'pp' ? t[3] / t[1] : t[3], best = ok.slice().sort((x, y) => m === 'lo' ? key(x.t) - key(y.t) : key(y.t) - key(x.t))[0], top = r.rows[0];
-      check(`${g} ${IX.sgg[g].name} ${m}: 줄마다 실제 계약 한 건`, r.rows.length && r.rows.every(d => W.some(x => x.apt === d.apt && x.t[3] === d.price && String(x.t[0]) === d.date)), r.rows[0]);
-      check(`${g} ${m}: 1위가 실제 최고(최저)`, top && top.apt === best.apt && top.price === best.t[3], { top, best });
-      check(`${g} ${m}: 전체 거래 수`, r.deals === W.length, { deals: r.deals, 정답: W.length });
-      const C = R.card(r, { name: IX.sgg[g].name }, m, () => ''), fx = F.factsOf('region_rank', { ok: true, value: { head: C.head, rows: C.ex2.map(x => x.join(' — ')), total: r.total }, basis: [C.ex] });
-      check(`${g} ${m}: 사실표 — 거래가 이름·전체 거래 수·단지 수 구분`, fx.some(x => /^1위 .*거래가\(실제 계약 한 건\)$/.test(x.t) && /계약/.test(x.s) && F.moneyAt(F.flatMoney(x.v))[0].v === top.price) && fx.some(x => /전체 신고 거래 수/.test(x.t) && num(x.v) === W.length) && !fx.some(x => /전체 거래 수$/.test(x.t) && num(x.v) === r.total), fx.slice(-3)); } }
-  /* 원본: 대구 두산위브더제니스(2026.10) — 가운데 값 26억 8,600만 원이라는 거래는 없음 */
-  { const L = [[20261018, 170.86, 32, 264000, 0, 0], [20261015, 171.47, 47, 267000, 0, 1], [20261012, 204.07, 5, 249000, 0, 0], [20260912, 204.07, 30, 288000, 0, 0]], r = R.rank([unit('27260', '범어동', '두산위브더제니스', '150㎡ 이상', 204.1, L), unit('27260', '만촌동', '다른단지', '84㎡대', 84.9, [[20261231, 84.9, 3, 50000, 0, 0], [20261201, 84.9, 3, 50000, 0, 0]])], MS, M, { metric: 'hi' }), d = r.rows[0], C = R.card(r, { name: '대구' }, 'hi', () => '수성구');
-    check('대구 1위: 실제 계약(최근 3개월 26억 7,000만 원, 2026.10.15 47층)', d && d.price === 267000 && d.date === '20261015' && d.area === 171.47, d); check('카드에 계약일·어림(약) 표시 없음', /26억 7,000만 원/.test(C.ex2[0][1]) && /2026\.10\.15 계약/.test(C.ex2[0][1]) && !/^약 /.test(C.ex2[0][1]), C.ex2[0]); }
-  /* 원본: 강남 — 거래 1건이라 순위 규칙에서 빠진 청담동 PH129 195억 원을 숨기지 않음 */
-  { const U = [unit('11680', '압구정동', '현대2차', '150㎡ 이상', 198.4, [[20261111, 198.41, 12, 1000000, 0, 0], [20261109, 196.84, 14, 970000, 0, 0]]), unit('11680', '청담동', 'PH129', '150㎡ 이상', 273.9, [[20261228, 273.96, 14, 1950000, 0, 1]])], r = R.rank(U, MS, M, { metric: 'hi' }), C = R.card(r, { name: '강남구' }, 'hi', () => '강남구');
-    check('1건뿐이라 뺀 더 비싼 실제 거래를 밝힘', r.rows[0].price === 1000000 && /PH129 전용 273\.96㎡ 195억 원\(2026\.12\.28 계약 14층\)/.test(C.ex), C.ex); }
-  { const fx = F.factsOf('region_rank', { ok: true, value: { rows: ['1. 수성구 범어동 가단지 · 전용 84.9㎡ — 약 9억 원 · 전용 3.3㎡당 3,500만 원 (2026년 10월, 최근 6개월 3건)'], total: 9 }, basis: [] }); check('계산값(점수 자료)은 거래가라고 부르지 않음', fx.length && !fx.some(x => /거래가$/.test(x.t)) && /어림 시세/.test(fx[0].t), fx[0]); }
+    for (const m of ['hi', 'lo', 'pp']) { const gu = () => IX.sgg[g].name, r = await DRK.collect({ kind: 'apt', metric: m, codes: [g], months: 3, n: 5, rep: true, today: '2027-01-01', dataTo: '202612', rowsFor: async () => all.map(x => ({ date: String(x.t[0]), dong: '가동', name: x.apt, jibun: '1', floor: x.t[2], area: x.t[1], amt: x.t[3], direct: x.t[4] })) }), key = t => m === 'pp' ? t[3] / t[1] : t[3], best = W.slice().sort((x, y) => m === 'lo' ? key(x.t) - key(y.t) : key(y.t) - key(x.t))[0], top = r.rows[0];
+      check(`${g} ${IX.sgg[g].name} ${m}: 줄마다 실제 계약 한 건`, r.rows.length && r.rows.every(d => W.some(x => x.apt === d.name && x.t[3] === d.amt && String(x.t[0]) === d.date)), r.rows[0]);
+      check(`${g} ${m}: 1위가 실제 최고(최저) — 한 건뿐인 단지 포함`, top && top.name === best.apt && top.amt === best.t[3], { top, best });
+      check(`${g} ${m}: 전체 계약 건수·단지 수`, r.deals === W.length && r.groups === new Set(W.map(x => x.apt)).size, { deals: r.deals, 정답: W.length });
+      const fx = F.factsOf('region_rank', Object.assign({ ok: true }, DRK.answer(r, IX.sgg[g].name, '최근 3개월', gu)));
+      check(`${g} ${m}: 사실표 — 거래가 이름·계약 건수·단지 수 구분`, fx.some(x => /^1위 .*거래가\(실제 계약 한 건\)$/.test(x.t) && /계약/.test(x.s) && F.moneyAt(F.flatMoney(x.v))[0].v === top.amt) && fx.some(x => /계약 건수$/.test(x.t) && num(x.v) === W.length) && fx.some(x => /단지 수/.test(x.t) && num(x.v.replace('곳', '건')) === r.groups), fx.slice(-3)); } }
   for (const [t, n] of [['전주 덕진구 상가', 107], ['춘천 토지', 12], ['세종 빌라', 1]]) { const fx = F.factsOf('nonres_rank', { ok: true, value: { head: t, rows: ['1. 가동 — 상가 — 3억 원 — 2026.11.02 계약'], total: n } }); check(`${t}: 순위 줄 수를 '전체 거래 수'라고 하지 않음`, fx.length && !fx.some(x => /^이 기간·범위 전체 거래 수$/.test(x.t)), fx.slice(-1)); }
   /* 큰 금액은 억 단위 글자 · 중간값 건수 */
   for (const k of ['land', 'bldg', 'comm', 'house', 'villa', 'indu']) { const W = world(k, '20261224'); const ia = { house: 7, villa: 7, land: 6 }[k] || 8; W.files['2026'][10][ia] = 67159357; clear();
