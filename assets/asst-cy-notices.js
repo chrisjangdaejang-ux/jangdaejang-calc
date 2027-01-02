@@ -170,7 +170,12 @@
     }
     if (o.ok && a && a.region) {
       const R = regionOf(a.region, J.rows, ix), x = extras(R, LH, NB, E.today || '');
-      if (x.lh.length) { o.value.lh = x.lh; o.value.rows = (o.value.rows || []).concat(x.lh.map(l => `LH ${l.kind} ${l.gu ? l.gu + ' ' : ''}${l.name} — 접수 ${l.receipt || '-'}${l.winners ? ` · 발표 ${l.winners}` : ''}${l.hh ? ` · ${l.hh}세대` : ''}`)); if (LH.at) o.asOf = (o.asOf || []).concat([`LH 청약플러스 공고 ${LH.at}`]); o.src = (o.src || []).concat([{ t: 'LH 청약플러스', url: 'https://apply.lh.or.kr/' }]); }
+      if (x.lh.length) { o.value.lh = x.lh; o.value.rows = (o.value.rows || []).concat(x.lh.map(l => `LH ${l.kind} ${l.gu ? l.gu + ' ' : ''}${l.name} — 접수 ${l.receipt || '-'}${l.winners ? ` · 발표 ${l.winners}` : ''}${l.hh ? ` · ${l.hh}세대` : ''}`)); if (LH.at) o.asOf = (o.asOf || []).concat([`LH 청약플러스 공고 ${LH.at}`]); o.src = (o.src || []).concat([{ t: 'LH 청약플러스', url: 'https://apply.lh.or.kr/' }]);
+        /* LH 공고도 표에(1/2 전국 누르기: 경북은 청약홈 공고가 없고 LH 공고만 있어, 글로는 말하면서 표가 없던 것) */
+        const dd = s => s || '-', lr = x.lh.map(l => [`${l.gu ? l.gu + ' ' : ''}${l.name}`, `LH ${l.kind}`, dd(l.receipt), dd(l.winners), '-', '-']), lp = x.lh.map(l => ({ k: 'cy', lh: 1, n: l.name, gu: l.gu, d: '' }));
+        if (o.tbl && Array.isArray(o.tbl.rows)) { o.tbl.rows = o.tbl.rows.concat(lr); o.tbl.cap += ` · LH 공고 ${lr.length}곳`; o.places = (o.places || []).concat(lp); }
+        else { o.tbl = { cap: `${short(R.sido)}${R.gu ? ' ' + R.gu : ''} LH 분양 공고 ${lr.length}곳(LH 청약플러스${LH.at ? ' ' + LH.at : ''})`, sort_basis: '공고 순', head: ['단지', '단계', '접수', '당첨자 발표', '주택형(전용)', '분양가(최고)'], rows: lr }; o.places = lp; }
+        o.links = (o.links || []).concat(x.lh.filter(l => /^https:\/\/apply\.lh\.or\.kr\//.test(l.url)).slice(0, 2).map(l => ({ t: `${String(l.name).replace(/\s*공고$/, '')} 공고 원문`, href: l.url, ext: 1 }))); }
       if (x.cand.length) { o.value.candidates = x.cand; o.value.candidates_note = '분양 후보(확정 아님): 건축HUB 공동주택 허가·착공 기록이에요. 분양 여부·시기·분양가는 이 자료로 알 수 없어요 — 공고 전이라 청약 일정이 아니에요.';
         o.basis = (o.basis || []).concat([`분양 후보는 국토교통부 건축HUB 건축인허가(${NB.asof || ''}) 공동주택 100세대 이상 착공 전·공사 중 현장`]); }
     }

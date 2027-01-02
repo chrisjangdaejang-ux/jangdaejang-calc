@@ -266,12 +266,12 @@
     var el = $('zdeal'), a; if (!el) return;
     if (!/^\d{5}$/.test(String(z.g || ''))) {   // 구역 자료에 시·군·구 코드가 빠진 곳(대구·세종·통합 전 광주·전남): 시·도 이름과 시·군·구 이름이 정확히 하나일 때만 채움
       get(DATA + 'index.json').then(function (I) { var sd = /^(광주광역시|전라남도)$/.test(z.sido || '') ? '전남광주통합특별시' : z.sido, all = Object.keys(I.sgg || {}).filter(function (c) { return I.sgg[c].sido === sd; }), hit = all.filter(function (c) { return I.sgg[c].name === z.gn; });
-        if (!hit.length && all.length === 1) hit = all;
+        if (!hit.length && all.length === 1 && (!z.gn || z.gn === z.sido)) hit = all;
         if (hit.length === 1) deals(Object.assign({}, z, { g: hit[0], gn: I.sgg[hit[0]].name }), umd); else el.innerHTML = '<p class="note">구역 공식 자료에 시·군·구가 적혀 있지 않아, 이 구역의 거래를 특정할 수 없어요.</p>';
       }).catch(function () { el.innerHTML = '<p class="note">공개 실거래를 지금 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.</p>'; }); return; }
     var m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가|로))\s*\d/.exec(String(z.addr && z.addr.v || '')), dong = umd || (m && m[1]) || '';
     var area = function (why) { var q = 'g=' + z.g + '&gu=' + encodeURIComponent(String(z.gn || '').split(' ').pop()) + (dong ? '&d=' + encodeURIComponent(dong) : '');
-      el.innerHTML = '<p class="note">' + why + '</p><div class="links">' + [['villa', '빌라'], ['house', '단독·다가구'], ['land', '토지']].map(function (k) { return '<a href="' + JB.SITE + 'trades/?k=' + k[0] + '&' + q + '" data-track="redev_zone_area">' + esc(dong || z.gn || '이 시·군·구') + ' ' + k[1] + ' 거래·그래프 보기<span>›</span></a>'; }).join('') + '</div>'; };
+      el.innerHTML = '<p class="note">' + why + '</p><div class="links">' + [['apt', '아파트'], ['villa', '빌라'], ['house', '단독·다가구'], ['land', '토지']].map(function (k) { return '<a href="' + JB.SITE + 'trades/?k=' + k[0] + '&' + q + '" data-track="redev_zone_area">' + esc(dong || z.gn || '이 시·군·구') + ' ' + k[1] + ' 거래·그래프 보기<span>›</span></a>'; }).join('') + '</div>'; };
     if (z.t !== 'rb') return area('이 구역은 여러 집과 땅이 섞여 있고, 공개 실거래는 지번을 가린 것이 많아 구역 안 거래만 따로 골라낼 수 없어요.');
     get(DATA + 'price/' + z.g + '.json').then(function (j) {
       a = R.aptOf(z, j.units, umd); if (!a) return area('이 구역에 지금 서 있는 단지를 공개 실거래에서 하나로 확인하지 못했어요.');
@@ -279,10 +279,11 @@
       a.units.forEach(function (x) { C.trades(x).forEach(function (t) { if (+t[1] > 0 && +t[3] > 0) rows.push(t); }); }); rows.sort(function (x, y) { return y[0] - x[0]; });
       el.innerHTML = '<p><b>' + esc(a.n) + '</b> <small>' + esc(a.d) + (a.by === 'addr' ? ' · 구역 대표 지번에 있는 단지' : ' · 구역과 이름이 같은 단지') + '</small></p><h3>' + esc(u[3]) + ' 전용 3.3㎡당 가격 추이</h3><div id="zchart"></div>' +
         (rows.length ? '<h3>최근 실거래</h3><table class="ztr"><thead><tr><th>계약일</th><th>전용·층</th><th class="num">금액</th></tr></thead><tbody>' + rows.slice(0, 8).map(function (t) { var d = String(t[0]); return '<tr><td>' + d.slice(0, 4) + '.' + d.slice(4, 6) + '.' + d.slice(6) + (t[4] === 1 ? '<small>직거래</small>' : '') + '</td><td>' + t[1] + '㎡<small>' + (t[2] != null ? t[2] + '층' : '') + '</small></td><td class="num">' + esc(C.won(t[3])) + '</td></tr>'; }).join('') + '</tbody></table>' : '<p class="note">최근 공개된 거래가 없어요.</p>') +
-        '<div class="links"><a href="' + esc(R.nbHref(JB.SITE, { sd: '', g: a.g, d: a.d, j: a.j, n: a.n, b: u[3] })) + '" data-track="redev_zone_apt">이 단지 거래 전체·면적별 시세·건축물대장 보기<span>›</span></a></div><p class="note">국토교통부 아파트 매매 실거래가. 그래프는 그 달까지 3개월 실거래의 가운데값이고, 거래가 없던 달은 비워 둬요.</p>';
+        '<div class="links"><a href="' + esc(R.nbHref(JB.SITE, { sd: '', g: a.g, d: a.d, j: a.j, n: a.n, b: u[3] })) + '" data-track="redev_zone_apt">이 단지 거래 전체·면적별 시세·건축물대장 보기<span>›</span></a></div><p class="note">국토교통부 아파트 매매 실거래가. 그래프의 점은 계약이 있던 달만 찍고, 값은 그 달까지 3개월 실거래의 가운데값이에요. 계약이 없던 달은 비워 둬요.</p>';
       return load('mine-core.js', 'JDJ_MINE').then(function () { return load('price-sheet.js', 'JDJ_PRICE'); }).then(function () {
-        var P = window.JDJ_PRICE, s = (u[6] || []).map(function (v) { return +v || 0; }), ms = (j.months || []).slice(-s.length), f = function (v) { return Math.round(v).toLocaleString('ko-KR') + '만'; };
-        P.mount($('zchart'), { months: ms, fs: 13, h: 200, L: 54, min: 2, noFill: true, fmtY: f, aria: a.n + ' 3.3㎡당 가격 추이', empty: '거래가 있던 달이 적어 추이 그래프를 그릴 수 없어요. 아래 거래 목록을 봐 주세요.', lines: [{ a: s, c: '#087F60', w: 2.6 }], tip: P.tipFn({ months: ms, rows: [{ k: '3.3㎡당', a: s, c: '#087F60', fmt: f }], noFill: true }) }); });
+        var P = window.JDJ_PRICE, cn = String(u[7] || ''), s = (u[6] || []).map(function (v, i) { return cn.length === u[6].length && cn[i] === '0' ? 0 : +v || 0; }),   // 그 달 계약이 없으면 값을 그리지 않음(3개월 가운데값이 남아 있어도)
+           ms = (j.months || []).slice(-s.length), f = function (v) { return Math.round(v).toLocaleString('ko-KR') + '만'; };
+        P.mount($('zchart'), { months: ms, fs: 13, h: 200, L: 54, min: 2, noFill: true, fmtY: f, aria: a.n + ' 3.3㎡당 가격 추이', empty: '계약이 있던 달이 둘이 안 돼 추이 그래프를 그릴 수 없어요. 아래 거래 목록을 봐 주세요.', lines: [{ a: s, c: '#087F60', w: 2.6 }], tip: P.tipFn({ months: ms, rows: [{ k: '3.3㎡당', a: s, c: '#087F60', fmt: f }], noFill: true }) }); });
     }).catch(function () { if (!a) el.innerHTML = '<p class="note">공개 실거래를 지금 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.</p>'; else if ($('zchart')) $('zchart').textContent = '그래프를 지금 그리지 못했어요.'; });
   }
   /* 가까운 새 아파트 최근 1년 실거래(㎡당 중간값) — 계산기와 같은 함수(C.comps) */

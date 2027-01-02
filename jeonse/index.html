@@ -564,7 +564,7 @@ function render(){
   </div>
   <div id="agentSec"></div>`;
   $('res').hidden = false; djOn();
-  { const dg = $('docGo'); if (dg) dg.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', `${IX.sgg[c.code].name} ${c.d.dong} ${c.d.jibun}`.slice(0, 100)); } catch (e) {} }; }   // 주소는 이 탭 안에만
+  { const dg = $('docGo'); if (dg) dg.onclick = () => { try { sessionStorage.setItem('jdj_parcel_q', `${c.code === '36110' ? '' : sidoName(c.code) + ' '}${IX.sgg[c.code].name} ${c.d.dong} ${c.d.jibun}`.slice(0, 100)); } catch (e) {} }; }   // 주소는 이 탭 안에만
   /* 공유(assets/share.js): 이 집의 공개 실거래 흐름·전세가율만. 내가 넣은 보증금·공시가격·선순위채권은 담지 않음 */
   if (window.JDJ_SHARE){ const jr = sm.jr ? R.risk(sm.jr.r) : null;
     JDJ_SHARE.update({allowNum: true,
