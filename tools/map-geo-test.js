@@ -178,14 +178,19 @@ async function e2e() {
     check('월별 시세가 없으면 줄을 내지 않음', f('', '33억') === '' && f('', '') === '' && f('202612', '') === '' && f(undefined, '33억') === '', f('', '33억'));
     check('월별 시세가 있으면 실제 날짜와 금액', /^ · 월별 시세\(2026\.10\.01~12\.31 계약\) 33억$/.test(f('202612', '33억')) && /2026\.12\.20 계약분까지\) 33억$/.test(f('202612', '33억', '20261220')), f('202612', '33억'));
     check('카드의 두 자리 모두 이 함수를 씀 · 대표값을 월별 시세라고 부르지 않음', (H.match(/monBit\(/g) || []).length === 2 && !/M\.ymLabel\(b\.at\)\)\} 기준/.test(H) && /b\.q3 \? \(b\.mprice > 0/.test(H), (H.match(/monBit\(/g) || []).length); }
+  /* 단지 위치 규칙(map-core guPlaces) — 이름까지 같은 단지만, 구 밖·자리가 둘인 것은 안 씀(1/2 독립 시험: 3지역 × 8조건) */
+  { const C = require('../assets/map-core.js'), H = fs.readFileSync(path.join(__dirname, '../map/index.html'), 'utf8'), wrong = [], R = (d, n, j, x, y) => [d, n, j, x, y, [['84㎡대', 84, 3, [1000], 1, 35, 1, 1000, [[20261201, 84, 30000]]]]];
+    for (const [g, x, y] of [['11680', 127.05, 37.5], ['26350', 129.15, 35.17], ['50110', 126.53, 33.5]]) { const far = g === '50110' ? [127.05, 37.5] : [126.53, 33.5], K0 = (n, j) => `${g}|가동|${j}|${n}`;
+      const j = { g, d: [R('가동', '가람', '10', x, y), R('가동', '누리', '10', x + .002, y), R('가동', '두번', '11', x, y), R('가동', '두번', '11', x + .01, y), R('가동', '딴구', '12', ...far), R('가동', '글자', '13', 'bad', 'bad'), R('가동', '빈칸', '14', null, null), R('가동', '나라밖', '15', 999, 999)], nx: [R('가동', '위치없음', '16')] };
+      const P = C.guPlaces(j, g, [x, y]), s = { units: [], list: [], byKey: new Map() }; C.mergeGu(s, j, 's', 36, [x, y]); const at = n => { const d = s.list.find(q => q.apt === n); return d ? [d.lng, d.lat] : null; }, eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+      if (!eq(P.at[K0('가람', 10)], [x, y]) || !eq(P.at[K0('누리', 10)], [x + .002, y])) wrong.push(g + ' 같은 지번의 두 단지'); if (!eq(at('가람'), [x, y]) || !eq(at('누리'), [x + .002, y])) wrong.push(g + ' 핀: 같은 지번의 두 단지');
+      for (const [n, q] of [['두번', 11], ['딴구', 12], ['글자', 13], ['빈칸', 14], ['나라밖', 15], ['없는이름', 10]]) { if (P.at[K0(n, q)]) wrong.push(g + ' 자리 ' + n); if (at(n)) wrong.push(g + ' 핀 ' + n); }
+      if (!P.known.has(K0('위치없음', 16)) || P.known.has(K0('없는이름', 10))) wrong.push(g + ' 이름 목록');
+      const s2 = { units: [], list: [{ key: K0('누리', 10), code: g, lng: x, lat: y, bands: [] }], byKey: new Map() }; s2.byKey.set(s2.list[0].key, s2.list[0]); C.mergeGu(s2, j, 's', 36, [x, y]); if (!eq([s2.list[0].lng, s2.list[0].lat], [x + .002, y])) wrong.push(g + ' 점수 단지의 지번 자리를 이름 자리로'); }
+    check('단지 위치: 이름까지 같은 것만 · 구 밖·두 자리·빈칸은 안 씀(서울·부산·제주)', !wrong.length, wrong.join(', '));
+    check('처음 여는 자리와 핀이 같은 규칙을 씀 · 지번만으로 잇지 않음', /C\.guPlaces\(j, g, guCtr\(g\)\)/.test(H) && /C\.mergeGu\(s, G\.j, id, IX\.months\.length, guCtr\(g\)\)/.test(H) && /p = NM\[String\(it\.d\)\] \|\| \(kn \? null : LOT0\[it\.d\]\)/.test(H) && !/!j\.xy/.test(H), ''); }
   const bad = rows.filter(r => !r.ok);
   for (const r of rows) console.log(`${r.ok ? '○' : '✗'} ${r.name}${r.ok ? '' : ' — ' + r.why}`);
-  /* 구 파일의 단지 위치(1/2): 예전에는 공개 파일에 없는 칸 xy 를 기다려 전국 단지의 절반(22,980곳)이 동 가운데로 열렸음 */
-{ const H = require('fs').readFileSync(require('path').join(__dirname, '../map/index.html'), 'utf8'), a = H.indexOf('const okXY = '), f = new Function(H.slice(a, H.indexOf('async function focusInit(', a)) + 'return { okXY, pmapXY };')();
-  const q = f.pmapXY({ d: [['가동', '가람', '10', 127.01, 37.01, []], ['가동', '누리', '10', 127.02, 37.02, []], ['가동', '두번', '11', 127.03, 37.03, []], ['가동', '두번', '11', 127.04, 37.03, []], ['가동', '나라밖', '12', 999999, 999999, []], ['가동', '글자', '13', 'bad', 'bad', []], ['가동', '빈칸', '14', null, null, []]] }, '11110');
-  check('같은 지번의 두 단지는 이름으로 나누고, 지번만으로는 정하지 않음', JSON.stringify([q.nm['11110|가동|10|가람'], q.nm['11110|가동|10|누리'], q.lot['11110|가동|10'] || 0]) === '[[127.01,37.01],[127.02,37.02],0]', JSON.stringify(q));
-  check('같은 이름에 자리가 둘이거나 나라 밖·글자·빈칸이면 안 씀', Object.keys(q.nm).length === 2, JSON.stringify(q.nm));
-  check('공개 구 파일에 없는 칸을 기다리지 않음', !/!j\.xy/.test(H)); }
 console.log(`\n지도 위치 시험: ${rows.length - bad.length}/${rows.length} 통과`);
   process.exit(bad.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(2); });
