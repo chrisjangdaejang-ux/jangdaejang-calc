@@ -63,7 +63,7 @@ async function measure(p) {
     const vt = vv ? vv.offsetTop : 0, vb = vv ? vv.offsetTop + vv.height : innerHeight;
     return { sy: Math.round(scrollY), max: Math.round(se.scrollHeight - innerHeight), ih: innerHeight, vt: Math.round(vt), vb: Math.round(vb), top: Math.round(top),
       inTop: Math.round(ir.top), inBot: Math.round(ir.bottom), barTop: Math.round(bar.top), meTop: Math.round(mr.top), meBot: Math.round(mr.bottom), meText: me.textContent.trim().slice(0, 30),
-      nxTop: nr ? Math.round(nr.top) : null, lastBot: Math.round(last.bottom), focus: document.activeElement === i, val: i.value };
+      nxTop: nr ? Math.round(nr.top) : null, lastBot: Math.round(last.bottom), noteBot: (() => { const n = document.getElementById('aiNote'), r = n && n.getBoundingClientRect(); return r && r.height ? Math.round(r.bottom) : 0; })(), focus: document.activeElement === i, val: i.value };
   });
 }
 /* 가상 키보드: visual = Chrome 안드로이드 기본(보이는 영역 visualViewport 만 줄고 innerHeight 그대로), content = 화면 높이 자체가 줄어듦(innerHeight·visualViewport 함께) */
@@ -87,7 +87,7 @@ async function phone(br, base, mode, tag) {
   await kbOpen(p, mode, W, Hh, KB); await sleep(500);
   const k0 = await measure(p);
   check(`${tag} 키보드 열림: 입력칸이 키보드 바로 위에 보임`, k0.inTop >= k0.vt && k0.inBot <= k0.vb && k0.vb - k0.inBot < 80, k0);
-  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - k0.lastBot < 120, k0);
+  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - Math.max(k0.lastBot, k0.noteBot) < 80, k0)   /* 대화와 입력줄 사이에는 AI 안내 줄(약 50px)만 — 빈칸은 80px 아래 */;
   /* 한 글자씩 입력 — 그 사이 Chrome 이 보이는 영역을 살짝 밀어도(visualViewport scroll) 입력칸은 보이는 영역 안, 대화는 튀지 않음 */
   const ys = [], vis = [];
   const word = '잠실엘스 84 시세와 대출 한도';

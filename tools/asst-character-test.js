@@ -96,7 +96,10 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
   for (const V of VIEWS) {
     const ctx = await V.b.newContext(V.o), p = await ctx.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message));
-    await p.goto(base, { waitUntil: 'load' });
+    /* 휴대폰은 입력칸을 넓히려고 작은 비서를 감춤(대표 12/28 승인, assets/asst-tidy.js ⑥) → 기본 화면에서 감춰졌는지 먼저 보고, 표정·움직임은 예전 모양(?tidy=0)으로 켜서 계속 확인 */
+    const phoneV = V.o.viewport.width < 1024;
+    if (phoneV) { await p.goto(base, { waitUntil: 'load' }); await sleep(900); const T0 = await p.evaluate(() => { const d = document.querySelector('.jbot-dock'), i = document.getElementById('gcIn'); return [d ? d.getBoundingClientRect().width : 0, i.getBoundingClientRect().width]; }); check(V.n + ': 기본 화면은 작은 비서를 감추고 입력칸을 넓힘', T0[0] === 0 && T0[1] >= 200, T0); }
+    await p.goto(base + (phoneV ? '?tidy=0' : ''), { waitUntil: 'load' });
     await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {});
     await sleep(1200);
     const L = await p.evaluate(() => {
