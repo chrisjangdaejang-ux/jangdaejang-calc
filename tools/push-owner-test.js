@@ -77,7 +77,8 @@ async function run(o) {
   let status='unknown';
   try {
     const late=msg&&!inWindow(o.now());   // 칸을 잡는 사이 09시가 됨 → 보내지 않고 '실패(안 나감)'로 기록
-    const r=late?null:await o.send(p.item.e);
+    const app=/^https:\/\/fcm\.googleapis\.com\/zyapp\//.test(p.item.e);   // 안드로이드 앱 기기는 웹 알림 방식으로 보낼 수 없음(예비 길에는 앱 발송 열쇠가 없음) → 안 보내고 '실패(안 나감)'
+    const r=late||app?null:await o.send(p.item.e);
     status=r&&[200,201,202].includes(r.statusCode)?'accepted':'failed';
   }catch(e){status=e&&Number.isInteger(e.statusCode)?'failed':'unknown';}
   let done=false;

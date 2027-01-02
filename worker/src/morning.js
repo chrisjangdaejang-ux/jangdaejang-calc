@@ -87,6 +87,7 @@ export function pushHeaders(auth, opt) {
 /** topic: 문자열이면 그 Topic · '' 이면 Topic 없음 · 없으면 'jdjom'. ttl: 초(없으면 3600) */
 export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
   if (!PUSH_HOSTS.test(String(t.e || ''))) return { ok: false, code: 'host' };
+  if (isAppPush(t.e)) return sendApp(t, text, env, now, fetchF, ttl);   // 안드로이드 앱 기기 — 같은 명단·기록, 보내는 길만 다름
   const body = await encryptPayload(text, t.p, t.a);
   const auth = await vapidAuth(t.e, env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, now);
   const r = await (fetchF || fetch)(t.e, { method: 'POST', headers: pushHeaders(auth, { topic, ttl }), body, signal: AbortSignal.timeout(15000) });
@@ -94,7 +95,7 @@ export async function sendOne(t, text, env, now, fetchF, topic, ttl) {
 }
 /** wk15 전송 결과 나누기: ok(접수) · rej(푸시 서비스가 응답 번호로 거절 — 휴대폰에 안 감이 확실) · unk(응답을 못 받음 — 시간 초과·연결 끊김, 휴대폰에 갔을 수도 있음).
     unk 가 하나라도 있으면 서버 기록은 '불명(unknown)' — 그 원고는 다시 보내지 않음(engine #132 안전 조건) */
-export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host') ? 'rej' : 'unk'; }
+export function sendClass(r) { return r && r.ok ? 'ok' : r && (Number.isInteger(r.code) || r.code === 'host' || r.code === 'rest') ? 'rej' : 'unk'; }
 
 /* ---------- 원고 검사(GitHub 관문과 같은 최소 조건 — 날짜·형식·해시) ---------- */
 export async function sha256hexBytes(s) { const h = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(String(s)))); return [...h].map(b => b.toString(16).padStart(2, '0')).join(''); }
@@ -242,6 +243,7 @@ export const dailyRid = () => { const b = crypto.getRandomValues(new Uint8Array(
 /** 응답 → 'ok' 접수 · 'gone' 만료(404·410) · 'rej' 429(다음 실행에서 다시) · 'bad' 그 밖의 4xx·보낼 수 없는 주소(확정 실패, 다시 안 보냄) · 'unk' 불명(408·5xx·정의 안 된 응답 — 갔을 수도 있어 다시 안 보냄) */
 export function dailyClass(r) {
   if (r && r.ok) return 'ok';
+  if (r && r.code === 'rest') return 'held';   // 앱 발송 설정 문제로 안 나감 — 기기 탓이 아니므로 실패 횟수를 쓰지 않음
   const c = r && r.code;
   if (r && r.gone || c === 404 || c === 410) return 'gone';
   return c === 429 ? 'rej' : c === 'host' || Number.isInteger(c) && c >= 400 && c < 500 && c !== 408 ? 'bad' : 'unk';
@@ -269,10 +271,11 @@ export async function dailyMorning(env, now, deps) {
   const msg = { proto: 2, mid: dy.id, msha: dy.sha256, day }, run = deps.run || dailyRid(), text = JSON.stringify(dailyPayloadOf(dy, now));
   const max = deps.maxReq || Number(env && env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, rej: 0, bad: 0, unk: 0, gone: 0, held: 0 };
   const open = () => { const el = clock() - t0; return el <= DAILY_MS && phaseOf(now + el) === 'send'; };   // 08:30~08:59 · 한 실행 240초
-  let used = 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
+  let noapp = env && env.FCM_SA_JSON && fcmResting(now) ? 1 : 0, rest = 0;
+  let used = env && env.FCM_SA_JSON ? 2 : 1, more = false, recorded = true, why = '', tg = null, request = deps.pend || run + '-' + dailyRid(), retry = 0, pend;
   if (max < 16 || !open()) return { act: 'skip', why: 'limit', more: true, held: 0, total: 0, withKey: 0 };
   let root = deps.pend;
-  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, root ? { free: root } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
+  const ask = async () => { tg = null; for (let i = 0; i < 2 && !tg; i++) { tg = await call(Object.assign({ action: 'pushDailyTargets', request, limit: DAILY_BATCH }, msg, noapp ? { noapp: 1 } : {}, root ? { free: root } : {}), 40000); used += 2; if (tg && tg.err === 'server') tg = null; } };
   let moved = 0;
   await ask();
   /* 기억해 둔 번호(한 대도 시작하지 않은 것이 확실)를 원고가 새 판으로 바뀌어 더 쓸 수 없으면(request_done): 그 번호와 거기서 갈라진 번호가 잡아 둔 기기를 같은 잠금 안에서 놓아주고 새 원고로 다시 잡음(free — #978).
@@ -294,22 +297,26 @@ export async function dailyMorning(env, now, deps) {
       if (moved < 2 && open() && used + 15 <= max) { moved++; request = run + '-' + dailyRid(); await ask(); continue; }   // 15 = 최악 셈: 다시 묻기 두 번 4 + 5대 5 + 결과 세 번 6
       more = true; why = 'moved'; break;
     }
-    if (!items.length) { more = false; why = sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
+    if (!items.length) { more = false; why = rest ? 'app_rest' : sum.n ? '' : tg.hold || (tg.sent ? 'already_sent' : 'no_target'); break; }
     const res = await Promise.all(items.map(async t => [t.id, await dailyOne(t, text, env, now, deps, open)]));   // 잡은 5대를 한꺼번에 시작 — 잡아 놓고 기다리는 기기 없음
-    const cnt = k => res.filter(x => x[1] === k).length, held = cnt('held');
+    const cnt = k => res.filter(x => x[1] === k).length, held0 = cnt('held');
+    if (held0 && !noapp && open() && fcmResting(now)) { noapp = 1; rest = items.filter(t => isAppPush(t.e)).length; }   // 이 묶음에서 앱 설정 고장을 알게 됨 → 놓아주고 웹 기기로 이어 감
+    const held = noapp && rest ? res.filter((x, i) => x[1] === 'held' && !isAppPush(items[i].e)).length : held0, off = held0 - held;
     used += items.length;
-    sum.n += items.length - held; sum.held += held; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
+    sum.n += items.length - held0; sum.held += held0; sum.okN += cnt('ok'); sum.rej += cnt('rej'); sum.bad += cnt('bad'); sum.unk += cnt('unk'); sum.gone += cnt('gone');
     more = tg.left > 0 || held > 0;
-    const go = tg.left > 0 && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
-    const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = { request: run + '-' + dailyRid(), limit: DAILY_BATCH };
+    const go = (tg.left > 0 || off > 0) && !held && open() && used + 17 <= max;   // 17 = 최악 셈: 이번 결과 세 번 6 + 다음 5대 5 + 그 결과 세 번 6 — 답이 계속 유실돼도 한도를 넘지 않음(#939 반례)
+    const body = Object.assign({ action: 'pushDailyLedger', request, res }, msg); if (go) body.next = Object.assign({ request: run + '-' + dailyRid(), limit: DAILY_BATCH }, noapp ? { noapp: 1 } : {});
     let led = null;
     for (let i = 0; i < 3 && !(led && led.ok); i++) { led = await call(body, 40000); used += 2; }
     if (!(led && led.ok)) { recorded = false; why = 'ledger'; if (more && (!led || led.err === 'server')) { retry = 1; if (go) pend = body.next.request; } break; }   // 서버가 저장을 못 하는 상태 — 더 잡지 않고 다음 실행에
     if (!go) { if (more) why = 'limit'; break; }
     request = body.next.request; tg = led.next;
   }
-  const tail = { total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 };   // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
-  const rt = retry ? { retry, pend } : {};   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
+  const swOff = !!(tg && tg.appOff), wt = noapp && !swOff ? Math.max(0, tg && tg.napp >= 0 ? Number(tg.napp) : rest) : 0;   // 앱 발송 설정이 고장 나 아직 못 보낸 앱 기기 수 — ledger.js 알람이 쉬는 시간이 끝나면 다시 봄(09:00 전에만)
+  const tail = Object.assign({ total: tg && tg.total || 0, withKey: tg && tg.withKey || 0, badKey: tg && tg.badKey || 0, dup: tg && tg.dup || 0 }, swOff && tg.napp > 0 ? { appOff: Number(tg.napp) } : {});   // appOff = 서버의 앱 알림 스위치(APP_PUSH_ON)가 꺼져 있어 보내지 않은 앱 기기 수(고장이 아니므로 다시 시도하지 않음)
+    // badKey = 암호화할 수 없는 키라 보내지 못한 기기 수(1/1 성공처럼 보이지 않게 — #977)
+  const rt = Object.assign(retry ? { retry, pend } : {}, wt ? { wait: wt } : {});   // 연결 문제로 멈춤 — ledger.js 알람이 조금 뒤 이어 감(pend = 답을 못 받은 번호)
   if (!sum.n) return Object.assign({ act: 'skip', why, more, held: sum.held }, rt, tail);
   return Object.assign({ act: 'send' }, sum, { recorded, more, why }, rt, tail);
 }
@@ -382,6 +389,103 @@ export async function omAckCheck(env, now, deps) {
        예전 wk12~wk14 는 서버가 준 resend 목록으로 한 번 다시 보냈어요. 서버가 목록을 주더라도(예전 서버) 여기서는 보내지 않음 */
   }
   return { act: 'noack', n: due.length, r: out };
+}
+
+/* 집예보 안드로이드 앱 알림(FCM HTTP v1) 보내기 — morning.js sendOne 이 앱 기기일 때만 씀. 웹 기기 길은 그대로.
+   - 앱 기기도 웹과 같은 '알림 신청' 한 줄: 주소 = APP_PUSH + FCM 토큰, 번호 = 그 주소의 SHA-256 앞 32자, 키 칸 = 앱이 만든 공개 키·증명값(내용을 잠그고, 주소가 바뀔 때 같은 기기임을 증명하는 데 씀. 여는 비밀 키는 그 휴대폰에만 있음).
+     → 명단·한 계정 한 대·대표 기기·발송 기록·수신 확인·끄기를 서버가 웹과 똑같이 처리(중복 발송 없음)
+   - 비밀값 FCM_SA_JSON(Firebase 서비스 계정 키 JSON)이 없으면 한 대도 보내지 않음
+   - 데이터 메시지(notification 칸 없음) + 우선순위 HIGH + ttl. 칸은 {v:'1', c: 잠근 내용} 둘뿐 — 웹 푸시와 같은 방식(aes128gcm)으로 잠가 구글은 제목·내용·원고 번호를 볼 수 없음. 앱이 열어 직접 띄우고 수신 확인을 보냄.
+     잠글 수 없는 키면 잠그지 않은 채 보내지 않고 '보낼 수 없음(bad)'
+   - 결과 code: 'ok' | 'gone' 토큰 만료 | 'retry' 429·5xx | 'net' 응답을 못 받음(갔을 수도) | 'bad' 400 등 | 'auth' 구글 인증 실패(안 나감) | 'nokey' 비밀값 없음(안 나감) */
+export const APP_PUSH = 'https://fcm.googleapis.com/zyapp/';
+export const isAppPush = e => String(e || '').indexOf(APP_PUSH) === 0;
+const b64uStr = s => b64u(enc.encode(s));
+export const FCM_REST = 60000;   // 설정·권한 문제가 나면 1분 동안 구글을 다시 부르지 않음(기기마다 인증을 다시 받아 외부 요청 50번 한도를 넘지 않게 — ChatGPT #998)
+let fcmBad = null, fcmTok = null, wait = null;   // { tok, exp, pid } · 동시에 5대를 보내도 토큰은 한 번만 받음(외부 요청 한도)
+
+export function parseSA(json) {
+  const sa = typeof json === 'string' ? JSON.parse(json) : json;
+  if (!sa || !sa.client_email || !sa.private_key || !sa.project_id) throw Error('fcm_sa');
+  return sa;
+}
+
+async function rsaKey(pem) {
+  const der = Uint8Array.from(atob(String(pem).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '')), c => c.charCodeAt(0));
+  return crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
+}
+
+export function fcmAccess(env, now, fetchF) {
+  const t = now || Date.now();
+  if (fcmTok && fcmTok.exp > t + 60e3) return Promise.resolve(fcmTok);
+  if (!wait) { const w = newToken(env, t, fetchF).finally(() => { if (wait === w) wait = null; }); wait = w; }
+  return wait;
+}
+async function newToken(env, t, fetchF) {
+  const sa = parseSA(env.FCM_SA_JSON);
+  const iat = Math.floor(t / 1000);
+  const head = b64uStr(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
+  const claim = b64uStr(JSON.stringify({ iss: sa.client_email, scope: 'https://www.googleapis.com/auth/firebase.messaging', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600 }));
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', await rsaKey(sa.private_key), enc.encode(head + '.' + claim));
+  const r = await (fetchF || fetch)('https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=' + encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer') + '&assertion=' + head + '.' + claim + '.' + b64u(sig),
+    signal: AbortSignal.timeout(15000)
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw Error('fcm_auth_' + r.status);
+  fcmTok = { tok: j.access_token, exp: t + Math.min(50 * 60e3, (j.expires_in || 3600) * 1000), pid: sa.project_id };
+  return fcmTok;
+}
+
+/** 앱 발송 설정이 고장 나 쉬는 중인가 — 쉬는 동안 앱 기기는 명단에서 빼고(실패로 적지 않음) 웹 기기는 그대로 보냄. 다음 10분 실행이 다시 시도 */
+export function fcmResting(now) { return !!fcmBad && now >= fcmBad.at && now - fcmBad.at < FCM_REST; }
+export function fcmReset() { fcmTok = null; wait = null; fcmBad = null; }
+
+export const FCM_MAX = 3800;   // 잠근 내용 길이 한도(구글 한도 4,096바이트에서 칸 이름 등 여유를 뺌)
+/** data: 글자 칸 객체(sendApp 이 {v, c} 로 줌). opt: { ttl(초), collapse(같은 원고 다시 보냄이 첫 발송을 바꿔치기하지 않게 기본 없음) } */
+export async function fcmSend(env, token, data, opt, fetchF, now) {
+  if (!env || !env.FCM_SA_JSON) { fcmBad = { at: now || Date.now(), why: 'nokey' }; return { ok: false, code: 'nokey' }; }
+  if (!/^[A-Za-z0-9_:\-]{20,4096}$/.test(String(token || ''))) return { ok: false, code: 'bad', why: 'token' };
+  const t0 = now || Date.now(); if (fcmBad && t0 - fcmBad.at < FCM_REST && t0 >= fcmBad.at) return { ok: false, code: 'auth', why: 'rest' };
+  let a;
+  try { a = await fcmAccess(env, now, fetchF); } catch (e) { if (!/held|late/.test(String(e && e.message))) fcmBad = { at: t0, why: 'token' }; return { ok: false, code: 'auth', why: String(e.message || e).slice(0, 40) }; }
+  const d = {};
+  Object.keys(data || {}).forEach(k => { if (/^[a-z]{1,8}$/.test(k) && data[k] != null) d[k] = String(data[k]).slice(0, k === 'c' ? FCM_MAX : 700); });
+  const android = { priority: 'HIGH', ttl: Math.max(0, Math.min(2419200, (opt && opt.ttl) || 4 * 3600)) + 's' };
+  if (opt && opt.collapse) android.collapse_key = String(opt.collapse).slice(0, 60);
+  if (opt && opt.notice) android.notification = { title: opt.notice.title, body: opt.notice.body, channel_id: 'asst', tag: 'jdj-asst', icon: 'ic_stat_zy', notification_priority: 'PRIORITY_HIGH' };
+  const r = await (fetchF || fetch)('https://fcm.googleapis.com/v1/projects/' + encodeURIComponent(a.pid) + '/messages:send', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + a.tok, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ message: { token, data: d, android } }), signal: AbortSignal.timeout(15000)
+  }).catch(() => null);
+  if (!r) return { ok: false, code: 'net' };
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) return { ok: true, code: 'ok', name: String(j.name || '').split('/').pop().slice(0, 40) };
+  const st = (j.error && j.error.details || []).map(x => x && x.errorCode).filter(Boolean)[0] || (j.error && j.error.status) || '';
+  if (st === 'UNREGISTERED') return { ok: false, code: 'gone', gone: true };   // FCM 이 '이 토큰은 끝났다'고 밝힌 것만 신청 줄을 지움. 그냥 404(프로젝트·주소 설정 오류)로 멀쩡한 기기를 지우지 않음(ChatGPT #998)
+  if (st === 'SENDER_ID_MISMATCH' || st === 'INVALID_ARGUMENT') return { ok: false, code: 'bad', why: st };   // 이 기기 한 대만의 문제 — 다른 기기까지 멈추지 않음(ChatGPT #998)
+  if (r.status === 401 || r.status === 403 || r.status === 404) { if (r.status === 401) fcmTok = null; fcmBad = { at: now || Date.now(), why: st || String(r.status) }; return { ok: false, code: 'auth', why: st }; }   // 설정·권한 문제 = 안 나감이 확실
+  if (r.status === 429 || r.status >= 500) return { ok: false, code: 'retry', why: st || String(r.status) };
+  return { ok: false, code: 'bad', why: st || String(r.status) };
+}
+
+/** 알림형(변수 FCM_FORM='notice' 일 때만, 기본은 데이터형): 앱이 깨어나지 못해도 휴대폰이 바로 띄움. 대신 앱이 안 깨면 '도착' 확인이 없음(누르면 확인됨).
+    구글을 지나는 제목·글은 늘 정해진 안내 문장뿐 — 원고 내용은 어느 종류든 잠근 칸(c)에만 있고, 눌러서 앱이 열 때 보임(#1054 지적). 사람마다 다른 소식(제보 회신·중요 소식)은 늘 데이터형 */
+export function noticeOf(text, env) {
+  if (!env || env.FCM_FORM !== 'notice') return null;
+  let t; try { t = JSON.parse(text).t; } catch (e) { return null; }
+  return t === 'om' || t === 'dy' ? { title: '집예보 비서', body: '오늘 아침 소식이 왔어요. 눌러서 확인해 보세요.' } : t === 'omt' ? { title: '집예보 비서 시험 알림', body: '이 휴대폰으로 알림이 잘 와요.' } : null;
+}
+/** morning.js 가 아는 결과 모양 {ok, gone, code(번호)} 로 — 안 나간 것이 확실하면 429(다시 해도 됨)·host(보낼 수 없음), 갔을 수도 있으면 예외(불명) */
+export async function sendApp(t, text, env, now, fetchF, ttl) {
+  if (env && env.FCM_SA_JSON && fcmResting(now || Date.now())) return { ok: false, code: 'rest' };
+  let c = '';
+  if (env && env.FCM_SA_JSON) { try { c = b64u(await encryptPayload(text, t.p, t.a)); } catch (e) {} if (!c || c.length > FCM_MAX) return { ok: false, code: 400 }; }   // 잠그지 못하거나 너무 길면 보내지 않음(내용을 그대로 내보내지 않음)
+  const r = await fcmSend(env, String(t.e).slice(APP_PUSH.length), { v: '1', c }, { ttl, notice: noticeOf(text, env) }, fetchF, now);
+  if (r.code === 'net') throw Error('fcm_net');
+  const code = { ok: 200, gone: 404, bad: 400, auth: 'rest', nokey: 'rest' }[r.code];
+  return { ok: r.ok, gone: r.code === 'gone', code: code !== undefined ? code : r.why === '429' || r.why === 'QUOTA_EXCEEDED' || r.why === 'RESOURCE_EXHAUSTED' ? 429 : 503 };
 }
 
 /* ---------- 1/2 둘째 길 — 모든 사람 공통(서버 속성 PUSH_SECOND 가 켜졌을 때만, 기본 꺼짐) ----------
