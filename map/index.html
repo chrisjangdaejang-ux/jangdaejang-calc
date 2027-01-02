@@ -2378,6 +2378,7 @@ async function kindDeals(it, deal){
       extra = ' 국토교통부가 단독·다가구 거래의 지번을 가려 공개해서 건물을 특정할 수 없어요.';
     }
   } catch (e) { list = null; }
+  if (S.size && it.kind !== 'd' && Array.isArray(list)) { const sz = C.SIZES.find(z => z.id === S.size) || {}, all = list; list = list.filter(x => C.sizeOf(+x.area) === S.size); if (list.length) extra += ` 고른 평형(${sz.t}) 거래만 보여요. 위 그래프는 모든 평형이에요.`; else { list = all; extra += ` 고른 평형(${sz.t}) 거래가 없어 모든 평형을 보여요.`; } }   // 말풍선·대표값과 같은 평형(ChatGPT #1091)
   if (!alive()) return;
   if (list === null) { box().innerHTML = '<p class="jps-note">실거래 자료를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</p>'; return; }
   box().innerHTML = list.length

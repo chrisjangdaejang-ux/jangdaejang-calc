@@ -36,7 +36,8 @@
   function window_(to) { const t = ymd(to); return t ? { to: t, f3: periodFrom(t, 3), f12: periodFrom(t, 12), f36: periodFrom(t, 36) } : null; }
   /** 기간의 끝 날(1/2 확정, 순위·시세·지도·내 집 공통 — trade-list periodEnd 와 같은 값). L = 그 시·군·구·종류의 마지막 계약일, E = 그 종류 전국 마지막 계약일.
       L 이 E 에서 3개월 안이면 L, 더 오래됐으면 E(몇 해 전 거래를 '최근'이라고 하지 않게) */
-  function periodEnd(L, E) { const l = ymd(L), e = [l, ymd(E)].sort().pop(); return l && l >= periodFrom(e, 3) ? l : e; }
+  /* 규칙이 있는 곳은 trade-list periodEnd 하나(#1069) — 그 파일이 실린 화면은 그것을 부르고, 안 실린 화면만 같은 식을 씀(rep-same-test 가 둘이 같은지 봄) */
+  function periodEnd(L, E) { const T = root.JDJ_TLIST, x = T && typeof T.periodEnd === 'function' ? T.periodEnd(L, E) : null; if (x && x.to !== undefined) return ymd(x.to); const l = ymd(L), e = [l, ymd(E)].sort().pop(); return l && l >= periodFrom(e, 3) ? l : e; }
   function inWin(rows, from, to) { const f = ymd(from), t = ymd(to); return (rows || []).filter(r => { const d = ymd(r && r.date); return d && (!f || d >= f) && (!t || d <= t); }); }
   function median(a) {
     const s = (a || []).filter(v => v != null && isFinite(v)).sort((x, y) => x - y), n = s.length;
