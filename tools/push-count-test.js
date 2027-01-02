@@ -22,48 +22,51 @@ const hex = i => sha('dev' + i).slice(0, 32);
   const L = n => [{ at: now - 3600000, day, mid, msha, status: 'accepted', via: 'cf', n, okN: n }];
   const row = (id, o) => Object.assign(['k' + id, 'https://fcm.googleapis.com/x', 1, '', day, '', '', '{"p":"x","a":"y"}', ''], o || {});
 
+  for (let i = 0; i < 251; i++) s.rows.push(row(hex(i))); s.rows.push(row(hex(999)));
   const ref2 = ref, sentAt = now - 3600000, ack = (id, step, m) => REP(P, Object.assign({ k: 'k' + id, kind: 'dy', step, at: now, mid, msha }, m));
   const RL = (n, step, rf, k) => Array.from({ length: n }, (_, i) => ({ k: k ? 'k' + k : 'k' + hex(i), kind: 'dy', step: step || 'shown', ref: rf || ref }));
   /* ① 반례: 251대 고유 + 251번째 같은 보고 100번 — 숫자는 어디에도 따로 적지 않고 보고 줄에서 셈 */
   s.sentTo(Array.from({ length: 251 }, (_, i) => hex(i)), day, ref, sentAt); s.setProp('PUSH_DAILY_LEDGER', JSON.stringify(L(251)));
   for (let i = 0; i < 251; i++) ack(hex(i), 'shown'); for (let j = 0; j < 100; j++) ack(hex(250), 'shown');
-  let st = stats(day0R(), {}, L(251), [], day, now, [hex(250).slice(0, 6)], [row(hex(250))]);
+  let st = stats(day0R(), false, L(251), [], day, now, [hex(250).slice(0, 6)], [row(hex(250))]);
   check('① 251대 + 같은 보고 100번 → 표시 251 · 100%(예전 351·140%)', st.dy.sh === 251 && st.dy.rate === 100 && st.dy.state === 'ok', st.dy);
   check('① 251번째 기기를 시험 수신기로 지정 → 받음(예전 sh=0·probe_miss)', st.probe[0].sh === 1 && st.probe[0].state === 'target' && st.warn.indexOf('probe_miss') < 0, st);
   check('① 보낸 기록이 없는 기기 → 세지 않음', ack(hex(999), 'shown') === 'no' && day0R().length === 251);
-  st = stats(RL(2000), {}, L(2000), [], day, now, [], []); check('① 기기 수 상한 없음(예전 800대에서 불완전) · 2000대도 그대로 셈', st.dy.sh === 2000 && st.dy.rate === 100, st.dy);
+  st = stats(RL(2000), false, L(2000), [], day, now, [], []); check('① 기기 수 상한 없음(예전 800대에서 불완전) · 2000대도 그대로 셈', st.dy.sh === 2000 && st.dy.rate === 100, st.dy);
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   check('② 숫자를 따로 적는 속성이 없음(지우기만 남음)', !/setProperty\((pushCntKey|'PUSH_(CNT|RX|LAT|DAY_CNT))/.test(gs) && !/function pushCnt/.test(gs));
   /* ③ 원고 혼입 */
   const L2 = [{ at: now - 7200000, day, mid, msha: 'a'.repeat(64), status: 'accepted', n: 1, okN: 1 }, { at: now - 3600000, day, mid: 'daily-20261228-v2', msha: 'c'.repeat(64), status: 'accepted', n: 1, okN: 1 }];
-  st = stats(RL(1, 'shown', mid + ':' + 'a'.repeat(64)), {}, L2, [], day, now, [], []);
+  st = stats(RL(1, 'shown', mid + ':' + 'a'.repeat(64)), false, L2, [], day, now, [], []);
   check('③ 같은 날 이전 원고 표시 1 + 지금 v2 접수 1 → 지금 원고 표시 0(예전 1·100%)', st.dy.mid === 'daily-20261228-v2' && st.dy.sh === 0 && st.dy.rate === 0, st.dy);
   check('③ 원고 번호는 같고 지문이 다르면 적지 않음', ack(hex(7), 'shown', { msha: 'd'.repeat(64) }) === 'no');
-  s.rows.push(row(hex(7))); const r5 = s.post({ action: 'pushAck', t: 'dy', id: hex(7) }), lost = s.fn('pushLost')(P, day);
-  check('③ 예전 판(원고 번호 없음) → 적지 않고 그날 숫자를 불완전으로 · 둘째 길은 막지 않음', r5.ok && !r5.saved && lost.old === 1 && !lost.lost, [r5, lost]);
-  st = stats([], lost, L2, [], day, now, [], []); check('③ 예전 판 신호가 있는 날은 불완전(0 이나 정상으로 안 보임)', st.dy.state === 'incomplete' && st.dy.why.indexOf('legacy') >= 0 && st.dy.rate === null, st.dy);
-  st = stats(RL(3), { lost: 1 }, L(3), [], day, now, [], []); check('저장 실패가 있던 날: 불완전', st.dy.state === 'incomplete' && st.dy.why.indexOf('save_err') >= 0 && st.dy.rate === null, st.dy);
-  st = stats([], {}, [{ ...L(3)[0], status: 'unknown' }], [], day, now, [], []);
+  /* 예전 판(원고 번호 없는 보고): 그날 그 기기로 보낸 원고가 하나뿐이면 그 원고로, 둘이면 어느 것인지 몰라 그날을 불완전으로 */
+  s.rows.push(row(hex(300)), row(hex(301))); s.sentTo([hex(300), hex(301)], day, ref, sentAt); const r5 = s.post({ action: 'pushAck', t: 'dy', id: hex(300) }), r6 = s.post({ action: 'pushAck', t: 'clk', k: 'dy', id: hex(300) });
+  check('③ 예전 판 보고 · 보낸 원고 하나 → 그 원고로 적음(표시·누름)', r5.saved && r6.saved && day0R().filter(x => x.k === 'k' + hex(300) && x.ref === ref).length === 2 && !s.fn('pushLost')(P, day), [r5, r6]);
+  s.sentTo([hex(301)], day, ref, sentAt); s.sentTo2([[hex(301), ref], [hex(301), 'daily-20261228-v2:' + 'c'.repeat(64)]], sentAt); const r7 = s.post({ action: 'pushAck', t: 'dy', id: hex(301) });
+  check('③ 예전 판 보고 · 보낸 원고 둘 → 적지 않고 그날 불완전', r7.ok && !r7.saved && s.fn('pushLost')(P, day) === true, r7);
+  st = stats(RL(3), true, L(3), [], day, now, [], []); check('기록 장애가 있던 날: 불완전(0 이나 정상으로 안 보임)', st.dy.state === 'incomplete' && st.dy.why.indexOf('save_err') >= 0 && st.dy.rate === null, st.dy);
+  st = stats([], false, [{ ...L(3)[0], status: 'unknown' }], [], day, now, [], []);
   check('발송 결과 불명인 날: 불완전(성공률 없음)', st.dy.state === 'incomplete' && st.dy.why.indexOf('send_unknown') >= 0 && st.dy.rate === null, st.dy);
-  check('보낸 기록 없는 날: state none · 경보 없음', stats([], {}, [], [], day, now, [], []).dy.state === 'none' && stats([], {}, [], [], day, now, [], []).warn.length === 0);
-  check('표시가 접수보다 많으면 불완전', stats(RL(2), {}, L(1), [], day, now, [], []).dy.why.indexOf('sh_gt_okN') >= 0);
-  check('누름은 표시와 따로 셈', (x => x.dy.sh === 0 && x.dy.ck === 2)(stats(RL(2, 'clk'), {}, L(3), [], day, now, [], [])));
+  check('보낸 기록 없는 날: state none · 경보 없음', stats([], false, [], [], day, now, [], []).dy.state === 'none' && stats([], false, [], [], day, now, [], []).warn.length === 0);
+  check('표시가 접수보다 많으면 불완전', stats(RL(2), false, L(1), [], day, now, [], []).dy.why.indexOf('sh_gt_okN') >= 0);
+  check('누름은 표시와 따로 셈', (x => x.dy.sh === 0 && x.dy.ck === 2)(stats(RL(2, 'clk'), false, L(3), [], day, now, [], [])));
   /* ④ 시험 수신기 */
   const pid = hex(42), pr = [pid.slice(0, 6)];
-  st = stats([], {}, [{ ...L(5)[0], at: now - 10 * 60000 }], [], day, now, pr, [row(pid)]);
+  st = stats([], false, [{ ...L(5)[0], at: now - 10 * 60000 }], [], day, now, pr, [row(pid)]);
   check('④ 접수 10분 뒤 시험 수신기 미표시 → 아직 경보 없음(늦은 도착 허위 미수신 막기)', st.warn.indexOf('probe_miss') < 0 && st.probe[0].sh === 0, st);
-  st = stats([], {}, L(5), [], day, now, pr, [row(pid)]);
+  st = stats([], false, L(5), [], day, now, pr, [row(pid)]);
   check('④ 접수 30분 넘어도 미표시 → probe_miss', st.warn.indexOf('probe_miss') >= 0, st);
-  st = stats([], {}, L(5), [], day, now, pr, []);
+  st = stats([], false, L(5), [], day, now, pr, []);
   check('④ 신청 줄 없는 시험 수신기 → 미수신이 아니라 미등록(probe_setup)', st.probe[0].state === 'unregistered' && st.warn.indexOf('probe_miss') < 0 && st.warn.indexOf('probe_setup') >= 0, st);
-  st = stats([], {}, L(5), [], day, now, pr, [row(pid, { 2: 0 })]);
+  st = stats([], false, L(5), [], day, now, pr, [row(pid, { 2: 0 })]);
   check('④ 아침 끈 시험 수신기 → 대상 아님(probe_setup)', st.probe[0].state === 'not_target' && st.warn.indexOf('probe_miss') < 0, st);
   const pid2 = pid.slice(0, 6) + 'f'.repeat(26);
-  st = stats(RL(1, 'shown', ref, pid2), {}, L(5), [], day, now, pr, [row(pid)]);
+  st = stats(RL(1, 'shown', ref, pid2), false, L(5), [], day, now, pr, [row(pid)]);
   check('④ 앞 6자만 같은 다른 기기의 표시는 시험 수신기 것으로 안 침(번호 전체)', st.probe[0].sh === 0, st.probe);
   /* 대표 원고(om) */
   const omid = 'owner-20261228-v1', omsha = 'e'.repeat(64), O = [{ request: 'cf-1', sha: 'cf', at: now - 600000, day, mid: omid, msha: omsha, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [hex(5)] }]; s.setLedger(O);
-  check('대표 원고: 보낸 기기(to)만 적고 셈', ack(hex(5), 'shown', { kind: 'om', mid: omid, msha: omsha }) === 'new' && ack(hex(6), 'clk', { kind: 'om', mid: omid, msha: '' }) === 'no' && stats(day0R(), {}, [], O, day, now, [], []).om.sh === 1);
+  check('대표 원고: 보낸 기기(to)만 적고 셈', ack(hex(5), 'shown', { kind: 'om', mid: omid, msha: omsha }) === 'new' && ack(hex(6), 'clk', { kind: 'om', mid: omid, msha: '' }) === 'no' && stats(day0R(), false, [], O, day, now, [], []).om.sh === 1);
   check('모르는 종류는 적지 않음', ack(hex(5), 'shown', { kind: 'zz' }) === 'no');
 
   /* 실제 doPost: 시뮬레이터 기기 줄은 키 없음 → 공용 원고 대상 아님으로 세지 않음, pushDiag 는 cnt·토큰 */
@@ -73,7 +76,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
   const a2 = s.post({ action: 'pushAck', t: 'dy', id: 'f'.repeat(32), mid, msha });
   check('doPost 신청 줄에 없는 기기 → 안 셈', a2.ok && day0R().length === n0, a2);
   const dg = s.post({ action: 'pushDiag', tok: s.token });
-  check('pushDiag cnt: 공용 원고 숫자·상태', dg && dg.ok && dg.cnt && dg.cnt.dy.n === 10 && dg.cnt.dy.sh === 251 - 0 && dg.cnt.dy.why.includes('sh_gt_okN'), dg && dg.cnt);
+  check('pushDiag cnt: 공용 원고 숫자·상태', dg && dg.ok && dg.cnt && dg.cnt.dy.n === 10 && dg.cnt.dy.sh === 252 && dg.cnt.dy.why.includes('sh_gt_okN'), dg && dg.cnt);
   check('pushDiag 숫자에 기기 번호 전체·주소 없음', !JSON.stringify(dg.cnt).includes(s.devId) && !/fcm\.googleapis/.test(JSON.stringify(dg.cnt)));
   const dgNo = s.post({ action: 'pushDiag' });
   check('pushDiag 는 여전히 토큰 필요', !dgNo || dgNo.ok !== true || !dgNo.cnt, dgNo);

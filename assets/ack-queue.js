@@ -4,7 +4,7 @@
    로그인 화면 보고(sg)는 세션 값 대신 그 세션의 해시 앞 16자만 남겨, 그때와 같은 로그인일 때만 화면이 보냄(서비스 워커는 건너뜀) */
 (function (root) {
   'use strict';
-  const MAX = 20, DAY = 864e5, TRY = 12, WAIT = [3000, 8000, 20000], API_RE = /^https:\/\/script\.google\.com\//, busy = {};
+  const MAX = 20, DAY = 864e5, TRY = 12, WAIT = [3000, 8000, 20000], HOLD = 40000, API_RE = /^https:\/\/script\.google\.com\//;
   const cap = (p, ms, late) => { let t; return Promise.race([p, new Promise(r => { t = setTimeout(() => { late(); r(null); }, ms); })]).finally(() => clearTimeout(t)); };
   const hex = async t => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))).map(b => ('0' + b.toString(16)).slice(-2)).join('');
   /** 저장소 한 칸을 읽어 f 로 바꿔 씀(한 거래 안에서 — 화면과 서비스 워커가 동시에 써도 지워지지 않게). f 가 없으면 읽기만 */
@@ -24,28 +24,34 @@
       if (API_RE.test(a)) { kv('api', () => a); return a; }
       const k = await kv('api'); return API_RE.test(String(k || '')) ? String(k) : '';
     },
-    /** 한 줄 보내기 → {ok, saved} · 실패면 {fe 이유} · 지금 보낼 수 없는 로그인 화면 보고면 {wait:1} */
+    /** 한 줄 보내기 → {ok, saved} · 실패면 {fe 이유} · 지금 보낼 수 없는 로그인 화면 보고면 {wait:1} · 다른 사람이 로그인했으면 {drop:1} */
     post: async x => {
-      const b = Object.assign({}, x.b), late = Math.max(0, Math.min(1440, Math.floor((Date.now() - x.at) / 60000))); if (late || x.fe) { b.late = late; if (x.fe) b.fe = x.fe; }
-      if (x.sg) { const s = Q.sess ? String(Q.sess() || '') : ''; if (!s || (await hex(s)).slice(0, 16) !== x.sg) return { wait: 1 }; b.s = s; }
+      const b = Object.assign({}, x.b), me = () => Q.sess ? String(Q.sess() || '') : '', s = x.sg ? me() : '', same = !x.sg || !!s && (await hex(s)).slice(0, 16) === x.sg;
+      if (!same) return s ? { drop: 1 } : { wait: 1 };
       const api = await Q.api(); if (!API_RE.test(api)) return { fe: 'api' };
+      const late = (Date.now() - x.at) / 60000; if (x.fe || late > .05) b.late = Math.round(late * 1e4) / 1e4; if (x.fe) b.fe = x.fe;   // 일어난 뒤 지난 분(소수까지 — 자정 직전 일이 다음 날로 밀리지 않게)
+      if (x.sg) { if (me() !== s) return me() ? { drop: 1 } : { wait: 1 }; b.s = s; }   // 기다리는 사이 로그인이 바뀌었는지 보내기 바로 전에 다시 봄
       try { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(b), signal: AbortSignal.timeout(15000) }); if (!r || !r.ok) return { fe: 'http' }; const j = await r.json().catch(() => null); return j && j.ok === true ? j : { fe: 'srv' }; }   // 구글 서버는 잠금·저장 실패도 HTTP 200 으로 답함 → 본문의 ok 만 믿음
       catch (e) { return { fe: e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? 'to' : 'net' }; }
     },
-    /** 줄에 있는 x 하나를 보내고 결과대로 줄을 고침. alt: 이 기기 번호로는 대상이 아니라고 하면 대신 보낼 로그인 화면 보고 */
-    run: async x => {
-      const k = key(x); if (busy[k]) return { wait: 1 }; busy[k] = 1;
-      try {
-        const j = await Q.post(x); if (j.wait) return j;
-        const next = j.ok && j.saved === false && x.alt ? { b: x.alt.b, sg: x.alt.sg, at: x.at, n: 0 } : null;
-        await edit(a => { const o = a.filter(y => key(y) !== k); if (!j.ok && (+x.n || 0) + 1 < TRY) o.push(Object.assign({}, x, { n: (+x.n || 0) + 1, fe: x.fe || j.fe })); if (next) o.push(next); return o; });
-        return next ? Q.run(next) : j;
-      } finally { delete busy[k]; }
+    /** 줄의 x 를 보내고 결과대로 고침. 화면과 서비스 워커가 같은 줄을 함께 보내지 않게 저장소에서 먼저 잡음(c 시각까지 — 꺼지면 저절로 풀림). 그사이 지워진 줄은 되살리지 않음.
+        alt: 이 기기 번호로는 대상이 아니라고 하면 대신 보낼 로그인 화면 보고 */
+    run: async (x, mine) => {
+      const k = key(x); let got = !!mine;
+      if (!mine) { await edit(a => a.map(y => key(y) === k && !(y.c > Date.now()) ? (got = true, Object.assign({}, y, { c: Date.now() + HOLD })) : y)); if (!got) return { wait: 1 }; }
+      const j = await Q.post(x), next = j.ok && j.saved === false && x.alt ? { b: x.alt.b, sg: x.alt.sg, at: x.at, n: 0, c: Date.now() + HOLD } : null;
+      await edit(a => a.reduce((o, y) => {
+        if (key(y) !== k) return o.concat([y]);
+        if (j.ok || j.drop) return next ? o.concat([next]) : o;
+        const z = Object.assign({}, y); delete z.c; if (j.fe) { z.n = (+y.n || 0) + 1; z.fe = y.fe || j.fe; } return z.n >= TRY ? o : o.concat([z]);
+      }, []));
+      return next ? Q.run(next, true) : j;
     },
-    send: async (b, o) => { const x = Object.assign({ b: b, at: Date.now(), n: 0 }, o || {}); busy[key(x)] = 1; try { await edit(a => a.concat([x])); } finally { delete busy[key(x)]; } return Q.run(x); },
+    /** 먼저 줄에 적고 보냄. 저장소가 안 되면 그냥 한 번 보냄 */
+    send: async (b, o) => { const x = Object.assign({ b: b, at: Date.now(), n: 0 }, o || {}); await edit(a => a.concat([Object.assign({}, x, { c: Date.now() + HOLD })])); return Q.run(x, true); },
     /** 로그인 화면 보고에 붙일 세션 표식 */
     tag: async s => (await hex(String(s))).slice(0, 16),
-    flush: () => flushing || (Q.last = Date.now(), flushing = (async () => { try { await chain; for (const x of live(await kv('ackq'))) { const j = await Q.run(x); if (j.fe && j.fe !== 'srv') break; } } catch (e) {} finally { flushing = null; } })()),   // srv(서버가 못 적음)는 그 줄만 남기고 다음 줄로, 통신이 안 되면 멈춤
+    flush: () => flushing || (Q.last = Date.now(), flushing = (async () => { try { await chain; const all = await kv('ackq'), L = live(all); if (Array.isArray(all) && all.length > L.length) await edit(a => a); for (const x of L) { const j = await Q.run(x); if (j.fe && j.fe !== 'srv') break; } } catch (e) {} finally { flushing = null; } })()),   // 지난 줄은 여기서 지움. srv(서버가 못 적음)는 그 줄만 남기고 다음 줄로, 통신이 안 되면 멈춤
     /** 휴대폰이 막 깨어난 순간에는 통신이 안 될 수 있음(12/27 17:14 · 1/1 08:35) → 3·8·20초 뒤 다시. 그래도 남으면 다음 알림·누름·앱 열기 때 */
     soon: async () => { for (const ms of root.JDJ_ACK_WAIT || WAIT) { await chain; if (!live(await kv('ackq')).some(x => !x.sg || Q.sess)) return; await new Promise(r => setTimeout(r, ms)); await Q.flush(); } }
   };

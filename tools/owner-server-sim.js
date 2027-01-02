@@ -88,6 +88,7 @@ function make(o) {
   return {
     post, calls, notes, devId, acct, rows, session, endpoint, token: props.get('PUSH_TOKEN'),
     ledger: () => { try { return JSON.parse(props.get('PUSH_TEST_LEDGER') || '[]'); } catch (e) { return null; } },
+    sentTo2: (L, at) => { dyc.length = 0; L.forEach(x => dyc.push([x[1], 'k' + x[0], 'r-1', 'accepted', at, ''])); },
     sentTo: (ids, day, ref, at) => { dyc.length = 0; ids.forEach(x => dyc.push([ref, 'k' + x, 'r-1', 'accepted', at, ''])); },
     seen: () => resolve('ownerLedgerSeen')(resolve('PropertiesService').getScriptProperties()),   // 장부 + 보고 줄에서 계산한 수신·열람
     setLedger: L => props.set('PUSH_TEST_LEDGER', JSON.stringify(L)),
