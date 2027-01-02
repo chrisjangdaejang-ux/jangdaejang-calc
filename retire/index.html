@@ -54,6 +54,7 @@ h1{font-size:25px;margin:14px 0 6px}.lead{color:var(--sub);font-size:15.5px;line
 <script src="../assets/gongsi.js?v=5"></script>
 <script src="../assets/life-view.js?v=5"></script>
 <script src="../assets/retire-compare.js?v=1"></script>
+<script src="../assets/place-link.js?v=1"></script>
 </head>
 <body>
 <header class="top"><a class="brand" href="../" aria-label="집예보 홈">집예보</a><div class="badge plain">은퇴 후 살 곳</div></header>
@@ -82,6 +83,7 @@ async function draw(){
     const [gs, F] = await Promise.all([GS && GS.get ? GS.get({ code: p.code, dong: p.dong, jibun: p.jibun, apt: p.apt, band: p.band, area: p.ar || 0 }).catch(() => null) : null, LF && p.sd ? LF.load(DATA, p.sd) : null]);
     return RC.row(p, gs ? { v: gs.v, y: gs.y || +(String(gs.d || '').slice(0, 4)) } : null, LF && F ? LF.unit(F, RC.keyOf(p)) : null, $('age').value);
   }));
+  rows.forEach((r, i) => { const q = sel[i]; if (q && window.JDJ_PLINK) { const h = JDJ_PLINK.linkOf({ k: q.kind === 'o' ? 'offi' : q.kind === 'v' ? 'villa' : 'apt', g: q.code, d: q.dong, j: q.jibun, n: q.apt, b: q.band }).href; if (h) r.href = '../' + h.replace('&from=asst', ''); } });   // 비교 머리의 이름 → 그 단지 상세
   $('out').innerHTML = RC.html(rows);
   if (window.jdjStat) jdjStat('feature_use', { feature: 'retire_compare', n: Math.min(rows.length, 10) });
 }
