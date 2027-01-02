@@ -179,17 +179,18 @@
   function tradesOf(t) { const s0 = String(t || '').replace(/전세\s*가율|(?:전세|월세|전월세)\s*(?:를|을)?\s*(?:끼|안고|승계|놓|주고|받)|(?:월세|임대|전세)\s*(?:없는|없이|없고|수익|수입|보증\s*보험|대출|자금|사는|살고|살다|만기)|(?:전세|월세)(?=[^,.?!]{0,14}(?:사는데|살고\s*있|살아요|거주\s*중|사는\s*중))/g, '·'), out = new Set();
     [[/전월세|전\s*[·,]?\s*월세/, ['jeonse', 'wolse']], [/(?<!전)전세|(?<!전)월세|매매|매입|팔린|매물가/, null]].forEach(([re, v]) => { const g = new RegExp(re.source, 'g'); let m, n = 0; while ((m = g.exec(s0)) && n++ < 30) { if (negAt(s0, m.index + m[0].length)) continue; (v || [/전세/.test(m[0]) ? 'jeonse' : /월세/.test(m[0]) ? 'wolse' : 'sale']).forEach(x => out.add(x)); } }); return out; }
   /* ---------- 이번 말의 금액마다 역할과 방향 ---------- 숫자가 있는지가 아니라 무슨 금액인지(매매가·보증금·월세·대출이나 가진 돈)로 도구 칸과 짝지음. 한 곳에서만 읽음 */
-  const ROLE = [['sale', /매매가?|매입|집값|매물가/g], ['dep', /보증금|전세금|전세가?(?!\s*(?:율|끼))/g], ['mon', /월세|월\s*임대료/g], ['other', /대출|융자|현금|가진\s*돈|자기\s*자본|모은\s*돈|종잣돈|소득|연봉|월급|이자|관리비|빚/g]];
+  const ROLE = [['sale', /매매가?|매입|집값|매물가/g], ['dep', /보증금|전세금|전세가?(?!\s*(?:율|끼))/g], ['mon', /월세|임대료/g], ['other', /대출|융자|현금|가진\s*돈|자기\s*자본|모은\s*돈|종잣돈|소득|연봉|월급|이자|관리비|빚/g]];
   function amountsOf(t, money) { const s0 = String(t || ''), L = money(s0).map(m => ({ v: +m.v, i: m.i, s: String(m.s || '') })), g = /(월세|보증금)\s*(?:가|는|은|이)?\s*(\d{1,3}(?:,\d{3})+|\d{1,5})(?!\d|\s*(?:억|천|만|평|㎡|년|개월|층))/g; let m;
     while ((m = g.exec(s0))) { const i = m.index + m[0].length - m[2].length; if (!L.some(x => x.i <= i && x.i + x.s.length >= i + m[2].length)) L.push({ v: +m[2].replace(/,/g, ''), i, s: m[2] }); } L.sort((a, b) => a.i - b.i);
-    let pr = '?'; return L.map((x, k) => { const end = x.i + x.s.length, from = k ? L[k - 1].i + L[k - 1].s.length : 0, seg = s0.slice(from, x.i); let role = '?', at = -1; ROLE.forEach(([r, re]) => { re.lastIndex = 0; let h; while ((h = re.exec(seg))) if (h.index > at && !negAt(seg + ' ', h.index + h[0].length)) { at = h.index; role = r; } });
-      if (role === '?' && k && /^\s*(?:원)?\s*(?:이상|초과|이하|미만|부터|에서|까지|~|∼|〜|–|-|\s)*(?:,|그리고)?\s*$/.test(seg)) role = pr;   // '보증금 500만원 이상 1000만원 이하' — 범위의 두 경계는 같은 금액
+    let pr = '?', PAY = false; return L.map((x, k) => { const end = x.i + x.s.length, from = k ? L[k - 1].i + L[k - 1].s.length : 0, seg = s0.slice(from, x.i); let role = '?', at = -1, inh = false; ROLE.forEach(([r, re]) => { re.lastIndex = 0; let h; while ((h = re.exec(seg))) if (h.index > at && !negAt(seg + ' ', h.index + h[0].length)) { at = h.index; role = r; } });
+      if (role === '?' && k && /^\s*(?:원)?\s*(?:이상|초과|이하|미만|부터|에서|까지|~|∼|〜|–|-|\s)*(?:,|그리고)?\s*$/.test(seg)) { role = pr; inh = true; }   // '보증금 500만원 이상 1000만원 이하' — 범위의 두 경계는 같은 금액
       if (role === '?') { const a = s0.slice(end, k + 1 < L.length ? L[k + 1].i : s0.length), h = /^\s*(?:원)?\s*(?:짜리|대|정도|쯤)?\s*(?:이하|이상|미만|초과|까지|이내)?\s*(?:의|인)?\s*(전세|월세|매매|대출)/.exec(a); if (h) role = { 전세: 'dep', 월세: 'mon', 매매: 'sale', 대출: 'other' }[h[1]]; }
-      if (role === 'mon' && x.v > 3000) role = 'dep';   // '월세 3억 이하'는 달마다 내는 돈이 아니라 보증금
+      /* 3,000만 원이 넘는 '월세 3억 이하'는 보증금을 말한 것일 수 있음 — 코드가 정하지 않고 AI 가 고른 칸(월세·보증금)을 받음. 달마다 내는 돈이라고 말했으면(범위의 둘째 금액도) 월세뿐 */
+      if (k === 0 || role !== pr || !inh) PAY = /매달|매월|다달이|달마다|월마다|월\s*임대료|월에\s*내|한\s*달/.test(seg + ' ' + s0.slice(end, end + 14)); const amb = role === 'mon' && x.v > 3000 && !PAY ? 1 : 0;
       pr = role;
-      return { v: x.v, i: x.i, s: x.s, role, dir: dirOf(s0, x), neg: negAt(s0, end) }; }); }
+      return { v: x.v, i: x.i, s: x.s, role, amb, dir: dirOf(s0, x), neg: negAt(s0, end) }; }); }
   /** 이 도구 호출에서 그 금액이 들어갈 칸 이름들(앞의 것이 대표). 이 거래와 상관없는 금액이면 [] */
-  function moneyCols(name, c, x, dir) { const lo = dir === 'lo', r = x.role !== '?' ? x.role : c.trade === 'wolse' ? (x.v <= 1000 ? 'mon' : 'dep') : isLease(c) ? 'dep' : 'sale', P = lo ? ['price_min'] : ['price_max'];
+  function moneyCols(name, c, x, dir) { if (x.amb) return [...new Set(moneyCols(name, c, Object.assign({}, x, { amb: 0 }), dir).concat(moneyCols(name, c, Object.assign({}, x, { amb: 0, role: 'dep' }), dir)))]; const lo = dir === 'lo', r = x.role !== '?' ? x.role : c.trade === 'wolse' ? (x.v <= 1000 ? 'mon' : 'dep') : isLease(c) ? 'dep' : 'sale', P = lo ? ['price_min'] : ['price_max'];
     if (r === 'other') return []; if (name === 'budget_search') return c.trade === 'wolse' ? (r === 'mon' ? (lo ? [] : ['rent_max']) : r === 'dep' ? (lo ? [] : ['deposit_max', 'max']) : []) : r === (isLease(c) ? 'dep' : 'sale') ? (lo ? ['min'] : isLease(c) ? ['max', 'deposit_max'] : ['max']) : [];
     if (name === 'area_trades') return isLease(c) ? (r === 'dep' ? P : r === 'mon' && c.trade !== 'jeonse' ? [lo ? 'rent_min' : 'rent_max'] : []) : r === 'sale' ? P : [];
     if (name === 'region_rank') return r === 'sale' ? P : []; if (name === 'nonres_rank') return r === { jeonse: 'dep', wolse: 'mon' }[c.trade] || (c.trade === 'sale' && r === 'sale') ? P : []; return []; }

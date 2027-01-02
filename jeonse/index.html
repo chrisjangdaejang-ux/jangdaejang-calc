@@ -657,7 +657,7 @@ function checkPanel(kind){
 /* ---------- 우리 동네 전세 흐름(구 사실 정보) ---------- */
 /* 입주 예정 단지 → 그 분양 공고, 이주 구역 → 그 정비구역 화면(대표 1/2 '나열된 부동산을 누르면 그 부동산으로'). 같은 시·군·구에서 이름이 똑같은 곳이 공식 목록에 딱 하나일 때만 이음(place-link uniqueId). 칸이 화면에 보일 때만 목록을 받음 */
 function factLinks(code, box){
-  const L = [...box.querySelectorAll('[data-pl]')], PL = window.JDJ_PLACE; if (!L.length || !PL || !PL.uniqueId) return;
+  const L = [...box.querySelectorAll('[data-pl]')], PL = window.JDJ_PLINK; if (!L.length || !PL || !PL.uniqueId) return;
   const go = async k => { const E = L.filter(x => x.dataset.pl === k); if (!E.length) return; let D; try { D = await getJ(k === 'cy' ? 'bunyang/notices.json' : 'redev/zone/index.json'); } catch (e) { return; }
     E.forEach(x => { if (!x.isConnected) return; const id = PL.uniqueId(k === 'cy' ? (D.rows || []).filter(y => y && y.src === 'apt') : D.z, code, x.textContent, k === 'cy' ? 'no' : 'id'), h = id && PL.linkOf({ k, id }).href; if (!h) return; const a = document.createElement('a'); a.href = '../' + h.replace('&from=asst', ''); a.className = 'plk'; a.textContent = x.textContent; a.dataset.track = 'jeonse_fact_' + k; x.replaceWith(a); }); };
   const run = () => { go('cy'); go('zone'); }, f = L[0].closest('.facts') || box;

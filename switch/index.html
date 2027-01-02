@@ -1471,7 +1471,7 @@ function renderVs(){
   const S=L.S, cd=nd2.cost;
   const row=(k,a,b,cls)=>`<tr class="${cls||''}"><td>${k}</td><td>${a}</td><td>${b}</td></tr>`;
   $('vsRes').innerHTML=`<div class="vssum">${sum.join(' ')}</div>
-    <table class="vs"><thead><tr><th>오늘 기준</th><th>지금 집 유지</th><th>갈아타기<br>${name}${x?`<br>${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_compare','sm')}`:''}</th></tr></thead><tbody>
+    <table class="vs"><thead><tr><th>오늘 기준</th><th>지금 집 유지</th><th>갈아타기<br>${x?nmGo(x):name}${x?`<br>${PB(x.code,x.dong,x.apt,x.band,x.u&&x.u[8],'switch_compare','sm')}`:''}</th></tr></thead><tbody>
     ${row('집값 (시세)', fmtW(L.sale), fmtW(P2))}
     ${row('주택담보대출', fmtW(L.oldLoan), fmtW(nd2.loan.L))}
     ${row('손에 남는 현금', fmtW(L.extra), fmtW(cm.cashLeft))}
