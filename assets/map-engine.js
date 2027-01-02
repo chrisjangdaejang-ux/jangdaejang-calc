@@ -83,23 +83,31 @@
     try { if (el.__jmLeaf) el.__jmLeaf.remove(); } catch (e) {} el.__jmLeaf = null;
     el.innerHTML = ''; try { delete el._leaflet_id; } catch (e) {} if (el.classList) [...el.classList].filter(c => /^leaflet-/.test(c)).forEach(c => el.classList.remove(c)); if (el.style) el.style.position = '';
   }
+  /** 미리 보기의 모든 기다림은 step 을 지남 — 기다리는 사이 로그아웃·계정 바뀜·주소에서 빠짐이면 그 자리에서 멈춤(ChatGPT #1085: 지도 파일을 기다리는 사이가 빠져 있었음).
+      그림 주소를 만드는 곳(leaflet 의 live)에서도 다시 봐서, 권한이 없으면 브이월드 주소가 아예 만들어지지 않음 */
   async function preview(el, v, s) {
-    const key = await vwKey(); if (!bgStill(s)) return {}; if (!key) return { why: '지도 키를 받지 못했어요' };
-    const pic = await probe(TILES.vworld(key).url); if (!bgStill(s)) return {}; if (!pic) return { why: '지도 그림을 받지 못했어요' };
-    /* 지도 파일을 못 받거나 그리다 멈추면: 반쯤 그린 것을 걷어 내고 지금 지도로 */
-    try { const map = await leaflet(el, v, 'vworld', key); if (!bgStill(s)) { bgClean(el); return {}; } bgGuard(el, s); return { map }; } catch (e) { bgClean(el); return { why: '지도를 그리지 못했어요' }; }
+    const GONE = {}, live = () => bgStill(s), step = async p => { const x = await p; if (!live()) throw GONE; return x; };
+    try {
+      const key = await step(vwKey()); if (!key) return { why: '지도 키를 받지 못했어요' };
+      if (!await step(probe(TILES.vworld(key).url))) return { why: '지도 그림을 받지 못했어요' };
+      try { await step(leafletLib()); const map = await step(leaflet(el, v, 'vworld', key, live)); bgGuard(el, s); return { map }; }
+      catch (e) { bgClean(el); if (e === GONE) throw e; return live() ? { why: '지도를 그리지 못했어요' } : {}; }      // 지도 파일을 못 받거나 그리다 멈추면 반쯤 그린 것을 걷어 냄
+    } catch (e) { const n = document.getElementById('jmBg'); if (n) n.remove(); return {}; }
   }
 
   /* ---------- Leaflet ---------- */
-  async function leaflet(el, v, tiles, key) {
-    if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); }
+  const leafletLib = async () => { if (!root.L) { css(LEAF + 'leaflet.css'); await script(LEAF + 'leaflet.js'); } };
+  async function leaflet(el, v, tiles, key, live) {
+    await leafletLib(); if (live && !live()) throw new Error('권한 없음');
     const L = root.L;
     const map = L.map(el, { zoomControl: false, minZoom: 6, maxZoom: 19, tap: false, preferCanvas: true, zoomSnap: 1, wheelPxPerZoomLevel: 120,
       maxBounds: [[32.5, 123.5], [39.2, 132.2]], maxBoundsViscosity: 0.8 }); if (key) el.__jmLeaf = map; map.setView([v.lat, v.lng], v.zoom);
     const t = tiles === 'vworld' ? TILES.vworld(key || CFG.VWORLD_KEY) : TILES.osm();
-    const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o)).addTo(map);
+    const layer = L.tileLayer(t.url, Object.assign({ updateWhenIdle: true, keepBuffer: 2, crossOrigin: false }, t.o));
+    if (live) { const url = layer.getTileUrl; layer.getTileUrl = function (c) { return live() ? url.call(this, c) : L.Util.emptyImageUrl; }; }
+    layer.addTo(map);
     if (key) {                      // 미리 보기: 다른 지도로 몰래 바꾸지 않고 몇 장을 못 받았는지 그대로 보여 줌(비교하려고 여는 화면)
-      let ok = 0, no = 0; const say = () => bgNote('배경지도 시험 중 · 브이월드(국토교통부) · 받은 그림 ' + ok + '장' + (no ? ' · 못 받음 ' + no + '장' : ''));
+      let ok = 0, no = 0; const say = () => live() && bgNote('배경지도 시험 중 · 브이월드(국토교통부) · 받은 그림 ' + ok + '장' + (no ? ' · 못 받음 ' + no + '장' : ''));
       layer.on('tileload', () => { ok++; say(); }); layer.on('tileerror', () => { no++; say(); }); say();
     } else if (tiles === 'vworld') {       // 브이월드 키가 이 주소에서 안 되면(도메인 미등록 등) 공식 OSM 으로 한 번만 바꾼다
       let bad = 0; layer.on('tileerror', () => { if (++bad === 6) { map.removeLayer(layer); const o = TILES.osm(); L.tileLayer(o.url, o.o).addTo(map); } });
