@@ -7,7 +7,7 @@
    예전에는 assets/assistant-hybrid.js 안에 있던 함수(md·tblH·tradeTablesH·calcViewsH·CSS)를 글자 그대로 옮겼어요(12/22, 화면 변화 없음). */
 (function (root) {
   'use strict';
-  const PL = () => root.JDJ_PLINK || (typeof require === 'function' ? (() => { try { return require('./place-link.js'); } catch (x) { return null; } })() : null);
+  const PL = () => root.JDJ_PLINK || null;   // 이름 잇기(assets/place-link.js) — 이 파일은 다른 파일을 부르지 않고, 화면이 먼저 읽어 둔 것만 씀
   /** opt.places(도구가 준 부동산 — place-link compact) · opt.href: AI 가 글로 다시 쓴 표·목록의 줄이 그 가운데 정확히 하나일 때만 이름을 이음 */
   function md(text, e, opt) {
     const P = opt && Array.isArray(opt.places) && opt.places.length ? opt.places : null, pl = P ? PL() : null;
