@@ -30,7 +30,7 @@ check('원고(omApply)·첫 화면(anchorEl·firstView) 그대로', /function om
 console.log(`내 비서 입력·스크롤 코드: ${pass}개 통과, ${fail}개 실패`);
 
 /* ---------- ② 화면 ---------- */
-let pw = null; try { pw = require('playwright'); } catch (e) {}
+let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
 const LIVE = process.env.ASST_KB_URL || '';
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };

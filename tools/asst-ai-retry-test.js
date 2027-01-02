@@ -3,7 +3,7 @@
    Playwright 412×900, 서버 모의: llm 첫 번째는 실패(why fail), 두 번째는 정상 답. 실행: node tools/asst-ai-retry-test.js */
 'use strict';
 const fs = require('fs'), path = require('path'), http = require('http');
-let pw = null; try { pw = require('playwright'); } catch (e) {}
+let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 시험 건너뜀'); process.exit(0); }
 const ROOT = path.join(__dirname, '..'), FX = path.join(__dirname, 'fixtures', 'owner-seq');
 let ok = 0, bad = 0;
