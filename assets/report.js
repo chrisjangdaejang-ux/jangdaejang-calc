@@ -475,7 +475,7 @@
      홈 화면 추가 안내·다른 창이 떠 있거나 지도 화면이면 띄우지 않음 */
   function hint() {
     if (lget(HINT) || document.getElementById('jrp-hint')) return;
-    if (document.querySelector('.jdjpwa') || document.getElementById('jrp-bg') || modalOpen() || mapSide()) return;
+    if (document.querySelector('.jdjpwa') || document.getElementById('jrp-bg') || modalOpen() || mapSide() || document.getElementById('mwrap')) return;   // mwrap = 지도 칸: mapSide 는 PC 옆 목록만 알아봐서 휴대폰 지도에서는 말풍선이 단지 표시를 덮고, 누르면 의견 창이 열렸음(1/2)
     lset(HINT, '1');
     var h = document.createElement('div'); h.id = 'jrp-hint'; h.setAttribute('role', 'button'); h.setAttribute('tabindex', '0');
     h.innerHTML = '틀린 내용이나 원하는 기능을 알려 주시면 고쳐서 답장 드려요<button type="button" aria-label="안내 닫기">×</button>';
