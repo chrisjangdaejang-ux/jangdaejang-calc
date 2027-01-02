@@ -10,8 +10,8 @@
 'use strict';
 const fs = require('fs'), path = require('path');
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { try { ({ chromium } = require(process.env.PLAYWRIGHT_PATH || '/opt/npm-tools/node_modules/playwright')); } catch (e2) { chromium = null; } }
-if (require.main === module && (!chromium || !fs.existsSync(chromium.executablePath()))) { console.log('이름 누르기 화면 시험: 브라우저가 없어 건너뜀'); process.exit(0); }
-const arg = (k, d) => (process.argv.find(a => a.startsWith('--' + k + '=')) || '=' + d).split('=')[1].split(',').filter(Boolean);
+if (require.main === module && !process.argv.includes('--list') && (!chromium || !fs.existsSync(chromium.executablePath()))) { console.log('이름 누르기 화면 시험: 브라우저가 없어 건너뜀'); process.exit(0); }
+const arg = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return (a ? a.slice(k.length + 3) : String(d)).split(',').filter(Boolean); };   // 값 안의 '=' (주소)에서 잘리지 않게
 const nr = kind => r => ['nonres_rank', { kind, region: r }];
 const KINDS = { apt: [r => ['region_rank', { region: r, metric: 'hi' }], '가장 비싼 아파트는 어떤 아파트지?'], offi: [nr('offi'), '비싼 오피스텔 순위'], villa: [nr('villa'), '비싼 빌라 순위'], house: [nr('house'), '비싼 단독주택 순위'], shop: [nr('shop'), '비싼 상가 순위'],
   building: [nr('building'), '비싼 건물 순위'], factory: [nr('factory'), '비싼 공장 순위'], land: [nr('land'), '비싼 땅 순위'], jeonse: [nr('jeonse'), '전세 비싼 곳 순위'], budget: [r => ['budget_search', { deal: 'sale', kind: 'apt', region: r, max: 50000 }], '5억 이하 아파트 추천'],
@@ -116,9 +116,10 @@ module.exports = { oracle, values, won, target, look, judge, gate };
 if (require.main !== module) return;
 
 const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', '140')[0], T0 = Date.now(), left = () => SEC * 1000 - (Date.now() - T0), MODE = arg('mode', 'ask')[0], LIVE = process.env.NL_BASE || '', STAGE = LIVE ? 'now' : 'fixed';   // NL_BASE = 지금 공개된 사이트 주소(읽기만)
+const LIST = process.argv.includes('--list');   // 계획만 적고 끝(브라우저·통신 없이 단위 시험에서 확인)
 (async () => {
-  const srv = LIVE ? null : await SV.start(0), base = LIVE || `http://127.0.0.1:${srv.address().port}${L.SITE}`, dataB = base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + 'data/', b = await chromium.launch(), TX = new Map(), out = [];
-  const ix = await (await fetch(dataB + 'index.json')).json(), NMS = new Map(JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sgg-names.json'), 'utf8')).map(x => [x[0], { sido: x[1], name: x[2] }])), gOf = g => NMS.get(String(g)),   // 공식 256곳(공개 이름표에서 빠진 영양군·옹진군까지)
+  const srv = LIVE || LIST ? null : await SV.start(0), base = LIVE || `http://127.0.0.1:${srv ? srv.address().port : 0}${L.SITE}`, dataB = base.replace('/jangdaejang-calc/', '/jangdaejang-data/') + 'data/', b = LIST ? null : await chromium.launch(), TX = new Map(), out = [];
+  const NM0 = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'sgg-names.json'), 'utf8')), ix = LIST ? { sgg: {}, sido: [...new Set(NM0.map(x => x[1]))].map(n => ({ name: n, short: n.slice(0, 2) })) } : await (await fetch(dataB + 'index.json')).json(), NMS = new Map(NM0.map(x => [x[0], { sido: x[1], name: x[2] }])), gOf = g => NMS.get(String(g)),   // 공식 256곳(공개 이름표에서 빠진 영양군·옹진군까지)
      shortOf = s => (ix.sido.find(x => x.name === s) || {}).short;
   async function ctx(dv, ask) {
     const cx = await b.newContext(DEV[dv]), miss = []; await L.blockOutside(cx);
@@ -201,15 +202,17 @@ const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', 
     } catch (e) { say(Object.assign(head, { v: '실패', why: [String(e.message).split('\n')[0].slice(0, 120)] })); } finally { await cx.close().catch(() => {}); } }
 
   let NAMES = []; const Q = [], DV = arg('dev', 'phone,pc'), KS = arg('kinds', Object.keys(KINDS).join(',')), sd0 = arg('sd', '제주'), dvs = i => (DV[0] === 'alt' ? [i % 2 ? 'pc' : 'phone'] : DV);
-  if (MODE === 'pages') { const S = new Set(); for (const g of ['11680', '11650', '50110']) for (const f of ['price/', 'offi/']) { const d = await (await fetch(dataB + f + g + '.json')).json().catch(() => null); ((d || {}).units || []).forEach(u => { const n = String(Array.isArray(u) ? u[2] : u.n || '').replace(/\s/g, ''); if (n.length >= 4 && /[가-힣]/.test(n)) S.add(n); }); } NAMES = [...S];
-    arg('pages', ['', 'stats/', 'rank/', 'rank/?sd=s00', 'brief/', 'alerts/', 'weekly/', 'dongne/', 'value/', 'buy/', 'buy/report/', 'switch/', 'switch/rent/', 'check/', 'comm/', 'villa/', 'villa/zone/', 'bunyang/', 'chungyak/', 'ask/', 'temp/', 'map/', 'all/', 'track/', 'retire/', 'plan/', 'oneroom/', 'jeonse/', 'community/', 'factors/', 'mine/', 'mine/?t=o', 'mine/?t=v', 'mine/?t=c', 'trades/?k=apt&g=11680&gu=%EA%B0%95%EB%82%A8%EA%B5%AC&d=%EB%8C%80%EC%B9%98%EB%8F%99', 'mine/?d=11680%7C%EB%8C%80%EC%B9%98%EB%8F%99%7C316%7C%EC%9D%80%EB%A7%88', 'jeonse/?k=a&g=11680'].join(',')).forEach((p, i) => dvs(i).forEach(dv => Q.push({ page: 1, p, dv }))); }
+  if (MODE === 'pages') { const S = new Set(); for (const g of LIST ? [] : ['11680', '11650', '50110']) for (const f of ['price/', 'offi/']) { const d = await (await fetch(dataB + f + g + '.json')).json().catch(() => null); ((d || {}).units || []).forEach(u => { const n = String(Array.isArray(u) ? u[2] : u.n || '').replace(/\s/g, ''); if (n.length >= 4 && /[가-힣]/.test(n)) S.add(n); }); } NAMES = [...S];
+    arg('pages', ['./', 'stats/', 'rank/', 'rank/?sd=s00', 'brief/', 'alerts/', 'weekly/', 'dongne/', 'value/', 'buy/', 'buy/report/', 'switch/', 'switch/rent/', 'check/', 'comm/', 'villa/', 'villa/zone/', 'bunyang/', 'chungyak/', 'ask/', 'temp/', 'map/', 'all/', 'track/', 'retire/', 'plan/', 'oneroom/', 'jeonse/', 'community/', 'factors/', 'mine/', 'mine/?t=o', 'mine/?t=v', 'mine/?t=c', 'trades/?k=apt&g=11680&gu=%EA%B0%95%EB%82%A8%EA%B5%AC&d=%EB%8C%80%EC%B9%98%EB%8F%99', 'mine/?d=11680%7C%EB%8C%80%EC%B9%98%EB%8F%99%7C316%7C%EC%9D%80%EB%A7%88', 'jeonse/?k=a&g=11680'].join(',')).forEach((p, i) => dvs(i).forEach(dv => Q.push({ page: 1, p, dv }))); }
   else if (MODE === 'detail') { let i = 0; (sd0[0] === 'sgg' ? [...NMS.keys()].sort() : sd0).forEach(g => arg('kinds', 'apt,offi,villa,shop,ja,jv,jo').forEach(ty => dvs(i++ + (+g % 2)).forEach(dv => Q.push({ det: 1, g, ty, dv })))); }
   else if (sd0[0] === 'sgg' || /^\d{5}$/.test(sd0[0])) { let i = 0; (sd0[0] === 'sgg' ? [...NMS.keys()].sort() : sd0).forEach(g => KS.forEach(k => dvs(i++ + (+g % 2)).forEach(dv => Q.push({ rg: g, sd: gOf(g).name, r: `${shortOf(gOf(g).sido)} ${gOf(g).name}`, k, dv })))); }
   else { (sd0[0] === 'all' ? ix.sido.map(s => s.short) : sd0).forEach(sd => KS.forEach((k, i) => dvs(i).forEach(dv => Q.push({ sd, k, dv }))));
     /* 전국 누르기에서 그래프가 비었던 곳(거래가 드문 동·코드 없는 구역)과 공장 호실은 기본 시험에 늘 함께 */
     if (sd0.join() === '제주' && KS.length === Object.keys(KINDS).length) DV.forEach(dv => { [['서울', 'building'], ['서울', 'land'], ['서울', 'redev'], ['세종', 'building'], ['세종', 'redev']].forEach(([sd, k]) => Q.push({ sd, k, dv })); ['28200', '11530'].forEach((g, i) => Q.push({ g, last: !!i, dv })); }); }
   Q.splice(0, +arg('skip', '0')[0] || 0);
-  { const [i, n] = arg('part', '1/1')[0].split('/').map(Number); if (n > 1) { const K2 = Q.filter((x, k) => k % n === i - 1); Q.splice(0, Q.length, ...K2); } }   // 여러 칸으로 나눠 돌리기(합치면 빠짐·겹침 없음) Q.forEach((j, i) => { j.id = i + 1; }); const total = Q.length, IDS = Q.map(j => j.id);
+  { const [i, n] = arg('part', '1/1')[0].split('/').map(Number); if (n > 1) { const K2 = Q.filter((x, k) => k % n === i - 1); Q.splice(0, Q.length, ...K2); } }   /* 여러 칸으로 나눠 돌리기(합치면 빠짐·겹침 없음) */
+  Q.forEach((j, i) => { j.id = i + 1; }); const total = Q.length, IDS = Q.map(j => j.id);
+  if (LIST) { console.log(JSON.stringify(Q)); return; }
   await Promise.all(Array.from({ length: +(process.env.NL_PAR || 6) }, async () => { while (Q.length && left() > 32000) { const j = Q.shift(); await (j.page ? page(j) : j.det ? detail(j) : j.g ? direct(j) : ask(j)); } }));
   await b.close(); if (srv) srv.close(); const G = gate(IDS, out);
   console.log(`이름 누르기: 계획 ${total} 가운데 ${total - G.miss} · 누른 횟수 ${out.filter(r => r.d).length} — ` + Object.keys(G.C).map(k => `${k} ${G.C[k]}`).join(' · ') + (G.miss ? ` · 못 돌린 것 ${G.miss}` : '') + (G.odd || G.dup ? ` · 계획과 다른 결과 ${G.odd + G.dup}` : ''));
