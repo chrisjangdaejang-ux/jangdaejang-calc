@@ -188,7 +188,7 @@ self.addEventListener('pushsubscriptionchange', e => {
 /* 12/27 수신 기록이 서버에 안 닿을 때(대표 12/27 17:14 — 시험 알림은 휴대폰에 떴는데 서버에는 도착(rx)·수신 확인이 0, 12/24 이후 계속):
    예전엔 보내기 실패를 그냥 버렸어요(.catch(() => null)) — 휴대폰이 절전에서 막 깨어나 통신이 안 되면 기록이 영영 사라지고 이유도 몰랐음.
    ① 서버 주소: 받아 오면 기기 저장소(kv 'api')에 기억, 못 받으면 기억해 둔 주소로(통신 한 번 덜 기대게)
-   ② 보내기 실패(주소 못 찾음 api·통신 끊김 net·시간 초과 to·응답 오류 http)면 그 기록을 kv 'ackq'(최근 20개·하루 지난 것 버림)에 남기고
+   ② 보내기 실패(주소 못 찾음 api·통신 끊김 net·시간 초과 to·응답 오류 http·서버가 적지 못함 srv)면 그 기록을 kv 'ackq'(최근 20개·하루 지난 것 버림)에 남기고
       다음 알림·알림 누름·앱 열기 때 다시 보냄. 늦게 보낸 것에는 late(분)·fe(처음 실패 이유)를 붙여 서버가 실제 시각과 이유를 기록. 본문·주소는 보내지 않음 */
 const API_RE = /^https:\/\/script\.google\.com\//;
 const kvWait = (p, ms) => Promise.race([p, new Promise(r => setTimeout(() => r(null), ms))]);
@@ -201,7 +201,7 @@ async function ackApi() {
   return API_RE.test(String(k || '')) ? String(k) : '';
 }
 async function ackPost(api, body) {
-  try { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); return r && r.ok ? '' : 'http'; }
+  try { const r = await fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), signal: AbortSignal.timeout(15000) }); if (!r || !r.ok) return 'http'; const j = await r.json().catch(() => null); return j && j.ok === true ? '' : 'srv'; }   // 1/2 구글 서버는 잠금 실패도 HTTP 200 으로 답함 → 본문의 ok 를 본 뒤에만 보낸 것으로(#1074 지적 3)
   catch (err) { return err && (err.name === 'TimeoutError' || err.name === 'AbortError') ? 'to' : 'net'; }
 }
 let ackQChain = Promise.resolve();   // 도착·수신 확인이 동시에 실패해도 하나가 지워지지 않게 한 줄로 차례대로 저장
@@ -232,7 +232,8 @@ function ackFlush() {
       for (let i = 0; i < a.length; i++) {
         const x = a[i];
         const fe2 = await ackPost(api, Object.assign({}, x.b, { late: Math.max(0, Math.min(1440, Math.floor((Date.now() - x.at) / 60000))), fe: x.fe }));
-        if (fe2) break;   // 하나가 또 실패하면 나머지는 다음에(통신이 아직 안 될 때 시간 낭비 없게)
+        if (fe2 === 'srv') continue;   // 서버가 못 적음 — 이 기록은 남기고 다음 기록은 보내 봄(하나가 뒤를 막지 않게)
+        if (fe2) break;   // 통신이 안 되면 나머지는 다음에(시간 낭비 없게)
         done[key(x)] = 1; sent++;
       }
       /* 보낸 것만 지움 — 다시 보내는 사이에 새로 남긴 기록은 그대로(같은 줄로 차례대로) */
@@ -329,9 +330,11 @@ function pushShow(t) {
 self.addEventListener('push', e => {
   const om = omPayload(e), rp = om ? null : rpPayload(e);
   const rx = om ? pushAckSend(om, 'rx') : Promise.resolve();
-  e.waitUntil(Promise.all([ackFlush().catch(() => 0), rx, (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
+  /* 표시(shown) 확인은 알림을 띄운 뒤에만. 띄우기에 실패해도 도착(rx) 보고는 따로 끝까지 다시 보냄(#1074 지적 3) — 실패는 마지막에 그대로 알림 */
+  const show = (om ? omShow(om) : rp ? rpShow(rp) : asstText()).catch(() => ({ title: '집예보 비서', body: '오늘 소식을 정리했어요. 눌러서 확인해 보세요.' }))
     .then(t => pushShow(t))
-    .then(se => pushAckSend(om, '', se))]).then(() => om ? ackSoon().catch(() => 0) : 0));   // 알림을 띄운 뒤에만 수신 확인(띄우기 실패면 확인을 보내지 않아 경보가 감)
+    .then(se => pushAckSend(om, '', se));
+  e.waitUntil(Promise.all([ackFlush().catch(() => 0), rx.catch(() => 0), show.catch(() => 0)]).then(() => om ? ackSoon().catch(() => 0) : 0).then(() => show));
 });
 /* 알림 누름 → 내 비서 열기. 이미 열린 창이 있어도 '진짜로 새로 불러오기'(주소에 n=시각을 붙여 같은 쪽 안 이동이 되지 않게).
    예전엔 주소 끝(#m=)만 다른 주소로 옮겨서 브라우저가 새로 불러오지 않고 열려 있던 예전 판 화면을 그대로 앞으로 가져왔어요

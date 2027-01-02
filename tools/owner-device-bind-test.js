@@ -24,8 +24,9 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   const SES_OWNER = 'a'.repeat(64), SES_OTHER = 'b'.repeat(64);
 
   /* ---------- 서버(가짜 시트·속성) ---------- */
+  const AO = 'h' + crypto.createHash('sha256').update('push|OWNER').digest('hex').slice(0, 24);   // 운영자 계정 표식(1/2 — 대표 원고는 이 표식이 있는 기기에만)
   const mkServer = () => {
-    const rows = [['k' + IOLD, EOLD, 1, '', '2026-12-18', '2026-12-21', '2026-12-21', KEY, 1], ['k' + INEW, ENEW, 1, '', '2026-12-05', '', '2026-12-05', KEY, '']];
+    const rows = [['k' + IOLD, EOLD, 1, '', '2026-12-18', '2026-12-21', '2026-12-21', KEY, 1, AO], ['k' + INEW, ENEW, 1, '', '2026-12-05', '', '2026-12-05', KEY, '', '']];
     const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: IOLD, PUSH_TEST_LEDGER: '[]' }, notes = [];
     const P = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { props[k] = String(v); } };
     const sh = {
@@ -33,18 +34,19 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
       getRange: (r, c, nr, nc) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); }, getValues: () => [['키', '대표']] }),
       appendRow: a => rows.push(a.slice()), deleteRow: i => rows.splice(i - 2, 1)
     };
-    const src = [cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function pushOmTargetsPlan', '/** Cloudflare 08:00 발송 결과'),
+    const src = [cut('function pushKeyCell', 'function pushHeadFix'), cut('function pushHeadFix', '/** 대표 원고를 받을 기기'), cut('function ownerAdminAccts', '/** Cloudflare 08:00 발송 결과'),
       cut('function pushOmLedgerPlan', '/* v170 모든 사용자'), cut('function pushDailyTargetsPlan', 'function pushDailyLedgerGet'), cut('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'),
       cut('function pushAckPlan', '/** v185 Cloudflare: 발송(접수)'), cut('function pushOmNoAckPlan', '/** v185 알림 신청 줄 진단'), cut('function ownerTestLedger', '/** v172 Cloudflare 발송 길이')].join('\n');
     const env = {
       PropertiesService: { getScriptProperties: () => P }, parseJ: (v, d) => { try { return v ? JSON.parse(v) : d; } catch (e) { return d; } }, pushCntBad: () => {}, omSendWindow: () => true, uSheet: () => ({ appendRow() {} }), book: () => ({ getSheetByName: n => n === '알림신청' ? sh : null }), pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()),
       SH_PUSH: '알림신청', ymd: () => '2026-12-23', uKey: id => 'k' + id, cellSafe: s => s, pushId: e => sha32(e), pushCodes: () => [], pushIsOpen: () => false, PUSH_PV_MAX: 20, PUSH_MAX: 5000, pushDailyLedgerGet: () => [], hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] },
+      DYC_TRY: 5, PUSH_ACCT: /^h[0-9a-f]{24}$/, hashOf: t => 'h' + crypto.createHash('sha256').update(t).digest('hex'), bAdminIds: () => ['OWNER'], pushAcctOf: b => b && b.s === SES_OWNER ? AO : '',
       PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, OWNER_MID, ownerSendNote: (_, o) => notes.push(o.result), bOps: () => true, ownerGoneAlert: () => false,
       sessionUser: s => { if (s === SES_OWNER) return { k: 'OWNER' }; if (s === SES_OTHER) return { k: 'FRIEND' }; throw Error('auth'); }, bIsAdmin: k => k === 'OWNER'
     };
     const names = Object.keys(env);
-    const api = new Function(...names, src + '\nreturn { pushSub, pushOmTargetsPlan, pushOmLedgerPlan, pushOmLedger, pushDailyTargetsPlan, pushAck, pushOmNoAck, pushOmResent, ownerResendPlan, ownerStalePlan, ownerStaleSweep };')(...names.map(k => env[k]));
-    return Object.assign(api, { rows, props, notes, targets: () => api.pushOmTargetsPlan(rows, props.PUSH_TEST_DEVICE_ID), daily: () => api.pushDailyTargetsPlan(rows, props.PUSH_TEST_DEVICE_ID, [], 'daily-20261223-v1', 'c'.repeat(64)) });
+    const api = new Function(...names, src + '\nreturn { pushSub, pushOmTargetsPlan, ownerAuthRows, pushOmLedgerPlan, pushOmLedger, pushDailyTargetsPlan, pushAck, pushOmNoAck, pushOmResent, ownerResendPlan, ownerStalePlan, ownerStaleSweep };')(...names.map(k => env[k]));
+    return Object.assign(api, { rows, props, notes, targets: () => api.pushOmTargetsPlan(api.ownerAuthRows(rows), props.PUSH_TEST_DEVICE_ID), daily: () => api.pushDailyTargetsPlan(rows, props.PUSH_TEST_DEVICE_ID, [], 'daily-20261223-v1', 'c'.repeat(64)) });
   };
 
   /* 12/23 08:00 그대로: 원고는 OLD 한 곳으로만, 공용 원고는 NEW 로 */
@@ -71,28 +73,29 @@ const sha32 = s => crypto.createHash('sha256').update(String(s), 'utf8').digest(
   const realNow = Date.now; Date.now = () => T + 5000;
   try { r = S.pushOmLedger({ request: 'cf-1', mid: MID, msha: MSHA, day: '2026-12-23', n: 2, okN: 2, gone: [], to: [IOLD, INEW] }); } finally { Date.now = realNow; }
   let L = JSON.parse(S.props.PUSH_TEST_LEDGER);
-  check('② 발송 기록에 기기마다 접수(번호 앞 6자만, 전체 번호·주소 없음)', r.ok && L[0].status === 'accepted' && L[0].to.join() === [IOLD.slice(0, 6), INEW.slice(0, 6)].join() && !S.props.PUSH_TEST_LEDGER.includes(IOLD) && !S.props.PUSH_TEST_LEDGER.includes('fcm'), L[0]);
+  check('② 발송 기록에 기기마다 접수(번호 전체 — 서버 안에서만, 알림 주소 없음)', r.ok && L[0].status === 'accepted' && L[0].to.join() === [IOLD, INEW].join() && !S.props.PUSH_TEST_LEDGER.includes('fcm'), L[0]);
 
   /* ③ 오래된 대표 줄 정리 */
-  const E = (at, by) => ({ at, done: at, day: '2026-12-2x', mid: MID, msha: MSHA, status: 'accepted', to: [IOLD.slice(0, 6), INEW.slice(0, 6)], recvBy: by });
+  const E = (at, by) => ({ at, done: at, day: '2026-12-2x', mid: MID, msha: MSHA, status: 'accepted', to: [IOLD, INEW], recvBy: by });
   const ownRows = [['k' + IOLD, '', 1, '', '', '', '', KEY, 1], ['k' + INEW, '', 1, '', '', '', '', KEY, 1]], N0 = T + 86400000 * 2;
-  check('③ 2번 연속 OLD 미수신·NEW 수신 → OLD 만 뗌', S.ownerStalePlan(ownRows, [E(T, [INEW.slice(0, 6)]), E(T + 86400000, [INEW.slice(0, 6)])], N0, '').join() === IOLD);
-  check('③ 1번만 못 받음 → 아직 안 뗌', S.ownerStalePlan(ownRows, [E(T, [IOLD.slice(0, 6), INEW.slice(0, 6)]), E(T + 86400000, [INEW.slice(0, 6)])], N0, '').length === 0);
+  check('③ 2번 연속 OLD 미수신·NEW 수신 → OLD 만 뗌', S.ownerStalePlan(ownRows, [E(T, [INEW]), E(T + 86400000, [INEW])], N0, '').join() === IOLD);
+  check('③ 1/2 앞 6자만 같은 다른 번호의 수신은 판단에 안 씀', S.ownerStalePlan(ownRows, [E(T, [INEW.slice(0, 6) + 'f'.repeat(26)]), E(T + 86400000, [INEW.slice(0, 6) + 'f'.repeat(26)])], N0, '').length === 0);
+  check('③ 1번만 못 받음 → 아직 안 뗌', S.ownerStalePlan(ownRows, [E(T, [IOLD, INEW]), E(T + 86400000, [INEW])], N0, '').length === 0);
   check('③ 두 기기 다 못 받음(휴대폰 쪽 문제일 수 있음) → 아무것도 안 뗌', S.ownerStalePlan(ownRows, [E(T, []), E(T + 86400000, [])], N0, '').length === 0);
   check('③ 대표 기기가 1대뿐이면 절대 안 뗌', S.ownerStalePlan([ownRows[0]], [E(T, []), E(T + 86400000, [])], N0, '').length === 0);
-  check('③ 보낸 지 10분 안 기록은 아직 안 셈(늦게 오는 수신 확인)', S.ownerStalePlan(ownRows, [E(T, [INEW.slice(0, 6)]), E(N0 - 60000, [INEW.slice(0, 6)])], N0, '').length === 0);
-  check('③ 방금 대표 세션으로 확인된 기기(keepId)는 안 뗌', S.ownerStalePlan(ownRows, [E(T, [INEW.slice(0, 6)]), E(T + 86400000, [INEW.slice(0, 6)])], N0, IOLD).length === 0);
-  check('③ 예전 기록(to 없음)은 판단에 안 씀', S.ownerStalePlan(ownRows, [{ at: T, done: T, mid: MID, status: 'accepted', recvBy: [INEW.slice(0, 6)] }, { at: T + 1, done: T + 1, mid: MID, status: 'accepted', recvBy: [INEW.slice(0, 6)] }], N0, '').length === 0);
+  check('③ 보낸 지 10분 안 기록은 아직 안 셈(늦게 오는 수신 확인)', S.ownerStalePlan(ownRows, [E(T, [INEW]), E(N0 - 60000, [INEW])], N0, '').length === 0);
+  check('③ 방금 대표 세션으로 확인된 기기(keepId)는 안 뗌', S.ownerStalePlan(ownRows, [E(T, [INEW]), E(T + 86400000, [INEW])], N0, IOLD).length === 0);
+  check('③ 예전 기록(to 없음)은 판단에 안 씀', S.ownerStalePlan(ownRows, [{ at: T, done: T, mid: MID, status: 'accepted', recvBy: [INEW] }, { at: T + 1, done: T + 1, mid: MID, status: 'accepted', recvBy: [INEW] }], N0, '').length === 0);
   /* 시트에 적용(수신 확인이 올 때 pushAck 안에서) */
-  let S3 = mkServer(); S3.rows[1][8] = 1; S3.props.PUSH_TEST_DEVICE_ID = IOLD;
-  S3.props.PUSH_TEST_LEDGER = JSON.stringify([E(T - 86400000 * 2, [INEW.slice(0, 6)]), E(T - 86400000, [INEW.slice(0, 6)]), Object.assign(E(T, []), { day: '2026-12-23' })]);
+  let S3 = mkServer(); S3.rows[1][8] = 1; S3.rows[1][9] = AO; S3.props.PUSH_TEST_DEVICE_ID = IOLD;
+  S3.props.PUSH_TEST_LEDGER = JSON.stringify([E(T - 86400000 * 2, [INEW]), E(T - 86400000, [INEW]), Object.assign(E(T, []), { day: '2026-12-23' })]);
   Date.now = () => T + 30000;
   try { r = S3.pushAck({ id: INEW, t: 'om', mid: MID, msha: MSHA }); } finally { Date.now = realNow; }
-  check('③ NEW 수신 확인 → 기록 recvBy · OLD 대표 표시 뗌(0) · 고정 번호 NEW 로', r.saved && Number(S3.rows[0][8]) === 0 && Number(S3.rows[1][8]) === 1 && S3.props.PUSH_TEST_DEVICE_ID === INEW && S3.notes.some(x => /^device:stale /.test(x)), { rows: S3.rows.map(x => x[8]), fx: S3.props.PUSH_TEST_DEVICE_ID === INEW, n: S3.notes });
+  check('③ NEW 수신 확인 → 기록 recvBy · OLD 대표 표시 뗌(0) · 고정 번호 NEW 로', r.saved && Number(S3.rows[0][8]) === 0 && Number(S3.rows[1][8]) === 1 && S3.props.PUSH_TEST_DEVICE_ID === INEW && S3.notes.some(x => /^device:stale /.test(x)), { r, rows: S3.rows.map(x => x[8]), fx: S3.props.PUSH_TEST_DEVICE_ID === INEW, n: S3.notes });
 
   /* ④ 08:20 미수신 → 한 번 다시 */
   const items = S.targets();
-  check('④ v220 접수된 원고는 수신 확인이 없어도 다시 보낼 기기 0대(ownerResendPlan 항상 [])', S.ownerResendPlan({ recvBy: [] }, items).length === 0 && S.ownerResendPlan({ recvBy: [INEW.slice(0, 6)], recv: 0 }, items).length === 0);
+  check('④ v220 접수된 원고는 수신 확인이 없어도 다시 보낼 기기 0대(ownerResendPlan 항상 [])', S.ownerResendPlan({ recvBy: [] }, items).length === 0 && S.ownerResendPlan({ recvBy: [INEW], recv: 0 }, items).length === 0);
   check('④ 이미 다시 보냈거나 받은 원고는 다시 안 보냄', S.ownerResendPlan({ resent: 1 }, items).length === 0 && S.ownerResendPlan({ recv: T }, items).length === 0);
   S.props.PUSH_TEST_LEDGER = JSON.stringify([Object.assign(E(T, []), { day: '2026-12-23' })]);
   Date.now = () => T + 19 * 60000;

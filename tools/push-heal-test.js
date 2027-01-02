@@ -44,14 +44,16 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   /* ---------- 같은 기기 증명과 이동 — 실제 pushSub·pushOmPick·ownerCurBind 를 가짜 시트로 ---------- */
   const F = (a, b) => { const i = gs.indexOf(a), j = gs.indexOf(b, i + a.length); if (i < 0 || j < 0) throw Error(a); return gs.slice(i, j); }, full = t => crypto.createHash('sha256').update(t).digest('hex');
-  const src = [F('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'), F('function pushUnsub(b)', '/** 앱을 열었다는 표시'), F('function pushDone(b)', '\n}\n') + '\n}\n', F('function pushOmTargetsPlan', 'function pushOmTargets()'), F('function pushKeyCell', '/** 대표 표시:')].join('\n');
+  const src = [F('function pushGoneList(P)', '/** #196: 화면이 다시 구독하며'), F('function pushUnsub(b)', '/** 앱을 열었다는 표시'), F('function pushDone(b)', '\n}\n') + '\n}\n', F('function ownerAdminAccts', 'function pushOmTargets()'), F('function pushKeyCell', '/** 대표 표시:')].join('\n');
   const EP = x => 'https://fcm.googleapis.com/fcm/send/' + x, KEY = () => { const c = crypto.createECDH('prime256v1'); c.generateKeys(); return { p: c.getPublicKey().toString('base64url'), a: crypto.randomBytes(16).toString('base64url') }; }, SO = 'o'.repeat(64), SX = 'x'.repeat(64);
+  const AO = 'h' + crypto.createHash('sha256').update('push|OWNER').digest('hex').slice(0, 24);   // 운영자 계정 표식
   const mk = (rows, o) => {
+    rows.forEach(r => { if (r[8] === 1 || (o && r[0] === 'k' + o.fixed)) r[9] = AO; });
     o = o || {}; const props = { PUSH_TEST_ENABLED: '1', PUSH_TEST_DEVICE_ID: o.fixed || '' }, PP = { getProperty: k => props[k] == null ? null : props[k], setProperty: (k, v) => { if (S.propFail) throw Error('속성'); props[k] = String(v); } }, S = { delFail: 0 };
     const sh = { getRange: (r, c) => ({ setValue: v => { rows[r - 2][c - 1] = v; }, setValues: vs => { if (vs[0].length > 2 && S.setFail > 0) { S.setFail--; throw Error('시트'); } vs[0].forEach((v, j) => { rows[r - 2][c - 1 + j] = v; }); } }), appendRow: a => rows.push(a.slice()), deleteRow: i => { if (S.delFail > 0) { S.delFail--; throw Error('시트'); } rows.splice(i - 2, 1); } };
     const env = { PropertiesService: { getScriptProperties: () => PP }, pushSheet: () => sh, pushRows: () => rows.map(r => r.slice()), ymd: d => (d || new Date()).toISOString().slice(0, 10), uKey: id => 'k' + id, cellSafe: x => x, pushId: sha, pushCodes: g => (g || []).map(String), pushIsOpen: () => !!o.open, PUSH_PV_MAX: 20, PUSH_MAX: 5000, PUSH_HOSTS: /^https:\/\/fcm\.googleapis\.com\//, pushHeadFix: () => {}, pushDgSave: () => {}, ownerSendNote: () => {}, ownerGoneAlert: () => {}, parseJ: (t, d) => { try { return JSON.parse(t) || d; } catch (e) { return d; } }, pushDailyLedgerGet: () => [], ownerTestLedger: () => [],
-      hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] }, pushAcctOf: () => '', pushOwnerOf: b => !b || !b.s ? null : b.s === SO ? 1 : 0 };
-    const ns = Object.keys(env), api = new Function(...ns, src + '\nreturn { pushSub, pushOmPick, pushUnsub, pushLatGet, pushDone };')(...ns.map(k => env[k])); return Object.assign(S, { api, rows, props, pick: () => api.pushOmPick(rows, props.PUSH_TEST_DEVICE_ID).items.map(t => t.id) });
+      hex: b => b.map(x => ('0' + (x & 255).toString(16)).slice(-2)).join(''), safeEq: (a, b) => a === b, Utilities: { DigestAlgorithm: {}, Charset: {}, computeDigest: (_, t) => [...crypto.createHash('sha256').update(String(t)).digest()] }, pushAcctOf: b => b && b.s === SO ? AO : '', PUSH_ACCT: /^h[0-9a-f]{24}$/, hashOf: t => 'h' + crypto.createHash('sha256').update(t).digest('hex'), bAdminIds: () => ['OWNER'], pushOwnerOf: b => !b || !b.s ? null : b.s === SO ? 1 : 0 };
+    const ns = Object.keys(env), api = new Function(...ns, src + '\nreturn { pushSub, pushOmPick, ownerAuthRows, pushUnsub, pushLatGet, pushDone };')(...ns.map(k => env[k])); return Object.assign(S, { api, rows, props, pick: () => api.pushOmPick(api.ownerAuthRows(rows), props.PUSH_TEST_DEVICE_ID).items.map(t => t.id) });
   };
   const K1 = KEY(), K2 = KEY(), KO = KEY(), O = EP('old'), N = EP('new'), OW = EP('own'), R = (e, k, m, g, own) => ['k' + sha(e), e, m, g || '', '2026-12-01', '', '', JSON.stringify(k), own || ''], pf = (k, e) => full(k.a + '|' + e), has2 = (x, e) => x.rows.filter(r => r[0] === 'k' + sha(e)).length;
   const mv = (o, extra) => Object.assign({ e: N, m: 1, g: [], pv: 0, prev: sha(O), chg: 1, k: K2, pf: pf(K1, N) }, extra);
@@ -91,8 +93,8 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   check('(4) 보내지 않은 날(보류·실패)은 세지 않음', stale(row(), dyL.map(x => ({ ...x, status: 'failed' })), [], 'd'.repeat(32)).stale === 0);
   check('(4) 아침 끈 기기는 공용 원고 기준 안 셈', stale(row({ 2: 0 }), dyL, [], 'd'.repeat(32)).stale === 0);
   check('(4) 도착이 최근(12-26)이면 아님', stale(row({ 5: '2026-12-26' }), dyL, [], 'd'.repeat(32)).stale === 0);
-  const omL = dyL.map(x => ({ day: x.day, status: 'accepted', mid: 'owner-x', to: ['dddddd'] }));
-  check('(4) 대표 기기: 이 기기(to)로 보낸 대표 원고 3일 · 도착 없음 → stale', stale(row({ 8: 1 }), [], omL, 'd'.repeat(32)).stale === 1 && stale(row({ 8: 1 }), [], omL.map(x => ({ ...x, to: ['eeeeee'] })), 'd'.repeat(32)).stale === 0);
+  const omL = dyL.map(x => ({ day: x.day, status: 'accepted', mid: 'owner-x', to: ['d'.repeat(32)] }));
+  check('(4) 대표 기기: 이 기기(to)로 보낸 대표 원고 3일 · 도착 없음 → stale', stale(row({ 8: 1 }), [], omL, 'd'.repeat(32)).stale === 1 && stale(row({ 8: 1 }), [], omL.map(x => ({ ...x, to: ['d'.repeat(6) + 'e'.repeat(26)] })), 'd'.repeat(32)).stale === 0);   // 앞 6자만 같은 다른 기기는 안 셈
   check('(4) 새로 켠 기기(만든날이 최근)는 만든날부터 셈', stale(row({ 4: '2026-12-26', 5: '' }), dyL, [], 'd'.repeat(32)).stale === 0);
 
   /* ---------- 화면(assets/asst-push.js heal) ---------- */

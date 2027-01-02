@@ -93,7 +93,7 @@ check('깨진 저장 값이어도 기본값', (() => { mem.jdj_asst = '{깨짐';
 check('화면: localStorage 직접 접근은 try 안에서만', !/[^.]localStorage\.(get|set|remove)Item/.test(page.replace(/LSO \? LSO\.getItem/g, '')) && /try \{ LSO = window\.localStorage; \} catch/.test(page));
 /* v86: 실제 AI 내부 시험 창구(llmPost)만 예외 — action llm·llmStatus 로 시험 코드·익명 기기 번호·가린 대화만(키 없음) */
 /* 예외 두 줄: AI 시험 창구(llmPost) · v97 대표 비서톡 표시 기록(pushTestShown — 몸통은 기기 번호·원고 id·해시뿐, engine #234) */
-const OMSHOWN = "body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256 }) }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };";   // v135: 구독 없는 미리 보기 화면은 pv:1(기기 번호 없음)
+const OMSHOWN = "body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256, s: pvSess() }) }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };";   // v135: 구독 없는 미리 보기 화면은 pv:1(기기 번호 없음)
 const OMTODAY = "var Q = fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'ownerToday' }) }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {";   // v135: 오늘 원고 id·해시만 묻기(보내는 값 없음)
 /* v98 일반 공개: 답 피드백 보내기 한 줄(fbPost — action=asstFb, 값·보기 코드·답 종류만 익명, assets/asst-fb.js) */
 const FBPOST = "function fbPost(body) { var api = (window.JDJ_AGENTS && window.JDJ_AGENTS.api) || '';";

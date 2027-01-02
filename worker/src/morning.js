@@ -200,7 +200,7 @@ async function ownerMorning(env, now, deps) {
   if (tg.single !== 1 || !Array.isArray(tg.items) || tg.items.length !== 1) return { act: 'skip', why: 'targets_not_one', n: Array.isArray(tg.items) ? tg.items.length : 0, srv: tg.why || '' };
   /* v172 보내기 전 '보내는 중' 칸 — 예전 GitHub 길·다음 10분 실행과 겹쳐 보내지 않게. 칸을 못 만들면 보내지 않음(다음 10분 실행이 다시) */
   if (!open()) return { act: 'skip', why: 'late' };
-  const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day }, 30000);
+  const cl = await call({ action: 'pushOmLedger', claim: true, mid: om.id, msha: om.sha256, day, dev: String(tg.items[0].id || '') }, 30000);   // dev: 서버가 칸을 잡는 순간 권한·기기를 다시 확인해 이 기기와 다르면 거절
   if (!cl || !cl.ok || !cl.request) return { act: 'skip', why: 'claim_' + ((cl && cl.err) || 'server') };
   const text = JSON.stringify(payloadOf(om, 'a', now)), gone = [], to = [], codes = [];
   let okN = 0, unk = 0;

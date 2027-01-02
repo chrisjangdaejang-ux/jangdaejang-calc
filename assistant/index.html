@@ -1430,7 +1430,8 @@ html body.gchat-on .jtab{display:flex!important}
       if (!/^https:\/\/script\.google\.com\//.test(api)) return;
       var pid0 = p && /^[a-f0-9]{32}$/.test(String(p.id || '')) ? String(p.id) : '', pvOk = preview() && st.get('jdj_ai_runner') !== '1';   // 자동 화면 시험 기기(ai-live ui.js)는 대표 표시 확인(pv:1)으로 세지 않음
       /* 구독 없는 미리 보기 화면(브라우저 탭)도 표시 기록(v135 pv:1) — owner-shown-check '화면 표시 확인' */
-      var send = function (pid) { return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256 }) }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
+      var pvSess = function () { try { return window.JDJ_AUTH && JDJ_AUTH.sessTok ? JDJ_AUTH.sessTok() : ''; } catch (e) { return ''; } };   // 구독 없는 화면은 대표 로그인일 때만 '봤음'이 적힘
+      var send = function (pid) { return fetch(api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(pid ? { action: 'pushTestShown', id: pid, mid: cfg.id, msha: cfg.sha256 } : { action: 'pushTestShown', pv: 1, mid: cfg.id, msha: cfg.sha256, s: pvSess() }) }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; }); };
       /* P0 #132 12/14: 이 화면의 알림 기기 번호가 서버의 대표 기기와 다르면(브라우저 탭에서 따로 켠 알림) 기기 번호 기록은 저장되지 않아요 → ownerToday 로 받은 원고면 pv:1 로 한 번 더 */
       if (pid0) send(pid0).then(function (j) { if (!(j && j.saved) && pvOk && OMSRC === 'today') send(''); });
       else if (pvOk) send('');

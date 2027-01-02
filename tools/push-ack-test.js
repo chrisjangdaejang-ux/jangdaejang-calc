@@ -72,9 +72,16 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
   check('② 서버 v185 이상 · 요약 줄이 v184 위', /const SERVER_VERSION = 'v(?:1(?:8[5-9]|9\d)|[2-9]\d\d)';/.test(gs) && gs.indexOf('v185 변경 요약') > 0 && gs.indexOf('v185 변경 요약') < gs.indexOf('v184 변경 요약'));
   const msha = sha('원고'), mid = 'owner-20261220-v1';
-  s.setLedger([{ request: 'cf-1', sha: 'cf', at: now, done: now + 3000, day: '2026-12-20', mid, msha, status: 'accepted', via: 'cf', n: 1, okN: 1 }]);
+  s.setLedger([{ request: 'cf-1', sha: 'cf', at: now, done: now + 3000, day: '2026-12-20', mid, msha, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [s.devId] }]);
   let a = s.post({ action: 'pushAck', t: 'om', id: 'f'.repeat(32), mid, msha });
   check('② 알림 신청 줄에 없는 번호는 기록 안 함', a.ok && a.saved === false && !s.ledger()[0].recv, a);
+  /* 1/2 #1074 지적 2: 앞 6자만 같은 다른 기기(신청 줄 있음)의 수신·도착·누름·표시는 거절 */
+  { const tw = s.devId.slice(0, 6) + 'f'.repeat(26); s.rows.push(['k' + tw, 'https://fcm.googleapis.com/fcm/send/twin', 1, '', '', '', '', '', '', s.acct]);
+    a = s.post({ action: 'pushAck', t: 'om', id: tw, mid, msha });
+    check('② 앞 6자만 같은 다른 기기의 수신 확인 → 거절', a.saved === false && !s.ledger()[0].recv, a);
+    const q1 = s.post({ action: 'pushTestShown', id: tw, mid, msha }), q2 = s.post({ action: 'pushAck', t: 'clk', k: 'om', id: tw, mid });
+    check('② 앞 6자만 같은 다른 기기의 표시·누름 → 거절', q1.saved === false && !s.ledger()[0].shown && !q2.saved && !s.prop('PUSH_CNT_om_ck') && !s.prop('PUSH_CNT_om_sh'), [q1, q2]);
+    s.rows.pop(); }
   a = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid, msha: sha('다른 글') });
   check('② 다른 해시는 기록 안 함', a.ok && a.saved === false && !s.ledger()[0].recv, a);
   a = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid: 'owner-20261219-v1', msha });
@@ -82,7 +89,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   now += 20000;
   a = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid, msha });
   const L1 = s.ledger()[0];
-  check('② 같은 원고·줄에 있는 번호 → 기기 수신 시각·번호 앞 6자 기록', a.ok && a.saved === true && L1.recv === now && JSON.stringify(L1.recvBy) === JSON.stringify([s.devId.slice(0, 6)]), [a, L1]);
+  check('② 같은 원고·줄에 있는 번호 → 기기 수신 시각·번호 전체 기록', a.ok && a.saved === true && L1.recv === now && JSON.stringify(L1.recvBy) === JSON.stringify([s.devId]), [a, L1]);
   now += 20000;
   a = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid, msha });
   check('② 같은 기기 두 번째 확인은 덮어쓰지 않음(첫 수신 시각 유지)', a.saved === false && s.ledger()[0].recv === L1.recv, s.ledger()[0]);
@@ -93,7 +100,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   let na = s.post({ action: 'pushOmNoAck', tok: s.token, mid, msha });
   check('② 수신 확인이 있으면 미수신 경보 없음', na.ok && na.skip === 'recv' && !s.notes.some(x => /noack/.test(x[1])), [na, s.notes]);
   const mid2 = 'owner-20261220-v2', msha2 = sha('원고2');
-  s.setLedger(s.ledger().concat([{ request: 'cf-2', sha: 'cf', at: now, done: now, day: '2026-12-20', mid: mid2, msha: msha2, status: 'accepted', via: 'cf', n: 1, okN: 1 }]));
+  s.setLedger(s.ledger().concat([{ request: 'cf-2', sha: 'cf', at: now, done: now, day: '2026-12-20', mid: mid2, msha: msha2, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [s.devId] }]));
   na = s.post({ action: 'pushOmNoAck', tok: 'wrong', mid: mid2, msha: msha2 });
   check('② 미수신 경보는 토큰 필요', na.ok === false && na.err === 'auth', na);
   na = s.post({ action: 'pushOmNoAck', tok: s.token, mid: mid2, msha: msha2 });
@@ -122,7 +129,7 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   { const st0 = JSON.parse(s.prop('OM_TEST')); s.setProp('OM_TEST', JSON.stringify(Object.assign({}, st0, { toId: s.devId }))); }
   a = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req: now });
   const ot = JSON.parse(s.prop('OM_TEST'));
-  check('② 시험 알림 수신 확인(같은 요청 번호·보낸 기기) → OM_TEST.ack·ackOk(발송 기록은 그대로)', a.saved === true && a.bound === true && ot.ack === now && ot.ackOk === 1 && ot.ackBy === s.devId.slice(0, 6) && s.ledger().length === 2, ot);
+  check('② 시험 알림 수신 확인(같은 요청 번호·보낸 기기) → OM_TEST.ack·ackOk(발송 기록은 그대로)', a.saved === true && a.bound === true && ot.ack === now && ot.ackOk === 1 && ot.ackBy === s.devId && s.ledger().length === 2, ot);
   check('② 화면 omTestStatus 가 ack 를 돌려줌', /ack: \+st\.ack \|\| 0/.test(gs));
   const dg = s.post({ action: 'pushDiag', tok: s.token });
   check('② pushDiag: 줄 수·번호 앞 6자·호스트만(주소·키 없음)', dg.ok && dg.n === 1 && dg.rows[0].id6 === s.devId.slice(0, 6) && dg.rows[0].host === 'fcm.googleapis.com' && !/gate-sim-owner-device/.test(JSON.stringify(dg)), dg);
@@ -134,10 +141,10 @@ const sha = s => crypto.createHash('sha256').update(String(s), 'utf8').digest('h
   now += 1000;
   rx = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId });
   const rxm = JSON.parse(s.prop('PUSH_RX') || '{}');
-  check('② v206 도착(rx) → PUSH_RX {번호 앞 6자: [시각, 종류]} · 수신 확인(ack)으로 치지 않음', rx.ok && rx.rx === true && rxm[s.devId.slice(0, 6)] && rxm[s.devId.slice(0, 6)][0] === now && rxm[s.devId.slice(0, 6)][1] === 'omt' && JSON.parse(s.prop('OM_TEST')).ack === ack0 && Object.keys(rxm).length === 1, [rx, rxm]);
+  check('② v206 도착(rx) → PUSH_RX {번호 전체: [시각, 종류]} · 수신 확인(ack)으로 치지 않음', rx.ok && rx.rx === true && rxm[s.devId] && rxm[s.devId][0] === now && rxm[s.devId][1] === 'omt' && JSON.parse(s.prop('OM_TEST')).ack === ack0 && Object.keys(rxm).length === 1, [rx, rxm]);
   const dg2 = s.post({ action: 'pushDiag', tok: s.token });
   check('② v206 pushDiag 에 도착 기록(rx)', dg2.ok && dg2.rx && dg2.rx[s.devId.slice(0, 6)][1] === 'omt' && dg2.dg && typeof dg2.dg === 'object', dg2);
-  check('② v206 도착 기록은 최근 10대만', (() => { const SB = {}; vm.createContext(SB); vm.runInContext(gs.slice(gs.indexOf('function pushRxPlan'), gs.indexOf('function pushRxSave')), SB); let m = {}; for (let i = 0; i < 15; i++) m = SB.pushRxPlan(m, ('00000' + i.toString(16)).slice(-6), 'om', 1000 + i); return Object.keys(m).length === 10 && m['00000e'] && !m['000000']; })());
+  check('② v206 도착 기록은 최근 10대만', (() => { const SB = {}; vm.createContext(SB); vm.runInContext(gs.slice(gs.indexOf('function pushRxPlan'), gs.indexOf('function pushRxSave')), SB); let m = {}; for (let i = 0; i < 15; i++) m = SB.pushRxPlan(m, ('0'.repeat(31) + i.toString(16)).slice(-32), 'om', 1000 + i); return Object.keys(m).length === 10 && m['0'.repeat(31) + 'e'] && !m['0'.repeat(32)]; })());
   check('② v206 기기 진단(dg) 모양 검사: 허용 글자만', /function pushDgSave\(id, dg\)[\s\S]{0,120}\/\^\[a-z0-9\|\.:_-\]\{3,80\}\$\//.test(gs) && /pushDgSave\(id, b\.dg\)/.test(gs));
   const se = s.post({ action: 'pushAck', t: 'om', id: s.devId, mid, msha, se: 'TypeError' });
   check('② v206 수신 확인 se(오류 이름) → 로그 showerr:번호 앞 6자:이름', se.ok && (s.post({ action: 'pushTestStatus', tok: s.token }).log || []).some(x => x.result === 'showerr:' + s.devId.slice(0, 6) + ':TypeError'), se);

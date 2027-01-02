@@ -21,10 +21,15 @@ check('대표 기기 pushTestPeek(화면, receiptOnly): 원고 알려 주고 기
 const pk2 = s.post({ action: 'pushTestPeek', id: s.devId });
 check('대표 기기 pushTestPeek(서비스 워커): 원고 + peek 시각 기록', pk2.fresh === true && s.ledger()[0].peek === t, s.ledger()[0]);
 check('다른 기기 번호의 표시 기록은 저장 안 됨', s.post({ action: 'pushTestShown', id: 'aa11bb22cc33dd44ee55ff6600778899', mid, msha }).saved === false);
-check('미리 보기 표시 기록(pv:1) 저장', s.post({ action: 'pushTestShown', pv: 1, mid, msha }).saved === true && s.ledger()[0].shownBy === 'pv' && s.ledger()[0].shownSha === msha);
+check('1/2 공개된 원고 번호·지문(ownerToday)만으로는 표시 기록이 안 적힘(로그인 없음·다른 세션)', s.post({ action: 'pushTestShown', pv: 1, mid: td.mid, msha: td.msha }).saved === false && s.post({ action: 'pushTestShown', pv: 1, s: 'f'.repeat(64), mid, msha }).saved === false && !s.ledger()[0].shown);
+check('미리 보기 표시 기록(pv:1) 저장 — 운영자 로그인일 때', s.post({ action: 'pushTestShown', pv: 1, s: s.session, mid, msha }).saved === true && s.ledger()[0].shownBy === 'pv' && s.ledger()[0].shownSha === msha);
 check('12/14 구멍 재현: 먼저 표시된 뒤 대표 기기 pushTestPeek → 빈 답(그래서 화면은 ownerToday 도 물어야 함)', s.post({ action: 'pushTestPeek', id: s.devId, receiptOnly: true }).fresh === false);
 check('먼저 표시된 뒤에도 ownerToday 는 원고를 알려 줌', s.post({ action: 'ownerToday' }).mid === mid);
 check('같은 원고 다시 접수 → message_already_sent', s.post({ action: 'pushTestClaim', tok: s.token, request: '3-1', sha, at: t, mid, msha, mday: '2026-12-15' }).err === 'message_already_sent');
+{ const s2 = SIM.make({ now: () => t, admin: '' }), c2 = s2.post({ action: 'pushTestClaim', tok: s2.token, request: '1-1', sha, at: t, mid, msha, mday: '2026-12-15' });
+  check('1/2 운영자 목록에서 빠지면 예비 길도 접수 거절 · 기록 없음', c2.ok === false && !(s2.ledger() || []).length, c2); }
+{ const s3 = SIM.make({ now: () => t }); s3.rows[0][8] = 1; s3.rows[0][9] = ''; const c3 = s3.post({ action: 'pushTestClaim', tok: s3.token, request: '1-1', sha, at: t, mid, msha, mday: '2026-12-15' });
+  check('1/2 대표=1 표시만 있고 계정 표식이 없으면 거절(옛 표시는 권한 증거 아님)', c3.ok === false, c3); }
 const st = s.post({ action: 'pushTestStatus', tok: s.token });
 check('pushTestStatus: 오늘 날짜는 서버 시계(KST) 기준', st.ok && st.today === '2026-12-15' && st.ledger.length === 1, st);
 check('원고와 무관한 요청은 서버 함수로 보내지 않음', JSON.stringify(s.post({ action: 'llmStatus' })) === '{"ok":true}');

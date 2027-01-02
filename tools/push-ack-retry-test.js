@@ -23,11 +23,11 @@ function mkSW(opt) {
     indexedDB: fakeIDB(store),
     fetch: async (u, o) => {
       if (/agents\.js$/.test(String(u))) { if (!net.agents) throw new TypeError('Failed to fetch'); return { text: async () => "const API = '" + API + "';" }; }
-      if (String(u) === API) { const b = JSON.parse(o.body); if (!net.ok) { posts.push({ fail: true, b }); throw new TypeError('Failed to fetch'); } posts.push({ b }); return { ok: true, json: async () => ({ ok: true }) }; }
+      if (String(u) === API) { const b = JSON.parse(o.body); if (!net.ok) { posts.push({ fail: true, b }); throw new TypeError('Failed to fetch'); } const bad = net.body && net.body(b); posts.push(bad ? { fail: true, b } : { b }); return { ok: true, json: async () => { if (bad === 'html') throw new SyntaxError('<html>'); return bad || { ok: true }; } }; }   // net.body: HTTP 200 이지만 서버가 못 적었다고 답함
       return { ok: true, clone() { return this; } };
     }
   };
-  ctx.self = { JDJ_ACK_WAIT: opt.wait || [], location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
+  ctx.self = { JDJ_ACK_WAIT: opt.wait || [], location: ctx.location, addEventListener: (n, f) => { ev[n] = f; }, registration: { showNotification: async (t, o) => { if (opt.showFail) throw new TypeError('no permission'); shows.push(o); }, getNotifications: async () => [], pushManager: { getSubscription: async () => ({ endpoint }) } },
     clients: { claim() {}, matchAll: async () => [], openWindow: async () => null }, skipWaiting() {} };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), ctx);
   const wait = async (fire) => { const ws = []; fire(x => ws.push(x)); await Promise.all(ws.map(x => Promise.resolve(x).catch(() => null))); };
@@ -92,6 +92,20 @@ function mkSW(opt) {
   await w6.nav();
   check('다시 보내기도 실패하면 지우지 않고 남김', w6.store.ackq.length === 1, w6.store.ackq);
 
+  /* 1/2 #1074 지적 3: HTTP 200 이어도 본문이 ok 가 아니면 보낸 것이 아님 */
+  { const om = { t: 'om', mid: 'owner-20270102-v1', msha: 'a'.repeat(64), day: '2027-01-02', ti: '제목입니다', bd: '둘째 줄입니다', sq: 'a', st: 29000000 };
+    for (const [nm, v] of [["{ok:false, err:'server'}(잠금 실패)", { ok: false, err: 'server' }], ['오류 쪽(HTML)', 'html'], ['ok 없는 답', {}]]) {
+      const n = { ok: true, agents: true, body: () => v }, w = mkSW({ net: n }); await w.push(om);
+      check('③ 200 + ' + nm + ' → 도착·표시 둘 다 기기에 남김(이유 srv)', w.store.ackq.length === 2 && w.store.ackq.every(x => x.fe === 'srv') && w.store.ackq.map(x => x.b.t).sort().join() === 'om,rx', w.store.ackq);
+      const w1 = mkSW({ net: n, store: w.store }); await w1.nav(); check('③ 다시 보내도 또 ' + nm + ' → 지우지 않음', w.store.ackq.length === 2, w.store.ackq);
+      n.body = null; const w2 = mkSW({ net: n, store: w.store }); await w2.nav(); check('③ 서버가 돌아오면 둘 다 한 번씩 · 저장소 비움(' + nm + ')', w2.posts.map(p => p.b.t).sort().join() === 'om,rx' && w.store.ackq.length === 0, w2.posts); }
+    { const n = { ok: true, agents: true, body: b => b.t === 'rx' ? { ok: false, err: 'server' } : null }, w = mkSW({ net: n, store: { ackq: [{ b: { action: 'pushAck', t: 'rx', k: 'om', id: 'a'.repeat(32) }, at: Date.now() - 60000, fe: 'net' }, { b: { action: 'pushAck', t: 'om', id: 'a'.repeat(32), mid: om.mid, msha: om.msha }, at: Date.now() - 60000, fe: 'net' }] } }); await w.nav();
+      check('③ 하나를 서버가 못 적어도 뒤의 기록은 보냄 · 못 적은 것만 남음', w.store.ackq.length === 1 && w.store.ackq[0].b.t === 'rx', w.store.ackq); }
+    /* 알림 띄우기 실패 + 도착 보고 통신 실패 → 통신이 돌아오면 도착만 다시, 표시 확인은 0 */
+    { const n = { ok: false, agents: true }, w = mkSW({ net: n, wait: [20, 40, 60], showFail: true }); setTimeout(() => { n.ok = true; }, 45); await w.push(om); const done = w.posts.filter(p => !p.fail).map(p => p.b);
+      check('③ 띄우기 실패 + 통신 실패 → 그 자리에서 도착(rx)만 다시 보냄 · 표시 확인 0', done.length === 1 && done[0].t === 'rx' && !w.posts.some(p => p.b.t === 'om') && !w.store.ackq.length && !w.shows.length, [w.posts.map(p => [p.b.t, !!p.fail]), w.store.ackq]);
+      const n2 = { ok: false, agents: true }, w2 = mkSW({ net: n2, wait: [5], showFail: true }); await w2.push(om); n2.ok = true; const w3 = mkSW({ net: n2, store: w2.store }); await w3.nav(); check('③ 끝내 안 되면 남겼다가 다음에 도착(rx)만', w3.posts.length === 1 && w3.posts[0].b.t === 'rx', w3.posts); } }
+
   /* ② 서버(실제 doPost) */
   const SIM = require('./owner-server-sim.js');
   let now = Date.parse('2026-12-27T08:30:00Z');   // 17:30 KST
@@ -100,7 +114,7 @@ function mkSW(opt) {
   s.setProp('OM_TEST', JSON.stringify({ day: '2026-12-27', n: 1, req, taken: sent, toId: s.devId, to: s.devId.slice(0, 6), done: sent, r: { n: 1, okN: 1 } }));
   const a1 = s.post({ action: 'pushAck', t: 'rx', k: 'omt', id: s.devId, late: 16, fe: 'net' });
   const a2 = s.post({ action: 'pushAck', t: 'omt', id: s.devId, req, late: 16, fe: 'net' });
-  const st = JSON.parse(s.prop('OM_TEST')), rx = JSON.parse(s.prop('PUSH_RX') || '{}')[s.devId.slice(0, 6)];
+  const st = JSON.parse(s.prop('OM_TEST')), rx = JSON.parse(s.prop('PUSH_RX') || '{}')[s.devId];
   check('서버: 늦게 온 시험 알림 수신 확인 → 요청·기기에 묶임 · 수신 시각 = 지금 − 16분(17:14)', a2.ok && a2.bound === true && st.ack === now - 16 * 60000, [a2, st.ack, now - 16 * 60000]);
   check('서버: 늦게 온 도착(rx)도 실제 시각으로', a1.ok && Array.isArray(rx) && rx[0] === now - 16 * 60000, rx);
   check('서버: 늦게 온 시험 알림 수신 확인 → ackLate 16분(화면 \'도착 확인(16분 늦게 기록됨)\')', st.ackLate === 16, st);

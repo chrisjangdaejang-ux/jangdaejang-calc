@@ -23,6 +23,9 @@ const hex = i => sha('dev' + i).slice(0, 32);
   const row = (id, o) => Object.assign(['k' + id, 'https://fcm.googleapis.com/x', 1, '', day, '', '', '{"p":"x","a":"y"}', ''], o || {});
 
   /* ① 반례: 251대 고유 + 251번째 같은 ACK 100번 */
+  /* 1/2 대상 확인 = 그 원고를 실제로 보낸 기록(기기 번호 전체) — 앞 300대에 지금 원고를 보냄 */
+  const day0 = day; s.sentTo(Array.from({ length: 300 }, (_, i) => hex(i)), day0, ref, now - 3600000);
+  check('대상 아님: 보낸 기록이 없는 기기', save(P, 'dy', 'sh', hex(999), row(hex(999)), { mid, msha }, now).why === 'not_target');
   s.setProp('PUSH_DAILY_LEDGER', JSON.stringify(L(251)));
   for (let i = 0; i < 251; i++) save(P, 'dy', 'sh', hex(i), row(hex(i)), { mid, msha }, now);
   for (let j = 0; j < 100; j++) save(P, 'dy', 'sh', hex(250), row(hex(250)), { mid, msha }, now);
@@ -81,7 +84,7 @@ const hex = i => sha('dev' + i).slice(0, 32);
   check('④ 앞 6자만 같은 다른 기기의 표시는 시험 수신기 것으로 안 침(앞 10자)', st.probe[0].sh === 0, st.probe);
   /* 대표 원고(om)·시험 알림(omt) */
   const omid = 'owner-20261228-v1', omsha = 'e'.repeat(64);
-  s.setLedger([{ request: 'cf-1', sha: 'cf', at: now - 600000, day, mid: omid, msha: omsha, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [hex(5).slice(0, 6)] }]);
+  s.setLedger([{ request: 'cf-1', sha: 'cf', at: now - 600000, day, mid: omid, msha: omsha, status: 'accepted', via: 'cf', n: 1, okN: 1, to: [hex(5)] }]);
   check('대표 원고: 보낸 기기(to)만 셈', save(P, 'om', 'sh', hex(5), row(hex(5), { 8: 1 }), { mid: omid, msha: omsha }, now).saved === true && save(P, 'om', 'ck', hex(6), row(hex(6), { 8: 1 }), { mid: omid }, now).why === 'not_target');
   s.setProp('OM_TEST', JSON.stringify({ day, req: now - 120000, taken: now - 60000, toId: hex(5), done: now }));
   check('시험 알림 누름: 고른 기기 전체 번호만', save(P, 'omt', 'ck', hex(5), row(hex(5)), {}, now).saved === true && save(P, 'omt', 'ck', hex(6), row(hex(6)), {}, now).why === 'not_target');

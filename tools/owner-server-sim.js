@@ -40,8 +40,11 @@ function make(o) {
       formatDate: (d, tz, f) => { const k = new RealDate(+d + 9 * 3600e3); if (f !== 'yyyy-MM-dd') throw Error('formatDate ' + f); return k.getUTCFullYear() + '-' + pad(k.getUTCMonth() + 1) + '-' + pad(k.getUTCDate()); }
     },
     bOps: (...a) => { notes.push(['bOps', a[0]]); },
-    book: () => ({ getSheetByName: n => n === '알림신청' ? sheet : null })
+    book: () => ({ getSheetByName: n => n === '알림신청' ? sheet : n === '공용발송기록' && dyc.length ? dycSheet : null })
   };
+  const session = 'e'.repeat(64);   // 운영자 로그인 세션(흉내) — 이 값만 로그인으로 침
+  stubs.sessionUser = t => { if (t === session) return { k: 'sim-owner' }; throw Error('auth'); };
+  const dyc = [], dycSheet = { getLastRow: () => dyc.length + 1, getRange: (r, c, nr, nc) => ({ getValues: () => dyc.slice(r - 2, r - 2 + nr).map(x => x.slice(c - 1, c - 1 + nc)) }) };   // 공용 원고를 기기마다 보낸 기록(읽기만)
   const cache = {};
   let S = null;
   const resolve = n => {
@@ -65,7 +68,10 @@ function make(o) {
   /* PUSH_ACTIONS 뒤에 붙는 줄(운영 알림)도 실제처럼 */
   try { new Function('S', 'with (S) { ' + (GS.match(/\nPUSH_ACTIONS\.[^\n]*/g) || []).join('\n') + ' }')(S); } catch (e) {}
   const devId = resolve('pushId')(endpoint);
-  const rows = [['k' + devId, endpoint, 1, '', '', '', '']];
+  /* 1/2 대표 원고는 '지금 운영자 계정으로 로그인이 확인된 기기'에만 감 → 흉내 기기도 운영자 계정 표식을 가짐(o.admin === '' 이면 권한 없는 상태를 시험) */
+  const admin = o.admin === undefined ? 'sim-owner' : String(o.admin); if (!props.has('BRIEF_ADMIN_IDS')) props.set('BRIEF_ADMIN_IDS', JSON.stringify(admin ? [admin] : [])); if (!props.has('ORDER_SALT')) props.set('ORDER_SALT', 'sim-salt');
+  const acct = resolve('hashOf')('push|sim-owner').slice(0, 25);
+  const rows = [['k' + devId, endpoint, 1, '', '', '', '', '', '', acct]];
   const sheet = { getLastRow: () => rows.length + 1, getRange: (r, c, nr, nc) => ({ getValues: () => rows.slice(r - 2, r - 2 + nr).map(x => x.slice(c - 1, c - 1 + nc)), setValue() {}, setValues() {} }), appendRow: x => rows.push(x), deleteRow() {} };
   props.set('PUSH_TEST_DEVICE_ID', devId);
   const doPost = resolve('doPost'), PA = resolve('PUSH_ACTIONS');
@@ -78,8 +84,9 @@ function make(o) {
     return JSON.parse(JSON.stringify(doPost({ postData: { contents: JSON.stringify(b) }, parameter: {} })));
   }
   return {
-    post, calls, notes, devId, endpoint, token: props.get('PUSH_TOKEN'),
+    post, calls, notes, devId, acct, rows, session, endpoint, token: props.get('PUSH_TOKEN'),
     ledger: () => { try { return JSON.parse(props.get('PUSH_TEST_LEDGER') || '[]'); } catch (e) { return null; } },
+    sentTo: (ids, day, ref, at) => { dyc.length = 0; ids.forEach(x => dyc.push([ref, 'k' + x, 'r-1', 'accepted', at, ''])); },
     setLedger: L => props.set('PUSH_TEST_LEDGER', JSON.stringify(L)),
     prop: k => props.get(k), setProp: (k, v) => props.set(k, String(v)),
     fn: resolve

@@ -88,7 +88,7 @@ async function pathsCheck(c, site, outDir, o) {
       if (!dn || !dn.ok) throw Error('접수 기록 실패');
     };
     if (!P.beforeAcc) { at(ACC); accept(); }
-    if (P.shownBefore) { at(ACC + 60e3); const r = sim.post({ action: 'pushTestShown', pv: 1, mid: c.id, msha: c.sha256 }); if (!r.saved) throw Error('먼저 표시 기록 준비 실패'); }
+    if (P.shownBefore) { at(ACC + 60e3); const r = sim.post({ action: 'pushTestShown', pv: 1, s: sim.session, mid: c.id, msha: c.sha256 }); if (!r.saved) throw Error('먼저 표시 기록 준비 실패'); }
     const subId = P.sub === 'dev' ? sim.devId : P.sub === 'other' ? 'aa11bb22cc33dd44ee55ff6600778899' : '';
     const ctx = await br.newContext({ viewport: { width: 412, height: 900 }, isMobile: true, hasTouch: true, serviceWorkers: P.sw ? 'allow' : 'block', locale: 'ko-KR', timezoneId: 'Asia/Seoul' });
     try {
@@ -191,7 +191,8 @@ async function pathsCheck(c, site, outDir, o) {
       if (v.diag || v.subst) f.push('대체 카드·안내 줄 보임: ' + (v.subst || 'omdiag'));
       if (v.old) f.push('어제 원고가 보임');
       if (!acks.length) f.push('표시 기록(ACK) 요청 없음');
-      else if (!P.shownBefore && !(ent.shown > 0 && ent.shownSha === c.sha256)) f.push('서버 표시 기록 저장 안 됨(' + acks.map(x => x.id ? '기기' : 'pv').join('·') + ')');
+      else if (P.sub !== 'dev' && ent.shown) f.push('로그인하지 않은 화면인데 대표가 본 것으로 적힘');   // 1/2 #1074 지적 2 — 구독·로그인 없는 화면은 요청해도 적히지 않아야 함
+      else if (P.sub === 'dev' && !P.shownBefore && !(ent.shown > 0 && ent.shownSha === c.sha256)) f.push('서버 표시 기록 저장 안 됨(' + acks.map(x => x.id ? '기기' : 'pv').join('·') + ')');
       if (P.push && P.sub === 'dev') { const ln = c.text.split('\n').filter(x => x.trim()); if (!note || note.body !== (ln[1] || ln[0]).replace(/\*\*/g, '').slice(0, 160)) f.push('알림 문장이 원고가 아님: ' + String(note && note.body).slice(0, 40)); }
       if (P.sw && !ctl) f.push('시험 준비 오류: 서비스 워커가 화면을 맡지 않음');
       if (P.staleSw && !staleN) f.push('시험 준비 오류: 원고 파일 첫 요청 실패가 일어나지 않음');

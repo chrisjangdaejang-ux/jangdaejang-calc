@@ -107,12 +107,15 @@ assert.ok(src.includes("return x.mid ? { ok: true, fresh: true, mid: x.mid, msha
 const s0=src.indexOf('function ownerShownPlan('),s1=src.indexOf('function pushTestShown(',s0);
 const shown=new Function('OWNER_MID',src.slice(s0,s1)+'\nreturn ownerShownPlan;')(OWNER_MID);
 const LS=()=>[{request:'9-1',sha,at:now-60000,day,status:'accepted',mid:msg.mid,msha:H}];
-assert.ok(shown({id,mid:msg.mid,msha:H},cfg,LS(),now));
+const cfgS={...cfg,sent:[{ref:msg.mid+':'+H,at:now-60000}]};   // 그 원고를 실제로 보낸 기기
+assert.ok(shown({id,mid:msg.mid,msha:H},cfgS,LS(),now));
+assert.equal(shown({id,mid:msg.mid,msha:H},cfg,LS(),now),null);   // 번호·지문을 알아도 보낸 기록이 없으면 안 적음
+assert.equal(shown({id,mid:msg.mid,msha:H},{...cfg,sent:[{ref:msg.mid+':'+'f'.repeat(64),at:now}]},LS(),now),null);
 assert.equal(shown({id:'c'.repeat(32),mid:msg.mid,msha:H},cfg,LS(),now),null);
-assert.equal(shown({id,mid:msg.mid,msha:'f'.repeat(64)},cfg,LS(),now),null);
-assert.equal(shown({id,mid:'owner-20261208-v2',msha:H},cfg,LS(),now),null);
-assert.equal(shown({id,mid:msg.mid,msha:H},cfg,[{...LS()[0],shown:now-5}],now),null);
-assert.equal(shown({id,mid:msg.mid,msha:H},{...cfg,enabled:'0'},LS(),now),null);
+assert.equal(shown({id,mid:msg.mid,msha:'f'.repeat(64)},cfgS,LS(),now),null);
+assert.equal(shown({id,mid:'owner-20261208-v2',msha:H},cfgS,LS(),now),null);
+assert.equal(shown({id,mid:msg.mid,msha:H},cfgS,[{...LS()[0],shown:now-5}],now),null);
+assert.equal(shown({id,mid:msg.mid,msha:H},{...cfgS,enabled:'0'},LS(),now),null);
 // 원고 감시(ChatGPT 가 원고만 올려도 30분 안에 발송 워크플로를 깨움)
 const w0=src.indexOf('const OS_WIN'),w1=src.indexOf('function ownerSendWatch(',w0);
 const watch=new Function('OWNER_MID','WEB_ROOT',src.slice(w0,w1)+'\nreturn ownerSendWatchPlan;')(OWNER_MID,'https://x/');
