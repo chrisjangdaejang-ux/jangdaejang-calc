@@ -334,7 +334,7 @@
     (V.top || []).forEach(x => { if (rent) { x.dep_t = W(x.dep); x.mon_t = x.mon > 0 ? W(x.mon) : undefined; } else x.amt_t = W(x.amt); });
     if (!rent) { if (V.med != null) { V.med_t = W(V.med); V.med_n = S ? S.mn : undefined; } (V.months || []).forEach(m => { if (m.med != null) m.med_t = W(m.med); }); }
     const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(a.from || '')), one = d && !a.to && +d[1] === +today.slice(0, 4) - 1 && d[2] + d[3] === (today.slice(4) === '0229' ? '0228' : today.slice(4));   // 조건만 말하고 기간은 말하지 않아 도구가 넣은 최근 1년
-    V.use = (one ? String(V.use || '').replace(/^사용자가 말한 기간\([^)]*\) 값이에요\./, '최근 1년 거래에서 찾은 값이에요 — 기간을 말하지 않았으면 "최근 1년에서 찾았어요"라고 쓰고 "요청하신 기간"이라고 하지 마세요.') : V.use || '')
+    V.use = (one ? String(V.use || '').replace(/사용자가 말한 기간\([^)]*\) 값이에요\./, '최근 1년 거래에서 찾은 값이에요 — 기간을 말하지 않았으면 "최근 1년에서 찾았어요"라고 쓰고 "요청하신 기간"이라고 하지 마세요.') : V.use || '')
       + `. 금액은 이름이 _t 로 끝나는 글자 칸 그대로 쓰세요 — 숫자 칸은 만 원 단위 계산용이라 그대로 옮기지 마세요${!rent && V.med_n != null && V.med_n !== V.n ? `. 중간값은 전체 ${V.n}건이 아니라 지분 거래를 뺀 ${V.med_n}건(med_n)의 값이에요` : ''}`;
   }
   /** 기간을 정해 부른 결과가 있으면 그 표들이 이 답의 거래 표 — 두 곳·매매와 전세처럼 여러 번 불렀으면 모두(같은 표는 한 번). AI 가 show n 으로 부른 확인용은 뺌, show y 로 부른 다른 거래 표는 함께 */
