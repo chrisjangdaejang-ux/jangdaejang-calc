@@ -326,10 +326,12 @@ async function availOf(t) {
   if (t === 'comm') { const x = await Jn(DATA + 'comm/index.json'); set = x && x.sgg ? new Set(Object.keys(x.sgg)) : null; }
   if (t === 'villa') { const x = await Jn(DATA + 'villa/index.json'); set = x && x.sido ? new Set([].concat(...x.sido.map(s => (s.g || []).map(g => g.c)))) : null; }
   if (t === 'land') { const x = await Jn(DATA + 'land/index.json'); if (x && x.sido) { set = new Set(); S.landIx = x; x.sido.forEach(s => (s.g || []).forEach(g => set.add(g.c))); } }
-  return (AVAIL[t] = set || new Set());
+  if (!set) return null;   // 지역 목록을 못 받음 — 기억하지 않고 다음에 다시 받음
+  return (AVAIL[t] = set);
 }
 async function fillRegion() {
   const t = S.t; await ix(); const av = await availOf(t); if (S.t !== t) return;
+  if (!av) { $('rSido').innerHTML = ''; $('rSgg').innerHTML = ''; $('regionHint').textContent = '지역 목록을 불러오지 못했어요. 자료가 없다는 뜻이 아니에요. 잠시 뒤 종류를 다시 눌러 주세요.'; return; }
   const list = S.ix.sido.filter(s => Object.keys(S.ix.sgg).some(c => S.ix.sgg[c].sido === s.name && av.has(c)));
   const first = ['서울', '경기', '인천'];
   list.sort((a, b) => { const ia = first.indexOf(a.short), ib = first.indexOf(b.short); return (ia < 0 ? 9 : ia) - (ib < 0 ? 9 : ib) || a.name.localeCompare(b.name, 'ko'); });
@@ -693,7 +695,7 @@ async function readText(text, auto) {
     CANDS = result.list;
     if (result.selected) { msg(''); $('dres').innerHTML = candHtml(CANDS); choose(0); return; }
     $('dq').value = query; setMode('pick'); $('dres').innerHTML = candHtml(CANDS, CANDS.length >= 2);
-    msg(CANDS.length ? '동과 단지 이름을 확인한 뒤 맞는 단지를 골라 주세요.' : '입력한 지역과 단지 이름이 일치하는 곳을 찾지 못했어요. 동과 차수를 확인해 주세요.');
+    msg(CANDS.length ? '동과 단지 이름을 확인한 뒤 맞는 단지를 골라 주세요.' : window.JDJ_ASK && JDJ_ASK.lostFor && JDJ_ASK.lostFor(p) ? '단지 목록을 다 불러오지 못해 찾지 못했어요. 그 단지가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.' : '입력한 지역과 단지 이름이 일치하는 곳을 찾지 못했어요. 동과 차수를 확인해 주세요.');
   } else {
     if (S.t === 'comm' || S.t === 'land') {
       await ix(); const g = guessSgg(p.sgg, text); if (g) { S.region = { sd: sidoOf(g), g }; }
@@ -880,6 +882,7 @@ async function evalApt(o, request) {
   /* 비교 흐름은 assets/check-core.js aptEval 한 곳(AI 도구 price_check 와 같은 함수 — engine #333 v2 도구 층 12/24) */
   /* 비교 기간 = 시·군·구 공개 자료 마지막 계약일부터(이번 달 신고 중 계약 포함) — 지도·내 집·내 비서 price_check 와 같은 날짜(대표 원칙 12/26) */
   const X = CK.aptEval({ M, bands: bs, units: S.units, band: S.band, area: o.area, shownArea, months: S.ix.months, to: lastYm(), toD: P.sggLast ? P.sggLast(d.code, S.units) : '', withRecent: P.withRecent, price: o.price, kind: o.kind, floor: o.floor, word: o.word });
+  if (!X && S.sg && S.sg.price === false) { $('res').innerHTML = '<div class="sec"><p>이 단지의 실거래 자료를 불러오지 못해 비교하지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.</p></div>'; return; }
   if (!X) { $('res').innerHTML = '<div class="sec"><p>이 단지는 개별 실거래 자료가 아직 없어 비교할 수 없어요. 내 집 시세 화면에서 평형별 시세를 볼 수 있어요.</p></div>'; return; }
   const { u, row, area, pick, own, latest, directDeals, r, scope } = X, to = lastYm();
   S.row = row;   // 최근 시세(nowRows)는 평형 전체 행으로 — 지도·내 집·내 비서와 같은 행
@@ -997,7 +1000,7 @@ async function factors(d, box) {
     out.push(['재건축', hit ? `정비사업 자료에서 '${hit.n}' 구역이 지금 <b>${esc(hit.sn || '')}</b> 단계예요. <a href="${SITE}villa/zone/?z=${encodeURIComponent(hit.id)}">단계별 날짜와 착공 예상 보기</a>` : '정비사업 자료에서 이 단지 이름의 재건축 구역은 찾지 못했어요.', '국토교통부·서울시 정비사업 현황', !!hit]);
   }
   if (!box.isConnected || S.pick !== d) return;
-  box.innerHTML = out.length ? out.map(x => `<div><b>${esc(x[0])}</b><span>${x[3] ? x[1] : esc(x[1])}</span>${x[2] ? `<small class="basis" style="display:block">출처: ${esc(x[2])}</small>` : ''}</div>`).join('') : '<div><span>이 단지는 함께 볼 공공 자료가 아직 없어요.</span></div>';
+  box.innerHTML = out.length ? out.map(x => `<div><b>${esc(x[0])}</b><span>${x[3] ? x[1] : esc(x[1])}</span>${x[2] ? `<small class="basis" style="display:block">출처: ${esc(x[2])}</small>` : ''}</div>`).join('') : `<div><span>${!xy || !poi || !rg || !zs ? '함께 볼 공공 자료를 다 불러오지 못했어요. 잠시 뒤 다시 확인해 주세요.' : '이 단지는 함께 볼 공공 자료가 아직 없어요.'}</span></div>`;
 }
 function distM(la1, lo1, la2, lo2) { const R = 6371000, r = Math.PI / 180, dl = (la2 - la1) * r, dn = (lo2 - lo1) * r, a = Math.sin(dl / 2) ** 2 + Math.cos(la1 * r) * Math.cos(la2 * r) * Math.sin(dn / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(a)); }
 

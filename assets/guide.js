@@ -665,7 +665,7 @@
       const want = opt && opt.want > 0 ? +opt.want : 0, near = !want || !u || !(u[4] > 0) || Math.abs(u[4] - want) <= 8;   // 물은 면적(34평·84㎡)이 이 단지에 없어 가장 가까운 평형으로 본 경우
       return { apt: d.apt, band, others, want: near ? 0 : want, price: sm && sm.price || null, at: sm && sm.at, last: last && last.price ? { price: last.price, at: String(last.at), n: last.n } : null, few, ch1: sm && sm.ch1 ? { pct: sm.ch1.pct, fromAt: sm.ch1.fromAt, toAt: sm.ch1.toAt } : null, range: rng ? rng : (sm && sm.range && sm.range.hi && !TR.length ? { lo: sm.range.lo, hi: sm.range.hi, months: sm.range.months } : null),
         fv: ok && f && f.fv != null ? Math.min(99, f.fv) : null, fvBase: `${sdo.short || ''} 아파트`, track: ok ? { n: tr.n, hit: tr.hit } : null,
-        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
+        trades: (() => { const L = root.JDJ_TLIST, tr = L && u ? L.rowsOf('apt', { units: [u] }) : []; return tr.length ? L.groups('apt', tr, { g: d.code, dong: d.dong, name: d.apt, to: P.sggLast && P.sggLast(d.code, sg.units) ? String(P.sggLast(d.code, sg.units)) : undefined,   /* '최근 3개월'은 이 단지 마지막 거래가 아니라 구 공개 자료 마지막 계약일부터(거래가 드문 단지가 1~2년 전 석 달을 '최근'으로 보이던 것) */ amin: Math.min(...tr.map(x => x.area || 999)), amax: Math.max(...tr.map(x => x.area || 0)) }) : null; })(),   // calc #411 최근 5건·기간별 거래 수·3.3㎡당
         n: u ? u[5] : null, hasScore: M.hasScore(u), mine: R ? R.mineUrl(d.sd, [d.code, d.dong, d.jibun || '', d.apt].join('|'), band) : BASE + 'mine/?sd=' + d.sd + '&d=' + encodeURIComponent([d.code, d.dong, d.jibun || '', d.apt].join('|')) };
     } catch (e) { return null; }
   }
@@ -1125,7 +1125,8 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         LOG[k] = Object.assign({}, LOG[k], { hy: h }); save(); paint(true); }).catch(() => null);
       return m;
     };
-    const bot = (t, extra) => { const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(extra) || {})); joinAfter(extra); return n; };
+    /* 단추는 [값, 글자] 쌍 — 글자만 준 단추('최근 1년')는 그 글자를 적은 것과 같게(첫 두 글자만 보이던 것 — '근') */
+    const bot = (t, extra) => { if (extra && Array.isArray(extra.quick)) extra = Object.assign({}, extra, { quick: extra.quick.map(x => typeof x === 'string' ? ['~' + x, x] : x) }); const n = LOG.push(Object.assign({ who: 'bot', t, id: uid(), at: Date.now() }, withTip(extra) || {})); joinAfter(extra); return n; };
     /* 답 끝 다음 행동(assets/asst-ctx.js nextActs — 대표 12/9 15:38 '능동적인 해결책'): 화면 링크는 바로 앞 카드 링크 줄에 더하고, 바로 물어볼 것은 단추로. 관심(이 기기 대화 줄)도 한 개 */
     const nextBot = (cx, fb) => {
       const AX = root.JDJ_ACTX; let N = null;
@@ -1419,12 +1420,23 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
       /* #239: 날짜가 명시된 실제 계약은 AI/3개월 시세 카드 전에 계약일 자료로 답한다. */
       if(t && qv===undefined && !aiOn && !(ST&&ST.id&&!ST.done&&ST.asked) && !(HQS&&HQS.asked&&root.JDJ_HQ&&root.JDJ_HQ.alive(HQS))){
         const sP=root.JDJ_ACTX&&root.JDJ_ACTX.subject?root.JDJ_ACTX.subject(prev):null;
-        if(/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t)||(sP&&sP.period)){
+        const wk0=/이번\s*주|지난\s*주|최근\s*7\s*일|오늘|어제|이번\s*달|지난\s*달/.test(t);
+        /* 작년·올해·분기·반기·그해 N월: 단지 하나의 실거래를 물었을 때만(지역·다른 종류·세금 질문은 아래 경로 — 단지를 되묻지 않음) */
+        const cal0=!wk0&&/(작년|지난\s*해|재작년|올해|금년|[상하]반기|분기|20\d\d\s*년)/.test(t)&&/(실거래|거래|계약|시세|가격)/.test(t)&&!/(거래\s*량|몇\s*건|상가|건물|빌딩|토지|땅|오피스텔|빌라|연립|단독|다가구|공장|창고|분양권|입주권|세금|양도|취득|대출|보유)/.test(t);
+        /* 두 단지·두 기간 이상을 말했으면 하나만 답하지도, 기간을 빼고 답하지도 않음 — 단지 × 기간마다 답(asst-market periodMany) */
+        let fnd0=null;if((cal0||wk0)&&root.JDJ_ASK){try{fnd0=await askV(t);const AC=root.JDJ_ASK_CORE;if(fnd0&&fnd0.segs&&AC&&AC.regionWord)fnd0=Object.assign({},fnd0,{segs:fnd0.segs.filter(x=>!AC.regionWord(x.q,IX))});}catch(e){fnd0=null;}}
+        if(wk0||cal0||(sP&&sP.period)){
           if(!root.JDJ_AMKT||!root.JDJ_AMKT.periodAnswer)await script('assets/asst-market.js?v=20');
-          let pr=null;try{if(root.JDJ_AMKT&&root.JDJ_AMKT.periodAnswer)pr=await root.JDJ_AMKT.periodAnswer(t,mktEnv(IX),todayKst(),sP);}catch(e){}
-          if(pr&&(pr.card||pr.ask)){
+          const per=pr=>{
             if(pr.card)bot('',{card:pr.card,links:(pr.links||[]).map(l=>Object.assign({},l,{href:BASE+l.href})),sid:'mkt_period',dj:pr.dj,cx:{kind:'danji',dj:pr.dj,deal:pr.deal,period:pr.period}});
             if(pr.ask)bot(pr.ask.t,{quick:pr.ask.quick||null});
+          };
+          if(fnd0&&root.JDJ_AMKT&&root.JDJ_AMKT.periodMany){let pm=null;try{pm=await root.JDJ_AMKT.periodMany(t,mktEnv(IX),todayKst(),fnd0);}catch(e){}
+            if(pm&&pm.list.length){pm.list.forEach(per);if(pm.note)bot(pm.note);ST=null;TPEND=null;save();paint();return;}}
+          let pr=null;try{if(root.JDJ_AMKT&&root.JDJ_AMKT.periodAnswer)pr=await root.JDJ_AMKT.periodAnswer(t,mktEnv(IX),todayKst(),sP);}catch(e){}
+          /* 달력 말(작년 등)은 지역 질문에도 쓰여, 단지 후보가 있을 때만 되물음 — 후보가 있는데 버리면 물은 기간이 사라짐 */
+          if(pr&&(pr.card||(pr.ask&&(!cal0||((pr.ask.quick||[]).length&&fnd0&&(fnd0.segs||[]).some(x=>x.pick||(x.cands||[]).length)))))){
+            per(pr);
             ST=null;TPEND=null;save();paint();return;
           }
         }
@@ -1687,7 +1699,7 @@ body.gchat-on .jtab{display:none!important}body.gchat-on .foot{display:none}
         if (!root.JDJ_AMKT) await script('assets/asst-market.js?v=20');
         const AKd = root.JDJ_AKIND;
         let tk = t;
-        if (AKd && KPEND && Date.now() - KPEND.at < 2 * 3600e3 && (KPEND.done ? AKd.followQ && AKd.followQ(t) : t.length <= 20 && !AKd.kindOf(t))) tk = KPEND.t + ' ' + t;   // done: 방금 답한 종류·지역에 이어 묻기(calc #463)
+        if (AKd && KPEND && Date.now() - KPEND.at < 2 * 3600e3 && (KPEND.done ? (AKd.followQ && AKd.followQ(t)) || (/^\s*(전\(밭\)|답\(논\)|임야|대지|밭|논)\s*(은|는|만)?\s*[?？]?\s*$/.test(t) && (AKd.kindOf(KPEND.t) || {}).k === 'land') : t.length <= 20 && !AKd.kindOf(t))) tk = (AKd.dropPeriod ? AKd.dropPeriod(KPEND.t, t) : KPEND.t) + ' ' + t;   // done: 방금 답한 종류·지역에 이어 묻기(calc #463)
         KPEND = null;
         /* 오피스텔·빌라·단독/다가구·공장/창고·토지·분양권(calc #463 — 대표 12/21 05:05 '전국의 다양한 부동산'): 지역을 말했는데 '지역을 적어 주세요'로 끝나던 것 → 공개 실거래로 답 */
         if (AKd && AKd.kindQ && AKd.kindQ(tk)) {

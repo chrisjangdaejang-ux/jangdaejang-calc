@@ -155,7 +155,7 @@
     const F = await file(T.fileOf(I, code));
     const h = T.histOf(F, code);
     const box = el.querySelector('#tmpChart'), tip = el.querySelector('#tmpTip');
-    if (!h || !h.n) { box.innerHTML = '<p class="tmp-basis">월별 기록이 아직 없어요.</p>'; return; }
+    if (!h || !h.n) { box.innerHTML = `<p class="tmp-basis">${F ? '월별 기록이 아직 없어요.' : '월별 기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.'}</p>`; return; }
     const all = T.chartRows(h);
     let per = 120;
     const draw = () => {

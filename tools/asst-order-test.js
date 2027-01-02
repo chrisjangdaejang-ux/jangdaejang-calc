@@ -23,5 +23,12 @@ L = [{ id: 'a1', at: T }, { id: 'a2', at: T }, { id: 'a3', at: T }]; sortBy(L);
 check('같은 시각은 원래 순서', ids(L) === 'a1,a2,a3', ids(L));
 const P = fs.readFileSync(path.join(__dirname, '..', 'assistant', 'index.html'), 'utf8');
 check('화면: 늦게 온 원고는 오늘 첫 질문보다 앞 시각(omApply · dyApply)', (P.match(/if \(me0 && me0 <= at\) at = me0 - 1;/g) || []).length >= 2);
-check('화면: 소식 더 보기 줄도 원고 바로 뒤 시각 → 시간순 정렬(오늘 질문·답 뒤로 밀리지 않게)', /at: \+om\.at \+ 1 \}\], true\); if \(CHAT\.sortByTime\) \{ CHAT\.sortByTime\(\); CHAT\.repaint\(true\); \}/.test(P));
+check('화면: 소식 더 보기 줄도 원고 바로 뒤 시각 → 시간순 정렬(오늘 질문·답 뒤로 밀리지 않게)', /at: \+om\.at \+ 0\.5 \}\], true\); if \(CHAT\.sortByTime\) \{ CHAT\.sortByTime\(\); CHAT\.repaint\(true\); \}/.test(P));
+/* 1/1 실제 화면 시험 C10 '신사동 상가 시세' — 질문 뒤에 원고가 오면 '소식 6개 더 보기'가 질문과 답 사이에 끼던 것: 화면의 시각 계산식을 그대로 꺼내 정렬 */
+{ const omAt = new Function('me0', 'at', (/if \(me0 && me0 <= at\) at = me0 - 1;/.exec(P) || [''])[0] + ' return at;'), mrAt = new Function('om', 'return ' + ((/id: 'more:' \+ TODAY \+ ':om', at: ([^}]+) \}/.exec(P) || [])[1] || 'NaN'));
+  const om = { id: 'om', at: omAt(T + 20, T + 25) };
+  L = [{ id: 'q', who: 'me', at: T + 20 }, { id: 'a', at: T + 30 }, om, { id: 'mr', at: mrAt(om) }]; sortBy(L);
+  check('늦게 온 원고 + 소식 묶음 → 원고 · 소식 · 질문 · 답(소식이 질문과 답 사이에 끼지 않음)', ids(L) === 'om,mr,q,a', ids(L));
+  L = [{ id: 'q', who: 'me', at: T + 20 }, { typing: 1, id: 'typ' }, om, { id: 'mr', at: mrAt(om) }]; sortBy(L);
+  check('답을 쓰는 중에 와도 같은 순서', ids(L) === 'om,mr,q,typ', ids(L)); }
 console.log(`asst-order(대화 순서): ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);

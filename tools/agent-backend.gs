@@ -15484,7 +15484,8 @@ function pushBadKeyNote(P, day, n) {
   } catch (e) { return false; }
 }
 /** Worker 에 주는 명단에서는 계정 표식을 뺌(보내는 데 필요 없음) */
-function pushNoAcct(L) { return L.map(t => ({ id: t.id, e: t.e, p: t.p, a: t.a })); }
+/** na:1 = 로그인 표식이 없는 기기 — 같은 사람의 다른 기기인지 서버가 알 수 없어, 알림에 [여기서는 그만 받기] 단추를 붙임(#1017). 계정 표식 자체는 내보내지 않음 */
+function pushNoAcct(L) { return L.map(t => Object.assign({ id: t.id, e: t.e, p: t.p, a: t.a }, t.ac ? {} : { na: 1 })); }
 function pushDailyTrim(sh, now) {
   try {
     if (!sh || sh.getLastRow() < 2) return true;

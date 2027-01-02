@@ -262,7 +262,7 @@
     var gs = Array.from(new Set(nb.map(function (x) { return x.g; })));
     Promise.all(gs.map(function (g) { return get(DATA + 'price/' + g + '.json').then(function (j) { return j.units || []; }).catch(function () { return []; }); })).then(function (us) {
       var cs = C.comps([].concat.apply([], us), nb, TODAY), el = $('zcomps'); if (!el) return;
-      el.innerHTML = cs.length ? '<table class="ztr"><thead><tr><th>단지</th><th class="num">3.3㎡당 중간값</th></tr></thead><tbody>' + cs.map(function (c) { return '<tr><td>' + esc(c.n) + '<small>최근 1년 ' + c.cnt + '건 · ' + esc(c.from.slice(0, 4) + '.' + c.from.slice(4, 6)) + '~' + esc(c.to.slice(0, 4) + '.' + c.to.slice(4, 6)) + '</small></td><td class="num">' + esc(C.won(c.med * 3.3058)) + '</td></tr>'; }).join('') + '</tbody></table><p class="note">국토교통부 아파트 매매 실거래(직거래 제외) — 거래 3건 이상인 단지만이에요.</p>' : '<p class="note">가까운 새 아파트의 최근 1년 거래가 적어(단지마다 3건 미만) 시세 숫자는 보여 드리지 않아요.</p>';
+      el.innerHTML = cs.length ? '<table class="ztr"><thead><tr><th>단지</th><th class="num">3.3㎡당 중간값</th></tr></thead><tbody>' + cs.map(function (c) { return '<tr><td>' + esc(c.n) + '<small>최근 1년 ' + c.cnt + '건 · ' + esc(c.from.slice(0, 4) + '.' + c.from.slice(4, 6)) + '~' + esc(c.to.slice(0, 4) + '.' + c.to.slice(4, 6)) + '</small></td><td class="num">' + esc(C.won(c.med * 400 / 121)) + '</td></tr>'; }).join('') + '</tbody></table><p class="note">국토교통부 아파트 매매 실거래(직거래 제외) — 거래 3건 이상인 단지만이에요.</p>' : '<p class="note">가까운 새 아파트의 최근 1년 거래가 적어(단지마다 3건 미만) 시세 숫자는 보여 드리지 않아요.</p>';
     });
   }
 

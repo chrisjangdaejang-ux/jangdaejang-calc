@@ -371,7 +371,7 @@
       if (ext.disc && price) disc = ext.disc.amt ? ext.disc.amt : Math.round(price * ext.disc.pct / 100);
       after = price ? Math.max(0, price - disc) : null;
     }
-    const ppyAfter = after && ar ? Math.round(after / (ar / PY)) : (ext.ppy || null);
+    const ppyAfter = after && ar ? Math.round(after / ar * 400 / 121) : (ext.ppy || null);
     const facts = { price, priceFrom, disc, after, area: ar, ppy: ppyAfter };
     const NB = ctx.near, NY = ctx.ny;
     let cmp = null;

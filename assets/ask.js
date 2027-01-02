@@ -19,12 +19,21 @@
   let IX = null;
 
   async function index() { if (!IX) { ngramJson(); IX = await get('ix', DATA + 'index.json'); } return IX; }   // 이름 색인(작은 파일)도 같이 받기 시작
+  /** 이 글을 찾는 데 필요한 시·도 가운데 목록을 못 받은 곳이 있나: 글의 시·도 → 없으면 시·군·구 이름의 시·도 → 없으면 방금 찾아본 시·도(다른 지역의 실패는 셈하지 않음) */
+  let TRIED = new Set();
+  function lostFor(p) {
+    if (!LOST.size) return false; p = p || {}; const SD = IX ? IX.sido : [], sdOf = c => (SD.find(s => s.name === IX.sgg[c].sido) || {}).id;
+    let need = p.sido ? SD.filter(s => s.short === p.sido || s.name === p.sido).map(s => s.id) : [];
+    if (!need.length && p.sgg) need = Object.keys((IX && IX.sgg) || {}).filter(c => IX.sgg[c].name.split(' ').includes(p.sgg) || IX.sgg[c].name.indexOf(p.sgg) >= 0).map(sdOf);
+    return (need.length ? need : [...TRIED]).some(sd => LOST.has(sd));
+  }
+  const LOST = new Set();   // 전체 단지 목록을 못 받은 시·도 — 여기서 못 찾은 단지를 '없다'고 말하지 않게(1/2)
   async function loadSido(sd) {
-    if (LOADED.has(sd)) return;
+    if (LOADED.has(sd) && !LOST.has(sd)) return;   // 못 받아 점수용 목록으로 대신한 시·도는 다음 찾기 때 다시 받음
     const M = root.JDJ_MINE;
     let rows;
-    try { rows = ((await get('p' + sd, DATA + 'price/' + sd + '.json')).units || []).map(M.listRow); }
-    catch (e) { rows = ((await get('s' + sd, DATA + sd + '.json')).units || []); }
+    try { rows = ((await get('p' + sd, DATA + 'price/' + sd + '.json')).units || []).map(M.listRow); LOST.delete(sd); }
+    catch (e) { LOST.add(sd); rows = ((await get('s' + sd, DATA + sd + '.json')).units || []); }
     for (const [k, d] of M.groupDanji(rows)) { d.sd = sd; GROUPS.set(sd + '|' + k, d); }
     LOADED.add(sd);
   }
@@ -90,7 +99,7 @@
   async function ask(text, onStep, maxTiers) {
     const A = root.JDJ_ASK_CORE;
     await index();
-    let res = null, need;
+    let res = null, need; TRIED = new Set();
     const tiers = tiersFor(text).slice(0, maxTiers || 99);
     /* 첫 단계(보통 서울)도 색인으로 고르기(engine #239 12/9 — 서울 밖 정확한 이름 '해운대두산위브더제니스' 4.2~4.6초: 서울 파일 1MB를 받고 정리한 뒤에야 다음 단계로 가던 것).
        색인(0.12MB, index 와 함께 미리 받기 시작)이 후보 시·도를 하나라도 알려 주면 첫 단계에서도 그 시·도만. 후보가 없으면(오타·한 글자) 첫 단계는 예전 그대로 */
@@ -101,7 +110,7 @@
       else if (i > 0) { if (need === undefined) need = await needSido(text).catch(() => null); if (need) tier = tier.filter(sd => need.has(sd) || LOADED.has(sd)); }
       if (!tier.length) continue;
       if (onStep) onStep(tier);
-      await Promise.all(tier.map(sd => loadSido(sd).catch(() => null)));
+      tier.forEach(sd => TRIED.add(sd)); await Promise.all(tier.map(sd => loadSido(sd).catch(() => null)));
       res = A.parse(text, GROUPS);
       if (res.segs.length && !res.skipped.length) break;
     }
@@ -367,5 +376,5 @@
     pop.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; VOICE = false; q.value = b.dataset.q; run(b.dataset.q); });
     return { run };
   }
-  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups, loadSido };
+  root.JDJ_ASK = { mount, ask, find, fuzzyFind, groups: () => GROUPS, index, needSido, nameGroups, loadSido, lostFor };
 })(typeof self !== 'undefined' ? self : this);

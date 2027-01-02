@@ -23,7 +23,7 @@
       const e0 = SW.expEstimate ? SW.expEstimate(a.acq, a.acq_date) : null;
       return Object.assign(need('exp', '필요경비(살 때 취득세·중개보수·법무사, 샷시·확장 공사비)는 얼마였나요? 모르시면 추정값으로 계산할게요', `필요경비만큼 양도차익이 줄어 세금이 달라져요${e0 ? ` — 모르시면 추정값 ${won(Math.round(e0.total))}(취득세 ${won(Math.round(e0.tax))}·중개보수 ${won(Math.round(e0.broker))})` : ''}`), { value: e0 ? { est: Math.round(e0.total) } : {} });
     }
-    const today = (E && E.today) || new Date().toISOString().slice(0, 10), saleDate = ISO.test(String(a.sale_date || '')) ? a.sale_date : today;
+    const today = (E && E.today) || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), saleDate = ISO.test(String(a.sale_date || '')) ? a.sale_date : today;
     const isAdj = d => a.code && E && E.ADJ && E.ADJ.isAdjusted ? E.ADJ.isAdjusted(sdOf(a.code), a.gu || '', d, { code: a.code }) === true : null;
     const acqAdj = a.acq_adj === 'y' ? true : a.acq_adj === 'n' ? false : isAdj(a.acq_date);
     if (acqAdj == null) return need('region', '그 집은 어느 시·군·구에 있나요? (또는 살 때 조정대상지역이었는지)', '살 때 조정대상지역이었으면 비과세에 2년 거주가 필요해요 — 국토교통부 공고 이력으로 확인해요');

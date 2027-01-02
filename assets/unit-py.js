@@ -8,7 +8,7 @@
    브라우저 window.JDJ_UNIT · node require(시험 tools/unit-py-test.js) */
 (function (root) {
   'use strict';
-  const PY = 3.305785;
+  const PY = 400 / 121;
   const n0 = v => Math.round(v).toLocaleString('ko-KR');
   /** 만 원 → '1억 2,345만 원' / '9,500만 원' */
   function manWon(m) {

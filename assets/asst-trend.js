@@ -111,6 +111,7 @@
     const ymEnd = v => { const y = +String(v).slice(0, 4), m = +String(v).slice(4, 6); return /^\d{6}$/.test(String(v)) ? `${y}.${String(m).padStart(2, '0')}.${new Date(Date.UTC(y, m, 0)).getUTCDate()}` : ym(v); }, ymSt = v => /^\d{6}$/.test(String(v)) ? `${String(v).slice(0, 4)}.${String(v).slice(4, 6)}.01` : ym(v);
     const head = mN >= 10
       ? `${rg.label} 아파트: 최근 30일${sp30} 같은 단지·같은 평형 거래 ${mN}건이 직전 3개월 중간값보다 ${sgn(mChg)}(중간값) — ${dir(mChg)}. ${mUp}건은 올랐어요.`
+      : !mN && !per.some(p => p.m30) ? `${rg.label} 아파트: 최근 30일 같은 집 비교 자료를 지금 받지 못해 이 기준의 흐름은 말할 수 없어요(거래가 없다는 뜻이 아니에요).`
       : `${rg.label} 아파트: 최근 30일${sp30} 같은 단지·같은 평형 거래가 ${mN}건이라 흐름을 단정하기엔 적어요.`;
     const lines = [head,
       `3.3㎡당 거래가 중간값(${ymSt(all.from3)}~${ymEnd(all.to)} 계약): 1년 전 같은 3개월보다 ${sgn(all.yoy)} · ${all.fromPeak != null && all.fromPeak >= -0.5 ? '지금이 3년 안 가장 높은 수준' : `3년 안 가장 높던 3개월(~${ym(all.peakAt)})보다 ${sgn(all.fromPeak)}`} · 지금 ${eok(all.now)}/3.3㎡`,

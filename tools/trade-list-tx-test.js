@@ -91,7 +91,7 @@ const getBin = p => { fetched.push(p); return Promise.resolve(F[p] ? gz(F[p]) : 
     } finally { global.fetch = orig; }
   });
   await check('분양권·입주권: silv 연도 파일(presale-core 와 같은 칸), 해제 뺌, 단지 이름·동 붙임, 최근 1년만 받음', async () => {
-    const S = { 'silv/44200/index': { years: [{ y: 2007, n: 1, raw: 1 }, { y: 2026, n: 2, raw: 3 }], c: [{ id: 3, nm: '탕정자이', dong: '탕정면', first: '20070710', last: '20261210' }] },
+    const S = { 'silv/44200/index': { years: [{ y: 2007, n: 1, raw: 1 }, { y: 2026, n: 3, raw: 3 }], c: [{ id: 3, nm: '탕정자이', dong: '탕정면', first: '20070710', last: '20261210' }] },
       'silv/44200/2026': { rows: [[3, 20261210, 84.9, 12, 52000, 'b', 0, 0, 1, 3000, 'e'], [3, 20261201, 84.9, 3, 50000, 'i', 0, 1, null, null, ''], [3, 20261111, 84.9, 5, 1, 'b', 1, 0, 1, 0, 'e']] },
       'silv/44200/2007': { rows: [[3, 20070710, 84.9, 2, 20000, 'b', 0, 2, 0, 100, 'a']] } };
     const asked = [], gj = p => { asked.push(p); return Promise.resolve(S[p] || null); };

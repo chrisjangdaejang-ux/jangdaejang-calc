@@ -73,7 +73,7 @@
     const from = TL.periodFrom(to, months), R = (withRecent(u)[11] || []).filter(t => Array.isArray(t) && String(t[0]) >= from && String(t[0]) <= to && +t[3] > 0);
     const md = a => { const b = a.slice().sort((x, y) => x - y), k = b.length; return k ? (k % 2 ? b[(k - 1) / 2] : (b[k / 2 - 1] + b[k / 2]) / 2) : 0; };
     const amts = R.map(t => +t[3]);
-    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 3.305785))) : 0,
+    return { n: R.length, from, to, med: R.length ? Math.round(md(amts)) : 0, ppy: R.length ? Math.round(md(R.filter(t => +t[1] > 0).map(t => +t[3] / +t[1] * 400 / 121))) : 0,
       lo: R.length ? Math.min.apply(null, amts) : 0, hi: R.length ? Math.max.apply(null, amts) : 0 };   // lo·hi = 그 기간 실제 거래 최저·최고가(직거래 포함)
   }
   /* 대표값 기간 공통 규칙(SSOT — assets/rep-core.js pick · 지도 map-core periodPick 과 같은 규칙, 12/28 10회차 d16-1):
@@ -137,7 +137,7 @@
     return C['g' + sgg] || (C['g' + sgg] = Promise.all([get('pg' + sgg, DATA + 'price/' + sgg + '.json', j => { if (j.hist && j.hist.to) PTO[sgg] = String(j.hist.to); return { units: j.units || [], price: true, hist: j.hist || null }; }), supLoad(sgg), recLoad(sgg)]).then(a => a[0])
       .catch(() => {
         if (!sd) throw new Error('no data');
-        return scoreUnits(sd).then(us => ({ units: us.filter(u => u[0] === sgg), price: false }));
+        return scoreUnits(sd).then(us => { delete C['g' + sgg]; return { units: us.filter(u => u[0] === sgg), price: false }; });   // price:false = 개별 거래가 든 본 자료를 못 받아 점수용 자료로 대신함 — 다음에 열면 다시 받음
       }).catch(e => { delete C['g' + sgg]; throw e; }));
   }
   /** 전체 기간 월별 시세 price/h/{구}.json (hist.file). 없거나 못 받으면 null(예전 화면 그대로) */
@@ -157,7 +157,8 @@
     const same = u => u[0] === q.sgg && u[1] === q.dong && u[3] === q.band;
     let c = units.filter(u => same(u) && u[2] === q.apt);
     if (!c.length) c = units.filter(u => same(u) && baseName(u[2]) === baseName(q.apt));
-    if (q.jibun) { const j = c.find(u => u[8] === q.jibun); if (j) return j; }
+    /* 지번을 알고 있으면 지번까지 같은 단지만(같은 동의 이름만 같은 다른 단지를 이 집처럼 보여 주지 않음, calc #654). 자료에 지번이 비어 있는 단지는 이름으로 */
+    if (q.jibun) { const jb = u => String(u[8]) === String(q.jibun), j = c.find(jb) || units.find(u => same(u) && jb(u) && baseName(u[2]) === baseName(q.apt)); if (j) return j; c = c.filter(u => !u[8]); }
     return c.sort((a, b) => b[5] - a[5])[0] || null;
   }
 
@@ -182,7 +183,7 @@
     }
     /* 좁은 화면: 계약일 앞 '20' 을 숨겨(26.10.22) 네 칸이 가로 스크롤 없이 들어가게. 신고가·직거래 표시는 금액 아래 줄 */
     const dt = d => /^20\d\d\./.test(d) ? `<span class="jps-yy">20</span>${esc(d.slice(2))}` : esc(d);
-    const PYc = 3.305785, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
+    const PYc = 400 / 121, sups = list.map(t => supAt(u, t.area)), anySup = sups.some(Boolean);
     const unitOf = (amt, a) => amt > 0 && a > 0 ? Math.round(amt * PYc / a) : 0;
     const row = (t, i) => { const sp = sups[i], su = sp ? unitOf(t.amt, sp) : 0, dc = t.type === '직거래' ? ' jps-dirrow' : ''; return `<tr data-ar="${+t.area}"${i >= show ? ` class="jps-more${dc}" hidden` : dc ? ` class="${dc.trim()}"` : ''}><td class="jps-dt">${dt(t.date)}</td><td class="n">${sp ? `<b class="jps-pyh">${Math.round(sp / PYc)}평형</b><br><small>공급 ${Math.round(sp * 10) / 10}㎡ · 전용 ${t.area}㎡</small>` : (frozenPage() ? `전용 ${t.area}㎡<br><small>평형 확인 중</small>` : `전용 ${t.area}㎡`)}${t.floor != null ? `<br><small>${t.floor}층</small>` : ''}</td><td class="n"><b>${m.won(t.amt)}</b>${t.hi || t.type === '직거래' ? '<br>' : ''}${t.hi ? '<span class="jps-new" title="그 전까지 같은 평형·같은 전용면적 최고가보다 높은 거래">신고가</span>' : ''}${t.type === '직거래' ? `${t.hi ? ' ' : ''}<small class="jps-dir">직거래</small>` : ''}${su ? `<br><small class="jps-pp">평형 기준 3.3㎡당 ${manK(su)}</small>` : ''}${t.ppy > 0 ? `<br><small class="jps-pp">전용 기준 3.3㎡당 ${manK(t.ppy)}</small>` : ''}</td></tr>`; };
     /* 직거래 포함/빼고 보기(대표 12/21: 모든 거래 그대로 + 직거래 표기 → 기본은 '포함', 끄면 목록에서만 숨김. 시세 계산·신고가 비교에는 직거래도 들어감 — engine #451) */
@@ -823,7 +824,7 @@
       const [ix, g] = await Promise.all([index(), loadSgg(q.sgg, q.sd)]);
       if (ov !== mine) return;
       const u = findUnit(g.units, q);
-      if (!u) { box.innerHTML = '<p class="jps-note" style="font-size:15px">최근 3년 동안 이 단지·평형의 거래 기록을 찾지 못했어요.</p>'; return; }
+      if (!u) { box.innerHTML = `<p class="jps-note" style="font-size:15px">${g.price === false ? '매매 자료를 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.' : `공개 매매 자료에서 ${q.apt ? esc(q.apt) + ' ' : ''}${esc(q.band || '이 평형')} 거래 기록을 찾지 못했어요(최근 3년 기준). 거래가 한 번도 없었다는 뜻은 아니에요.`}</p>`; return; }
       box.innerHTML = body(u, ix, q, g);
       const sgg = ix.sgg && ix.sgg[u[0]], pc = box.querySelector('.jps-pc');
       if (pc) mountPpy(pc, M().trend(u, sgg, ix.months, 36), { name: sgg && sgg.name, sparse: M().isSparse(u[6]) });
