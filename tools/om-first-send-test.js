@@ -74,7 +74,7 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   const rxs = [], ev = {};
   const ctx = {
     self: null, console, URL, TextEncoder, crypto: crypto.webcrypto, AbortSignal, setTimeout, clearTimeout,
-    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts() {}, caches: { open: async () => ({}), keys: async () => [] },
+    location: new URL('https://chrisjangdaejang-ux.github.io/jangdaejang-calc/sw.js'), importScripts(u) { if (/ack-queue/.test(u)) vm.runInContext(fs.readFileSync(path.join(ROOT, 'assets/ack-queue.js'), 'utf8'), ctx); }, caches: { open: async () => ({}), keys: async () => [] },
     indexedDB: { open() { const rq = {}; setTimeout(() => { const store = { put() {}, get() { const g = {}; setTimeout(() => { g.result = null; g.onsuccess && g.onsuccess(); }); return g; } }; rq.result = { transaction: () => { const tx = { objectStore: () => store }; setTimeout(() => tx.oncomplete && tx.oncomplete()); return tx; }, close() {} }; rq.onsuccess && rq.onsuccess(); }); return rq; } },
     fetch: async (u, o) => {
       if (/agents\.js$/.test(String(u))) return { text: async () => "const API = 'https://script.google.com/macros/s/TEST/exec';" };
@@ -94,17 +94,10 @@ const b64u = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(
   check('⑤ 시험 알림(omt) 도착 신호는 예전 그대로', rxs.length === 3 && rxs[2].k === 'omt' && !('q' in rxs[2]), rxs[2]);
   check('⑤ sw 캐시 판 v855 이상', +((/const V = 'jdj-v(\d+)'/.exec(SW) || [])[1] || 0) >= 855);
 
-  /* ⑥ 서버 v211: 도착 신호 → 대표 발송 로그 'rx:번호:a|r:+N분' */
-  const gs = fs.readFileSync(path.join(ROOT, 'tools', 'agent-backend.gs'), 'utf8');
-  const fn = /function pushRxNote\(b, id6\) \{[\s\S]*?\n\}/.exec(gs);
-  check('⑥ 서버에 pushRxNote 있음', !!fn);
-  const sc = {}; vm.createContext(sc); vm.runInContext('const OWNER_MID = /^owner-(\\d{8})-v\\d{1,3}$/;\n' + (fn ? fn[0] : '') + '\n;globalThis.N = pushRxNote;', sc);
-  const N = sc.N;
-  const n1 = N && N({ k: 'om', q: 'a', dl: 19, mid: MID }, '1b00f6');
-  check('⑥ 첫 발송 19분 늦게 → rx:1b00f6:a:+19m', n1 && n1.mid === MID && n1.result === 'rx:1b00f6:a:+19m', n1);
-  check('⑥ 다시 보냄 → rx:…:r:+0m', N && N({ k: 'om', q: 'r', dl: 0, mid: MID }, '1b00f6').result === 'rx:1b00f6:r:+0m');
-  check('⑥ 예전 모양·시험 알림·이상한 값은 로그 없음', N && N({ k: 'om' }, 'x') === null && N({ k: 'omt', q: 'a', dl: 1, mid: MID }, 'x') === null && N({ k: 'om', q: 'z', dl: 1, mid: MID }, 'x') === null && N({ k: 'om', q: 'a', dl: -1, mid: MID }, 'x') === null && N({ k: 'om', q: 'a', dl: 3, mid: 'evil' }, 'x') === null);
-  check('⑥ pushAck rx 가 b 를 넘기고 pushRxSave 가 로그를 남김 · v211 요약 줄(12/27: 늦게 온 기록은 실제 시각 at = 지금 − late)', /if \(b\.t === 'rx'\) return pushRxSave\(P, id, b\.k, (now|at), b\);/.test(gs) && /const nt = pushRxNote\(b, id\.slice\(0, 6\)\); if \(nt\) ownerSendNote\(P, nt\);/.test(gs) && /const SERVER_VERSION = 'v(21[1-9]|2[2-9]\d)';/.test(gs) && gs.indexOf('v211 변경 요약') > 0 && gs.indexOf('v211 변경 요약') < gs.indexOf('v209 변경 요약'));
+  /* ⑥ 서버: 도착 신호 → 보고 줄 → 상태 기록에 'rx:번호 앞 6자'와 보낸 뒤 몇 분(줄에서 계산) */
+  { const E = require('./gs-harness')({ now: '2026-12-25T08:31:00+09:00' }), H = 'a'.repeat(64), D = 'c'.repeat(32), mid = 'owner-20261225-v1'; E.props.PUSH_TOKEN = 'T'.repeat(32); E.ctx.pushSheet().appendRow(['k' + D, 'https://fcm.googleapis.com/fcm/send/x', 1]);
+    E.props.PUSH_TEST_LEDGER = JSON.stringify([{ request: 'cf-1', sha: 'cf', at: E.now, day: '2026-12-25', mid, msha: H, status: 'accepted', to: [D] }]); E.now += 25 * 60000; const r = E.post({ action: 'pushAck', t: 'rx', k: 'om', id: D, mid, q: 'a', dl: 19, late: 6, fe: 'net' }), st = E.post({ action: 'pushTestStatus', tok: 'T'.repeat(32) });
+    check('⑥ 첫 발송 19분 늦게 온 도착 → 지연 19분 · 상태 기록에 기기 앞 6자만', r.saved && E.ctx.pushLatGet(E.ctx.PropertiesService.getScriptProperties())[D][0][1] === 19 && st.log.some(x => x.result === 'rx:cccccc') && !JSON.stringify(st).includes(D), [r, st.log]); }
   const idx = fs.readFileSync(path.join(ROOT, 'worker', 'src', 'index.js'), 'utf8');
   check('⑥ Cloudflare 판 wk14 이상', /const WK_VERSION = 'wk(1[4-9]|[2-9]\d)';/.test(idx));
 

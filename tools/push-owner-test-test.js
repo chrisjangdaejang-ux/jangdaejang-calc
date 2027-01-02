@@ -103,16 +103,7 @@ assert.equal(f(mreq,cfg,rows,[prior]).err,'message_already_sent');
 
 
 assert.ok(src.includes("return x.mid ? { ok: true, fresh: true, mid: x.mid, msha: x.msha, day: x.day } : { ok: true, fresh: true };"));
-// 실제 표시 기록(pushTestShown) — 시험 기기·같은 원고만, 한 번
-const s0=src.indexOf('function ownerShownPlan('),s1=src.indexOf('function pushTestShown(',s0);
-const shown=new Function('OWNER_MID',src.slice(s0,s1)+'\nreturn ownerShownPlan;')(OWNER_MID);
-const LS=()=>[{request:'9-1',sha,at:now-60000,day,status:'accepted',mid:msg.mid,msha:H}];
-assert.ok(shown({id,mid:msg.mid,msha:H},cfg,LS(),now));
-assert.equal(shown({id:'c'.repeat(32),mid:msg.mid,msha:H},cfg,LS(),now),null);
-assert.equal(shown({id,mid:msg.mid,msha:'f'.repeat(64)},cfg,LS(),now),null);
-assert.equal(shown({id,mid:'owner-20261208-v2',msha:H},cfg,LS(),now),null);
-assert.equal(shown({id,mid:msg.mid,msha:H},cfg,[{...LS()[0],shown:now-5}],now),null);
-assert.equal(shown({id,mid:msg.mid,msha:H},{...cfg,enabled:'0'},LS(),now),null);
+// 실제 표시 기록(pushTestShown)의 대상·중복·로그인 확인은 tools/push-save-test.js·push-second-test.js ⑧ 가 실제 서버로 확인
 // 원고 감시(ChatGPT 가 원고만 올려도 30분 안에 발송 워크플로를 깨움)
 const w0=src.indexOf('const OS_WIN'),w1=src.indexOf('function ownerSendWatch(',w0);
 const watch=new Function('OWNER_MID','WEB_ROOT',src.slice(w0,w1)+'\nreturn ownerSendWatchPlan;')(OWNER_MID,'https://x/');
