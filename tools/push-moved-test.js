@@ -34,4 +34,12 @@ for (const kind of ['web', 'app']) { const P = kind === 'web' ? '웹' : '앱';
     check(P + ' 둘째 길: 번호가 바뀐 기기에는 안 보내고, 그대로인 기기에는 보냄', c.ok && c.items.map(t => t.id).join() === id(w.A('x')), c); }
   { const w = world(kind); w.on('a'); w.on('b'); w.go('08:30:05'); w.send('aaaaaaaa-aaaaaaaa'); w.go('08:33:00'); w.ack('b'); const q = w.E.post(Object.assign({ action: 'pushSub', chg: 1, e: w.A('b'), prev: id(w.A('a')) }, {})); check(P + ' 증명 없는 합치기는 거절, 보고 그대로', q.ok === false && w.arr().length === 1, q); }
 }
+/* 옮긴 줄은 신청 시각을 이어받음 — 새로 적으면 옮기기 전에 보낸 원고가 '그 뒤 다시 신청한 기기'의 것으로 보여 모두 거절됨(#1074 pushKept) */
+for (const kind of ['web', 'app']) { const w = world(kind); w.on('a'); const t0 = new Date(w.S('알림신청')[0][4]).getTime(); w.go('08:30:05'); w.send('aaaaaaaa-aaaaaaaa'); w.go('08:33:00'); w.move('a', 'b'); const t1 = new Date(w.S('알림신청')[0][4]).getTime();
+  check(kind + ' 번호를 옮겨도 신청 시각은 그대로', t0 === at('07:00:00') && t1 === t0, [t0, t1]); w.off('b'); w.go('08:35:00'); w.on('b'); check(kind + ' 끄고 같은 번호로 다시 켠 뒤에는 그 전 원고의 보고를 받지 않음', w.ack('b', { late: 3 }).saved === false && w.arr().length === 0); }
+/* 시험 알림의 날 = 요청한 날. 늦은 시간이 0 에 가깝거나 통신이 늦어 자정을 넘어도 다음 날로 밀리지 않음(engine #627 8301347575) */
+for (const [n, q, recv, late] of [['늦음 0', '23:59:59.900', 1, 0], ['늦음 2ms', '23:59:59.985', 25, 2 / 60000], ['연결 지연 1초', '23:59:58.500', 1020, 0], ['20분 늦음', '23:55:00', 15 * 60000, 20]]) { const w = world('app'); w.on('a');
+  const req = Date.parse('2027-01-03T' + q + '+09:00'); w.E.props.OM_TEST = JSON.stringify({ day: DAY, n: 1, req, taken: 1, done: 1, r: null, toId: id(w.A('a')) }); w.E.now = Date.parse('2027-01-04T00:00:00+09:00') + recv;
+  const r = w.ack('a', { t: 'omt', mid: '', msha: '', req, late, step: 'shown' }), L = w.S('아침도착기록'); check('자정 앞뒤 시험 알림: ' + n + ' → 요청한 날', r.ok && L.length >= 1 && L.every(x => String(x[0]) === DAY), [r, L]);
+  const bad = world('app'); bad.on('a'); bad.E.props.OM_TEST = w.E.props.OM_TEST; bad.E.now = w.E.now; bad.ack('a', { t: 'omt', mid: '', msha: '', req: req - 9 * 864e5, late, step: 'shown' }); check('지금 요청이 아닌 번호로는 날을 바꾸지 못함: ' + n, bad.S('아침도착기록').every(x => String(x[0]) !== '2026-12-25'), bad.S('아침도착기록')); }
 console.log(`번호가 바뀐 기기: ${pass}개 통과, ${fail}개 실패`); process.exit(fail ? 1 : 0);

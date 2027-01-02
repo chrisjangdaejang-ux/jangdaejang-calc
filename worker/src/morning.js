@@ -491,13 +491,13 @@ export async function sendApp(t, text, env, now, fetchF, ttl) {
 /* ---------- 1/2 둘째 길 — 모든 사람 공통(서버 속성 PUSH_SECOND 가 켜졌을 때만, 기본 꺼짐) ----------
    누구에게·어느 길로 보낼지는 서버(pushSecond)가 잠금 안에서 정하고 사람×날짜 줄을 먼저 적음. 여기서는 받은 것만 한 번씩 보냄. 08:39~08:59.
    잡은 답이 유실되면 같은 번호로 다시 물음(보내기 전이라 안전, 끝내 못 받으면 pend 로 남겨 다음 실행이 이어 감). 보낸 뒤에는 결과가 무엇이든 다시 보내지 않음.
-   09:10~10:59: 확인 없는 날 기록과 도착률 계산을 서버에 맡김(둘째 길이 꺼져 있어도) */
+   09:10~10:59: 확인 없는 날 판단을 서버에 맡김(둘째 길이 꺼져 있어도) */
 export const SECOND_TTL = 3600, SECOND_FROM = SEND_FROM + 9, SECOND_MAX = 5;
 export async function secondMorning(env, now, deps) {
   deps = deps || {}; now = now || Date.now();
   if (!ready(env)) return { act: 'skip', why: 'no_secrets' };
   const t0 = Date.now(), clock = deps.clock || (() => now + Date.now() - t0), m = kstMin(now), day = kstDay(now), call = deps.gas || ((b, ms) => gas(env, b, ms));
-  if (m >= 550 && m < 660) { const r = await call({ action: 'pushSecond', step: 'sum' }, 40000); return { act: 'sum', r: r && r.ok ? { noany: r.noany || 0, rate: r.rate === undefined ? r.skip || '' : r.rate } : 'err' }; }
+  if (m >= 550 && m < 660) { const r = await call({ action: 'pushSecond', step: 'sum' }, 40000); return { act: 'sum', r: r && r.ok ? { noany: r.noany || 0, skip: r.skip || '' } : 'err' }; }
   if (!(m >= SECOND_FROM && m < SEND_TO)) return { act: 'skip', why: 'not_time' };
   const open = () => phaseOf(clock()) === 'send' && clock() - now <= DAILY_MS, max = deps.maxReq || Number(env.DAILY_MAX_REQ) || DAILY_REQ, sum = { n: 0, okN: 0, unk: 0, bad: 0, late: 0 };
   const om = 'om' in deps ? deps.om : await fetchJson(RAW, now), dy = 'dy' in deps ? deps.dy : await fetchJson(RAW_DAILY, now), text = {}, msg = {};
