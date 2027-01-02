@@ -129,6 +129,10 @@ button.more[hidden]{display:none}
   }
   if (!ALL || (!ALL.length && !TXI)) { $('status').innerHTML = '<div class="st-empty"><b>자료 없음</b><br>이 지역의 ' + K.t + ' 공개 거래 자료가 없어요.</div>'; return; }
   latest = latest || (ALL[0] && ALL[0].date) || '';
+  /* 공장·창고 연도별 원자료는 지번을 모두 가려 둬요. 지번이 공개된 호실 거래는 상가·건물 파일(comm/{구} ind.tr.c, 같은 칸 순서)에 있어 한 건물을 볼 때는 그 자료로 */
+  if (jb && k === 'indu') { var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c;
+    if (!IR) { $('status').textContent = '공개 거래 자료를 지금 불러오지 못했어요. 거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.'; return; }
+    ALL = IR.map(function (r) { return T.txRow('indu', r); }).filter(Boolean); loadedFrom = ''; }
   /** 고른 기간이 받아 둔 연도보다 앞이면 그 연도 파일만 더 받음(한 번 받은 연도는 다시 안 받음) */
   async function ensure(from) {
     if (!TXI || loadedFrom === '' || (from && loadedFrom && from >= loadedFrom)) return;
