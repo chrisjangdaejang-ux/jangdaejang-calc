@@ -119,11 +119,11 @@ button.more[hidden]{display:none}
   var TXI = K.tx ? await get('tx/' + K.tx + '/' + g) : K.silv ? await get('silv/' + g + '/index') : null, ALL, latest, loadedFrom = null;
   if (TXI && K.silv) { if (!Array.isArray(TXI.years)) TXI = null; else TXI.to = (TXI.c || []).map(function (c) { return String(c.last || ''); }).filter(function (x) { return /^\d{8}$/.test(x); }).sort().pop() || ''; }   // 분양권 2007-06~ 전체(calc #455 같은 파일)
   if (jb && k === 'indu') {   // 연도별 원자료는 공장·창고 지번을 모두 가려 둠. 국토교통부가 지번을 공개한 호실 거래는 상가·건물 파일(comm/{구} ind.tr.c, 같은 칸 순서)에 최근 것만 실림 — 실린 범위를 그대로 밝힘
-    var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && CD.ind.n.c ? +CD.ind.n.c[1] : 0;
+    var CD = await get('comm/' + g), IR = CD && CD.ind && CD.ind.tr && CD.ind.tr.c, IN3 = CD && CD.ind && CD.ind.n && Array.isArray(CD.ind.n.c) ? +CD.ind.n.c[1] || 0 : 0; docBtn();
     if (!CD) { $('status').innerHTML = '<div class="st-err"><b>자료를 불러오지 못했어요</b><br>거래가 없다는 뜻이 아니에요. 잠시 뒤 다시 시도해 주세요.<br><button type="button" onclick="location.reload()">다시 불러오기</button></div>'; return; }
-    ALL = (IR || []).map(function (r) { return T.txRow('indu', r); }).filter(Boolean); loadedFrom = '';
+    ALL = (Array.isArray(IR) ? IR : []).map(function (r) { return T.txRow('indu', r); }).filter(Boolean); loadedFrom = '';
     var ds = ALL.map(function (r) { return r.date; }).sort(); latest = ds[ds.length - 1] || '';
-    if (!ALL.length) { $('status').textContent = '이 지역에는 지번이 공개된 공장·창고 호실 거래가 없어요.'; return; }
+    if (!ALL.length) { $('status').textContent = IN3 || !CD.ind || !CD.ind.n ? '이 지역의 공장·창고 호실 거래' + (IN3 ? ' ' + IN3.toLocaleString('ko-KR') + '건' : '') + ' 가운데 지번이 실린 줄을 받지 못해, 이 건물의 거래가 있는지 확인하지 못했어요.' : '이 지역의 공개 자료에는 최근 3년 공장·창고 호실 거래가 없어요.'; return; }
     JBS = ALL.length ? '공장·창고 호실 거래는 ' + gu + '에서 가장 최근 ' + ALL.length.toLocaleString('ko-KR') + '건(' + T.dateKo(ds[0]) + '~' + T.dateKo(latest) + ' 계약)만 지번과 함께 공개돼 있어 그 안에서 찾았어요' + (IN3 > ALL.length ? '(최근 3년 호실 거래는 모두 ' + IN3.toLocaleString('ko-KR') + '건)' : '') + '. 그보다 앞선 거래와 지번을 가린 통건물 거래는 이 건물 것인지 알 수 없어 넣지 않았어요. ' : '이 지역에는 지번이 공개된 공장·창고 호실 거래가 없어요. ';
   } else if (TXI && TXI.to) {
     latest = TXI.to;
@@ -254,10 +254,11 @@ button.more[hidden]{display:none}
   /* 기간을 말하지 않았는데 계약한 달이 둘이 안 되면 3년 → 자료 전체로 넓힘(거래가 드문 곳의 그래프가 비지 않게 — 화면의 기간 칸에 그대로 보임). 말한 기간은 바꾸지 않음 */
   if (!from0) { var mos = function () { var mo = {}; T.filter(ALL, cond()).forEach(function (x) { mo[String(x.date).slice(0, 6)] = 1; }); return Object.keys(mo).length; };
     for (var wi = 0, W3 = jb ? ['36', 'all'] : ['12', '36', 'all']; wi < W3.length; wi++) { $('fPer').value = W3[wi]; await ensure(cond().from); if (mos() > 1) break; } }
-  if (jb) {
-    var IX = await get('index'), sgG = IX && IX.sgg && IX.sgg[g], nmG = sgG && sgG.name ? (g === '36110' ? '' : sgG.sido + ' ') + sgG.name : '';   // 같은 이름의 구가 여럿이라 시·도부터(세종은 시·군·구가 없어 '세종시')
+  if (jb) docBtn();
+  render();
+  async function docBtn() {
+    if (!$('docGo').hidden) return; var IX = await get('index'), sgG = IX && IX.sgg && IX.sgg[g], nmG = sgG && sgG.name ? (g === '36110' ? '' : sgG.sido + ' ') + sgG.name : '';   // 같은 이름의 구가 여럿이라 시·도부터(세종은 시·군·구가 없어 '세종시')
     if (nmG) { $('docGo').hidden = false; $('docGo').addEventListener('click', function () { try { sessionStorage.setItem('jdj_parcel_q', (nmG + ' ' + d0[0] + ' ' + jb).slice(0, 100)); } catch (e) {} }); }
   }
-  render();
 })();
 </script></body></html>

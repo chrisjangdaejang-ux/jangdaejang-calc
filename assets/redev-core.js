@@ -140,21 +140,25 @@
      · 지번을 가린 단지, 재개발처럼 여러 집이 섞인 구역은 잇지 않음. units = price/{구}.json units [구, 동, 단지, 면적대, 전용, …, 8 지번] · umd = 구역 동 이름(알 때) */
   var APX = /아파트|맨션|맨숀|재건축|정비사업|정비구역|\s|[()\-.]/g, nj = function (x) { return String(x || '').replace(/\s+/g, ''); };
   var nk = function (s) { return String(s || '').replace(/제(?=\d)/g, '').replace(APX, '').replace(/(\d+)(단지|차)/g, '$1'); };
-  var MANY = /\d\s*(단지|차)?\s*[·,~ㆍ&]\s*\d|[·,ㆍ&]/;
+  var MANY = /\d\s*(단지|차|동)?\s*(?:[·,~ㆍ&\-]|및|와|과)\s*\d|[·,ㆍ&]/;
   function aptOf(z, units, umd) {
     if (!z || z.t !== 'rb' || MANY.test(String(z.n || ''))) return null;
     var av = String(z.addr && z.addr.v || ''), m = /([가-힣][가-힣0-9]*(?:동|읍|면|리|가))\s*((?:산\s*)?\d+(?:-\d+)?)(?:번지)?(?=\s|$|일)/.exec(av), by = {}, L = [];
+    if (/[*＊]/.test(av)) return null;   // 대표 주소가 가려진 구역은 이름이 같아도 확인 못 함
     if (m && umd && m[1] !== umd && String(umd).split(' ').pop() !== m[1]) return null;   // 구역 자료의 동과 주소의 동이 다르면 확인 전까지 잇지 않음
     (units || []).forEach(function (u) { if (String(u[0]) !== String(z.g) || !/^산?\d+(-\d+)?$/.test(nj(u[8]))) return; var k = [u[1], u[8], u[2]].join('|'); if (!by[k]) L.push(by[k] = { g: String(u[0]), d: u[1], j: String(u[8]), n: u[2], units: [] }); by[k].units.push(u); });
     var dongOk = function (x, d) { return !d || x.d === d || x.d.split(' ').pop() === d; }, out = function (x, how) { return x.length === 1 ? Object.assign({ by: how }, x[0]) : null; };
     var stems = function (x) { var b = x.d.split(' ').pop().replace(/\d*가$/, ''), o = [b, b.replace(/동$/, ''), b.replace(/[일이삼사오육칠팔]?동$/, '')]; return o.filter(function (q, i) { return q.length >= 2 && o.indexOf(q) === i; }); };
     if (m) {
       var par = (/\(([^)]*)\)/.exec(av) || [])[1] || '', zk = nk(z.n) + ' ' + nk(par), zd = (String(z.n || '').match(/\d+/g) || []);
-      /* 이름이 통함 = 동 이름과 숫자를 뺀 글자에서 두 글자 이상이 겹치고, 둘 다 숫자가 있으면 그 숫자도 같음 */
+      /* 이름이 통함 = 동 이름과 숫자를 뺀 뒤 한쪽이 다른 쪽을 통째로 담고(또는 낱말 순서만 다르고), 둘 다 숫자가 있으면 그 숫자도 같음 */
       var near = function (x) { var n = nk(x.n).replace(/\d+/g, ' '), zs = zk.replace(/\d+/g, ' '), nd = String(x.n).match(/\d+/g) || [];
         stems(x).forEach(function (q) { var n2 = n.split(q).join(' ').trim(), z2 = zs.split(q).join(' ').trim(); if (n2.length >= 2 && z2.length >= 2) { n = n2; zs = z2; } });
+        /* 구역 이름이 동 이름뿐('하단1')이면 글자로는 근거가 없음 — 번호까지 같을 때만('목동7단지' = '목동신시가지7') */
+        if (stems(x).some(function (q) { return zk.replace(/\d+|\s/g, '') === q; }) && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
         if (zd.length && nd.length && !zd.some(function (v) { return nd.indexOf(v) >= 0; })) return false;
-        for (var i = 0; i + 2 <= n.length; i++) { var q = n.slice(i, i + 2); if (!/\s/.test(q) && zs.indexOf(q) >= 0) return true; } return false; };
+        var nn = n.replace(/\s/g, ''), srt = function (w) { return w.split('').sort().join(''); }, edge = function (big, sm) { var k = big.indexOf(sm), e = big.lastIndexOf(sm); return k === 0 || (e >= 0 && e + sm.length === big.length); }; if (nn.length < 2) return false;
+        return zs.split(/\s+/).concat(zs.replace(/\s/g, '')).some(function (w) { return w.length >= 2 && (edge(nn, w) || edge(w, nn) || srt(w) === srt(nn)); }); };
       var at = L.filter(function (x) { return nj(x.j) === nj(m[2]) && dongOk(x, m[1]); });
       return at.length === 1 && near(at[0]) ? out(at, 'addr') : null;
     }

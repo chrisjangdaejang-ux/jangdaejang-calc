@@ -22,8 +22,8 @@ const nj = s => String(s || '').replace(/\s+/g, '');
 /** 누른 주소 → 도착해야 할 대상(시·군·구 코드·동·지번·이름) */
 function target(h) {
   const u = new URL(h, 'http://x/'), q = u.searchParams, P = u.pathname.replace(/^\/jangdaejang-calc/, ''), cut = (v, f) => { const a = String(v || '').split('|'); return f.reduce((o, k, i) => { o[k] = i === f.length - 1 ? a.slice(i).join('|') : a[i]; return o; }, {}); };
-  if (P === '/mine/') { const t = q.get('t'); if (t === 'v') return Object.assign({ p: 'mine', sec: '#vlRes', g: q.get('vg') }, cut(q.get('vb'), ['d', 'j', 'n'])); if (t === 'o') return Object.assign({ p: 'mine', sec: '#ofRes', g: q.get('og') }, cut(q.get('ob'), ['d', 'j'])); if (t === 'c') return Object.assign({ p: 'mine', sec: '#cmRes', g: q.get('cg') }, cut(q.get('cb'), ['d', 'j'])); return Object.assign({ p: 'mine', sec: '#res' }, cut(q.get('d'), ['g', 'd', 'j', 'n'])); }
-  if (P === '/jeonse/') return q.get('k') === 'a' ? Object.assign({ p: 'jeonse', sec: '#res' }, cut(q.get('d'), ['g', 'd', 'j', 'n'])) : Object.assign({ p: 'jeonse', sec: '#res', g: q.get('g') }, cut(q.get('d'), ['d', 'j', 'n']));
+  if (P === '/mine/') { const t = q.get('t'); if (t === 'v') return Object.assign({ p: 'mine', sec: '#vlRes', g: q.get('vg') }, cut(q.get('vb'), ['d', 'j', 'n'])); if (t === 'o') return Object.assign({ p: 'mine', sec: '#ofRes', g: q.get('og') }, cut(q.get('ob'), ['d', 'j'])); if (t === 'c') return Object.assign({ p: 'mine', sec: '#cmRes', g: q.get('cg') }, cut(q.get('cb'), ['d', 'j'])); return Object.assign({ p: 'mine', sec: '#res', b: q.get('b') || '' }, cut(q.get('d'), ['g', 'd', 'j', 'n'])); }
+  if (P === '/jeonse/') return q.get('k') === 'a' ? Object.assign({ p: 'jeonse', sec: '#res', k: 'a', b: q.get('b') || '' }, cut(q.get('d'), ['g', 'd', 'j', 'n'])) : Object.assign({ p: 'jeonse', sec: '#res', k: q.get('k'), b: q.get('b') || '', g: q.get('g') }, cut(q.get('d'), ['d', 'j', 'n']));
   if (P === '/trades/') return { p: 'trades', sec: 'main', g: q.get('g'), d: q.get('d') || '', j: q.get('j') || '', n: q.get('n') || '' };
   const z = /^\/villa\/z\/(.+?)\/?$/.exec(decodeURIComponent(P)); if (z) return { p: 'zone', sec: '#zdeal', id: z[1] };
   if (P === '/bunyang/') return { p: 'bunyang', sec: '#sheet', id: q.get('no') || '' };
@@ -40,7 +40,7 @@ function look(T) {
   o.no = (/.{0,20}(찾지 못했|정해지지 않았|불러오지 못했).{0,20}/.exec(x) || [''])[0];
   if (T.p === 'trades') o.loc = tx(document.getElementById('scope')); else if (T.p === 'zone') { const z = document.getElementById('zmain'); o.loc = z ? z.dataset.id || '' : ''; o.mk = /(따로 골라낼 수 없어요|하나로 확인하지 못했어요|특정할 수 없어요)/.test(x) ? 'why' : ''; o.al = [...S.querySelectorAll('a[href*="trades/?k="]')].filter(a => vis(a, 40, 20)).length; }
   else if (T.p === 'bunyang') { o.loc = (S.querySelector('a[href*="' + T.id + '"]') || {}).href || ''; o.nm = tx(document.getElementById('dName')); o.sch = /당첨자 발표/.test(x) && /입주자모집공고/.test(x); o.al = S.querySelectorAll('#dTr a').length; }
-  else o.loc = tx([...S.querySelectorAll('.dhead .loc')].find(e => vis(e, 30, 8)));
+  else { o.loc = tx([...S.querySelectorAll('.dhead .loc')].find(e => vis(e, 30, 8))); o.h2 = tx([...S.querySelectorAll('.dhead h2')].find(e => vis(e, 20, 8))); }
   /* 대장·토지 단추를 실제로 눌러 넘기는 주소만 읽음(화면은 옮기지 않음) */
   const b = document.getElementById('docGo'), a = b && (b.tagName === 'A' ? b : b.querySelector('a')); if (a && vis(a, 40, 20)) { try { sessionStorage.removeItem('jdj_parcel_q'); } catch (e) {} const st = ev => ev.preventDefault(); window.addEventListener('click', st, { once: true }); a.click(); try { o.doc = sessionStorage.getItem('jdj_parcel_q') || ''; sessionStorage.removeItem('jdj_parcel_q'); } catch (e) {} }
   return o;
@@ -53,6 +53,8 @@ function judge(T, d, gu, masked) {
   if (T.p === 'bunyang') return D.id === T.id && d.loc.indexOf(T.id) > 0 && d.sch && d.nm ? { v: '공고 상세(거래 전)', why: d.al ? [] : ['동네 거래 길 없음'] } : bad('다른 공고이거나 일정이 안 보임');
   if (!/^(mine|jeonse|trades)$/.test(T.p)) return bad('상세 화면이 아님: ' + T.p);
   if (D.p !== T.p || D.g !== T.g || nj(D.d) !== nj(T.d) || nj(D.j) !== nj(T.j)) return bad('주소가 다른 곳: ' + d.u.slice(0, 80));
+  if (T.b && D.b !== T.b) return bad(`면적이 다름: ${T.b} → ${D.b}`); if (T.k && D.k !== T.k) return bad('건물 종류가 다름');
+  if (T.n && T.p !== 'trades' && nj(d.h2).indexOf(nj(T.n)) < 0) return bad(`이름이 다름: ${T.n} → ${d.h2}`);
   const L = d.loc, tk = L.split(/\s+/);
   if (T.p === 'trades') { if (!masked && !T.j && !T.n) return bad('지역 목록으로 감'); const ds = L.split(' · ')[0]; if (T.j ? nj(ds) !== nj(T.d + T.j) : ds !== T.d && !(ds.split(' ')[0] === T.d.split(' ')[0] || ds.indexOf(T.d) === 0)) return bad('다른 동·지번: ' + L.slice(0, 50)); }
   else { if (!gu) return bad('시·군·구 이름표에 없는 코드 ' + T.g); const at = tk.indexOf(gu.sido); if (at < 0 || L.indexOf(`${gu.sido} ${gu.name} ${T.d}`) < 0) return bad('화면의 지역·동이 다름: ' + L.slice(0, 60)); if (T.j && !/^#/.test(T.j) && !new RegExp('(^|\\s)' + T.j.replace(/[-\s]/g, m => (m === '-' ? '-' : '\\s*')) + '(?![\\d-])').test(L.slice(L.indexOf(T.d) + T.d.length))) return bad('화면의 지번이 다름: ' + L.slice(0, 60)); }
@@ -63,7 +65,7 @@ function judge(T, d, gu, masked) {
   return d.g ? { v: '정상', why } : { v: '거래 적어 그래프 없음', why: [d.few.slice(0, 70)] };
 }
 /** 마지막 판정: 계획한 것을 다 하지 못했거나 하나라도 실패·미수신이면 합격이 아님 */
-function gate(total, out) { const C = {}; out.forEach(r => { C[r.v] = (C[r.v] || 0) + 1; }); const miss = total - out.filter(r => !r.sub).length, bad = (C['실패'] || 0) + (C['자료 못 받음'] || 0) + (C['표 없음'] || 0); return { C, miss, ok: !miss && !bad && (C['정상'] || 0) > 0 }; }
+function gate(total, out) { const C = {}; out.forEach(r => { C[r.v] = (C[r.v] || 0) + 1; }); const miss = total - new Set(out.filter(r => !r.sub).map(r => [r.sd, r.k, r.dv, r.n && r.k.indexOf('공장 호실') === 0 ? r.h : ''].join('|'))).size, bad = ['실패', '자료 못 받음', '표 없음', '안 눌리는 이름 있음'].reduce((s, k) => s + (C[k] || 0), 0); return { C, miss, ok: !miss && !bad && (C['정상'] || 0) > 0 }; }
 module.exports = { target, look, judge, gate };
 if (require.main !== module) return;
 
@@ -127,6 +129,7 @@ const SV = require('./e2e/server'), L = require('./e2e/lib'), SEC = +arg('sec', 
       await audit('처음');
       for (const want of [/^서울(특별시)?$/, /강남구/, /(대치동|역삼동)/]) { const did = await pg.evaluate(src => { const rx = new RegExp(src), vis = e => { const r = e.getBoundingClientRect(); return r.width > 20 && r.height > 10; }; for (const s of document.querySelectorAll('select')) { if (!vis(s) || s.disabled) continue; const o = [...s.options].find(x => rx.test(x.textContent.trim())); if (o && s.value !== o.value) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); return 1; } if (o) return 2; } const b = [...document.querySelectorAll('button,[role=tab]')].find(x => vis(x) && rx.test(x.textContent.trim())); if (b) { b.click(); return 3; } return 0; }, want.source).catch(() => 0); if (did) { acts++; await pg.waitForTimeout(3000); await audit('고른 뒤'); } }
       for (const s of await pg.evaluate(() => [...document.querySelectorAll('button')].filter(x => x.getBoundingClientRect().height > 20 && /^(찾기|검색|조회|결과 보기|순위 보기|계산하기|비교하기|보기)$/.test(x.textContent.trim())).slice(0, 1).map(x => { x.click(); return x.textContent.trim(); })).catch(() => [])) { acts++; await pg.waitForTimeout(3500); await audit('단추 ' + s); }
+      for (const w of ['단지별', '단지', '아파트', '오피스텔', '빌라', '상가', '최근 거래', '실거래', '목록', '목록으로 보기']) { if (acts > 9) break; const did = await pg.evaluate(t => { const x = [...document.querySelectorAll('main button,main [role=tab],main summary')].find(y => y.getBoundingClientRect().height > 20 && y.textContent.trim() === t && y.getAttribute('aria-selected') !== 'true' && y.getAttribute('aria-pressed') !== 'true'); if (!x) return 0; x.click(); return 1; }, w).catch(() => 0); if (did) { acts++; await pg.waitForTimeout(2200); await audit('단추 ' + w); } }
       const L1 = [...seen.values()], off = L1.filter(x => !x.on && !x.h1), links = L1.filter(x => x.on && x.h && !/^#|^javascript/.test(x.h));
       say(Object.assign({}, head, { v: off.length ? '안 눌리는 이름 있음' : L1.length ? '이름 모두 눌림' : '단지 이름 없음', n: `조작 ${acts}`, why: off.map(x => `${x.key} ${x.c}곳 예 ${x.hit}(${x.st})`).concat(er.slice(0, 1).map(e => '화면 오류 ' + e), miss.slice(0, 1)) }));
       for (const x of links.slice(0, 6)) { const u = new URL(x.h, base + j.p), T = target(u.href), r = Object.assign({ sub: 1 }, head, { at: x.key, n: x.hit, h: decodeURIComponent(u.pathname + u.search).replace('/jangdaejang-calc', '') }); if (u.origin !== new URL(base).origin) { say(Object.assign(r, { v: '바깥 주소' })); continue; }
