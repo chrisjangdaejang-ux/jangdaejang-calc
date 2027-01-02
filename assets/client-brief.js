@@ -25,7 +25,7 @@
   }
   /** 구독 목록(briefMine subs) 중 손님 카드가 되는 요금제(받는 중·시작 예정)의 한도. 없으면 customers 0 */
   function limitOf(subs, tiers, today) {
-    today = today || new Date().toISOString().slice(0, 10);
+    today = today || new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
     const T = tiers || (B && (B.PRICE || {})) || {};
     let best = limits(null);
     (subs || []).forEach(s => {
