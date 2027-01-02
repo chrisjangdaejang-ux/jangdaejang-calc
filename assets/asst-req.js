@@ -302,8 +302,10 @@
      법정동 사전(bjd.json d)의 그 시·군·구 이름만 봄. 리는 읍·면 바로 뒤에 붙은 것, 또는 리 사전(ri.json)이 있으면 혼자 쓴 것도. 사전에 없는 말은 동으로 읽지 않음.
      → [{ dong:'애월읍 하귀1리', emd:'애월읍', ri:'하귀1리' }] (말한 차례대로, '말고'가 붙은 곳은 뺌) */
   const EJ = '(?=$|[^가-힣\\d]|에|의|은|는|이(?!동)|가(?!\\d)|을|를|도|랑|하고|와|과|쪽|근처|주변|인데|보다|만)', NOTP = /^\s*(?:은|는|이|가)?\s*(?:말고|빼고|제외|아니)/, escR = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  function emdSaid(t, codes, BJ, RI) { const s = String(t || ''), out = [], D = (BJ && BJ.d) || {}; if (!s) return out;
-    const put = (i, end, x) => { if (NOTP.test(s.slice(end))) return; const c = out.find(y => y.i <= i && y.end >= end); if (!c) { for (let k = out.length - 1; k >= 0; k--) if (out[k].i >= i && out[k].end <= end) out.splice(k, 1); out.push(Object.assign({ i, end }, x)); } };
+  function emdSaid(t, codes, BJ, RI) { const s = String(t || ''), out = [], other = [], D = (BJ && BJ.d) || {}; if (!s) return out;
+    const put = (i, end, x) => { if (NOTP.test(s.slice(end)) || other.some(o => i < o[1] && end > o[0])) return; const c = out.find(y => y.i <= i && y.end >= end); if (!c) { for (let k = out.length - 1; k >= 0; k--) if (out[k].i >= i && out[k].end <= end) out.splice(k, 1); out.push(Object.assign({ i, end }, x)); } };
+    /* 공식 이름 읽기(place-read.js — 지역 읽는 순서 한 곳, #1069)가 있으면 먼저: 다른 시·군·구 이름이 쓴 글자는 이 시·군·구의 동으로 다시 읽지 않음. 시·군·구를 바로 앞에 말하지 않은 동('광진구에서 화양동')은 아래 사전으로 */
+    const PR = root.JDJ_PLACE, H = PR && PR.official ? PR.official(s, { bjd: BJ }) : []; H.forEach(h => { if (!h.emd) return; const c = h.codes.filter(x => (codes || []).indexOf(x) >= 0); if (!c.length) return other.push([h.a, h.b]); c.forEach(x => put(h.a, h.b, { dong: h.ri ? `${h.emd} ${h.ri}` : h.emd, emd: h.emd, ri: h.ri || '', code: x })); });
     (codes || []).forEach(c => { const N = new Set(); (D[c] || []).forEach(n => { N.add(n); const b = n.replace(/\d+가$/, ''); if (b !== n && /(동|로)$/.test(b) && b.length > 1) N.add(b); });
       N.forEach(n => { if (n.length < 2) return; const em = /(읍|면)$/.test(n), g = new RegExp('(^|[^가-힣\\d])(' + escR(n) + ')' + (em ? '(?:\\s*([가-힣]{1,6}\\d{0,2}리)' + EJ + '|' + EJ + ')' : EJ), 'g'); let m;
         while ((m = g.exec(s))) { const i = m.index + m[1].length, end = m.index + m[0].length, ri = m[3] || ''; put(i, end, { dong: ri ? `${n} ${ri}` : n, emd: n, ri, code: c }); if (g.lastIndex === m.index) g.lastIndex++; } });
