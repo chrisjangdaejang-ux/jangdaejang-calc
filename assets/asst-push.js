@@ -135,31 +135,33 @@
   }
   /** 알림 받기 → {ok, why:'support'|'ios'|'denied'|'nokey'|'server'} */
   function subscribe(opt, pv) {
-    if (!support()) return subscribe1(opt, pv);
-    return Notification.requestPermission().then(function () { var t0 = Date.now(); return one(function () { return subscribe1(opt, pv, t0); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
+    var t0 = Date.now();   // 누른 바로 그때(허용 창을 오래 띄워 둔 사이 껐으면 끄기가 이김)
+    if (!support()) return subscribe1(opt, pv, t0);
+    return Notification.requestPermission().then(function () { return one(function () { return subscribe1(opt, pv, t0); }, function () { return { ok: false, why: 'server' }; }); }).catch(function () { return { ok: false, why: 'server' }; });   // 허용 묻는 창은 자물쇠 밖에서(답을 오래 안 해도 다른 일이 밀리지 않게)
   }
   /* t0 = 켜기를 누른 시각. 그 뒤에 끄기를 눌렀으면 등록이 늦게 끝나도 켜지지 않음(나중에 누른 쪽이 이김) */
   function subscribe1(opt, pv, t0) {
     if (!support()) return Promise.resolve({ ok: false, why: ios() && !standalone() ? 'ios' : 'support' });
     return Notification.requestPermission().then(function (perm) {
       if (perm !== 'granted') return { ok: false, why: 'denied' };
+      return stopSince(t0).then(function (h0) { if (h0) return { ok: false, why: h0 };   // 껐다는 표시를 지우기 전에 봄
       return key().then(function (k) {
         if (!k) return { ok: false, why: 'nokey' };
         return reg().then(function (r) {
           if (!r) return { ok: false, why: 'support' };
           return offMark(0).then(function () { ls.del(OFFP); ls.del(OFFR); return send(r, k, opt, pv, prevId(), load().a); }).then(function (z) {
-              var sub = z.sub, late = function () { offSave(offList().concat([{ e: String(sub.endpoint || '') }])); return unsub1().then(function () { return { ok: false, why: 'off' }; }); };
-              if (wantOff(t0)) return late();
+              var sub = z.sub, late = function (w) { offSave(offList().concat([{ e: String(sub.endpoint || '') }])); return unsub1().then(function () { return { ok: false, why: w }; }); };
+              if (wantOff(t0)) return late('off');
               return Promise.resolve(z.res).then(function (res) {
                 if (!res || !res.ok || !res.id || !keysOf(sub) || res.k === false) return { ok: false, why: 'server' };   // 12/29 열쇠가 없으면 서버가 아침 원고를 보낼 수 없음 → 켜졌다고 하지 않음
                 keep(res.id, keysOf(sub).a, k);
                 ls.set(STORE, JSON.stringify({ a: keysOf(sub).a, kv: keysOf(sub) ? 1 : 0, id: res.id, m: opt && opt.morning === false ? 0 : 1, u: opt && opt.urgent ? 1 : 0, g: (opt && opt.urgent ? (opt.codes || []) : []).map(String).filter(function (c) { return CODE.test(c); }).slice(0, 3), pv: pv ? 1 : 0, t: today(), h: today(), on: t0 || Date.now(), ep: String(sub.endpoint || '').slice(-24), os: sessMark(), o: res.o ? 1 : 0 })); ls.del(PREV);
                 offFlush({ e: String(sub.endpoint || ''), id: res.id });
-                return stopSince(t0).then(function (h) { if (h) return late(); ls.del(WANT); stopClear(); return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 }; });
+                return stopSince(t0).then(function (h) { if (h) return late(h); ls.del(WANT); stopClear(); return { ok: true, o: res.o ? 1 : 0, k: res.k ? 1 : 0 }; });
               });
             });
         });
-      });
+      }); });
     }).catch(function () { return { ok: false, why: 'server' }; });
   }
   /* 끈 알림 가운데 서버가 '지웠다'고 답하지 않은 것(최근 5개) — 앱을 열 때마다 다시 지워 달라고 함. 한 줄 = {e: 주소} 또는 {id, pd: 증명}(주소를 잃었을 때).
@@ -239,8 +241,8 @@
   /** 알림의 [여기서는 그만 받기](kv/pstop = 누른 시각)를 따라야 하나: 'stop' 눌렀음 · 'unknown' 표시를 읽지 못함('안 눌렀다'고 보지 않음) · '' 아님. 누른 뒤에 직접 다시 켰으면(s.on 이 더 늦음) 따르지 않음.
       자물쇠가 있으면 그사이 눌릴 수 없음. 자물쇠 없는 브라우저를 위해 다시 연결하는 길(heal)은 구독 직전·서버에 올리기 직전·올린 뒤에도 이 하나로 다시 봄 */
   function halted() { if (wantOff(+load().on || 0)) return Promise.resolve('stop'); return peekOf('pstop').then(function (t) { return t === undefined ? 'unknown' : +t > (+load().on || 0) ? 'stop' : ''; }); }
-  /** 켜기를 누른(t0) 뒤에 알림에서 그만 받기를 눌렀나. 자물쇠가 있으면 켜는 동안 눌릴 수 없음(그 일은 차례를 기다림) → 자물쇠 없는 브라우저만 봄. 읽지 못하면 켜졌다고 하지 않음 */
-  function stopSince(t0) { return locks() ? Promise.resolve(wantOff(t0)) : peekOf('pstop').then(function (t) { return wantOff(t0) || t === undefined || +t > t0; }); }
+  /** 켜기를 누른(t0) 뒤에 껐나(다른 창의 끄기 · 알림의 그만 받기) → 'off' · '' 아님 · 'server' 읽지 못함(한 번 더 읽어 보고, 그래도 모르면 켜졌다고 하지 않음) */
+  function stopSince(t0) { if (wantOff(t0)) return Promise.resolve('off'); return peekOf('pstop').then(function (t) { return t === undefined ? peekOf('pstop') : t; }).then(function (t) { return wantOff(t0) || +t > t0 ? 'off' : t === undefined ? 'server' : ''; }); }
   function stopClear() { try { var T = root.JDJ_ATHREAD; if (T && T.kvSet) T.kvSet('pstop', null); } catch (e) {} }   // 직접 다시 켰음
   /* renew: 지금 구독을 끊고 새 주소로(며칠째 도착 기록이 없을 때). 결과 stale: 서버가 '보낸 날 3일 이상 도착 기록 없음'이라 함 */
   function heal(force, renew) { return one(function () { return heal1(force, renew); }, function () { return { ok: false, act: 'none', why: 'busy' }; }).catch(function () { return { ok: false, act: 'none', why: 'error' }; }); }
