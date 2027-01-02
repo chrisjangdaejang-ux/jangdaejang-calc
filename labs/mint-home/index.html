@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#f7faf8">
+  <title>집예보 · 민트 디자인 체험</title>
+  <link rel="icon" href="../../assets/icons/zy-favicon-48.png">
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7faf8;
+      --white: #fff;
+      --ink: #162c26;
+      --sub: #46645a;
+      --mint: #e8f5ee;
+      --mint-deep: #d8efe2;
+      --green: #0a6b4a;
+      --line: #d7e5dd;
+      --warn-text: #694514;
+      --warn-bg: #faf3e3;
+      font: 16px/1.55 "Pretendard", "Noto Sans KR", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); word-break: keep-all; }
+    [hidden] { display: none !important; }
+    a { color: inherit; text-decoration: none; }
+    button, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+    :focus-visible { outline: 3px solid var(--green); outline-offset: 4px; }
+    h1, h2, h3, p { margin: 0; }
+    h2 { font-size: 1.3rem; line-height: 1.3; }
+    .wrap { width: min(100% - 40px, 1120px); margin: 0 auto; }
+    .head { background: var(--white); border-bottom: 1px solid var(--line); }
+    .head .wrap { min-height: 68px; display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+    .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: 1.35rem; font-weight: 850; white-space: nowrap; }
+    .brand img { width: 36px; height: 36px; border-radius: 11px; }
+    .head nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 36px); color: var(--sub); }
+    .head nav a { display: flex; align-items: center; min-height: 44px; }
+    .chip, .primary {
+      min-height: 44px; display: inline-flex; justify-content: center; align-items: center;
+      border: 1px solid transparent; border-radius: 12px; padding: 8px 15px; font-weight: 750;
+    }
+    .chip { background: var(--mint); color: #09503b; }
+    .chip:hover { background: var(--mint-deep); }
+    .primary { background: var(--green); color: var(--white); }
+    .primary:hover { background: #07563c; }
+    main { padding: 26px 0 38px; }
+    .trial { color: var(--sub); font-size: .84rem; margin-bottom: 9px; }
+    .hero {
+      position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: clamp(10px, 4vw, 40px); align-items: center;
+      border: 1px solid #cde6d8; border-radius: 23px; padding: clamp(18px, 4.5vw, 46px);
+      background: linear-gradient(145deg, #edf9f2, #e2f2e9);
+    }
+    .hero h1 { font-size: clamp(1.65rem, 4.6vw, 3.2rem); letter-spacing: -.055em; line-height: 1.18; }
+    .hero h1 span { display: block; }
+    .hero p { margin-top: 10px; color: #245847; }
+    .mascot { width: clamp(64px, 15vw, 165px); height: auto; }
+    .query {
+      grid-column: 1 / -1; margin-top: clamp(16px, 3vw, 28px); display: flex; gap: 8px;
+      background: var(--white); border: 1px solid #b9d5c6; border-radius: 15px; padding: 5px;
+    }
+    .query input { flex: 1; min-width: 0; padding: 8px 10px; border: 0; border-radius: 9px; background: transparent; }
+    .query input::placeholder { color: #506961; opacity: 1; }
+    .query button { flex: none; }
+    .stack { margin-top: 22px; }
+    .stack > h2 { margin-bottom: 11px; }
+    .features { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .tile, .panel {
+      border: 1px solid var(--line); border-radius: 17px; background: var(--white);
+    }
+    .tile {
+      display: flex; align-items: center; gap: 11px; padding: 15px 12px; min-height: 80px;
+      text-align: left; width: 100%;
+    }
+    .tile:hover { border-color: #93c9ad; background: #fcfffd; }
+    .tile-icon {
+      background: var(--mint); color: #0a6147; border-radius: 10px; width: 36px; height: 36px;
+      flex: none; display: inline-grid; place-items: center; font-size: 1.18rem; font-weight: 750;
+    }
+    .tile b, .tile small { display: block; }
+    .tile b { font-size: clamp(.91rem, 1.7vw, 1.12rem); }
+    .tile small { color: var(--sub); font-size: .82rem; margin-top: 3px; }
+    .highlight, .panel { padding: clamp(15px, 2.6vw, 25px); }
+    .highlight {
+      background: var(--mint); border: 1px solid #cbe5d6; border-radius: 17px;
+      display: flex; gap: 12px; justify-content: space-between; align-items: center;
+    }
+    .highlight .primary, .panel-head .chip { flex: none; }
+    .highlight p, .meta, .panel p { color: var(--sub); margin-top: 5px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .types { margin: 12px 0 0; }
+    .types > div { display: grid; grid-template-columns: 104px 1fr; align-items: baseline; gap: 9px; padding: 10px 0; }
+    .types > div + div { border-top: 1px solid var(--line); }
+    .types dt { color: var(--sub); font-weight: 750; }
+    .types dd { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+    .pill { display: inline-flex; align-items: center; min-height: 44px; padding: 5px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: .9rem; }
+    .pill:hover, .pill:focus-visible { background: var(--mint); color: #09503b; }
+    .panel-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    .tabs { display: none; }
+    .back { display: inline-flex; align-items: center; min-height: 44px; font-weight: 750; color: var(--green); }
+    .title-row { display: flex; gap: 12px; justify-content: space-between; align-items: end; margin: 2px 0 17px; flex-wrap: wrap; }
+    .title-row h1 { font-size: clamp(1.65rem, 4.4vw, 2.75rem); line-height: 1.2; letter-spacing: -.045em; }
+    .result-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; margin-top: 10px; }
+    .result-grid .panel { padding: clamp(9px, 2.5vw, 21px); }
+    .result-grid .lowest { background: var(--mint); border-color: #89bc9f; }
+    .result-grid b, .result-grid strong, .result-grid small { display: block; }
+    .result-grid strong { font-size: clamp(1rem, 3vw, 1.9rem); letter-spacing: -.035em; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+    .result-grid small { color: var(--sub); margin-top: 4px; font-size: .78rem; }
+    .result-grid .unit { font-size: .8rem; white-space: nowrap; }
+    .decision { display: grid; grid-template-columns: 1.2fr 1fr; gap: 10px; margin-top: 12px; }
+    .decision .answer { background: var(--mint); border-color: #c9e4d5; }
+    .decision .cash { background: var(--warn-bg); border-color: #ecd9b2; }
+    .cash h2, .cash p { color: var(--warn-text); }
+    .detail-columns { display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; }
+    .detail-columns > section { min-width: 0; align-self: start; }
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    caption { text-align: left; padding-bottom: 8px; font-weight: 800; font-size: 1.15rem; }
+    th, td { text-align: right; padding: 8px 3px; border-bottom: 1px solid var(--line); }
+    th:first-child { text-align: left; }
+    tbody th { font-weight: 580; }
+    .trend { margin: 12px 0 0; }
+    .trend figcaption { color: var(--sub); font-size: .83rem; margin-bottom: 7px; }
+    .trend ol { padding: 0; margin: 0; list-style: none; display: grid; gap: 6px; }
+    .trend li { display: grid; grid-template-columns: 4.6rem minmax(0,1fr) 6.2rem; align-items: center; gap: 5px; font-size: .82rem; }
+    .trend li strong { text-align: right; }
+    .trend meter { display: block; width: 100%; height: 12px; accent-color: var(--green); }
+    .trend-controls button[aria-pressed="false"] { background: var(--white); border-color: var(--line); }
+    .risk-list { margin: 9px 0 0; padding-left: 19px; }
+    .risk-list li + li { margin-top: 6px; }
+    dialog { border: 1px solid var(--line); border-radius: 18px; padding: 22px; width: min(calc(100% - 24px), 580px); max-height: 90dvh; color: var(--ink); background: var(--white); }
+    dialog::backdrop { background: #19382b72; }
+    dialog header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+    dialog header button { min-width: 44px; padding-inline: 8px; }
+    .tools-list { display: grid; gap: 8px; }
+    .tools-list a { justify-content: flex-start; }
+    fieldset { margin: 0 0 12px; padding: 0; border: 0; }
+    legend { font-weight: 800; padding: 0; margin-bottom: 7px; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    .form-grid label { display: grid; font-size: .87rem; gap: 4px; align-content: end; }
+    .form-grid input { border: 1px solid #b6cec0; border-radius: 9px; padding: 6px; min-height: 44px; width: 100%; min-width: 0; background: var(--white); }
+    .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+    @media (max-width: 700px) {
+      .wrap { width: calc(100% - 28px); }
+      .head .wrap { min-height: 57px; }
+      .head nav { display: none; }
+      main { padding: 13px 0 calc(84px + env(safe-area-inset-bottom)); }
+      .hero { padding: 15px; }
+      .hero p { font-size: .88rem; max-width: 32ch; }
+      .features { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+      .query input { min-height: 44px; }
+      .tile { gap: 7px; min-height: 66px; padding: 9px; }
+      .tile-icon { width: 29px; height: 29px; font-size: .98rem; }
+      .types > div { grid-template-columns: 1fr; }
+      .tabs {
+        position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5,minmax(0,1fr));
+        padding: 3px 4px calc(3px + env(safe-area-inset-bottom));
+        border-top: 1px solid var(--line); background: var(--white); z-index: 1;
+      }
+      .tabs a { display: grid; place-items: center; gap: 0; min-height: 49px; font-size: .79rem; color: var(--sub); }
+      .tabs strong { font-size: 1.03rem; line-height: 1.15; }
+      .tabs a[aria-current] { color: var(--green); font-weight: 800; }
+      .decision, .detail-columns { grid-template-columns: 1fr; }
+      .result-grid .panel { padding: 9px 7px; }
+      .result-grid b { font-size: .88rem; }
+    }
+    @media (max-width: 375px) {
+      .hero h1 { font-size: 1.53rem; }
+      .hero p { font-size: .82rem; }
+      .tile { gap: 5px; }
+      .tile small { font-size: .76rem; }
+      .query input { padding-inline: 6px; }
+      .query button { padding-inline: 10px; }
+    }
+  </style>
+  <script src="../../assets/tmove-core.js" defer></script>
+</head>
+<body>
+  <header class="head">
+    <div class="wrap">
+      <a href="#" class="brand"><img src="../../assets/icons/zy-favicon-48.png" alt="">집예보</a>
+      <nav aria-label="주 메뉴">
+        <a href="#">홈</a><a data-path="map/">지도·실거래</a><a data-path="jeonse/safety/">전세 안전</a><a data-path="mine/">내 집</a>
+      </nav>
+      <a class="chip" data-path="assistant/">내 비서</a>
+    </div>
+  </header>
+
+  <main class="wrap" id="home">
+    <p class="trial">민트 디자인 체험</p>
+    <section class="hero" aria-labelledby="home-title">
+      <div>
+        <h1 id="home-title" tabindex="-1"><span>집예보 비서에게</span><span>무엇이든 물어보세요</span></h1>
+        <p>아파트·상가·건물·토지·전월세·세금·청약까지</p>
+      </div>
+      <img class="mascot" src="../../assets/brand/character/bot-idle-light-512.png" width="512" height="512" alt="">
+      <form class="query" action="https://chrisjangdaejang-ux.github.io/jangdaejang-calc/assistant/" method="get" role="search">
+        <input id="question" name="q" type="search" required maxlength="200" aria-label="집예보 비서에게 할 질문" placeholder="예: 해운대구 전세 실거래 알려줘">
+        <button class="primary" type="submit">물어보기</button>
+      </form>
+    </section>
+
+    <section class="stack" aria-labelledby="features">
+      <h2 id="features">주요 기능</h2>
+      <div class="features">
+        <a class="tile" data-path="map/"><span class="tile-icon" aria-hidden="true">⌁</span><span><b>시세·실거래</b><small>매매·전세·월세</small></span></a>
+        <a class="tile" data-path="buy/"><span class="tile-icon" aria-hidden="true">⌂</span><span><b>내 집 마련</b><small>갈아타기·자금 계획</small></span></a>
+        <button class="tile" id="open-tools" type="button"><span class="tile-icon" aria-hidden="true">▤</span><span><b>청약·세금·대출</b><small>자격·비용 계산</small></span></button>
+        <a class="tile" data-path="jeonse/safety/"><span class="tile-icon" aria-hidden="true">✓</span><span><b>전세 안전</b><small>등기부·권리 확인</small></span></a>
+      </div>
+    </section>
+
+    <section class="highlight stack">
+      <div><h2>전월세 갈아타기</h2><p>갱신·만기 이사·지금 이사 비교</p></div>
+      <a href="#timing" class="primary">비교하기</a>
+    </section>
+
+    <section class="panel stack">
+      <div class="panel-head"><h2>부동산 유형별 보기</h2><a class="chip" data-path="map/">전체 지도</a></div>
+      <dl class="types">
+        <div><dt>주거</dt><dd>
+          <a class="pill" data-path="map/">아파트</a>
+          <a class="pill" data-path="mine/?t=v">빌라·다세대·연립</a>
+          <a class="pill" data-path="jeonse/?k=d">단독·다가구 전월세</a>
+          <a class="pill" data-path="mine/?t=o">오피스텔</a>
+          <a class="pill" data-path="assistant/?q=원룸·투룸%20월세%20찾기">원룸·투룸 상담</a>
+        </dd></div>
+        <div><dt>상업·토지</dt><dd>
+          <a class="pill" data-path="map/?k=bld&amp;ty=c">상가</a>
+          <a class="pill" data-path="map/?k=bld&amp;ty=g">건물</a>
+          <a class="pill" data-path="map/?k=bld&amp;ty=c&amp;us=o">사무실</a>
+          <a class="pill" data-path="map/?k=bld&amp;ty=cg&amp;us=f">공장·창고</a>
+          <a class="pill" data-path="map/?k=land">토지</a>
+        </dd></div>
+        <div><dt>분양·정비</dt><dd>
+          <a class="pill" data-path="bunyang/">분양·입주 일정</a>
+          <a class="pill" data-path="villa/zone/">재개발·재건축</a>
+          <a class="pill" data-path="map/">개발 지도</a>
+        </dd></div>
+      </dl>
+    </section>
+
+    <section class="panel stack">
+      <div class="panel-head">
+        <div><h2>비서톡</h2><p>관심 지역·단지 소식을 확인해요.</p></div>
+        <a class="chip" data-path="assistant/">관심 지역·단지 등록</a>
+      </div>
+      <div class="panel-links"><a class="pill" data-path="weekly/">주간 실거래 동향</a></div>
+    </section>
+  </main>
+
+  <main class="wrap" id="timing" hidden>
+    <a class="back" href="#">‹ 체험 홈</a>
+    <div class="title-row">
+      <div><h1 id="timing-title" tabindex="-1">전월세 갈아타는 타이밍</h1><p class="meta">예시 계산 · <span id="months-label">만기 5개월 전</span></p></div>
+      <button class="chip" type="button" data-edit>조건 바꾸기</button>
+    </div>
+
+    <section aria-labelledby="cost-heading">
+      <h2 id="cost-heading">24개월 총 주거비</h2>
+      <div class="result-grid" aria-live="polite">
+        <div class="panel" id="renew"><b>재계약</b><strong></strong><small></small></div>
+        <div class="panel" id="expiry"><b>만기 이사</b><strong></strong><small></small></div>
+        <div class="panel" id="now"><b>지금 이사</b><strong></strong><small></small></div>
+      </div>
+      <div class="decision" aria-live="polite">
+        <article class="panel answer"><h2 id="verdict"></h2><p id="explanation"></p></article>
+        <article class="panel cash"><h2>보증금 반환일·새집 잔금일</h2><p id="cash-note">날짜 확인 필요</p></article>
+      </div>
+      <p class="meta" id="outside-window" hidden></p>
+      <div class="panel-links">
+        <button class="primary" type="button" data-edit>예시 조건 직접 입력</button>
+      </div>
+      <p class="meta" id="calculation-error" role="status" hidden>예시 계산을 불러오지 못했어요. 잠시 후 화면을 다시 열어 주세요.</p>
+    </section>
+
+    <div class="detail-columns stack">
+      <section class="panel">
+        <table>
+          <caption>이사할 때 한 번 드는 비용</caption>
+          <thead><tr><th scope="col">항목</th><th scope="col">만기 이사</th><th scope="col">지금 이사</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">살던 집 조기 종료</th><td>0원</td><td id="early-value"></td></tr>
+            <tr><th scope="row">새집 중개보수</th><td data-cost="broker"></td><td data-cost="broker"></td></tr>
+            <tr><th scope="row">이사비</th><td data-cost="move"></td><td data-cost="move"></td></tr>
+            <tr><th scope="row">일회 비용 합계</th><td id="expiry-one"></td><td id="now-one"></td></tr>
+          </tbody>
+        </table>
+        <p>보증금 원금은 잔금에 필요한 자금으로 확인해요.</p>
+      </section>
+      <section class="panel">
+        <h2>우리 동네와 이사 희망 동네</h2>
+        <div class="panel-links trend-controls" role="group" aria-label="예시 그래프">
+          <button class="chip" type="button" data-trend="monthly" aria-pressed="true">월세</button>
+          <button class="chip" type="button" data-trend="deposit" aria-pressed="false">전세</button>
+        </div>
+        <figure class="trend" id="monthly-trend">
+          <figcaption>월세 예시 · 보증금 1,000만~1,500만 원 · 전용 40~59㎡</figcaption>
+          <ol>
+            <li><span>현재 동네</span><meter min="0" max="100" value="95" aria-hidden="true"></meter><strong>95만 원</strong></li>
+            <li><span>희망 동네</span><meter min="0" max="100" value="80" aria-hidden="true"></meter><strong>80만 원</strong></li>
+          </ol>
+        </figure>
+        <figure class="trend" id="deposit-trend" hidden>
+          <figcaption>전세 예시 · 전용 40~59㎡</figcaption>
+          <ol>
+            <li><span>현재 동네</span><meter min="0" max="30000" value="28000" aria-hidden="true"></meter><strong>2억 8천만 원</strong></li>
+            <li><span>희망 동네</span><meter min="0" max="30000" value="25000" aria-hidden="true"></meter><strong>2억 5천만 원</strong></li>
+          </ol>
+        </figure>
+        <div class="panel-links"><a class="pill" data-path="jeonse/">실제 전월세 거래 보기</a></div>
+      </section>
+      <section class="panel">
+        <h2>이사하면 달라지는 생활</h2>
+        <p id="lifestyle"></p>
+      </section>
+      <section class="panel">
+        <h2>결정 전에 확인할 사항</h2>
+        <ul class="risk-list">
+          <li>기존 보증금이 새집 잔금일까지 들어오는지 확인해요.</li>
+          <li>조기 종료 비용과 두 집의 월 부담이 겹치는 기간을 확인해요.</li>
+          <li><a data-path="jeonse/safety/" class="back">새집 등기부·보증 확인 ›</a></li>
+        </ul>
+        <p>오늘부터 24개월을 비교해요. 월 부담에는 월세·관리비·대출이자를 넣고, 두 집의 비용이 겹치는 기간과 반환 지연 이자는 이 예시에 포함하지 않아요.</p>
+      </section>
+    </div>
+  </main>
+
+  <nav class="tabs" aria-label="하단 메뉴">
+    <a href="#" id="home-tab" aria-current="page"><strong aria-hidden="true">⌂</strong>홈</a>
+    <a data-path="map/"><strong aria-hidden="true">▧</strong>지도</a>
+    <a data-path="assistant/"><strong aria-hidden="true">▤</strong>내 비서</a>
+    <a data-path="mine/"><strong aria-hidden="true">◇</strong>내 집</a>
+    <a data-path="all/"><strong aria-hidden="true">▦</strong>전체</a>
+  </nav>
+
+  <dialog id="tool-dialog" aria-labelledby="tools-title">
+    <header><h2 id="tools-title">청약·세금·대출</h2><button class="chip" type="button" data-close>닫기</button></header>
+    <div class="tools-list"><a class="chip" data-path="chungyak/">청약 안내</a><a class="chip" data-path="tax/">세금 계산</a><a class="chip" data-path="loan/">대출 계산</a></div>
+  </dialog>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <header><h2 id="edit-title">예시 조건 직접 입력</h2><button class="chip" type="button" data-close>닫기</button></header>
+    <form id="edit-form">
+      <fieldset>
+        <legend>계약 조건과 비용</legend>
+        <div class="form-grid">
+          <label>만기까지 남은 개월<input name="months" type="number" min="0" max="24" step="1" value="5" required></label>
+          <label>현재 월 부담(만 원)<input name="current" type="number" min="0" step="0.1" value="120" required></label>
+          <label>재계약 월 부담(만 원)<input name="renewed" type="number" min="0" step="0.1" value="125" required></label>
+          <label>새집 월 부담(만 원)<input name="newMonthly" type="number" min="0" step="0.1" value="100" required></label>
+          <label>새집 중개보수(만 원)<input name="broker" type="number" min="0" step="0.1" value="60" required></label>
+          <label>이사비(만 원)<input name="move" type="number" min="0" step="0.1" value="90" required></label>
+          <label>합의한 조기 종료 비용(만 원)<input name="early" type="number" min="0" step="0.1" value="60" required></label>
+        </div>
+      </fieldset>
+      <fieldset>
+        <legend>잔금일에 필요한 돈(선택)</legend>
+        <div class="form-grid">
+          <label>기존 보증금 반환일<input name="returnDate" type="date"></label>
+          <label>새집 잔금일<input name="payDate" type="date"></label>
+          <label>새집 보증금 중 내 돈(만 원)<input name="needed" type="number" min="0" step="0.1"></label>
+          <label>잔금에 쓸 수 있는 현금(만 원)<input name="cash" type="number" min="0" step="0.1"></label>
+        </div>
+      </fieldset>
+      <div class="dialog-actions">
+        <button class="primary" type="submit">비교 결과 보기</button>
+        <button class="chip" type="reset">예시로 되돌리기</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    document.addEventListener("DOMContentLoaded", () => {
+      const app = "https://chrisjangdaejang-ux.github.io/jangdaejang-calc/";
+      const byId = (id) => document.getElementById(id);
+      const home = byId("home");
+      const timing = byId("timing");
+      const toolDialog = byId("tool-dialog");
+      const editDialog = byId("edit-dialog");
+      const form = byId("edit-form");
+      const number = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
+      const money = (value) => value === 0 ? "0원" : number.format(value) + "만 원";
+      let homeScroll = 0;
+      let timingEntry = null;
+
+      for (const link of document.querySelectorAll("[data-path]")) {
+        link.href = new URL(link.dataset.path, app).href;
+      }
+
+      function showPage(moveFocus) {
+        const isTiming = location.hash === "#timing";
+        home.hidden = isTiming;
+        timing.hidden = !isTiming;
+        if (isTiming) byId("home-tab").removeAttribute("aria-current");
+        else byId("home-tab").setAttribute("aria-current", "page");
+        if (!moveFocus) return;
+        if (isTiming) {
+          window.scrollTo(0, 0);
+          byId("timing-title").focus({ preventScroll: true });
+        } else {
+          window.scrollTo(0, homeScroll);
+          (timingEntry || byId("home-title")).focus({ preventScroll: true });
+        }
+      }
+
+      document.querySelector('a[href="#timing"]').addEventListener("click", (event) => {
+        homeScroll = window.scrollY;
+        timingEntry = event.currentTarget;
+      });
+      window.addEventListener("hashchange", () => showPage(true));
+      showPage(false);
+
+      byId("open-tools").addEventListener("click", () => toolDialog.showModal());
+      const trendControls = document.querySelectorAll("[data-trend]");
+      for (const control of trendControls) {
+        control.addEventListener("click", () => {
+          for (const option of trendControls) {
+            const selected = option === control;
+            option.setAttribute("aria-pressed", String(selected));
+            byId(option.dataset.trend + "-trend").hidden = !selected;
+          }
+        });
+      }
+      for (const control of document.querySelectorAll("[data-edit]")) {
+        control.addEventListener("click", () => editDialog.showModal());
+      }
+      for (const control of document.querySelectorAll("[data-close]")) {
+        control.addEventListener("click", () => control.closest("dialog").close());
+      }
+
+      function example() {
+        const engine = window.JDJ_TMV;
+        if (!engine) {
+          byId("calculation-error").hidden = false;
+          return;
+        }
+        const data = new FormData(form);
+        const value = (key) => data.get(key);
+        const amount = (key) => value(key) === "" ? null : Number(value(key));
+        const months = amount("months");
+        const result = engine.calc({
+          m: months,
+          cur: { total: amount("current") },
+          ren: { total: amount("renewed") },
+          nw: { total: amount("newMonthly"), broker: amount("broker"), move: amount("move"), dep: amount("needed") },
+          early: { st: "agreed", amt: amount("early") },
+          cash: amount("cash"), ret: value("returnDate"), pay: value("payDate"),
+        });
+
+        const endsAtBoundary = months === result.H;
+        const total = {
+          renew: result.rows.renew.v,
+          expiry: endsAtBoundary ? result.rows.expiry.v - result.rows.expiry.one : result.rows.expiry.v,
+          now: result.rows.now.v,
+        };
+        const lowest = Math.min(...Object.values(total));
+        const lowestCount = Object.values(total).filter((cost) => cost === lowest).length;
+        for (const key of Object.keys(total)) {
+          const card = byId(key);
+          card.classList.toggle("lowest", total[key] === lowest && lowestCount === 1);
+          card.querySelector("strong").textContent = money(total[key]);
+          const monthly = key === "now" ? "이사 후 월 " : "만기 후 월 ";
+          card.querySelector("small").textContent = monthly + money(result.rows[key].after);
+        }
+
+        byId("months-label").textContent = months === 0 ? "만기 도래" : "만기 " + months + "개월 전";
+        const difference = Math.round((total.expiry - total.now) * 10) / 10;
+        byId("verdict").textContent = difference === 0
+          ? "지금 이사와 만기 이사 비용이 같아요"
+          : (difference > 0 ? "지금 이사가 " : "만기 이사가 ") + money(Math.abs(difference)) + " 적게 들어요";
+        byId("explanation").textContent = "두 이사 선택의 24개월 총 주거비 차이예요.";
+        const outside = byId("outside-window");
+        outside.hidden = !endsAtBoundary;
+        outside.textContent = "만기 이사 일회 비용 " + money(result.rows.expiry.one) + "은 24개월 이후에 별도로 들어요.";
+
+        const needed = amount("needed");
+        const cash = amount("cash");
+        const payment = result.delay;
+        let cashText = "반환일과 잔금일 확인이 필요해요.";
+        if (payment?.late) {
+          cashText = "기존 보증금 반환이 새집 잔금보다 " + payment.days + "일 늦어요.";
+          if (needed == null) cashText += " 새집 보증금 중 내 돈을 입력하면 필요한 자금을 비교할 수 있어요.";
+          else if (cash == null) cashText += " 잔금일에 필요한 내 돈은 " + money(needed) + "이에요.";
+          else if (payment.short > 0) cashText += " 입력한 현금으로는 " + money(payment.short) + "이 부족해요.";
+          else cashText += " 입력한 현금으로 보증금 자기자금을 낼 수 있어요.";
+        } else if (payment?.late === false) {
+          cashText = "기존 보증금 반환일이 새집 잔금일보다 빠르거나 같아요.";
+        }
+        byId("cash-note").textContent = cashText;
+
+        for (const cell of document.querySelectorAll("[data-cost]")) {
+          cell.textContent = money(amount(cell.dataset.cost));
+        }
+        byId("early-value").textContent = money(result.E);
+        byId("expiry-one").textContent = money(result.rows.expiry.one);
+        byId("now-one").textContent = money(result.rows.now.one);
+        byId("lifestyle").textContent = "예시로 보는 변화 · 출퇴근 42분에서 28분 · 전용면적 43㎡에서 51㎡";
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        example();
+        editDialog.close();
+      });
+      example();
+    });
+  </script>
+</body>
+</html>
