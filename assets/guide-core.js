@@ -454,7 +454,12 @@
     }
     /* 시·군·구 이름이 없으면 널리 쓰는 동네 이름(개체 사전 REGION_ALIAS)으로 — '목동'→양천구, '판교'→성남시 분당구 */
     /* 낱말 머리에서만('질문 정리'의 '문정'은 아님), 시·도를 함께 썼으면 그 시·도의 구만('부산 송도'는 인천 연수구가 아님) — Codex P2 */
-    if (!best) {
+    /* 공식 이름이 여러 곳인데 한 곳으로만 읽던 말('서면'·'금호동'): 널리 쓰는 곳을 첫 후보로 고르게(1/2) */
+    let AMB2 = false; if (!best && PRD && PRD.bare && !((ctx && ctx.sido) || []).some(s => sdIn(flat, s.name, s.short))) for (const [w, first] of [['서면', '26230'], ['금호동', '11200']]) {
+      const m = new RegExp(`(?:^|[^가-힣A-Za-z0-9])${w}(?![가-힣]*[읍면동리가](?:\\s|$))([\\s\\S]*)$`).exec(raw); if (!m || (w === '서면' && !PLACE_CTX.test(m[1]))) continue;
+      const cs = [first].concat(((PRD.bare(w, ctx) || {}).codes || []).filter(c => c !== first)).map(c => sgg.find(x => String(x.code) === c)).filter(Boolean); if (cs.length < 2) continue;
+      AMB2 = true; out.cityChoice = { name: w, amb: 1, place: 1, districts: cs.map(g => ({ code: g.code, name: g.name, sido: g.sido, short: g.short })), lab: cs.map(g => `${String(g.name).indexOf(' ') > 0 ? g.name : `${g.short || g.sido} ${g.name}`}${g.code === first && w === '서면' ? ' 부전동·전포동' : ' ' + w}`) }; break; }
+    if (!best && !AMB2) {
       const said = ((ctx && ctx.sido) || []).filter(s => sdIn(flat, s.name, s.short)).map(s => s.name);
       const cities = [...new Set(sgg.map(x => String(x.name || '')).filter(n => n.indexOf(' ') > 0).map(n => n.split(' ')[0]))].filter(c => flat.indexOf(c.replace(/시$/, '')) >= 0);
       for (const [w, nm] of REGION_ALIAS) {
@@ -467,13 +472,13 @@
       }
     }
     /* 그래도 없으면 법정동 사전(assets/home-query.js · bjd.json, 불러온 화면만): '청담동'·'성수동' → 그 동의 구(하나로 정해질 때만) */
-    if (!best && root.JDJ_HQ && root.JDJ_HQ.DICT) {
+    if (!best && !AMB2 && root.JDJ_HQ && root.JDJ_HQ.DICT) {
       try { const HR = root.JDJ_HQ.region(raw, root.JDJ_HQ.DICT), codes = [...new Set(HR.dongs.map(d => d.code).concat(HR.gus.map(g => g.code)))];
         if (codes.length === 1 && !HR.amb.length) { const g = sgg.find(x => x.code === codes[0]); if (g) best = { code: g.code, name: g.name, sido: g.sido, short: g.short }; } } catch (e) {}
     }
     /* 생활권·신도시 이름(PLACE_ALIAS — '상무지구'·'위례'·'광교'): 시·군·구 이름을 따로 말하지 않았으면(또는 '광주'처럼 꼬리 뗀 이름만) 그 생활권의 시·군·구로.
        여러 시·군·구에 걸치면 한 곳으로 정하지 않고 고르게(cityChoice) · 결과 out.place 에 법정동 목록·출처 */
-    { const PL = placeOf(raw);
+    { const PL = AMB2 ? null : placeOf(raw);
       if (PL) {
         const opts = PL.opts.map(o => { const g = sgg.find(x => x.code === o.code); return g ? { code: g.code, name: g.name, sido: g.sido, short: g.short, dongs: o.dongs.slice() } : null; }).filter(Boolean)
           /* 다른 시·도·시 이름을 함께 썼으면 그 생활권이 아님('수원 판교'·'부산 위례') — REGION_ALIAS 와 같은 규칙(Codex P2) */
