@@ -457,7 +457,7 @@
   function nqHtml(id, st, H) {
     const k = next(id, st); if (!k) return '';
     const q = Q[k], gus = H.IX && H.IX.sgg ? Object.keys(H.IX.sgg).filter(c => /^11/.test(c)).map(c => H.IX.sgg[c].name).sort((x, y) => x.localeCompare(y, 'ko')) : [];
-    return `<div class="gnq" data-rk="${esc(k)}"><p class="t">${esc(q.t)}</p>${q.hint ? `<p class="h">${esc(q.hint)}</p>` : ''}<div class="o">${q.opts.map(o => `<button type="button" data-rv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${q.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" placeholder="직접: 예 4억" aria-label="금액 직접 입력"><button type="button" data-rfree="1">적용</button></span>' : ''}${q.free === 'gu' ? `<select aria-label="구 고르기" data-rgu="1"><option value="">다른 구 고르기</option>${gus.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-rskip="1">이대로 보기</button></div>`;
+    return `<div class="gnq" data-rk="${esc(k)}"><p class="t">${esc(q.t)}</p>${q.hint ? `<p class="h">${esc(q.hint)}</p>` : ''}<div class="o">${q.opts.map(o => `<button type="button" data-rv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${q.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" data-num="kr" placeholder="직접: 예 4억" aria-label="금액 직접 입력"><button type="button" data-rfree="1">적용</button></span>' : ''}${q.free === 'gu' ? `<select aria-label="구 고르기" data-rgu="1"><option value="">다른 구 고르기</option>${gus.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-rskip="1">이대로 보기</button></div>`;
   }
   function moneyIn(t) {
     const s = String(t || '').replace(/[,\s원]/g, ''); if (!s) return null;
