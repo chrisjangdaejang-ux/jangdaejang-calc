@@ -1,17 +1,18 @@
 /* 숫자 입력칸 관문 — 실제 화면 전수: 숫자 칸이 있는 모든 화면의 모든 숫자 칸에 맞지 않는 값을 직접 넣어 봄(PC·휴대폰 크기).
    보는 것: 까닭이 보임 · 넣은 글이 말없이 바뀌지 않음 · 부호나 점을 지운 값으로 셈한 새 숫자가 화면에 나오지 않음 · 고치면 결과가 그대로 돌아옴 · 글이 화면 밖으로 넘치지 않음.
-   공개 자료·서버는 막고 돌림(실제 발송·저장 0) — 자료가 있어야 생기는 칸은 '자료가 없어 못 본 화면'으로 따로 셈. 실행: node tools/num-in-screen-test.js [--only=loan/refi] [--shots=폴더] */
+   공개 자료·서버는 막고 돌림(실제 발송·저장 0) — 자료가 있어야 생기는 칸은 '자료가 없어 못 본 화면'으로 따로 셈. 실행: node tools/num-in-screen-test.js [--live 공개 자료 읽기 + 가짜 로그인 상태(num-in-states.js)] [--only=loan/refi] [--dev=PC] [--part=1/6] [--names] [--shots=폴더] */
 'use strict';
 const fs = require('fs'), path = require('path'), { execFileSync } = require('child_process'), ROOT = path.join(__dirname, '..'), arg = k => (process.argv.find(x => x.startsWith('--' + k + '=')) || '').slice(k.length + 3);
 let PW; for (const p of [process.env.PLAYWRIGHT_PATH, 'playwright', '/opt/npm-tools/node_modules/playwright']) { try { PW = PW || (p && require(p)); } catch (e) {} } if (!PW) { console.log('브라우저가 없어 건너뜀(통과로 세지 않음)'); process.exit(0); }
 const RE = /inputmode=[\\"']{0,2}(?:numeric|decimal)|type=[\\"']{0,2}number/, HOST = 'https://chrisjangdaejang-ux.github.io', B = '/jangdaejang-calc/', T = { mjs: 'text/javascript', wasm: 'application/wasm', html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', svg: 'image/svg+xml', png: 'image/png', webmanifest: 'application/json' };
-const pages = execFileSync('git', ['ls-files', '-z', '*index.html'], { cwd: ROOT, maxBuffer: 1e8 }).toString().split('\0').filter(f => f && !/^(apt|gu|dong|vt|offi)\//.test(f) && fs.existsSync(path.join(ROOT, f)) && fs.readFileSync(path.join(ROOT, f), 'utf8').includes('num-in.js')).filter(f => !arg('only') || arg('only').split(',').some(x => f === x + '/index.html' || f === x));
+const all = execFileSync('git', ['ls-files', '-z', '*index.html'], { cwd: ROOT, maxBuffer: 1e8 }).toString().split('\0').filter(f => f && !/^(apt|gu|dong|vt|offi)\//.test(f) && fs.existsSync(path.join(ROOT, f)) && fs.readFileSync(path.join(ROOT, f), 'utf8').includes('num-in.js')).filter(f => !arg('only') || arg('only').split(',').some(x => f === x + '/index.html' || f === x));
+const [PI, PN] = (arg('part') || '1/1').split('/').map(Number), pages = all.filter((f, i) => i % PN === PI - 1);   // --part=2/6 여섯으로 나눈 둘째 — 이름 순서로 번갈아, 모든 화면이 꼭 한 칸에서 돎
 /* --live: 공개 자료(읽기만)를 받아 자료가 있어야 생기는 칸까지. OPEN = 칸이 나올 때까지 사람이 하는 동작 */
 const ST = require('./num-in-states.js'); let API = null, asked = {}; const LIVE = process.argv.includes('--live'), CA = {}, live = u => { if (!(u in CA)) try { CA[u] = execFileSync('curl', ['-sf', '--max-time', '40', u], { maxBuffer: 2e8 }); } catch (e) { CA[u] = null; } return CA[u]; };
 const Q = { oneroom: '?g=11680' }, OPEN = {
   check: ['comm', 'land', 'apt', 'offi'].map(t => async p => { await p.waitForTimeout(2500); await p.click('#tps button[data-t=' + t + ']'); await p.waitForTimeout(1500);
     if (t === 'comm' || t === 'land') { await p.selectOption('#rSido', { index: 1 }); await p.waitForTimeout(600); const v = await p.$$eval('#rSgg option', o => o.map(x => x.value).filter(Boolean)); await p.selectOption('#rSgg', v[v.length > 22 ? 22 : 0]); }
-    else { await p.click('#modeSeg button[data-m=paste]'); await p.fill('#ptxt', t === 'apt' ? '송파구 헬리오시티 84㎡ 12/25층 보증금 5억 월세 150' : '강남구 역삼동 센트럴푸르지오시티 24㎡ 보증금 1,000 월세 90'); await p.click('#pread'); } await p.waitForTimeout(4000); }) };
+    else { await p.click('#modeSeg button[data-m=paste]'); await p.fill('#ptxt', t === 'apt' ? '송파구 헬리오시티 84㎡ 12/25층 보증금 5억 월세 150' : '강남구 역삼동 센트럴푸르지오시티 24㎡ 보증금 1,000 월세 90'); await p.click('#pread'); await p.waitForTimeout(4000); const c = p.locator('#dres button'); if (await c.count()) await c.first().click(); } await p.waitForTimeout(4000); }) };
 let ids = 0, keys = 0, pass = 0, fail = 0, fields = 0, tries = 0; const seen = new Set(), idp = new Set(), none = [], bad = [], ck = (n, ok, g) => { if (ok) pass++; else { fail++; if (bad.length < 40) bad.push(n + ' ' + JSON.stringify(g === undefined ? '' : g).slice(0, 260)); } };
 (async () => {
   const b = await PW.chromium.launch();
