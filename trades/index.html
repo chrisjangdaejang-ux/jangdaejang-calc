@@ -253,7 +253,7 @@ button.more[hidden]{display:none}
   if (!from0) { var mos = function () { var mo = {}; T.filter(ALL, cond()).forEach(function (x) { mo[String(x.date).slice(0, 6)] = 1; }); return Object.keys(mo).length; };
     for (var wi = 0, W3 = jb ? ['36', 'all'] : ['12', '36', 'all']; wi < W3.length; wi++) { $('fPer').value = W3[wi]; await ensure(cond().from); if (mos() > 1) break; } }
   if (jb) {
-    var IX = await get('index'), nmG = IX && IX.sgg && IX.sgg[g] && IX.sgg[g].name;
+    var IX = await get('index'), sgG = IX && IX.sgg && IX.sgg[g], nmG = sgG && sgG.name ? (g === '36110' ? '' : sgG.sido + ' ') + sgG.name : '';   // 같은 이름의 구가 여럿이라 시·도부터(세종은 시·군·구가 없어 '세종시')
     if (nmG) { $('docGo').hidden = false; $('docGo').addEventListener('click', function () { try { sessionStorage.setItem('jdj_parcel_q', (nmG + ' ' + d0[0] + ' ' + jb).slice(0, 100)); } catch (e) {} }); }
   }
   render();
