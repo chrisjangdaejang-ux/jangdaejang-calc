@@ -115,12 +115,12 @@ require('./verdict.js');
     check('자료: status·bt·src', ['status', 'bt', 'src', 'sgg'].every(k => k in j), true);
     check('자료: 가중치·기준값 없음', /"w"|"stats"|"lo"|"sd"|MIN_/.test(JSON.stringify(j)), false);
   }
-  let nG = 0, nX = 0; const open = [], loc = [];
-  for (const g of G) { const d = rd(`comm/${g}.json`), L = d && d.tr && Array.isArray(d.tr.g) ? d.tr.g : []; nG += L.length;
+  let nG = 0, nX = 0; const none = []; const open = [], loc = [];
+  for (const g of G) { const d = rd(`comm/${g}.json`), L = d && d.tr && Array.isArray(d.tr.g) ? d.tr.g : []; nG += L.length; if (!L.length) none.push(g);
     if (!L.every(r => /\*/.test(r[2]) || !r[2])) open.push(g);
     const X = L.filter(r => r.length > 11); nX += X.length;
     if (!X.every(r => r.length === 12 && Array.isArray(r[11]) && r[11].length === 7 && ['p', 'm'].includes(r[11][6]) && [r[11][0], r[11][1]].every(v => Math.abs(v * 1000 - Math.round(v * 1000)) < 1e-6))) loc.push(g); }
-  V.need('상가·건물 시군구(대상 전부)', G.length, Math.max(16, ALL)); V.need('통건물 거래', nG, 100); V.need('추정 위치가 있는 통건물', nX, 1);
+  V.need('상가·건물 시군구(대상 전부)', G.length, Math.max(16, ALL)); if (none.length) V.unknown('data', '통건물 거래가 한 건도 없는 시군구(정말 없는지 확인 필요): ' + none.join(', ')); V.need('통건물 거래', nG, 100); V.need('추정 위치가 있는 통건물', nX, 1);
   check(`자료: 통건물 지번은 가려진 그대로(${G.length}곳 ${nG}건)`, open, []);
   check(`자료: 추정 위치 칸은 [경도, 위도(셋째 자리), 등급, 용도, 연면적, 준공, 근거]만(${nX}건)`, loc, []);
 }

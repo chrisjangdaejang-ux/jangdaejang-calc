@@ -37,6 +37,8 @@ const run = (body, e) => new Promise(ok => { const f = path.join(T, 'x.js'); fs.
     ['달이 다른 주소의 성공이 지우지 않음', `${R2}'{"a":1}', { status: /202611/.test(s) ? 500 : 200 });`, eat(P + '?m=202611') + eat(P + '?m=202612'), 3],
     ['200 인데 빈 목록', `${R2}'[]', { status: 200 });`, eat(P), 3], ['200 인데 null', `${R2}'null', { status: 200 });`, eat(P), 3],
     ['압축 파일이 깨짐', `${R2}'xx', { status: 200 });`, `await fetch('https://data.example/a.json.gz').then(r => r.arrayBuffer()).catch(() => null);`, 3],
+    ['받다가 끊김', `const q = ${R2.slice(7)}'x', { status: 200 }); q.arrayBuffer = async () => { throw Error('끊김'); }; return q;`, `await fetch('${P}').then(r => r.arrayBuffer()).catch(() => null);`, 3],
+    ['깨진 뒤 다시 받았지만 내용을 안 읽음', `globalThis.n = (globalThis.n || 0) + 1; ${R2}globalThis.n < 2 ? '{' : '{"a":1}', { status: 200 });`, eat(P) + `await fetch('${P}');`, 3],
     ['같은 주소를 다시 받아 성공', `globalThis.n = (globalThis.n || 0) + 1; ${R2}'{}', { status: globalThis.n < 2 ? 500 : 200 });`, eat(P + '?v=1') + eat(P + '?v=2'), 0]]) { const r = await runF(rule, body); check(n, r.c === want, [r.c, r.out]); }
   { const D = path.join(T, 'd'), w = (f, v) => { const p = path.join(D, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, typeof v === 'string' ? v : JSON.stringify(v)); };
     const go = (body, arg, e) => new Promise(k => { const f = path.join(T, 'z.js'); fs.writeFileSync(f, `const V = require('${V}'), fs = require('fs'); ${body}`); cp.execFile(process.execPath, [f].concat(arg || []), { env: Object.assign({}, env, e) }, (er, o) => k({ c: er ? er.code : 0, out: String(o) })); });

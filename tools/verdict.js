@@ -41,14 +41,16 @@ Mod._load = function (req) {
 /* 주소 열쇠: 묻는 값(지역 등)이 다르면 다른 자료. 캐시 피하기용 값(v·_)만 뺌 — 달(m)·시각(t)은 묻는 값일 수 있음 */
 const keyOf = u => { try { const q = new URL(String(u)); ['v', '_'].forEach(k => q.searchParams.delete(k)); return q.href; } catch (e) { return String(u); } };
 const netSay = (u, why) => { const k = keyOf(u); if (why) net.set(k, why); else net.delete(k); };
-const judge = (u, st) => netSay(u, st < 400 ? '' : '상태 ' + st);   // 404 도 확인 못 함 — 원래 없는 것이 맞으면 시험이 none(주소, 까닭)으로 밝힘
+/* 못 받음으로 적힌 주소는 상태 200 만으로 지우지 않고, 내용을 끝까지 읽었을 때 지움(ok) */
+const judge = (u, st) => { if (st >= 400) netSay(u, '상태 ' + st); };   // 404 도 확인 못 함 — 원래 없는 것이 맞으면 시험이 none(주소, 까닭)으로 밝힘
 function none(u, why) { if (!why) throw new Error('까닭을 적어요'); net.delete(keyOf(u)); na(u.split('?')[0] + ' — ' + why); }
 if (typeof globalThis.fetch === 'function') {
   const f0 = globalThis.fetch;
   globalThis.fetch = async function (u, o) {
     const s = String((u && u.url) || u); if (!/^https?:/.test(s) || isLocal(s)) return f0(u, o);
-    try { const r = await f0(u, o); judge(s, r.status); if (r.ok) { const j0 = r.json.bind(r); r.json = async () => { let v; try { v = await j0(); } catch (e) { netSay(s, '내용이 깨짐'); throw e; } if (v == null || (Array.isArray(v) && !v.length)) netSay(s, '비어 있음'); return v; };
-      const b0 = r.arrayBuffer.bind(r); r.arrayBuffer = async () => { const b = await b0(); if (!b.byteLength) netSay(s, '비어 있음'); else if (/\.gz(\?|$)/.test(s)) try { require('zlib').gunzipSync(Buffer.from(b)); } catch (e) { netSay(s, '압축이 깨짐'); } return b; }; } return r; } catch (e) { netSay(s, '연결 안 됨'); throw e; }
+    try { const r = await f0(u, o); judge(s, r.status); if (r.ok) { const j0 = r.json.bind(r); r.json = async () => { let v; try { v = await j0(); } catch (e) { netSay(s, '내용이 깨짐'); throw e; } netSay(s, v == null || (Array.isArray(v) && !v.length) ? '비어 있음' : ''); return v; };
+      const t0 = r.text.bind(r); r.text = async () => { let v; try { v = await t0(); } catch (e) { netSay(s, '받다가 끊김'); throw e; } netSay(s, v ? '' : '비어 있음'); return v; };
+      const b0 = r.arrayBuffer.bind(r); r.arrayBuffer = async () => { let b; try { b = await b0(); } catch (e) { netSay(s, '받다가 끊김'); throw e; } netSay(s, ''); if (!b.byteLength) netSay(s, '비어 있음'); else if (/\.gz(\?|$)/.test(s)) try { require('zlib').gunzipSync(Buffer.from(b)); } catch (e) { netSay(s, '압축이 깨짐'); } return b; }; } return r; } catch (e) { netSay(s, '연결 안 됨'); throw e; }
   };
 }
 for (const p of ['https', 'http']) {
@@ -56,7 +58,7 @@ for (const p of ['https', 'http']) {
   const wrap = f => function (a) {
     const s = typeof a === 'string' ? a : a && a.href ? a.href : p + '://' + ((a && (a.hostname || a.host)) || '') + ((a && a.path) || '');
     const r = f.apply(this, arguments); if (isLocal(s)) return r;
-    r.on('response', x => judge(s, x.statusCode)); r.on('error', () => netSay(s, '연결 안 됨')); r.on('timeout', () => netSay(s, '시간 초과')); return r;
+    r.on('response', x => { judge(s, x.statusCode); if (x.statusCode < 400) x.on('end', () => netSay(s, '')); x.on('aborted', () => netSay(s, '받다가 끊김')); }); r.on('error', () => netSay(s, '연결 안 됨')); r.on('timeout', () => netSay(s, '시간 초과')); return r;
   };
   const get0 = h.get; h.request = wrap(g0); h.get = wrap(get0);
 }
