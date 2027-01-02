@@ -79,4 +79,15 @@ ok(!fs.existsSync(path.join(out, 'ai-live-raw')), 'raw 는 out 안에 없음');
 eq(fs.readFileSync(path.join(tmp, 'other.md'), 'utf8'), '가상동 123-45', 'out 밖 파일은 그대로');
 ok(logs.some(x => x === '답: 가상동 ○ · 2억 원'), '실행 기록(로그)도 가림');
 assert.throws(() => PM.install({ out, raw: path.join(out, 'raw') }), /out 밖/, 'raw 를 out 안에 두면 막음'); n++;
+/* 1/2: 기록부 지문(sha256 16진수 64자) 안의 19자리 숫자를 PNU 로 보고 가리던 것(run 53084413742) */
+{ const d = '9b49336cf7d59503f1c8405837ea70c6bc202b2f8e3bc1234567890123456789'.slice(0, 64);
+  eq(PM.maskValue({ digest: d }).digest, d, '지문 칸은 그대로');
+  eq(PM.maskValue({ sha256: d }).sha256, d, 'sha256 칸도 그대로');
+  eq(PM.maskValue({ recheck: { pending: [{ digest: d }] } }).recheck.pending[0].digest, d, '기록부 안 지문 그대로');
+  const P = '1168010100100010000', v = 'abcdefabcdef' + P + 'abcde';   // ChatGPT 1/2 반례
+  const has19 = x => /\d{19}/.test(JSON.stringify(x));
+  for (const o of [{ res: { opaque: v } }, { res: { addr: v } }, { memo: v }, { x: d }, { res: { digest: d } }, { digest: d.toUpperCase() }, { digest: 'a'.repeat(45) + P }])
+    ok(o.digest === 'a'.repeat(45) + P ? !has19(PM.maskValue(o)) === false : !has19(PM.maskValue(o)), '지문 칸·소문자 64자 아니면 19자리 숫자 가림: ' + Object.keys(o)[0] + ' ' + JSON.stringify(o).length);
+  eq(PM.maskValue({ memo: '필지 1168010100100010000 확인' }).memo.includes('1168010100100010000'), false, 'PNU 는 여전히 가림');
+  eq(PM.maskValue({ pnu: '1168010100100010000' }).pnu, '○', 'pnu 칸 가림 그대로'); }
 console.log(`ai-live pii-mask 시험 ${n}개 통과`);
