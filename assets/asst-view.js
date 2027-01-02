@@ -103,7 +103,7 @@
   /** 종류(trade-list KINDS)·지역(region)·동(dong) → 최근 거래 표 묶음(기간별 거래 수·중간값 + 최근 계약) | null — 도구 area_trades 도 같은 함수(engine #333 실거래 도구화) */
   async function tradesFor(k, a, E) {
     const L = TLS(), AR = ARK(); if (!L || !AR || !E || !E.loadAux || !L.KINDS[k]) return null;
-    const ix = E.ix || (E.ixP ? await Promise.resolve(E.ixP()).catch(() => null) : null); if (!ix) return null;
+    const ix = await AR.ixOf(E).catch(() => null); if (!ix) return null;
     const hit = { k };
     let code = /^\d{5}$/.test(String(a.code || '')) ? String(a.code) : '';
     if (!code) { const rg = AR.regionOf(String(a.region || '') + ' ' + String(a.dong || ''), ix); if (rg && rg.kind === 'sgg' && Array.isArray(rg.codes) && rg.codes.length === 1) code = rg.codes[0];
@@ -122,7 +122,7 @@
     /* 받을 첫 해 = 공개 자료 끝 날(색인의 마지막 계약일)에서 거꾸로 센 기간의 첫 날이 든 해. '올해 − 1년'으로 정하면 1월에는 자료가 아직 지난해 12월까지라 최근 1년의 앞쪽(2025.12.27~31)이 통째로 빠졌음.
        표에는 어떤 기간을 골라도 최근 1년 줄이 있고, 1년 전 같은 3개월 비교(yoy)까지 세려면 15개월이 필요 */
     const getJ = p => Promise.resolve(E.loadAux(p)).catch(() => null), useTx = !!((K.tx || K.silv) && L.loadTx);
-    const idx = useTx ? await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code) : null, from0 = loadFrom(L, K, idx, mo, a.since, E.today);
+    const idx = useTx ? await getJ(K.silv ? 'silv/' + code + '/index' : 'tx/' + K.tx + '/' + code) : null; let from0 = loadFrom(L, K, idx, mo, a.since, E.today);
     let all = useTx ? await L.loadTx(hit.k, code, { idx: idx || undefined, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null;
     /* 못 받은 해: 끝 해를 못 받았으면 이 자료로 '최근 거래'를 세지 않음(옛 목록이나 '자료 없음'으로) · 앞쪽 해면 그다음 해부터 센 값이라고 밝힘(아래 loadedFrom). 달력 기간(since)은 rangeTables 가 해마다 따로 밝힘 */
     const lost = all && all.tx && Array.isArray(all.tx.fail) ? all.tx.fail.map(String).sort() : [];
@@ -134,8 +134,9 @@
     if (!all || !all.length) {
       if (K.txOnly) return null;
       const [d1, d2] = await Promise.all([E.loadAux(K.file(code)), K.file2 ? E.loadAux(K.file2(code)) : null, (K.sup || K.supA) && L.preSupply ? L.preSupply(code, p => Promise.resolve(E.loadAux(p))) : null]);
-      if (!d1) return null;
-      all = L.rowsOf(hit.k, d1, d2, code);
+      /* 구 파일이 없거나 그 종류 거래가 안 담긴 곳(부여군 오피스텔 — 1년 48건)은 같은 종류의 연도별 원자료로 — '목록을 찾지 못했어요'로 끝나던 것 */
+      all = d1 ? L.rowsOf(hit.k, d1, d2, code) : [];
+      if (!all.length) { const t = { apt: 'apt', offi: 'offi', rent: 'rent', vrent: 'vrent', orent: 'orent' }[hit.k], ix1 = t ? await getJ('tx/' + t + '/' + code) : null; if (ix1) from0 = loadFrom(L, K, ix1, mo, a.since, E.today); all = ix1 ? await L.loadTx(hit.k, code, { tx: t, idx: ix1, getJ, getBin: E.getBin, from: from0 }).catch(() => null) : null; if (!all || all.miss || !all.length) return null; }
     }
     const dong = /^[가-힣0-9]{1,10}[동리가로읍면](,[가-힣0-9]{1,10}[동리가로읍면]){0,7}$/.test(String(a.dong || '').trim()) ? String(a.dong).trim() : '';   // 여러 법정동(행정동을 푼 'a동,b동')도
     let rows = L.filter(all, { dong });
@@ -156,8 +157,10 @@
     const loadedFrom = all.tx ? [fst, from0, cutFrom].sort().pop() : (od ? od.slice(0, 6) + '01' : '');
     /* 기간 끝 날 = 공개 자료 끝 날(검색 화면 trades/ 와 같음 — 연도 파일 색인의 to, 없으면 그 시·군·구 전체에서 가장 최근 계약일). 동 안 마지막 계약일부터 세면
        '최근 1년'이 화면과 달라지던 것(#654 값 일치 점검 C: 개포동 단독 AI 12건 · 검색 화면 11건) */
-    const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = t1 > t2 ? t1 : t2;   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
+    const t1 = String((all.tx && all.tx.last) || '').replace(/\D/g, ''), t2 = String((all[0] && all[0].date) || '').replace(/\D/g, ''), to = L.dataEnd([t1, t2]);   // 색인 끝 날과 실제 가장 최근 계약 중 늦은 날
     const G = L.groups(hit.k, rows, Object.assign({ g: code, gu: ((ix.sgg || {})[code] || {}).name || '', dong, months: mo || undefined, loadedFrom, to: /^\d{8}$/.test(to) ? to : undefined }, cutFrom && cutFrom > L.periodFrom(to, mo || 12) ? { from: cutFrom } : {}, amin ? { amin } : {}, amax ? { amax } : {}));
+    const dT = [ix.dataTo, (ix.months || []).slice(-1)[0]].map(x => String(x || '')).sort().pop();
+    if (Array.isArray(G) && L.isStale(to, dT)) G.stale = `자료 전체의 끝(${dT.slice(0, 4)}년 ${+dT.slice(4, 6)}월)에서 본 최근 3개월에는 거래가 없고, 마지막 거래는 ${L.dateKo(to)}이에요. 아래 기간은 그 마지막 거래일까지 센 값이에요. `;
     if (Array.isArray(G)) G.forEach(g => { if (g && Array.isArray(g.months)) { g.cn = colCounts(L, hit.k, rows, g, /^\d{8}$/.test(to) ? to : '');
         /* 기간 칸의 날짜도 실제로 센 날짜로('최근 3년 2024.01.11~'이 아니라 '2026.01.01~') */
         if (cutFrom) g.rows.forEach((row, i) => { if (L.periodFrom(to, g.months[i]) < cutFrom) row[0] = `${String(row[0]).split('\n')[0]}\n${L.dateKo(cutFrom)}~${cutFrom.slice(0, 4) === to.slice(0, 4) ? L.dateKo(to).slice(5) : L.dateKo(to)}`; });

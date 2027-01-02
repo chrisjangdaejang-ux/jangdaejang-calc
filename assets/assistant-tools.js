@@ -753,9 +753,10 @@
   TOOLS.region_rank = { t: '지역 아파트 순위', d: 'region: 시·도나 시·군·구 이름. metric: hi 가장 비싼 실제 계약 · lo 가장 싼 · pp 전용 3.3㎡당 비싼 · pplo 3.3㎡당 싼 · vol 거래 많은 단지. period: 말한 기간만(m6·ty 올해·ly 작년·y2025·ym202603, 없으면 최근 3개월·vol 1년). area 전용㎡(84 → 76~92㎡). price_max·price_min 만 원. offset 5면 6위부터. dong 동 하나. small y: 30세대 이하 아파트(고급빌라 질문). near 역·대학·병원 이름(좌표 반경), 그 밖은 dongs(근처 동 이름 쉼표로) — 시·도 전체로 대신하지 않기. rows 는 실제 계약 한 건씩, rep 은 대표 시세(가운데값) 순위 — 이름을 나눠 말하고 notes 를 빠뜨리지 않기. deals 계약 건수 ≠ danji 단지 수.',
     args: { region: { type: 'str', req: 1 }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'pplo', 'vol'] }, period: { type: 'str', max: 40 }, area: { type: 'int', min: 20, max: 300 }, price_max: { type: 'money' }, price_min: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, dong: { type: 'str' }, dongs: { type: 'str', max: 80 }, near: { type: 'str', max: 30 }, radius: { type: 'int', min: 300, max: 3000 }, small: { type: 'enum', opts: ['y'] } },
     async run(a, E) {
-      const AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+      const AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = AR ? await AR.ixOf(E) : null;
       if (!AR || !ix || !(E.loadAux || E.loadNR)) return { ok: false, why: 'nodata' };
       const rg = AR.regionOf(String(a.region || ''), ix);
+      { const q0 = AR.askSgg(a.region, rg, ix); if (q0) return q0; }
       if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 볼까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지가 달라서 순위가 달라져요' } };
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
       /* 단지 목록(시세 파일)은 세대수·근처 동 확인에만 씀 — 순위 계산은 거래 원자료에서 바로(시·도 전체도 가볍게) */
@@ -826,7 +827,7 @@
   TOOLS.nonres_rank = { t: '건물·상가·땅·공장·창고·오피스텔·빌라·단독 순위', d: 'kind: building 통건물·꼬마빌딩 · shop 구분상가 · factory 공장·창고 · land 땅(jimok) · offi·villa·house(단독·다가구) · presale 분양권·입주권 · jeonse 전세·wolse 월세(집 종류 house_type) · rent 상가 임대료·공실률. region 시·도·시·군·구(동은 dong, 비우면 서울). price_min·price_max 만 원(비슷한 가격: ±20%·near y). metric: hi·lo 가장 비싼·싼 실제 계약 · pp·pplo 3.3㎡당 · vol 거래 많은 곳 · value 건물 투자 검토 후보(투자가치·추천 질문에, 거절 금지). 꼬마빌딩은 kkoma y(gfa_max 연면적 ㎡). n·limit 건수(≤10). rows 에 있는 것만 쓰고 이름 짓기 금지. 아파트 아니면 region_rank 대신. rep(대표 시세)은 실제 계약과 나눠 말하고 notes 를 빠뜨리지 않기.',
     args: { kind: { type: 'enum', opts: ['building', 'shop', 'factory', 'land', 'offi', 'villa', 'house', 'presale', 'rent', 'jeonse', 'wolse'], req: 1 }, house_type: { type: 'enum', opts: ['apt', 'villa', 'offi', 'house'] }, region: { type: 'str' }, dong: { type: 'str' }, metric: { type: 'enum', opts: ['hi', 'pp', 'lo', 'pplo', 'vol', 'value'] }, jimok: { type: 'enum', opts: ['대', '전', '답', '임야', '잡종지', '공장용지', '창고용지'] }, price_min: { type: 'money' }, price_max: { type: 'money' }, offset: { type: 'int', min: 0, max: 50 }, period: { type: 'str', max: 40 }, kkoma: { type: 'enum', opts: ['y'] }, near: { type: 'enum', opts: ['y'] }, yield_pct: { type: 'int', dec: 1, min: 0.5, max: 20 }, gfa_max: { type: 'int', min: 50, max: 200000 }, n: { type: 'int', min: 1, max: 10, clamp: 1 }, limit: { type: 'int', min: 1, max: 10, clamp: 1 } },
     async run(a, E) {
-      const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+      const NR = root.JDJ_NONRES || req('./asst-nonres.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = AR ? await AR.ixOf(E) : null;
       if (!NR || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
       let rg = AR.regionOf(String(a.region || ''), ix), dong = a.dong || '', pre = '';
       /* dong 에 구·시 이름이 온 경우('강남' → 강남구 — 12/12 실제 화면 시험에서 경남 진주시 강남동으로 찾던 것) */
@@ -848,6 +849,7 @@
       if (!rg && !String(a.region || '').trim()) { rg = AR.regionOf('서울', ix); pre = '지역을 말씀하지 않으셔서 거래가 가장 많은 서울 기준으로 찾았어요. 다른 지역이면 지역 이름을 알려 주세요. '; }
       if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 볼까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 건물·땅이 달라서 순위가 달라져요' } };
       if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
+      { const q0 = AR.askSgg(a.region, rg, ix); if (q0) return q0; }
       let codes = rg.kind === 'sgg' ? rg.codes.slice() : Object.keys(ix.sgg || {}).filter(c => (ix.sgg[c] || {}).sido === rg.name);
       /* 실제 계약 순위(1/2 — 아파트와 같은 구조): 상권 임대료(rent)·꼬마빌딩 탐색·투자 검토 후보(value)·목표 수익률만 아래 예전 길. _rep 은 땅 대표 시세(지도와 같은 동별 값)를 얻을 때 */
       if (!a._rep && a.kind !== 'rent' && a.metric !== 'value' && a.kkoma !== 'y' && !a.yield_pct) return nrActual(a, E, { ix, rg, codes, dong, pre });
@@ -963,7 +965,7 @@
   TOOLS.villa_gap = { t: '빌라 갭투자·같은 빌라 매매·전세 비교', d: '같은 빌라·같은 평형에서 매매와 전세가 둘 다 실거래로 확인된 사례(매매 중간값·전세 중간값·갭·전세가율·실제 계약일). 빌라 갭투자·"같은 집 매매 전세 둘 다"·"전세 끼고 얼마 필요" 질문은 이 도구로 확인하고 n 이 0 일 때만 없다고 말하세요. region 구·시·군(필수) · dong 동 · budget 자기자금 만 원(갭 이 금액 이하만) · area 전용㎡(±8) · limit. items 의 건물·평형·금액·기간·계약일·assume 을 그대로 쓰고 지어내지 마세요. 오른다는 말은 금지.',
     args: { region: { type: 'str', req: 1 }, dong: { type: 'str' }, budget: { type: 'money' }, area: { type: 'int', min: 20, max: 300 }, limit: { type: 'int', min: 1, max: 10 } },
     async run(a, E) {
-      const VG = root.JDJ_VGAP || req('./villa-gap.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+      const VG = root.JDJ_VGAP || req('./villa-gap.js'), AR = root.JDJ_ARANK || req('./asst-rank.js'), ix = AR ? await AR.ixOf(E) : null;
       if (!VG || !AR || !ix || !E.loadNR) return { ok: false, why: 'nodata' };
       let rg = AR.regionOf(String(a.region || ''), ix), dong = String(a.dong || '').trim();
       if (!rg || rg.kind === 'sido') {   // 동 이름만 온 경우(자양동) — 토지 목록의 동 이름으로 속한 구를 찾음
@@ -1353,6 +1355,7 @@
       if (G0 && G0.areaNone) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} ${alabel} 공개 실거래가 없어요(같은 곳 다른 면적 거래 ${G0.areaNone.other}건은 있어요)`, area_none: alabel, msg: `사용자가 말한 면적(${alabel}) 거래가 없어요 — 없다고 밝히고, 다른 면적 거래 값을 이 면적 값처럼 말하지 마세요. 면적을 넓혀 볼지 물어보세요` } };
       if ((!G0 || !G0.length) && a.dong) { G0 = await H.tradesFor(k, { region: a.region, months: mo || undefined, sub }, E).catch(() => null); if (G0 && G0.length) note = `${a.dong}에는 공개 자료에 최근 신고된 거래가 없어 ${a.region} 전체로 보여 드려요. `; }
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
+      if (G0.stale) note += G0.stale;   // 오래된 마지막 거래를 '최근'이라고 부르지 않게
       let rule3 = '';
       /* 지도와 같은 기간(지도 #822 12/26): 빌라·단독·다가구·상가 매매는 기간을 말하지 않으면 최근 3개월 거래가 5건부터 3개월, 아니면 최근 1년을 맨 위에 */
       /* 모든 종류·매매·전월세 공통(기간 SSOT — 4회차 사람 확인 d03-1·s042-1: 글은 3개월 값인데 표 첫 칸이 '최근 1개월'): 기간을 말하지 않으면 3개월(5건 이상) 아니면 1년을 맨 위에. SALE3_K 는 예전 범위 표시로만 */

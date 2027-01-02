@@ -142,7 +142,18 @@
     let units = null; try { units = sid && L && L.sido ? await L.sido(sid) : null; } catch (e) { units = null; }
     return { units, src: 'score', n: 0, miss: 0 };
   }
-  const API = { intent, regionOf, cleanName, follow, SUP, unitsFor };
+  /** 공개 목록(index.json sgg)에 빠진 시·군·구를 법정동 이름표(bjd.json)로 채움 — 영양군·옹진군은 거래 자료가 있는데 목록에 없어 '도 전체'로 답하거나 합계에서 빠졌음(1/2). 목록에 생기면 목록 값 그대로 */
+  function fullIx(IX, BJ) { if (!IX || !IX.sgg || !BJ || !BJ.g || !BJ.sd) return IX; const sgg = Object.assign({}, IX.sgg); let n = 0;
+    Object.keys(BJ.g).forEach(c => { if (sgg[c]) return; const al = BJ.sd[String(c).slice(0, 2)] || [], sd = (IX.sido || []).find(x => al.indexOf(x.name) >= 0); if (sd) { sgg[c] = { name: BJ.g[c], sido: sd.name, s: [], c: [] }; n++; } }); return n ? Object.assign({}, IX, { sgg }) : IX; }
+  /** 비서 도구가 쓰는 지역 목록: 공개 목록 + 법정동 이름표. 이름표를 못 받으면 공개 목록 그대로(그때는 unknownSgg 가 막음) */
+  async function ixOf(E) { const IX = E && (E.ix || (E.ixP ? await E.ixP() : null)); if (!IX) return null; let BJ = (E && E.BJD) || root.JDJ_BJD || null;
+    if (!BJ && E && E.bjd) BJ = await Promise.resolve(E.bjd()).catch(() => null); if (!BJ && typeof require === 'function') { try { BJ = require('./bjd.json'); } catch (e) { BJ = null; } } return Object.keys(IX.sgg || {}).length > 200 ? fullIx(IX, BJ) : IX; }   // 전국 목록일 때만 채움(한두 구만 담긴 작은 목록은 그대로)
+  /** 되묻기: 시·도는 알지만 말한 시·군·구를 못 찾음 */
+  function askSgg(t, rg, IX) { if (!rg || rg.kind !== 'sido') return null; const u = unknownSgg(t, IX); return u ? { ok: false, why: 'need', need: ['region'], value: { said: u, head: `'${u}'을(를) 지역 목록에서 찾지 못했어요` }, ask: { t: `'${u}'을(를) 찾지 못했어요. 시·군·구 이름을 다시 알려 주시겠어요?`, why: `이걸 여쭤보는 이유: ${rg.name} 전체 값을 ${u} 값처럼 보여 드리지 않으려고요` } } : null; }
+  /** 말한 지역 글에 시·군·구 이름이 있는데 목록에서 못 찾은 것 — 있으면 그 이름, 없으면 ''. 시·도 전체로 말없이 바꾸지 않으려고 */
+  function unknownSgg(t, IX) { const no = new Set(); ((IX && IX.sido) || []).forEach(s => [s.name, s.short].concat(SIDO_ALIAS[s.id] || []).forEach(x => x && no.add(String(x)))); const have = new Set(); Object.values((IX && IX.sgg) || {}).forEach(g => String(g.name || '').split(/\s+/).concat(String(g.name || '').replace(/\s+/g, '')).forEach(x => have.add(x)));
+    return String(t || '').split(/[\s,·]+/).find(w => /^[가-힣]{1,6}(시|군|구)$/.test(w) && !no.has(w) && !have.has(w) && !/^(전체|도시|택지지구|지구|신도시|대도시|광역시|특별시|자치구|시군구)$/.test(w)) || ''; }
+  const API = { fullIx, ixOf, unknownSgg, askSgg, intent, regionOf, cleanName, follow, SUP, unitsFor };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_ARANK = API;
 })(typeof window !== 'undefined' ? window : globalThis);

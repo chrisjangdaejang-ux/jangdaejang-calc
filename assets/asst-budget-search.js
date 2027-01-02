@@ -114,7 +114,7 @@
   }
   async function run(a, E) {
     const AR = root.JDJ_ARANK || req('./asst-rank.js'), TR = root.JDJ_TRANSIT || req('./asst-transit.js'), AT = root.JDJ_ATOOLS || req('./assistant-tools.js');
-    const ix = E && (E.ix || (E.ixP ? await E.ixP() : null));
+    const ix = AR && AR.ixOf ? await AR.ixOf(E) : null;
     if (!AR || !TR || !ix || !E.loadSido) return { ok: false, why: 'nodata' };
     a = normArgs(a);
     /* 월세(모든 종류)·오피스텔·빌라·단독 전월세·역 이름 기준은 건물별 실제 계약(전월세 실거래 계약 목록)으로(대표 12/16 21:22 경쟁 AI 비교) */
@@ -126,6 +126,7 @@
     const DS = await dongScope(a, E, ix, AR);
     if (DS.need) return DS.need;
     let rg = DS.rg;
+    if (!DS.dong) { const q0 = AR.askSgg(a.region, rg, ix); if (q0) return q0; }
     const dongF = DS.dong, dongSet = String(dongF || '').split(',').filter(Boolean);
     if (!rg) return { ok: false, why: 'need', need: ['region'], ask: { t: '어느 지역(시·도나 시·군·구)에서 찾을까요?', why: '이걸 여쭤보는 이유: 지역마다 거래된 단지와 가격이 달라서 후보가 달라져요' } };
     if (rg.kind === 'amb') return { ok: false, why: 'need', need: ['region'], ask: { t: `같은 이름의 구가 여러 시·도에 있어요. ${rg.cands.slice(0, 4).map(c => c.sido + ' ' + c.name).join(' · ')} 중 어디인가요?` } };
