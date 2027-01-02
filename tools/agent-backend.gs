@@ -16307,10 +16307,22 @@ function pushTell(P, now, key, mid, note, sub, lines) {
   try { propPut(P, 'PUSH_TOLD', JSON.stringify(o)); } catch (e) { try { P.setProperty('PUSH_TOLD', JSON.stringify(j)); } catch (x) {} throw e; }
   if (note) ownerSendNote(P, { mid: mid, result: note });
 }
-/** 보낼 것을 보냄 → 이번에 보낸 key 들 */
+/** 보낼 것을 보냄 → 보낸 key 들. 한 통마다: ① '지금 보냄'(go: 이번 번호)을 적고 다시 읽어 확인 ② 메일 ③ 날짜만 남김(보냄).
+    ①이 확인되지 않았거나 메일이 실패하면 아직 안 간 것이 확실 → go 를 걷고 실패 줄(told:retry 번호)도 남김: 둘 중 하나만 되어도 다음에 다시 보냄.
+    go 가 남아 있는데 실패 줄이 없으면 갔는지 알 수 없음(③이 안 적혔거나 도중에 멈춤) → 겹쳐 보내지 않고 끝냄(운영 기록에 told:unsure) */
 function pushMailOut(P, now) {
-  const j = pushTold(P), sent = Object.keys(j).filter(k => j[k].s && (bOps(k, ymd(new Date(now)), j[k].s, j[k].l) || ((parseJ(P.getProperty('BRIEF_OPS'), null) || {}).k || []).indexOf(k) >= 0));
-  if (sent.length) { sent.forEach(k => { j[k] = j[k].d; }); P.setProperty('PUSH_TOLD', JSON.stringify(j)); } return sent;
+  const sent = [], date = ymd(new Date(now)), save = j => propPut(P, 'PUSH_TOLD', JSON.stringify(j)); let bad = null;
+  const ops = k => ((parseJ(P.getProperty('BRIEF_OPS'), null) || {}).k || []).indexOf(k) >= 0, log = () => { const L = parseJ(P.getProperty('OWNER_SEND_LOG'), null); return Array.isArray(L) ? L : []; };
+  Object.keys(pushTold(P)).forEach(k => {
+    const j = pushTold(P), x = j[k]; if (!x || !x.s) return;
+    if (x.go && !log().some(e => e && e.result === 'told:retry ' + x.go)) { j[k] = x.d; try { save(j); if (ops(k)) sent.push(k); else ownerSendNote(P, { mid: k, result: 'told:unsure' }); } catch (e) { bad = bad || e; } return; }
+    const id = Utilities.getUuid().slice(0, 8), back = () => { ownerSendNote(P, { mid: 'mail', result: 'told:retry ' + id }); for (let i = 0; i < 3; i++) { try { const q = pushTold(P); if (q[k] && q[k].go === id) { delete q[k].go; save(q); } break; } catch (e) {} } };
+    try { j[k] = Object.assign({}, x, { go: id }); save(j); } catch (e) { bad = bad || e; back(); return; }
+    let ok = true; try { ok = bOps(k, date, x.s, x.l) || ops(k); } catch (e) {}   // bOps 의 오류는 메일을 보낸 뒤 하루 목록을 적다가 난 것 → 보낸 것으로 봄
+    if (!ok) { back(); return; }
+    sent.push(k); try { const q = pushTold(P); q[k] = x.d; save(q); } catch (e) { bad = bad || e; }
+  });
+  if (bad) throw bad; return sent;
 }
 function pushLostMail(P, now, day) { pushTell(P, now, 'push-lost-' + day, 'day-' + day, 'lost', '아침 비서톡 기록 장애 — ' + day, ['휴대폰이 보낸 확인을 서버가 적지 못한 적이 있어요(또는 도착 기록 시트의 모양이 달라요).', '안 온 것(미수신)인지 못 적은 것인지 알 수 없어 미수신으로 확정하지 않았고, 둘째 길도 보내지 않았어요. 휴대폰에 남은 확인은 원래 시각으로 다시 옵니다.']); }
 /** 하루치 판단: 그날 마지막으로 보낸 대표 원고의 확인이 없는가 → {noany} 또는 {skip}. 다시 보내지 않음. 길별 도착률 표는 다음 PR — 보고 줄·장부에서 계산하며, 여기와 둘째 판단은 그 표에 기대지 않음 */
