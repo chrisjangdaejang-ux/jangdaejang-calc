@@ -63,7 +63,7 @@ check('파일 크기 작음(31KB 이하(12/19 대화 속 얼굴 깜빡 +0.5KB) �
 console.log(`내 비서 캐릭터 코드: ${pass}개 통과, ${fail}개 실패`);
 
 /* ---------- ② 화면 ---------- */
-let pw = null; try { pw = require('playwright'); } catch (e) {}
+let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
 const LIVE = process.env.ASST_CHAR_URL || '';
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -93,7 +93,9 @@ async function waitSt(p, want, ms) { const t0 = Date.now(); while (Date.now() - 
     { n: 'PC 1366×900', b: chromium, o: { viewport: { width: 1366, height: 900 } } }
   ];
   for (const V of VIEWS) {
-    const ctx = await V.b.newContext(V.o), p = await ctx.newPage(), errs = [];
+    /* 입력칸 왼쪽 작은 비서는 12/28 대표 승인으로 휴대폰 화면에서 뺌(asst-tidy ⑥) → 기본 화면에는 없어야 하고, 그 밖의 모양·표정은 정리를 끈 화면(?tidy=0)에서 봄 */
+    if (V.o.viewport.width < 1024) { const c0 = await V.b.newContext(V.o), q0 = await c0.newPage(); await q0.goto(base, { waitUntil: 'load' }); await q0.waitForSelector('.jbot-dock', { state: 'attached', timeout: 15000 }).catch(() => {}); await sleep(600); const d0 = await q0.evaluate(() => { const d = document.querySelector('.jbot-dock'); return d ? d.getBoundingClientRect().width : -1; }); check(V.n + ': 기본 화면에는 입력칸 왼쪽 비서 얼굴이 없음(12/28)', d0 === 0, d0); await c0.close(); }
+    const ctx = await V.b.newContext(V.o); await ctx.addInitScript(() => { try { localStorage.setItem('jdj_tidy_off', '1'); } catch (e) {} }); const p = await ctx.newPage(), errs = [];
     p.on('pageerror', e => errs.push(e.message));
     await p.goto(base, { waitUntil: 'load' });
     await p.waitForSelector('.jbot-dock svg', { timeout: 15000 }).catch(() => {});

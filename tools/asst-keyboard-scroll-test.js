@@ -30,7 +30,7 @@ check('원고(omApply)·첫 화면(anchorEl·firstView) 그대로', /function om
 console.log(`내 비서 입력·스크롤 코드: ${pass}개 통과, ${fail}개 실패`);
 
 /* ---------- ② 화면 ---------- */
-let pw = null; try { pw = require('playwright'); } catch (e) {}
+let pw = null; try { pw = require(process.env.PLAYWRIGHT_PATH || 'playwright'); } catch (e) {}
 if (!pw) { console.log('playwright 없음 — 화면 확인 건너뜀'); process.exit(fail ? 1 : 0); }
 const LIVE = process.env.ASST_KB_URL || '';
 const TY = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
@@ -87,7 +87,7 @@ async function phone(br, base, mode, tag) {
   await kbOpen(p, mode, W, Hh, KB); await sleep(500);
   const k0 = await measure(p);
   check(`${tag} 키보드 열림: 입력칸이 키보드 바로 위에 보임`, k0.inTop >= k0.vt && k0.inBot <= k0.vb && k0.vb - k0.inBot < 80, k0);
-  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - k0.lastBot < 120, k0);
+  check(`${tag} 키보드 열림: 마지막 대화가 입력줄 바로 위(키보드·입력줄 뒤로 숨지 않음)`, k0.lastBot <= k0.barTop + 2 && k0.barTop - k0.lastBot < 140, k0);   // 사이에 도움 단추 줄과 외부 AI 안내 두 줄이 들어감(12/28 화면 정리 뒤 128px)
   /* 한 글자씩 입력 — 그 사이 Chrome 이 보이는 영역을 살짝 밀어도(visualViewport scroll) 입력칸은 보이는 영역 안, 대화는 튀지 않음 */
   const ys = [], vis = [];
   const word = '잠실엘스 84 시세와 대출 한도';
