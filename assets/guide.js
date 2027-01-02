@@ -749,6 +749,7 @@
   /* 금액 글자 → 만원: '30000', '3억 5천', '3억', '2,500' */
   function moneyIn(t) {
     t = String(t || '').trim(); if (!t) return null;
+    var K = (typeof window !== 'undefined' && window.JDJ_NUM) || null, kv = K && /[억만천]/.test(t) ? K.krMan(t) : null; if (kv != null) return kv;   // 입력칸 관문과 같은 읽기('3억 2천500만')
     if (/^[\d,]+(\.\d+)?$/.test(t)) return Math.round(parseFloat(t.replace(/,/g, '')));
     const m = C().moneys(t + (/[억천만]$/.test(t) ? '' : '만')); return m.length ? m[0].v : null;
   }

@@ -192,8 +192,8 @@
     const o = (v, t) => `<option value="${v}" ${S.own === v ? 'selected' : ''}>${t}</option>`;
     return `<section class="pr-cond noprint"><b>내 조건</b> <small>바꾸면 대출·필요 현금이 바로 다시 계산돼요(이 기기에만 저장).</small>
       <div class="pr-cgrid">
-        <label>연소득(만원)<input id="cI" inputmode="numeric" value="${S.income}"></label>
-        <label>보유 현금(만원)<input id="cC" inputmode="numeric" value="${S.cash}"></label>
+        <label>연소득(만원)<input id="cI" inputmode="numeric" data-num="dec" value="${S.income}"></label>
+        <label>보유 현금(만원)<input id="cC" inputmode="numeric" data-num="dec" value="${S.cash}"></label>
         <label>주택 보유<select id="cO">${o('none', '무주택')}${o('first', '생애최초')}${o('one', '1주택(처분조건)')}${o('multi', '다주택')}</select></label>
         <label>금리(%)<input id="cR" inputmode="decimal" value="${S.rate}"></label>
       </div></section>

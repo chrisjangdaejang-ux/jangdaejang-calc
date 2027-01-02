@@ -198,7 +198,7 @@
       const IX = G.IX, sgOpts = G.many ? G.many : null;
       const fixBox = `<details class="adc-fix"${rep.items.some(i => i.ask) || sgOpts ? ' open' : ''}><summary>분양가·면적·지역 직접 넣기</summary>
         <p class="adc-msg">광고에 없거나 잘못 읽은 값만 넣어 주세요. 넣은 값도 이 기기 안에서만 써요.</p>
-        <div class="g"><div><label for="adcP">분양가(만원)</label><input id="adcP" inputmode="numeric" data-num="dec" placeholder="예: 49800" value="${fix.price || ''}"></div>
+        <div class="g"><div><label for="adcP">분양가(만원)</label><input id="adcP" inputmode="numeric" data-num="kr dec" placeholder="예: 49800" value="${fix.price || ''}"></div>
         <div><label for="adcA">전용면적(㎡)</label><input id="adcA" inputmode="decimal" placeholder="예: 84" value="${fix.area || ''}"></div>
         <div style="grid-column:1/-1"><label for="adcG">시·군·구</label><select id="adcG"><option value="">${G.ctx.place ? esc(G.ctx.place.sido + ' ' + G.ctx.place.name) + ' (광고에서 찾음)' : '광고에서 찾지 못했어요 — 골라 주세요'}</option>${sgOpts ? sgOpts.map(s => `<option value="${esc(s.code)}">${esc(s.sido + ' ' + s.name)}</option>`).join('') : IX && IX.sgg ? Object.keys(IX.sgg).sort((a, b) => (IX.sgg[a].sido + IX.sgg[a].name).localeCompare(IX.sgg[b].sido + IX.sgg[b].name, 'ko')).map(c => `<option value="${c}"${fix.code === c ? ' selected' : ''}>${esc(IX.sgg[c].sido + ' ' + IX.sgg[c].name)}</option>`).join('') : ''}</select></div></div>
         <button type="button" class="adc-run" id="adcRe" data-track="${tr}_fix">이 값으로 다시 확인하기</button></details>`;
@@ -208,7 +208,8 @@
         shareNote: '공유하면 확인 결과 요약(항목별 신호)만 보내요. 광고 글·금액·전화번호는 들어가지 않아요.' });
       const num = s => { const v = parseFloat(String(s || '').replace(/[^\d.]/g, '')); return isFinite(v) && v > 0 ? v : null; };
       res.querySelector('#adcRe').addEventListener('click', () => {
-        fix = { price: num(res.querySelector('#adcP').value), area: num(res.querySelector('#adcA').value), code: res.querySelector('#adcG').value || '' };
+        const pv = res.querySelector('#adcP').value, kv = window.JDJ_NUM && /[억만천]/.test(pv) ? window.JDJ_NUM.krMan(pv) : null;   // '3억 5천'도 입력칸 관문과 같은 읽기
+        fix = { price: kv != null ? kv : num(pv), area: num(res.querySelector('#adcA').value), code: res.querySelector('#adcG').value || '' };
         if (fix.price && fix.price < 1000) fix.price = Math.round(fix.price * 10000);   // '4.98'처럼 억 단위로 넣은 경우
         run(true);
       });

@@ -122,39 +122,39 @@ table.ct tr.sum td{font-weight:900;border-bottom:0}
       <div><label for="kind">계약 형태</label><select id="kind"><option value="wolse">월세</option><option value="jeonse">전세</option></select></div>
       <div><label for="end">계약 만기일</label><input id="end" type="date"></div>
       <div><label for="mLeft">만기까지 남은 개월</label><input id="mLeft" inputmode="numeric" placeholder="만기일을 넣으면 자동"></div>
-      <div><label for="c_dep">보증금 (만원)</label><input id="c_dep" inputmode="numeric"></div>
-      <div><label for="c_rent">월세 (만원)</label><input id="c_rent" inputmode="numeric"></div>
-      <div><label for="c_fee">관리비 (만원/월)</label><input id="c_fee" inputmode="numeric"></div>
-      <div><label for="c_loan">전월세 대출 잔액 (만원)</label><input id="c_loan" inputmode="numeric"></div>
+      <div><label for="c_dep">보증금 (만원)</label><input id="c_dep" inputmode="numeric" data-num="dec"></div>
+      <div><label for="c_rent">월세 (만원)</label><input id="c_rent" inputmode="numeric" data-num="dec"></div>
+      <div><label for="c_fee">관리비 (만원/월)</label><input id="c_fee" inputmode="numeric" data-num="dec"></div>
+      <div><label for="c_loan">전월세 대출 잔액 (만원)</label><input id="c_loan" inputmode="numeric" data-num="dec"></div>
       <div><label for="c_rate">대출 금리 (연 %)</label><input id="c_rate" inputmode="decimal"></div>
-      <div><label for="c_total">월 부담 직접 입력 (만원)</label><input id="c_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
+      <div><label for="c_total">월 부담 직접 입력 (만원)</label><input id="c_total" inputmode="numeric" data-num="dec" placeholder="넣으면 이 값 우선"></div>
     </div>
     <h3>재계약(갱신)하면</h3>
     <div class="fg">
-      <div><label for="r_dep">보증금 (만원)</label><input id="r_dep" inputmode="numeric"></div>
-      <div><label for="r_rent">월세 (만원)</label><input id="r_rent" inputmode="numeric"></div>
-      <div><label for="r_fee">관리비 (만원/월)</label><input id="r_fee" inputmode="numeric"></div>
-      <div><label for="r_loan">대출 잔액 (만원)</label><input id="r_loan" inputmode="numeric"></div>
+      <div><label for="r_dep">보증금 (만원)</label><input id="r_dep" inputmode="numeric" data-num="dec"></div>
+      <div><label for="r_rent">월세 (만원)</label><input id="r_rent" inputmode="numeric" data-num="dec"></div>
+      <div><label for="r_fee">관리비 (만원/월)</label><input id="r_fee" inputmode="numeric" data-num="dec"></div>
+      <div><label for="r_loan">대출 잔액 (만원)</label><input id="r_loan" inputmode="numeric" data-num="dec"></div>
       <div><label for="r_rate">대출 금리 (연 %)</label><input id="r_rate" inputmode="decimal"></div>
-      <div><label for="r_total">월 부담 직접 입력 (만원)</label><input id="r_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
+      <div><label for="r_total">월 부담 직접 입력 (만원)</label><input id="r_total" inputmode="numeric" data-num="dec" placeholder="넣으면 이 값 우선"></div>
       <p class="hint full">계약갱신요구권을 쓰면 보증금·월세 인상은 5% 이내예요(주택임대차보호법 제6조의3·제7조).</p>
     </div>
     <h3>새 집</h3>
     <div class="fg">
-      <div><label for="n_dep">보증금 (만원)</label><input id="n_dep" inputmode="numeric"></div>
-      <div><label for="n_rent">월세 (만원)</label><input id="n_rent" inputmode="numeric"></div>
-      <div><label for="n_fee">관리비 (만원/월)</label><input id="n_fee" inputmode="numeric"></div>
-      <div><label for="n_loan">대출 금액 (만원)</label><input id="n_loan" inputmode="numeric"></div>
+      <div><label for="n_dep">보증금 (만원)</label><input id="n_dep" inputmode="numeric" data-num="dec"></div>
+      <div><label for="n_rent">월세 (만원)</label><input id="n_rent" inputmode="numeric" data-num="dec"></div>
+      <div><label for="n_fee">관리비 (만원/월)</label><input id="n_fee" inputmode="numeric" data-num="dec"></div>
+      <div><label for="n_loan">대출 금액 (만원)</label><input id="n_loan" inputmode="numeric" data-num="dec"></div>
       <div><label for="n_rate">대출 금리 (연 %)</label><input id="n_rate" inputmode="decimal"></div>
-      <div><label for="n_total">월 부담 직접 입력 (만원)</label><input id="n_total" inputmode="numeric" placeholder="넣으면 이 값 우선"></div>
-      <div><label for="n_broker">새 집 중개보수 (만원)</label><input id="n_broker" inputmode="numeric" placeholder="비우면 법정 상한 어림"></div>
-      <div><label for="n_move">이사비 (만원)</label><input id="n_move" inputmode="numeric"></div>
+      <div><label for="n_total">월 부담 직접 입력 (만원)</label><input id="n_total" inputmode="numeric" data-num="dec" placeholder="넣으면 이 값 우선"></div>
+      <div><label for="n_broker">새 집 중개보수 (만원)</label><input id="n_broker" inputmode="numeric" data-num="dec" placeholder="비우면 법정 상한 어림"></div>
+      <div><label for="n_move">이사비 (만원)</label><input id="n_move" inputmode="numeric" data-num="dec"></div>
     </div>
     <h3>지금 이사하면 — 살던 집</h3>
     <div class="fg">
       <div class="full"><span class="lb" id="eL" style="display:block;font-size:13.5px;font-weight:700;margin-bottom:4px">조기 종료 비용(집주인과 합의·특약)</span>
         <div class="seg" id="eSt" role="group" aria-labelledby="eL"><button type="button" data-e="agreed">합의된 금액 있음</button><button type="button" data-e="none">부담 없음</button><button type="button" data-e="unknown">아직 미정</button></div></div>
-      <div><label for="e_amt" id="eAmtL">합의한 금액 (만원)</label><input id="e_amt" inputmode="numeric"></div>
+      <div><label for="e_amt" id="eAmtL">합의한 금액 (만원)</label><input id="e_amt" inputmode="numeric" data-num="dec"></div>
       <div><label for="overlap">월 부담이 겹치는 개월</label><input id="overlap" inputmode="numeric" placeholder="0"></div>
       <p class="hint full">조기 종료 비용은 보통 새 세입자 중개보수 등을 대신 내는 것으로 특약이나 합의로 정해요. 겹치는 개월은 이사한 뒤에도 살던 집 월세·관리비·이자가 나가는 기간이에요.</p>
     </div>
@@ -162,7 +162,7 @@ table.ct tr.sum td{font-weight:900;border-bottom:0}
     <div class="fg">
       <div><label for="ret">기존 보증금 반환일</label><input id="ret" type="date"></div>
       <div><label for="pay">새 집 잔금일</label><input id="pay" type="date"></div>
-      <div><label for="cash">잔금에 쓸 수 있는 현금 (만원)</label><input id="cash" inputmode="numeric"></div>
+      <div><label for="cash">잔금에 쓸 수 있는 현금 (만원)</label><input id="cash" inputmode="numeric" data-num="dec"></div>
     </div>
     <h3>이사하면 달라지는 생활 (선택)</h3>
     <div class="fg">
@@ -238,6 +238,7 @@ const rentHomes = () => { const cal = calAll().h || {}; return homes().map(h => 
 
 function put(v) { F.forEach(k => { const el = $(k); if (el) el.value = v[k] == null ? '' : v[k]; }); }
 function get() { const v = {}; F.forEach(k => { const el = $(k); if (el && String(el.value).trim() !== '') v[k] = String(el.value).trim(); }); return v; }
+const nn = x => +String(x == null ? '' : x).replace(/,/g, '');   // '1,000'처럼 쉼표를 찍어도 그대로 읽음
 function segE() { document.querySelectorAll('#eSt [data-e]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.e === S.e))); $('eAmtL').textContent = S.e === 'unknown' ? '예상 금액 (만원, 선택)' : '합의한 금액 (만원)'; $('e_amt').disabled = S.e === 'none'; }
 function save() { if (S.mode === 'ex') return; ls.set(KEY, JSON.stringify({ v: get(), e: S.e, home: S.home, mk: mkState(), t: today() })); }
 
@@ -310,8 +311,8 @@ function draw() {
   $('risk').innerHTML = rk.map(x => `<li class="${x[0]}"><b>${x[1]}</b><span>${x[2]}</span></li>`).join('');
   /* 생활 */
   const lf = [];
-  if (+v.w0 > 0 && +v.w1 > 0) { const d = +v.w0 - +v.w1; lf.push(`<div><div class="k">출퇴근</div><div class="n">${+v.w0}분 → ${+v.w1}분</div><div class="c">${d > 0 ? d + '분 단축' : d < 0 ? -d + '분 늘어남' : '같음'}</div></div>`); }
-  if (+v.a0 > 0 && +v.a1 > 0) { const d = Math.round((+v.a1 - +v.a0) * 10) / 10; lf.push(`<div><div class="k">전용면적</div><div class="n">${+v.a0}㎡ → ${+v.a1}㎡</div><div class="c">${d > 0 ? d + '㎡ 넓어짐' : d < 0 ? -d + '㎡ 좁아짐' : '같음'}</div></div>`); }
+  if (nn(v.w0) > 0 && nn(v.w1) > 0) { const d = nn(v.w0) - nn(v.w1); lf.push(`<div><div class="k">출퇴근</div><div class="n">${nn(v.w0)}분 → ${nn(v.w1)}분</div><div class="c">${d > 0 ? d + '분 단축' : d < 0 ? -d + '분 늘어남' : '같음'}</div></div>`); }
+  if (nn(v.a0) > 0 && nn(v.a1) > 0) { const d = Math.round((nn(v.a1) - nn(v.a0)) * 10) / 10; lf.push(`<div><div class="k">전용면적</div><div class="n">${nn(v.a0)}㎡ → ${nn(v.a1)}㎡</div><div class="c">${d > 0 ? d + '㎡ 넓어짐' : d < 0 ? -d + '㎡ 좁아짐' : '같음'}</div></div>`); }
   $('lifeBox').hidden = !lf.length; $('life').innerHTML = lf.join('');
   /* 경고·기준 */
   $('warns').innerHTML = r.warn.map(x => `<li>· ${esc(x)}</li>`).join('');

@@ -427,6 +427,7 @@
     return true;
   }
   function moneyIn(t) {
+    var K = (typeof window !== 'undefined' && window.JDJ_NUM) || null, kv = K && /[억만천]/.test(String(t || '')) ? K.krMan(t) : null; if (kv != null) return kv;   // 입력칸 관문과 같은 읽기('3억 2천500만')
     const s = String(t || '').replace(/[,\s원]/g, ''); if (!s) return null;
     const m = /^(\d+(?:\.\d+)?)억(?:(\d+)(천)?(만)?)?$/.exec(s); if (m) return Math.round(+m[1] * 10000 + (m[2] ? (m[3] ? +m[2] * 1000 : +m[2]) : 0));
     const n = /^(\d+(?:\.\d+)?)(천만|천|만)?$/.exec(s); if (!n) return null; const v = +n[1];

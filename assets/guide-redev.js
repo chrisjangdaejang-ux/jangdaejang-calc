@@ -460,6 +460,7 @@
     return `<div class="gnq" data-rk="${esc(k)}"><p class="t">${esc(q.t)}</p>${q.hint ? `<p class="h">${esc(q.hint)}</p>` : ''}<div class="o">${q.opts.map(o => `<button type="button" data-rv="${esc(o[0])}">${esc(o[1])}</button>`).join('')}${q.free === 'money' ? '<span class="fr"><input type="text" inputmode="numeric" data-num="kr" placeholder="직접: 예 4억" aria-label="금액 직접 입력"><button type="button" data-rfree="1">적용</button></span>' : ''}${q.free === 'gu' ? `<select aria-label="구 고르기" data-rgu="1"><option value="">다른 구 고르기</option>${gus.map(n => `<option>${esc(n)}</option>`).join('')}</select>` : ''}</div><button type="button" class="sk" data-rskip="1">이대로 보기</button></div>`;
   }
   function moneyIn(t) {
+    var K = (typeof window !== 'undefined' && window.JDJ_NUM) || null, kv = K && /[억만천]/.test(String(t || '')) ? K.krMan(t) : null; if (kv != null) return kv;   // 입력칸 관문과 같은 읽기('3억 2천500만')
     const s = String(t || '').replace(/[,\s원]/g, ''); if (!s) return null;
     const m = /^(\d+(?:\.\d+)?)억(?:(\d+)(천)?(만)?)?$/.exec(s); if (m) return Math.round(+m[1] * 10000 + (m[2] ? (m[3] ? +m[2] * 1000 : +m[2]) : 0));
     const n = /^(\d+(?:\.\d+)?)(천만|천|만)?$/.exec(s); if (!n) return null; const v = +n[1];
