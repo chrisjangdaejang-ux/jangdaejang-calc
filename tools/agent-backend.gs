@@ -15167,6 +15167,8 @@ function pushSheet() { return uSheet(SH_PUSH, PUSHH); }
 function pushRows(sh) { const n = sh.getLastRow(); return n < 2 ? [] : sh.getRange(2, 1, n - 1, PUSHH.length).getValues(); }
 function pushTok(b) { const t = PropertiesService.getScriptProperties().getProperty('PUSH_TOKEN') || ''; return t.length >= 24 && String(b.tok || '') === t; }
 function pushCodes(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 3); }
+/** 오늘 소식이 있는 지역 목록(보내는 쪽이 줌) — 기기가 고르는 관심 지역(pushCodes, 3곳까지)과 달리 전국을 모두 봄. 여기에 3곳 제한이 걸려 네 번째 지역부터 웹 중요 알림이 안 갔음(1/2) */
+function pushWant(g) { return (Array.isArray(g) ? g : []).map(String).filter((c, i, a) => /^\d{5}$/.test(c) && a.indexOf(c) === i).slice(0, 300); }
 function pushDispatch(b) {
   try {
     if (b.action === 'pushList') return pushTok(b) ? pushList(b) : { ok: false, err: 'auth' };
@@ -15815,7 +15817,7 @@ function pushAppUrgent(b) {
   const now = Date.now(), day = ymd(new Date(now)), P = PropertiesService.getScriptProperties(), req = String(b.request || '');
   if (P.getProperty('APP_PUSH_ON') !== '1') return { ok: true, items: [], left: 0, appOff: 1 };
   if (b.day !== day || !appUrgentWindow(now)) return { ok: false, err: 'not_send_window' };
-  const want = {}; (Array.isArray(b.g) ? b.g : []).map(String).filter(c => /^\d{5}$/.test(c)).slice(0, 300).forEach(c => { want[c] = 1; });
+  const want = {}; pushWant(b.g).forEach(c => { want[c] = 1; });   // 웹 길(pushList)과 같은 지역 목록 — 다르면 브라우저도 앱도 안 받는 지역이 생김
   if (!/^[a-f0-9]{8,32}-[a-f0-9]{8,32}$/.test(req)) return { ok: false, err: 'request' };
   const old = new Date(now + 9 * 3600000 - APU_KEEP * 864e5).toISOString().slice(0, 10); let sh = book().getSheetByName(SH_APU), C = appUrgentRows(sh);
   const drop = C.filter(c => c.d < old).length; if (drop && C.slice(0, drop).every(c => c.d < old)) { if (sh.getMaxRows() <= drop + 1) sh.insertRowsAfter(sh.getMaxRows(), 10); sh.deleteRows(2, drop); C = appUrgentRows(sh); }
@@ -15825,13 +15827,14 @@ function pushAppUrgent(b) {
   const web = {}; rows.forEach(r => { if (!isAppRow(r) && /^g[0-9a-f]{24}$/.test(String(r[10] || '')) && gs(r).length) web[String(r[10])] = 1; });
   const ky = r => { const k = parseJ(r[7], null); return k && k.p && k.a && pushKeyUsable(k.p, k.a) ? k : null; };   // 내용을 잠글 키 — 쓸 수 없는 키면 보낼 곳에서 뺌
   const item = r => { const k = ky(r) || {}; return { id: String(r[0]).slice(1), e: String(r[1]).replace(/^'/, ''), p: k.p || '', a: k.a || '', g: gs(r) }; };
-  if (mine.length) { const m = {}; mine.forEach(c => { if (c.st === 'claimed') m[c.k] = 1; }); return { ok: true, items: rows.filter(r => m[String(r[0])] && isAppRow(r) && gs(r).length).map(item), left: 0 }; }   // 답이 유실돼 같은 번호로 다시 물음
   /* 같은 휴대폰에 앱 줄이 둘 이상 남아 있어도(다시 깔았을 때 등) 한 줄에만. 오늘 그 휴대폰에 이미 보냈거나 갔을 수 있으면 나머지도 안 보냄 — 보낼 때 표시를 함께 적어 줄이 지워져도 앎 */
   const held = {}, lk = r => /^g[0-9a-f]{24}$/.test(String(r[10] || '')) ? String(r[10]) : '', lkOf = {}, got = {}, one = {}; rows.forEach(r => { if (lk(r)) lkOf[String(r[0])] = lk(r); });
   C.forEach(c => { if (c.st !== 'released') held[c.k] = 1; if (['accepted', 'unknown', 'claimed'].indexOf(c.st) >= 0) [c.lk, lkOf[c.k]].forEach(g => { if (g) got[g] = 1; }); });
   const can0 = rows.filter(r => isAppRow(r) && /^k[a-f0-9]{32}$/.test(String(r[0])) && gs(r).length && ky(r) && !held[String(r[0])] && !web[String(r[10] || '')] && !got[lk(r)]);
   can0.forEach((r, i) => { const g = lk(r); if (g) (one[g] = one[g] || []).push({ r: r, i: i }); }); Object.keys(one).forEach(g => { one[g] = pushAcctBest(one[g], null, now).r; });
-  const can = can0.filter(r => !lk(r) || one[lk(r)] === r), pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
+  const can = can0.filter(r => !lk(r) || one[lk(r)] === r);
+  if (mine.length) { const m = {}; mine.forEach(c => { if (c.st === 'claimed') m[c.k] = 1; }); return { ok: true, items: rows.filter(r => m[String(r[0])] && isAppRow(r) && gs(r).length).map(item), left: can.length }; }   // 답이 유실돼 같은 번호로 다시 물음. 남은 수도 새로 세야 다음 묶음으로 이어 감
+  const pick = can.slice(0, Math.min(30, Math.max(1, Number(b.limit) || 20)));
   if (pick.length) { sh = sh || uSheet(SH_APU, APUH); const at = sh.getLastRow() + 1, room = at + pick.length - 1 - sh.getMaxRows(); if (room > 0) sh.insertRowsAfter(sh.getMaxRows(), room); sh.getRange(at, 1, pick.length, APUH.length).setValues(pick.map(r => ["'" + day, String(r[0]), req, 'claimed', now, lk(r)])); SpreadsheetApp.flush(); }
   return { ok: true, items: pick.map(item), left: can.length - pick.length };
 }
@@ -16460,7 +16463,7 @@ function ownerSendWatch(nowD) {
 /** GitHub Actions 가 읽기: mode 'm'(아침 — 아침 알림 켠 기기 전부) | 'u'(중요 — g 코드와 겹치는 기기만). 한 번에 n개(최대 5000)씩 off 부터 */
 function pushList(b) {
   try { pushPrune(); } catch (e) {}
-  const rows = pushRows(pushSheet()), want = pushCodes(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
+  const rows = pushRows(pushSheet()), want = pushWant(b.g), off = Math.max(0, Number(b.off) || 0), n = Math.min(5000, Math.max(1, Number(b.n) || 1000));
   /* 앱 기기 제외: 깨우기 신호는 웹 푸시 방식이라 앱 주소로 보내면 404 → '만료'로 읽혀 멀쩡한 앱 신청 줄이 지워짐 */
   const pick = rows.filter(r => isAppRow(r) ? false : b.mode === 'u' ? String(r[3] || '').split(',').some(c => want.indexOf(c) >= 0) : Number(r[2]) === 1);
   const sent = pushSentMap()[b.mode === 'u' ? 'u' : 'm'] === ymd(new Date()) ? ymd(new Date()) : '';   // v86 오늘 이미 보냈으면 push-wake 가 건너뜀
