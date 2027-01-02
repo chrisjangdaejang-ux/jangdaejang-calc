@@ -20,11 +20,14 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 .bm-body .kv.ab{margin:12px 0 0;display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:baseline}.bm-body .kv.ab dt{font-size:14px;color:var(--sub2);font-weight:700;white-space:nowrap}.bm-body .kv.ab dd{margin:0;font-size:15px;line-height:1.55;min-width:0}.bm-body .kv.ab dd small{display:block;font-size:13px;color:var(--sub2);margin-top:2px}.bm-body .ab-in .meta{margin:10px 0 0;font-size:14px;color:var(--sub2)}.bm-body .ab-in .note{margin:10px 0 0;font-size:13px;color:var(--sub2);line-height:1.55}.bm-body .ab-in .acts{margin:12px 0 0}.bm-body .ab-in .acts button{width:100%;min-height:48px;border-radius:14px;border:1.5px solid var(--brand,#087F60);background:#fff;color:var(--brand-strong,#096F55);font:inherit;font-size:15.5px;font-weight:800;cursor:pointer}`;
 
   function start(H) {
-    const MAP = H.MAP, $ = H.$, ROOT = C.base(root.JDJ_SITE, H.preview === true), phone = Math.min(root.innerWidth, root.innerHeight) < 600 || (root.navigator.deviceMemory || 8) <= 4;
-    if (!ROOT || !MAP) return null;
-    /* 지금 판(current.json)을 먼저 읽음 — 한 번 연 화면은 끝까지 같은 판만 씀(바뀌는 중에 새것과 옛것이 섞이지 않게) */
-    let BASE = '', boot = '';      // '' = 아직 묻지 않음 — 건물이 보일 만큼 확대했거나 찾기를 쓸 때 처음 물음(멀리서만 보는 사람은 서버 요청 0)
-    const begin = () => { boot = 'wait'; fetch(ROOT + 'current.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => { BASE = C.verBase(ROOT, j); if (!BASE) throw new Error('판 이름'); boot = 'ok'; }).catch(() => { boot = 'err'; }).then(() => { refresh(); later(0); }); };
+    const MAP = H.MAP, $ = H.$, ROOT = C.base(root.JDJ_SITE, H.preview === true), TPL = C.tplOf(root.JDJ_SITE), phone = Math.min(root.innerWidth, root.innerHeight) < 600 || (root.navigator.deviceMemory || 8) <= 4;
+    if (!ROOT || !TPL || !MAP) return null;
+    /* 지금 판(current.json)을 먼저 읽음 — 한 번 연 화면은 끝까지 같은 판만 씀. 그 판이 서버에서 사라졌으면(오래 열어 둔 화면) 받아 둔 것을 모두 비우고 새 판으로 옮김 — 섞이지 않게 */
+    let SRC = null, boot = '';      // '' = 아직 묻지 않음 — 건물이 보일 만큼 확대했거나 찾기를 쓸 때 처음 물음(멀리서만 보는 사람은 서버 요청 0)
+    const now = () => fetch(ROOT + 'current.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(j => { const x = C.source(TPL, j); if (!x) throw new Error('판'); return x; });
+    let moved = 0; const move = () => { if (Date.now() - moved < 10000) return; moved = Date.now(); now().then(x => { if (x.v === SRC.v && x.g === SRC.g) return; SRC = x; ST.clear(); for (const v of IX.values()) v.ac.abort(); IX.clear(); CNT = null; NX = null; NB.clear(); refresh(); later(0); }).catch(() => {}); };
+    const from = (how, ...a) => SRC[how](...a).catch(e => { if (e.stale) move(); throw e; });
+    const begin = () => { boot = 'wait'; now().then(x => { SRC = x; boot = 'ok'; }).catch(() => { boot = 'err'; }).then(() => { refresh(); later(0); }); };
     const tidy = (root.JDJ_NMT && root.JDJ_NMT.tidyName) || null;
     { const st = D.createElement('style'); st.textContent = CSS; D.head.appendChild(st); }
     const note = D.createElement('div'); note.className = 'ab-note'; note.id = 'abNote'; note.hidden = true; $('mwrap').appendChild(note);
@@ -36,7 +39,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 
     /* ---------- 칸 창고 ---------- */
     const ST = C.store({ conc: phone ? 2 : 4, maxTiles: phone ? 6 : 14, maxRows: phone ? 30000 : 90000,
-      get: (k, sig) => C.getGz(BASE + 't/' + C.Z + '/' + k + '.json.gz', sig), decode: (d, k) => { const [x, y] = k.split('/').map(Number); return C.decode(d, x, y, tidy); },
+      get: (k, sig) => from('gz', 't/' + C.Z + '/' + k + '.json.gz', sig), decode: (d, k) => { const [x, y] = k.split('/').map(Number); return C.decode(d, x, y, tidy); },
       onChange: () => { refresh(); pend(); } });
 
     /* ---------- 그리기: 화면보다 조금 넓은 그림판 한 장(건물마다 지도 요소를 만들지 않음 — 수천 동이어도 휴대폰에서 버팀) ---------- */
@@ -51,7 +54,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     function draw() {
       const s = SEL && H.sel() === SEL.o ? SEL : (SEL = null);
       if (on() && !boot) begin();
-      if (!on() || !BASE) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
+      if (!on() || !SRC) { shown = []; ST.want(PIN ? [PIN] : []); cv.style.display = 'none'; if (on() && boot === 'err') foot(-1); else note.hidden = true; return; }
       const bb = MAP.bounds(), keys = C.tilesIn(bb).map(t => t.key); if (PIN && !keys.includes(PIN)) keys.push(PIN);
       ST.want(keys); ready().catch(() => {}); links(bb);
       const t0 = root.performance.now(), sz = MAP.size(), c = MAP.center(), p0 = MAP.project(c.lat, c.lng), px = Math.round(sz.w * .25), py = Math.round(sz.h * .25), W = sz.w + 2 * px, Hh = sz.h + 2 * py, R = Math.min(root.devicePixelRatio || 1, 2);
@@ -167,12 +170,12 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
 
     /* ---------- 찾기: 기존 찾기 결과 아래(또는 위)에 덧붙임 — 시·군·구 색인은 하나만, 필요할 때만 받음 ---------- */
     const IX = new Map(); let job = null, enter = '', go = '', more = 0, tm = 0;
-    let CNT = null; const count = () => CNT || (CNT = fetch(BASE + 'count.json').then(r => { if (!r.ok) throw new Error('count'); return r.json(); }).catch(e => { CNT = null; throw e; }));
+    let CNT = null; const count = () => CNT || (CNT = from('json', 'count.json').then(j => { if (!j) throw new Error('count'); return j; }).catch(e => { CNT = null; throw e; }));
     function index(g) {
       for (const [k, v] of IX) if (k !== g && v.st === 'wait') { v.ac.abort(); IX.delete(k); }
       const h = IX.get(g); if (h) { IX.delete(g); IX.set(g, h); return h; }
       const v = { st: 'wait', ac: new AbortController() }; IX.set(g, v);
-      const part = async p => { for (let i = 0; ; i++) try { return await C.getGz(BASE + p + '/' + g + '.json.gz', v.ac.signal, 45000); } catch (e) { if (v.ac.signal.aborted || e.final || i >= 2) throw e; await new Promise(o => setTimeout(o, 700 * 2 ** i)); } };
+      const part = async p => { for (let i = 0; ; i++) try { return await from('gz', p + '/' + g + '.json.gz', v.ac.signal, 45000); } catch (e) { if (v.ac.signal.aborted || e.final || i >= 2) throw e; await new Promise(o => setTimeout(o, 700 * 2 ** i)); } };
       Promise.all([part('s'), part('u').catch(e => { if (v.ac.signal.aborted) throw e; return 'bad'; })]).then(async ([s, u]) => {
         if (s !== null && !Array.isArray(s)) throw new Error('색인 모양');
         /* 파일이 없을 때 원래 빈 곳인지 못 받은 것인지는 자료와 함께 나온 집계(count.json)로만 가림 */
@@ -188,7 +191,7 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     async function append() {
       const out = $('sres'), v = $('q').value.trim(); if (!v || !out.children.length) return;
       try { await ready(); } catch (e) { return; } if ($('q').value.trim() !== v || !out.children.length) return;
-      if (!BASE) { if (!boot) begin(); if (boot === 'wait') return later(300); if (enter === v && (C.parse(v, NM).lot || C.road(v, NM)) && root.JDJ_PSEARCH) { enter = ''; root.JDJ_PSEARCH.tryGo(v); } return; }      // 건물 자료를 못 받으면 예전 찾기 그대로(지번 Enter 는 필지 상세로)
+      if (!SRC) { if (!boot) begin(); if (boot === 'wait') return later(300); if (enter === v && (C.parse(v, NM).lot || C.road(v, NM)) && root.JDJ_PSEARCH) { enter = ''; root.JDJ_PSEARCH.tryGo(v); } return; }      // 건물 자료를 못 받으면 예전 찾기 그대로(지번 Enter 는 필지 상세로)
       const q = C.parse(v, NM), busy = [...out.querySelectorAll('li.msg:not([data-ab-row])')].some(x => /중이에요|받고 있어요/.test(x.textContent)), own = out.querySelectorAll('li:not([data-ab-row]) button:not([data-parcel])').length;
       if (!q.lot && normLen(q.name) < 2) return;
       const rd = C.road(v, NM); if (rd) return roadRows(rd, out);
@@ -227,14 +230,14 @@ body.ab-on .mwrap:has(.sres>li) .mtop{z-index:36}
     }
     /* ---------- 전국 이름 찾기: 찾는 말 하나에 작은 묶음 하나만 ---------- */
     let NX = null, region = '', all = false, only = ''; const NB = new Map();
-    const names = () => NX || (NX = { st: 'wait', p: fetch(BASE + 'n/index.json').then(async r => { if (r.status === 404) { NX.st = 'none'; return; } if (!r.ok) throw new Error('n'); const j = await r.json(); if (!(j.b > 0) || !Array.isArray(j.split)) throw new Error('n'); NX.ix = j; NX.st = 'ok'; }).catch(() => { NX.st = 'err'; }).then(() => later(0)) });
+    const names = () => NX || (NX = { st: 'wait', p: from('json', 'n/index.json').then(j => { if (!j) { NX.st = 'none'; return; } if (!(j.b > 0) || !Array.isArray(j.split)) throw new Error('n'); NX.ix = j; NX.st = 'ok'; }).catch(() => { NX.st = 'err'; }).then(() => later(0)) });
     function nation(name, busy, own) {
       const X = names(); if (X.st === 'none') return null; if (X.st === 'wait') return { h: msg('건물 이름을 찾는 중이에요…') };
       const again = li('data-ab-names', '다시 시도', '전국 건물 이름'), here = H.here(), near = here && NM.sgg(here) ? li('data-ab-near-go', esc(`'${name}' 지금 보는 지역에서 찾기`), esc(`${NM.place(here)} — 이름 가운데 글자로도 찾아요`)) : '';
       if (X.st === 'err') return { h: msg('전국 건물 이름을 받지 못했어요.') + again + near };
       if (!all && (busy || own)) return { h: li('data-ab-all', esc(`'${name}' 건물 더 찾기`), '전국의 모든 건물에서 찾아요(거래가 없는 건물 포함)') + near };
       const k = C.nameKey(name, X.ix); if (k.more) return { h: msg('이 이름으로 시작하는 건물이 아주 많아요. 이름을 한 글자 더 적거나 지역을 함께 적어 주세요.') + near };
-      let B = NB.get(k.b); if (!B) { NB.set(k.b, B = { st: 'wait' }); while (NB.size > 6) NB.delete(NB.keys().next().value); C.getGz(BASE + 'n/' + k.b + '.json.gz').then(d => { if (!d) throw new Error('n'); B.d = d; B.st = 'ok'; }).catch(() => { B.st = 'err'; }).then(() => later(0)); }
+      let B = NB.get(k.b); if (!B) { NB.set(k.b, B = { st: 'wait' }); while (NB.size > 6) NB.delete(NB.keys().next().value); from('gz', 'n/' + k.b + '.json.gz').then(d => { if (!d) throw new Error('n'); B.d = d; B.st = 'ok'; }).catch(() => { B.st = 'err'; }).then(() => later(0)); }
       if (B.st === 'err') return { h: msg('전국 건물 이름을 받지 못했어요. 그래서 이 이름의 건물이 없다고 말할 수 없어요.') + again + near };      // 실패를 남겨 두고 [다시 시도]를 눌렀을 때만 다시 받음(끝없이 되풀이하지 않게)
       if (B.st === 'wait') return { h: msg('전국 건물 이름에서 찾는 중이에요…') }; let N; try { N = C.findNames(B.d, k.key, name, only ? 1e9 : 10 + more); } catch (e) { return { h: msg('전국 건물 이름을 읽지 못했어요.') + again + near }; }
       if (!N.n) return { h: msg(`'${esc(name)}'(으)로 시작하는 건물을 전국에서 찾지 못했어요. 이름 가운데 글자라면 지역을 함께 적어 주세요(예: ○○구 ○○빌딩).`) + near };

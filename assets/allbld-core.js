@@ -25,7 +25,6 @@
     return u.replace(/\/*$/, '/');
   }
   /** 가리키는 파일 current.json {v: 판 이름} → 그 판 폴더 주소 | '' — 새 자료를 다 올린 뒤 이 파일 하나만 바꾸면 한 번에 바뀜(엔진 scripts/bld_upload.py) */
-  const verBase = (root, j) => j && /^[A-Za-z0-9_-]{1,40}$/.test(String(j.v || '')) ? root + j.v + '/' : '';
 
   /* ---------- 자리 계산 ---------- */
   const wx = lng => (lng + 180) / 360 * N;
@@ -139,6 +138,20 @@
     return JSON.parse(new TextDecoder('utf-8').decode(u));      // 서버가 이미 풀어 보낸 경우
   }
   /** 파일 하나 → 문서 | null(그 파일이 없음 = 404). 그 밖의 실패는 오류(빈 자료로 보지 않음) */
+  /** 파일 → 몇 번째 묶음에 있나. 이름에 적힌 번호만으로 정함(목록을 따로 받지 않음) — 만드는 쪽 엔진 scripts/bld_upload.py part() 와 같은 규칙 */
+  const part = (path, n) => { let m = /^t\/\d+\/(\d+)\/(\d+)\./.exec(path); if (m) return (+m[1] + +m[2]) % n; m = /^[sun]\/(\d+)\./.exec(path); return m ? +m[1] % n : 0; };
+  /** 묶음 주소 틀: {g} 자리(a·b), {i} 묶음 번호. 틀이 이상하면 '' */
+  function tplOf(cfg) { const u = String((cfg && cfg.ALLBLD_PARTS) || '').trim(), x = u.replace('{g}', 'a').replace('{i}', '0'); return /\{g\}/.test(u) && /\{i\}/.test(u) && (/^https:\/\/[a-z0-9.-]+(:\d+)?\/[^?#{}]*$/i.test(x) || /^\/(?!\/)[^?#{}]*$/.test(x)) ? u.replace(/\/*$/, '/') : ''; }
+  /** 지금 판 {v, g, n} → 파일 받는 곳. 묶음이 여러 주소에 나뉘어 있어 한쪽만 새 판일 수 있음 → '없음(404)'은 그 묶음이 같은 판이라고 확인될 때만 없음으로 치고, 아니면 오류(stale). 건물이 없는 동네로 잘못 보이지 않게 */
+  function source(tpl, j) {
+    if (!tpl || !j || !/^[A-Za-z0-9_-]{1,40}$/.test(String(j.v || '')) || !/^[ab]$/.test(j.g) || !Number.isInteger(j.n) || j.n < 1 || j.n > 9) return null;
+    const host = i => tpl.replace('{g}', j.g).replace('{i}', i) + j.v + '/', OK = new Map();
+    const same = i => { if (!OK.has(i)) OK.set(i, fetch(host(i) + 'ok.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(k => { if (!(k && k.v === j.v && k.i === i && k.n === j.n)) throw new Error('판'); }).catch(e => { OK.delete(i); throw Object.assign(e, { stale: true }); })); return OK.get(i); };
+    const miss = async p => { await same(part(p, j.n)); return null; };
+    return { v: j.v, g: j.g, n: j.n, url: p => host(part(p, j.n)) + p,
+      gz: async function (p, sig, ms) { const d = await getGz(this.url(p), sig, ms); return d === null ? miss(p) : d; },
+      json: async function (p) { const r = await fetch(this.url(p)); if (r.status === 404) return miss(p); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); } };
+  }
   async function getGz(url, signal, ms) {
     const ac = new AbortController(), off = () => ac.abort(), t = setTimeout(off, ms || 20000);
     if (signal) { if (signal.aborted) ac.abort(); else signal.addEventListener('abort', off, { once: true }); }
@@ -183,6 +196,8 @@
         for (const [k, v] of M) { if (set.has(k)) { v.used = ++clock; continue; } if (v.st === 'wait') { M.delete(k); v.ac.abort(); } else if (v.st === 'again') { clearTimeout(v.tm); M.delete(k); } else if (v.st === 'err') M.delete(k); }
         trim(); pump();
       },
+      /** 판이 바뀌면 모두 비움(옛 판과 섞이지 않게) */
+      clear() { for (const v of M.values()) { v.ac.abort(); clearTimeout(v.tm); } M.clear(); },
       get: k => M.get(k) || null,
       tiles: () => want.map(k => M.get(k)).filter(v => v && v.t).map(v => v.t),
       /** 못 받은 칸 다시 받기. key 를 주면 그 칸은 '없음(404)'이었어도 다시 물음(있어야 할 건물이 있는 칸) */
@@ -355,7 +370,7 @@
     return { t: '이 지번으로 신고된 거래를 찾지 못했어요', s: '공개된 최근 실거래(아파트·오피스텔·빌라·구분상가) 기준이에요. ' + mask };
   }
 
-  const API = { Z, EXT, ZOOM, esc, base, verBase, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
+  const API = { Z, EXT, ZOOM, esc, base, part, tplOf, source, wx, wy, toLL, keyOf, tilesIn, parsePnu, normLot, pnuOf, names, pnuFor, decode, ringsOf, rowOf, inside, insideR, hit, unzip, getGz, store, parse, find, dongTail, dongOf, baseNm, PLAIN, heads, bucketOf, nameKey, findNames, road, roadParts, roadSure, MAXK, SRC, CAT, reallyNone, dealsAt, KIND, WAIT, kindT, m2, addr, sub, card, dealText };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_ALLBLDC = API;
 })(typeof window !== 'undefined' ? window : globalThis);
