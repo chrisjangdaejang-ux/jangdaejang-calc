@@ -9,7 +9,7 @@
    타일·SDK 는 다른 주소(외부)라 sw.js 가 캐시하지 않는다.
    window.JDJ_MAPE.create(el, {lat, lng, zoom}) → Promise<지도>
      지도 = { kind, zoom(), bounds() {w,s,e,n}, center() {lat,lng}, project(lat,lng) {x,y}, size() {w,h},
-              setView(lat,lng,zoom), zoomBy(d, lat, lng), panBy(dx,dy), onIdle(fn), onTap(fn), onMoveStart(fn),
+              setView(lat,lng,zoom), zoomBy(d, lat, lng), panBy(dx,dy), onIdle(fn), onTap(fn), onMoveStart(fn), onZoomStart(fn),
               add(lat,lng,el,z) → {el, move(lat,lng), remove()}, relayout(),
               shape(kind 'line'|'area', pts, st, onTap) → {remove()} }   // pts: 선 [[위도,경도],…] / 면 [[[위도,경도],…],…](고리 여러 개)
                                                                           // st: {color, weight, dash(true=점선), fill, fillOpacity, opacity}. 말풍선 아래에 그려짐
@@ -63,6 +63,7 @@
       panBy: (dx, dy) => map.panBy([dx, dy]),
       onIdle: fn => map.on('moveend', fn),
       onMoveStart: fn => map.on('movestart', fn),
+      onZoomStart: fn => map.on('zoomstart', fn),
       onTap: fn => map.on('click', e => { const t = e.originalEvent && e.originalEvent.target; if (t && t.closest && t.closest('.jm-pin')) return; fn(e && e.latlng ? { lat: e.latlng.lat, lng: e.latlng.lng } : null); }),   // 누른 자리(개별 필지 찾기 — 대표 12/26 05:28)
       add(lat, lng, node, z) {
         const m = L.marker([lat, lng], { icon: L.divIcon({ html: node, className: 'jm-pin', iconSize: [0, 0], iconAnchor: [0, 0] }), keyboard: false, interactive: false, zIndexOffset: z || 0 }).addTo(map);
@@ -109,6 +110,7 @@
       panBy: (dx, dy) => map.panBy(dx, dy),
       onIdle: fn => ev.addListener(map, 'idle', fn),
       onMoveStart: fn => { ev.addListener(map, 'dragstart', fn); ev.addListener(map, 'zoom_start', fn); },
+      onZoomStart: fn => ev.addListener(map, 'zoom_start', fn),
       onTap: fn => ev.addListener(map, 'click', me => { if (Date.now() - kakaoShapeTap < 400) return; const ll = me && me.latLng; fn(ll ? { lat: ll.getLat(), lng: ll.getLng() } : null); }),   // 선·면을 누른 같은 누름은 지도 빈 곳 누름으로 치지 않음
       add(lat, lng, node, z) {
         const o = new K.CustomOverlay({ position: new K.LatLng(lat, lng), content: node, xAnchor: 0, yAnchor: 0, zIndex: 10 + (z || 0) / 100, clickable: true });
@@ -137,7 +139,24 @@
     }
     return leaflet(el, v, p.tiles);
   }
-  const API = { create, plan, TILES, KZ, ZK };
+  /** 전국 모든 건물을 볼 기기인가: 모두에게 켰거나(ALLBLD_ENABLED), 주소 끝 ?preview=allbld 로 한 번 연 기기(끄기 ?preview=off) → 'on' | 'preview' | ''.
+      미리 보기 표시는 읽은 뒤 주소에서 지움 — 지도 주소를 공유받은 사람에게 켜지지 않게 */
+  const ABP = 'jdj_allbld_preview';
+  function allbldOn(cfg) {
+    let v = '', kept = false;
+    /* 주소 정리와 저장소는 따로 — 저장소가 막힌 기기에서도 표시는 꼭 지움(그 기기는 이번 화면에서만 켜짐) */
+    try { const u = new URL(root.location.href); v = u.searchParams.get('preview') || ''; if (v === 'allbld') { u.searchParams.delete('preview'); root.history.replaceState(root.history.state, '', u); } } catch (e) {}
+    try { if (v === 'allbld') root.localStorage.setItem(ABP, '1'); else if (v === 'off') root.localStorage.removeItem(ABP); kept = root.localStorage.getItem(ABP) === '1'; } catch (e) {}
+    const pv = v === 'allbld' || (v !== 'off' && kept);
+    return cfg && cfg.ALLBLD_ENABLED === true ? 'on' : pv ? 'preview' : '';
+  }
+  /** 전국 모든 건물(assets/allbld.js) — 볼 기기일 때만(allbldOn · assets/config.js ALLBLD_DATA) 파일을 받아 시작 → Promise<{refresh, tap}|null>. 두 지도 화면(아파트 지도·상가·땅 지도)이 함께 씀 */
+  async function allbld(H) {
+    const cfg = root.JDJ_SITE || {}; const on = allbldOn(cfg); if (!on || !cfg.ALLBLD_DATA) return null;
+    for (const f of ['allbld-core.js', 'allbld.js']) await script(JB.SITE + 'assets/' + f);
+    return root.JDJ_ALLBLD.start(Object.assign({ preview: on === 'preview' }, H));
+  }
+  const API = { create, plan, allbld, allbldOn, TILES, KZ, ZK };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.JDJ_MAPE = API;
 })(typeof window !== 'undefined' ? window : globalThis);

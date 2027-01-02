@@ -255,7 +255,7 @@ body.bm .mwrap{background:#EEF1F4}
         + (near.length ? '<li class="msg">이 지역에서 거래가 많은 동네예요</li>' + near.map(it => `<li><button type="button" data-bq="${esc(sggName(it.code) + ' ' + it.dong + (q.kind === 'land' ? ' 토지' : ' 상가'))}"><b>${esc(it.dong)}</b><small>${esc(sggName(it.code))} · 최근 ${MB.YR}년 ${it.n.toLocaleString()}건</small></button></li>`).join('') : ''); return; }
     const T0 = MB.KIND[q.kind];
     out.innerHTML = head + list.map(({ it, n }, i) => `<li><button type="button" data-si="${i}"><b><i class="ktag" style="background:${T0.c}">${esc(T0.tag)}</i> ${esc(it.dong)} ${esc(T0.t)}</b><small>${esc(sidoShort(it.code))} ${esc(sggName(it.code))} · 최근 ${MB.YR}년 ${it.n.toLocaleString()}건${cond && n !== it.n ? ` · ${esc(cond)} ${n.toLocaleString()}건` : ''} · 동네 위치</small></button></li>`).join('');
-    if (SENTER && list.length === 1) { SENTER = false; pickSearch(0); }
+    if (SENTER && list.length === 1 && !(AB && q.addr)) { SENTER = false; pickSearch(0); }
     SENTER = false;
   }
   let SROWS = [], SENTER = false;
@@ -438,6 +438,7 @@ body.bm .mwrap{background:#EEF1F4}
   let ROWS = [];
   function render() {
     if (!MAP || !IDX) return;
+    if (AB) AB.refresh();
     const z = MAP.zoom(), lv = levelOf(z), b = MAP.bounds(), next = new Map(), rows = [];
     if (lv !== S.lv) { S.lv = lv; }
     let wait = 0;
@@ -482,8 +483,8 @@ body.bm .mwrap{background:#EEF1F4}
             pins.push({ k: 'D' + g + o.dong, lat: c.lat, lng: c.lng, z: o.n, w: 120, h: 34, cls: 'bd ' + typeCls(o) + (CARD && CARD.g === g && CARD.dong === o.dong ? ' sel' : ''),
               html: `<i>${o.n.toLocaleString()}</i>${esc(o.dong)}${ml ? ` <small>${esc(ml)}</small>` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
           } else {
-            const top = o.list.slice(0, 60);
-            pins.push({ k: 'N' + g + o.dong, lat: c.lat, lng: c.lng, z: 1000, force: true, w: 90, h: 26, cls: 'dn', html: `${esc(o.dong)} · 동네 위치 ${o.n > top.length ? `+${(o.n - top.length).toLocaleString()}` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
+            const near = AB && z >= AB.zoom, top = o.list.slice(0, 60).filter(x => !near || x.est);   // 건물 모양이 보일 때는 동네 둘레에 흩어 놓은 거래 점을 숨김 — 엉뚱한 건물 위에 놓여 그 건물 거래처럼 보임(거래는 목록과 동네 표에 그대로, 추정 위치는 점선으로 남김)
+            pins.push({ k: 'N' + g + o.dong, lat: c.lat, lng: c.lng, z: 1000, force: true, w: 90, h: 26, cls: 'dn', html: near ? `${esc(o.dong)} 거래 ${o.n.toLocaleString()}건 · 동네 위치` : `${esc(o.dong)} · 동네 위치 ${o.n > top.length ? `+${(o.n - top.length).toLocaleString()}` : ''}`, tap: () => openCard({ g, dong: o.dong }), aria: `${o.dong} 거래 ${o.n}건 — 거래 목록 보기` });
             top.forEach((x, i) => { const p = x.est ? { lat: x.est.lat, lng: x.est.lng } : BC.ring(c, g + o.dong, i, top.length);
               deal.push({ k: 'T' + g + x.id, lat: p.lat, lng: p.lng, z: 500 - i, w: 60, h: 50, cls: 'dl ' + x.k + (x.est ? ' est' : '') + (CARD && CARD.g === g && CARD.focus === x.id ? ' sel' : ''),
                 html: `<em>${esc(BC.useTag(x))}</em><b>${esc(BC.label(x, S.lb, S.bs))}</b><small>${esc(BC.ymShort(x.date))}</small>`, tap: () => openCard({ g, dong: o.dong, focus: x.id }), aria: `${o.dong} ${BC.fmtDate(x.date)} ${T[x.k].short} ${BC.won(x.amt)} — 자세히 보기` }); });
@@ -658,6 +659,16 @@ body.bm .mwrap{background:#EEF1F4}
     if (window.ResizeObserver) new ResizeObserver(layout).observe(document.querySelector('.bm-top'));
   }
 
+  /* ---------- 전국 모든 건물(assets/allbld.js) — 꺼져 있으면 파일도 받지 않고 AB 가 null 이라 예전 그대로. 이 지도의 거래는 지번이 가려진 '동네 위치'라 건물과 잇지 않음(items 없음) ---------- */
+  let AB = null, ABSEL = null;
+  async function abInit() {
+    AB = await window.JDJ_MAPE.allbld({ MAP, $, S, DATA: DATA + '', SITE, box: () => $('bmBody'), reveal() {}, sel: () => VIEW === 'ab' ? ABSEL : null, select: o => { ABSEL = o; CARD = null; VIEW = 'ab'; S.sel = ''; render(); saveUrl(); },
+      sheet: (title, inner, first) => { $('bmHd').innerHTML = `<b>${esc(title)}</b><small>거래가 없는 건물까지 모은 건물 자료</small>`; $('bmBody').innerHTML = `<div class="bm-card ab-in"><button type="button" class="bm-back" id="bmBack">← 목록으로</button>${inner}</div>`; if (first) { $('bmBody').scrollTop = 0; if (innerWidth < 900 && SHEET === 'peek') setSheet('half'); } },
+      search: q => { $('q').value = q; SENTER = false; search(0); }, lotRows: () => 0,
+      here: () => { const c = MAP.center(); let best = '', bd = Infinity; for (const g in (GEO && GEO.sgg) || {}) { const p = gCenter(g); if (!p) continue; const d = ((p.lng - c.lng) * 0.8) ** 2 + (p.lat - c.lat) ** 2; if (d < bd) { bd = d; best = g; } } return best; } });
+    if (AB) render();   // 건물 모양이 보이기 시작하면 말풍선도 그 규칙으로 다시
+  }
+
   /* ---------- 시작 ---------- */
   async function start() {
     shell(); layout();
@@ -678,9 +689,9 @@ body.bm .mwrap{background:#EEF1F4}
     document.documentElement.dataset.mapEngine = MAP.kind + (MAP.tiles ? ':' + MAP.tiles : '');
     MAP.onIdle(() => { MOVED = false; render(); saveUrl(); });
     MAP.onMoveStart(() => { MOVED = true; });
-    MAP.onTap(() => { popClose(); });
+    MAP.onTap(ll => { popClose(); if (AB) { $('sres').innerHTML = ''; AB.tap(ll); } });
     addEventListener('pointerdown', () => { MOVED = false; }, true);
-    layout(); render();
+    layout(); render(); abInit().catch(() => {});
     if (sel) openCard({ g: sel[0], dong: sel[1] });
     if (window.jdjStat) jdjStat('feature_use', { feature: LAND() ? 'map_land' : 'map_bld' });
   }
