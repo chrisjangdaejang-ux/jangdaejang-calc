@@ -501,7 +501,7 @@ var JB = (typeof window !== 'undefined' && window.JDJ_BASE) || (function (p) { v
     const tb = `<span class="tb" style="background:${R.COLOR[z.t] || '#087F60'}">${esc(titleOf(z))}</span>${z.sh ? '<span class="tb sh">신속통합기획</span>' : ''}`;
     const loc = zLoc(z);
     const flyBtn = z.pt ? `<button class="more" data-fly="${esc(z.id)}">지도에서 보기</button>` : '';
-    return `<div class="zc${S.sel === z.id ? ' sel' : ''}" id="z-${esc(z.id)}"><div class="hd"><div><div>${tb}</div><div class="nm">${esc(z.n)}</div><div class="loc">${esc(loc)}${z.new ? ` · 새로 지을 집 ${z.new.toLocaleString('ko-KR')}세대` : ''}</div></div></div>
+    return `<div class="zc${S.sel === z.id ? ' sel' : ''}" id="z-${esc(z.id)}"><div class="hd"><div><div>${tb}</div><div class="nm"><a href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/" data-track="redev_name_to_zone_page" style="color:inherit;text-underline-offset:3px;display:inline-block;padding:8px 0">${esc(z.n)}</a></div><div class="loc">${esc(loc)}${z.new ? ` · 새로 지을 집 ${z.new.toLocaleString('ko-KR')}세대` : ''}</div></div></div>
       ${stageLine(z)}${spBox(z)}
       <button class="more" data-more="${esc(z.id)}">단계 이력·자세히 보기</button> ${flyBtn}${z.catalogOnly ? '' : followBtn(z)}<br><a class="zlink" href="${JB.SITE}villa/z/${encodeURIComponent(zoneSlugs[z.id] || RC.slug(z.id))}/" data-track="redev_to_zone_page">구역 페이지(고시·사업 정보·판정) ›</a></div>`;
   }

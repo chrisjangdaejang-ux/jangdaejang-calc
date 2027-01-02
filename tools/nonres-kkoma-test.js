@@ -97,11 +97,11 @@ const amts = R => R.rows.map(r => r.amt);
   t(r.ok && !r.value.rows.some(l => /(6[0-9]|8[0-9])억/.test(l)), '사용자가 말한 금액(40억 이하)이 우선', r.value && r.value.rows);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_min: 200000, price_max: 1000000, metric: 'value' }, E);
   t(r.ok && r.tbl && r.tbl.sort_basis === '투자 검토 후보 — 대지 3.3㎡당 낮은 순' && /종합 점수·투자 추천 순위라고 하지 마세요/.test(r.value.opinion), '투자 검토 후보: 표 정렬 이름·부르는 법', r.tbl && r.tbl.sort_basis);
-  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', limit: 7 }, E); t(r.ok && r.value.rows.length === 7, 'limit 7 → 7건', r.value && r.value.rows.length);
+  r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', limit: 7, period: 'm12' }, E); t(r.ok && r.value.rows.length === 7, 'limit 7 → 7건', r.value && r.value.rows.length);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y', price_min: 200000, price_max: 1000000, metric: 'value' }, E);
   t(r.value.rows.some(l => /가까운 역 을지로4가역/.test(l)), '도구가 역 자료(poi)를 불러 붙임');
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', price_min: 200000, price_max: 1000000 }, E);
-  t(r.tbl && r.tbl.sort_basis === '거래가 높은 순', '넓은 가격대 표 정렬 이름 = 거래가 높은 순', r.tbl && r.tbl.sort_basis);
+  t(r.tbl && r.tbl.sort_basis === '실제 계약금액 높은 순', '넓은 가격대 표 정렬 이름 = 실제 계약금액 높은 순', r.tbl && r.tbl.sort_basis);
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', kkoma: 'y' }, E);
   t(r.quick && r.quick.map(x => x[1]).slice(0, 3).join('|') === '20억 이하|20억~50억|50억~100억' && r.quick.some(x => x[1] === '신축·리모델링 가능성 중심'), '꼬마빌딩 좁히기 단추', r.quick);
   t(/우선 20억 원~100억 원 꼬마빌딩을 대상으로/.test(r.value.kkoma) && /정의가 아니라 탐색 범위/.test(r.value.kkoma), '첫 답 안내(탐색 범위)', r.value.kkoma);
@@ -109,7 +109,7 @@ const amts = R => R.rows.map(r => r.amt);
   t(!r.ok || !r.quick || r.quick.some(x => /개발 가능성/.test(x[1])), '토지 단추(자료 있을 때)');
   /* 정렬 이름을 답에 그대로(운영 12/26 화순 7턴 — 표는 높은 순인데 글은 낮은 순) */
   r = await T.TOOLS.nonres_rank.run({ kind: 'building', region: '서울 중구', metric: 'hi' }, E);
-  t(r.ok && /표의 정렬 기준: '거래가 높은 순'/.test(r.value.use || ''), '도구 use 에 표 정렬 이름', r.value && r.value.use);
+  t(r.ok && r.value.sort_basis === r.tbl.sort_basis && r.value.sort_basis === '실제 계약금액 높은 순', '도구 값에 표 정렬 이름', r.value && r.value.sort_basis);
   /* 땅에 metric value → 3.3㎡당 낮은 순, 표 이름도 실제 정렬(운영 홍천 '농지 말고 대지로만') */
   { const ixL = { sgg: { '46820': { sido: '전라남도', name: '해남군' } }, sido: [{ id: 's04', name: '전라남도', short: '전남' }], months: ['202611'] };
     const RAW = [];
@@ -133,16 +133,16 @@ const amts = R => R.rows.map(r => r.amt);
     const RAW = [['2026.09.24', '해남읍', 900], ['2026.10.02', '해남읍', 1000], ['2026.10.20', '해남읍', 1100], ['2026.11.05', '해남읍', 1200], ['2026.11.30', '해남읍', 1300], ['2026.12.10', '해남읍', 1550],
       ['2026.01.10', '삼산면', 950], ['2026.03.10', '삼산면', 1000], ['2026.05.10', '삼산면', 1050]].map(([d, dong, amt]) => ({ date: d, dong, sub: '답', area: 600, amt }));
     const EL = { ix: ixL, today: '2026-12-26', TL: { loadTx: async () => RAW.slice() }, loadNR: async (f, c) => f === 'land' && c === '46820' ? { e: {}, to: '202611' } : null, loadAux: async () => null };
-    let L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답' }, EL);
+    let L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1 }, EL);
     t(L.ok && L.value.rows.length >= 1, '땅 기본(최근) 순위는 그대로', L.value);
-    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', period: 'y2025' }, EL);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1, period: 'y2025' }, EL);
     t(!L.ok && !(L.value && L.value.rows), '2025년만 물으면 2026 거래를 섞지 않음(그 기간 자료 없음)', L);
-    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', price_max: 100 }, EL);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1, price_max: 100 }, EL);
     t(!L.ok, '총액 100만 원 이하 → 0건(땅도 총액으로 거름)', L);
-    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', price_max: 1300 }, EL);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1, price_max: 1300 }, EL);
     t(L.ok && /해남읍/.test(L.value.rows[0]) && /~2026\.11\.30 계약 5건/.test(L.value.rows[0]), '총액 1,300만 원 이하 거래만으로 계산(1,550만 원 거래 빠짐)', L.value && L.value.rows);
     const EL2 = Object.assign({}, EL, { TL: { loadTx: async () => null } });
-    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', period: 'y2025' }, EL2);
+    L = await T.TOOLS.nonres_rank.run({ kind: 'land', region: '해남군', jimok: '답', _rep: 1, period: 'y2025' }, EL2);
     t(!L.ok && /거를 수 없어요/.test(L.value.head), '원자료를 못 받으면 기간 조건 없는 값으로 대신 답하지 않음', L.value); }
   /* v2: 사용자 말에 꼬마빌딩 → kkoma */
   const V2 = fs.readFileSync(path.join(__dirname, '..', 'assets', 'assistant-v2.js'), 'utf8');
