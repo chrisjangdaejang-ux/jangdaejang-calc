@@ -394,7 +394,7 @@ function render() {
   const apt = CUR.filter(x => x.k === '아파트' && (x.st === 'pre' || x.st === 'on' || x.st === 'wait')).length;
   $('sum').innerHTML = hasData ? `<b>${fmt(CUR.length)}</b>곳 · 분양예정 ${fmt(n('pre') + n('plan'))} · 청약중 ${fmt(n('on'))} · 발표 대기 ${fmt(n('wait'))} · 입주예정 ${fmt(n('mv'))}<small style="display:block;font-size:13.5px;color:var(--sub2);margin-top:2px">아파트 청약 공고 ${fmt(apt)}곳(분양예정·청약중·발표 대기)은 청약 가점 화면과 같은 기준이에요. 무순위·민간임대 등은 분양 화면에만 있어요.</small>` : '데이터 준비 중';
   if (!hasData) {
-    $('list').innerHTML = `<div class="empty">분양 자료를 준비하고 있어요. 청약홈 공고는 하루 네 번 자동으로 갱신돼요. 잠시 뒤 다시 와 주세요.</div>`;
+    $('list').innerHTML = IDX ? `<div class="empty">분양 자료를 준비하고 있어요. 청약홈 공고는 하루 네 번 자동으로 갱신돼요. 잠시 뒤 다시 와 주세요.</div>` : '<div class="empty">분양 자료를 불러오지 못했어요. 공고가 없다는 뜻이 아니에요. 잠시 뒤 다시 열어 주세요.</div>';
     if (VIEW === 'map') drawMap();
     return;
   }
