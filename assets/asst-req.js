@@ -298,7 +298,20 @@
     return { kept: [...new Set(kept)] }; }
   /** 금액·면적·기간·신규 같은 거르는 조건이 있는 조회인지(동·단지 이름은 아님) */
   const narrowed = a => Object.keys(filters(a)).some(k => k !== 'dong' && k !== 'name');
-  const API = { condSource, carryMiss, narrowed, callOf, tradesOf, tradeOff, amountsOf, saidMiss, isLease, SAYS_LEASE, HOME, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
+  /* ---------- 이번 말의 읍·면·동·리 — 한 곳(1/2: '애월읍 하귀1리'가 말없이 제주시 전체로, 덧붙인 조회에서 동이 빠지던 것) ----------
+     법정동 사전(bjd.json d)의 그 시·군·구 이름만 봄. 리는 읍·면 바로 뒤에 붙은 것, 또는 리 사전(ri.json)이 있으면 혼자 쓴 것도. 사전에 없는 말은 동으로 읽지 않음.
+     → [{ dong:'애월읍 하귀1리', emd:'애월읍', ri:'하귀1리' }] (말한 차례대로, '말고'가 붙은 곳은 뺌) */
+  const EJ = '(?=$|[^가-힣\\d]|에|의|은|는|이(?!동)|가(?!\\d)|을|를|도|랑|하고|와|과|쪽|근처|주변|인데|보다|만)', NOTP = /^\s*(?:은|는|이|가)?\s*(?:말고|빼고|제외|아니)/, escR = x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function emdSaid(t, codes, BJ, RI) { const s = String(t || ''), out = [], D = (BJ && BJ.d) || {}; if (!s) return out;
+    const put = (i, end, x) => { if (NOTP.test(s.slice(end))) return; const c = out.find(y => y.i <= i && y.end >= end); if (!c) { for (let k = out.length - 1; k >= 0; k--) if (out[k].i >= i && out[k].end <= end) out.splice(k, 1); out.push(Object.assign({ i, end }, x)); } };
+    (codes || []).forEach(c => { const N = new Set(); (D[c] || []).forEach(n => { N.add(n); const b = n.replace(/\d+가$/, ''); if (b !== n && /(동|로)$/.test(b) && b.length > 1) N.add(b); });
+      N.forEach(n => { if (n.length < 2) return; const em = /(읍|면)$/.test(n), g = new RegExp('(^|[^가-힣\\d])(' + escR(n) + ')' + (em ? '(?:\\s*([가-힣]{1,6}\\d{0,2}리)' + EJ + '|' + EJ + ')' : EJ), 'g'); let m;
+        while ((m = g.exec(s))) { const i = m.index + m[1].length, end = m.index + m[0].length, ri = m[3] || ''; put(i, end, { dong: ri ? `${n} ${ri}` : n, emd: n, ri, code: c }); if (g.lastIndex === m.index) g.lastIndex++; } });
+      const L = RI && RI.g && RI.g[c]; if (L) { const g = new RegExp('(^|[^가-힣\\d])([가-힣]{1,6}\\d{0,2}리)' + EJ, 'g'); let m; while ((m = g.exec(s))) { const k = m[2].slice(0, -1), es = Object.keys(L).filter(e => L[e].split(' ').some(r => r === k || r.replace(/\d+$/, '') === k)); if (es.length) put(m.index + m[1].length, m.index + m[0].length, { dong: es.length === 1 ? `${es[0]} ${m[2]}` : m[2], emd: es.length === 1 ? es[0] : '', ri: m[2], code: c }); if (g.lastIndex === m.index) g.lastIndex++; } } });
+    return out.sort((a, b) => a.i - b.i).map(x => ({ dong: x.dong, emd: x.emd, ri: x.ri, code: x.code })); }
+  /** 부른 칸(region·dong)이 그 곳까지 좁혔는지 */
+  const emdIn = (x, a) => { const sq = z => String(z || '').replace(/\s+/g, ''), d = sq((a && a.dong) || '') + '|' + sq((a && a.dongs) || ''), g = sq(a && a.region); return x.ri ? g.indexOf(x.ri) >= 0 || d.split(x.emd || '\n').join('|').indexOf(x.ri.slice(0, -1)) >= 0 : d.indexOf(x.emd.replace(/(동|읍|면)$/, '')) >= 0 || g.indexOf(x.emd) >= 0; };   // '연수구'를 '연수동'으로 보지 않게 지역 칸은 온 이름으로만, '내수읍'을 '내수리'로 보지 않게 리는 읍·면 이름을 빼고
+  const API = { emdSaid, emdIn, condSource, carryMiss, narrowed, callOf, tradesOf, tradeOff, amountsOf, saidMiss, isLease, SAYS_LEASE, HOME, dirOf, negAt, areasOf, areaOf, bandOf, rangeOf, bounds, argsOf, labelOf, areaCheck, pyCheck, pyTwin, areaTables, kindOf, meta, KO, KIND_RULE, EPS };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   root.JDJ_AREQ = API;
 })(typeof window !== 'undefined' ? window : globalThis);
