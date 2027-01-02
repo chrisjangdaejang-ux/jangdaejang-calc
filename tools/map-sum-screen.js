@@ -17,6 +17,7 @@ const IDX = JSON.parse(fs.readFileSync(path.join(SUM, 'index.json'), 'utf8')), c
 const say = (d, c) => { if (!c) return ''; const n = v => Math.round(v).toLocaleString('ko-KR'), e = Math.floor(c.v / 10000), r = c.v % 10000, eok = m => m <= 0 ? '0' : m < 10000 ? n(Math.round(m / 100) * 100) + '만' : (m / 10000 >= 100 ? Math.round(m / 10000) : Math.round(m / 1000) / 10) + '억'; return d === 'w' ? `월세 ${eok(c.dep) === '0만' ? '0만' : eok(c.dep)}/${n(c.v)}만` : (d === 'j' ? '전세 ' : '') + '3.3㎡당 ' + (e ? `${e.toLocaleString('ko-KR')}억${r ? ' ' + n(r) + '만' : ''}` : n(c.v) + '만'); };
 (async () => {
   await new Promise(k => srv.listen(0, '127.0.0.1', k)); const br = await chromium.launch(), ctx = await br.newContext({ viewport: { width: W, height: 850 }, isMobile: W < 700, hasTouch: W < 700, locale: 'ko-KR', serviceWorkers: 'block' });
+  if (process.env.SHOT) fs.mkdirSync(process.env.SHOT, { recursive: true });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, r => r.abort()); const p = await ctx.newPage(), errs = []; p.on('pageerror', e => errs.push(e.message)); const R = [];
   const LV = [['시·도', 37.5, 127.2, 7], ['구', 37.5, 127.03, 11], ['동', 37.505, 127.05, 13], ['단지·건물', 37.5005, 127.045, 15]];
   for (const [lv, la, ln, z] of LV) {
@@ -25,6 +26,7 @@ const say = (d, c) => { if (!c) return ''; const n = v => Math.round(v).toLocale
       await p.evaluate(([k, x, y]) => { window.__ev(`S.mode='price';S.kd=${JSON.stringify(k)};S.dl=${JSON.stringify(x)};S.size=${JSON.stringify(y)};after();`); }, [kd, d, s]);
       let prev = '', same = 0; for (let i = 0; i < 90 && same < 4; i++) { await p.waitForTimeout(z >= 13 ? 250 : 60); const t = await p.evaluate(() => { const m = document.querySelector('#status'); return JSON.stringify((window.__ev('LROWS') || []).map(r => [r.k, r.v, r.name])) + (m ? m.innerText : ''); }); if (t === prev && !/불러오는 중/.test(t)) same++; else same = 0; prev = t; }
       const g = await p.evaluate(() => ({ rows: window.__ev('LROWS').map(r => [r.k, String(r.v || ''), r.sub || '', r.at || '']), dom: [...document.querySelectorAll('.gp,.dj,.pin')].filter(e => e.offsetWidth).length, body: document.body.innerText.replace(/\s+/g, ' ') }));
+      if (process.env.SHOT && kd === 'a' && d === 'j' && !s) await p.screenshot({ path: path.join(process.env.SHOT, `${W}_${z}.png`) });
       let ok = 0, bad = 0, empty = 0, ex = '';
       for (const [k, v, sub] of g.rows) {
         if (lv === '시·도' || lv === '구' || (lv === '동' && k[0] === 'D')) {
