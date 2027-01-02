@@ -147,7 +147,7 @@ const SEOUL = Object.keys(ix.sgg).filter(c => ix.sgg[c].sido === '서울특별�
     check('화면: asst-nonres.js 불러옴 + loadNR(자료 5종 + 상가 지도 bmap + 전세 3종만)', /asst-nonres\.js\?v=\d+/.test(page) && /loadNR: function \(f, code\)/.test(page) && /\^\(comm\|(bmap\|)?land\|offi\|villa\|house\|rent\|rent\\\/v\|rent\\\/o(\|rent\\\/d)?\)\$/.test(page));
   }
   /* 대표 12/24 22:05: 최근 1년 거래가 없는 동도 숨기지 않음 — '없었다' + 최근 3년(없으면 전체 기간) 거래를 날짜와 함께 */
-  { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, E);
+  { const r = await TL.run({ id: 'x', tool: 'nonres_rank', args: { kind: 'building', region: '대구 수성구', dong: '수성동4가' } }, Object.assign({}, E, { loadAux: async p => (p === 'tx/bldg/27260' ? { y: { 2025: 1, 2026: 1 }, at: 'r2', to: '20261120' } : null), getBin: async p => require('zlib').gzipSync(JSON.stringify({ r: [/2025/.test(p) ? [20250301, '수성동4가', '1**', '근린', '', 300, 200, null, 150000, 0, 2000] : [20261120, '수성동2가', '2**', '근린', '', 300, 200, null, 90000, 0, 2000]] })) }));
     check('최근 1년 0건 동: 사실대로 + 최근 3년 거래(계약일 포함)', r.ok && /최근 3개월 안에는 계약이 없어 최근 3년으로/.test(r.value.head) && /최근 3년/.test(r.value.head) && r.value.rows.length >= 1 && r.value.rows.every(x => /\d{4}\.\d{2}\.\d{2} 계약/.test(x)), r.value); }
   console.log(`비주거 순위(nonres_rank): ${pass}개 통과, ${fail}개 실패`);
   process.exit(fail ? 1 : 0);

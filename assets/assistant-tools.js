@@ -810,7 +810,7 @@
       let per = P0 || (metric === 'vol' || hh ? { months: 12, label: '최근 1년' } : { months: 3, label: '최근 3개월' }), R = await ask(per), wide = '';
       if (!P0) for (const p of [{ months: 12, label: '최근 1년' }, { months: 36, label: '최근 3년' }]) { if (R.deals || p.months <= per.months || !R.sure) break; wide = `${per.label} 안에는 계약이 없어 ${p.label}으로 넓혔어요 · `; per = p; R = await ask(p); }
       const where = `${rg.name}${opt.where ? ' ' + opt.where : opt.dong ? ' ' + opt.dong : ''}${opt.small ? ' 소규모(30세대 이하 추정)' : ''}${opt.aMin ? ` 전용 ${opt.aMin}~${opt.aMax}㎡` : ''}${opt.pMin ? ` ${won(opt.pMin)} 이상` : ''}${opt.pMax ? ` ${won(opt.pMax)} 이하` : ''}`;
-      if (!R.deals && !R.sure) return { ok: false, why: 'nodata', value: { head: `${where} 거래 자료를 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
+      if (!R.deals && !R.sure) return { ok: false, why: 'nodata', value: { head: `${where} 거래 자료가 없거나 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
       if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { head: `${where} 아파트: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : '조건에 맞는 계약이 0건이에요'}`, notes: DR.notes(R, gu), next: (a.price_min || a.price_max) ? '이 가격대 아파트 거래가 없어요. 같은 지역·같은 가격대의 오피스텔·빌라·상가는 nonres_rank(kind offi·villa·shop, 같은 price_min·price_max)로 찾아 종류별 실거래 예를 드세요.' : '' } };
       await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu);
       Z.value.head = (nearNote ? nearNote + ' · ' : '') + wide + Z.value.head;
@@ -943,7 +943,7 @@
     if (!P0) for (const p of [{ months: 12, label: '최근 1년' }, { months: 36, label: '최근 3년' }]) { if (R.deals || lost(R) || p.months <= per.months) continue; const R2 = await ask(p, dong); if (R2.deals) { wide = `${per.label} 안에는 계약이 없어 ${p.label}으로 넓혔어요 · `; per = p; R = R2; } }
     if (!R.deals && !lost(R) && dong && rg.kind === 'sgg') { const R2 = await ask(per, ''); if (R2.deals) { wide = `${dong}에는 ${per.label} 계약이 0건이라 ${rg.name} 전체로 넓혔어요 · `; dong = ''; R = R2; } }
     const where = `${rg.name}${dong ? ' ' + String(dong).split(',').join('·') : ''}${a.kind === 'land' && a.jimok ? ` 지목 '${a.jimok}'` : ''}${+a.price_min ? ` ${won(a.price_min)} 이상` : ''}${+a.price_max ? ` ${won(a.price_max)} 이하` : ''}${+a.gfa_max ? ` 면적 ${a.gfa_max}㎡ 미만` : ''}`;
-    if (lost(R)) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, head: `${where} ${K.t} 거래 자료를 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
+    if (lost(R)) return { ok: false, why: 'nodata', value: { said: rg.name, kind: K.t, head: `${where} ${K.t} 거래 자료가 없거나 다 받지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
     if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { head: `${where} ${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : '조건에 맞는 계약이 0건이에요'}`, notes: DR.notes(R, gu), note: dong ? `${dong}을(를) 빼고 ${rg.name} 전체로 넓혀 볼 수 있어요` : '기간이나 금액을 넓혀 볼 수 있어요' } };
     await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + wide + Z.value.head;
     if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값

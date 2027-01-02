@@ -175,7 +175,7 @@
       // g: 구 코드(전월세 파일에는 구 코드가 없어 평형을 붙일 때 필요)
     const out = [], K = KINDS[kind];
     if (!K || !data || typeof data !== 'object') return out;
-    const push = r => { r.date = ymd(r.date); if (r.date && (!min || r.date >= min) && (pos(r.amt) || r.dep != null)) out.push(r); };
+    let cut = 0; const push = r => { r.date = ymd(r.date); if (r.date && min && r.date < min) cut++; else if (r.date && (pos(r.amt) || r.dep != null)) out.push(r); };
     if (kind === 'apt') {
       /* 이번 달(신고 중) 계약을 같은 단지·평형 줄에 더함(REC, preSupply 가 받아 둠). 구 전체 파일(hist 있음)이면 시세 목록에 아직 없는 단지·평형 계약도 더함 */
       const to = data.hist && data.hist.to, seen = new Set(); let pend = '';
@@ -229,7 +229,7 @@
       for (const t of Array.isArray(data.rr) ? data.rr : []) if (Array.isArray(t)) push({ date: t[0], dong: t[1], sub: t[2], name: '', area: pos(t[3]), dep: Number.isFinite(+t[4]) ? +t[4] : null, mon: Number.isFinite(+t[5]) ? +t[5] : null, renew: t[6] === '갱신' ? '갱신' : t[6] === '신규' ? '신규' : '', direct: null, amt: null });
     }
     out.sort((a, b) => b.date.localeCompare(a.date) || (b.amt || b.dep || 0) - (a.amt || a.dep || 0));
-    if (K.cap && out.length >= K.cap && !out.full2) out.capped = out[out.length - 1].date;   // 구 전체 최근 N건만 담긴 파일 — 이 날짜보다 앞선 기간 건수는 다 세지 못함
+    if (K.cap && !cut && out.length >= K.cap && !out.full2) out.capped = out[out.length - 1].date;   // 구 전체 최근 N건만 담긴 파일 — 이 날짜보다 앞선 기간 건수는 다 세지 못함
     return out;
   }
 
