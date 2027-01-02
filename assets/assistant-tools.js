@@ -899,12 +899,13 @@
       const rq = per => NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: dong, jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: per });
       let R = rq(/^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '');
       /* 최근 1년에 거래가 없으면 숨기지 않고 사실대로 + 이전 거래를 날짜와 함께 참고(대표 12/24 22:05 공통 원칙 · 3차 매트릭스 '정자동 꼬마빌딩'·'주엽동 빌라') */
-      let older = '';
+      let older = '', refN = null;
       if (!R.rows.length && !a.period && a.kind !== 'rent' && a.kind !== 'jeonse') for (const per of ['m36', 'all']) { const R2 = rq(per); if (R2.rows.length) { older = per === 'm36' ? '최근 3년' : '공개 자료 전체 기간'; R = R2; break; } }
       if (older) R.head = `${rg.name}${dong ? ' ' + dong : ''}에는 최근 1년 동안 신고된 거래가 없었어요 — ${older} 거래를 날짜와 함께 참고로 보여 드려요 · ` + R.head;   // 기간(올해·최근 N개월·작년 — 화면이 질문에서 읽어 넣음)
       /* 동 안에 거래가 없으면 시·군·구 전체로(3회차 qa0408·1508 '용봉동 공장 일반건물' — 0건으로 끝나고, AI 가 동을 빼고 다시 불러도 같은 동으로 돌아오던 것): 동에 없다고 밝히고 넓힌 값 */
       if (!R.rows.length && dong && rg.kind === 'sgg' && a.kind !== 'rent' && a.kind !== 'jeonse') { const d0 = dong, Rw = NR.rank(docs, { kind: a.kind, metric: a.metric || 'hi', n: nN, off: +a.offset || 0, dong: '', jimok: a.jimok || '', regionName: rg.name, pMin: a.price_min || 0, pMax: pMax0, gMax: gMax0, kkoma: KK, near: a.near === 'y', stations, today: E.today, period: /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : NR.periodKey ? NR.periodKey(String(a.period || '')) : '' });
-        if (Rw.rows.length) { R = Rw; dong = ''; R.head = `${d0}에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 신고된 거래가 없어 ${rg.name} 전체로 넓혀 보여 드려요 · ` + R.head; } }
+        const TLr = root.JDJ_TLIST || req('./trade-list.js'), fk = (AREA_K[a.kind] || [])[0], F = Rw.rows.length && fk && codes.length === 1 ? await dongFactsOf(fk, rg.name, codes[0], d0, a.kind === 'land' ? a.jimok : '', E) : null; if (F && !F.known) return TLr.dongAsk(rg.name, d0);
+        if (F) { R = Rw; dong = ''; refN = { d: d0, area: rg.name }; R.head = `${F.say}${a.period || a.price_min || a.price_max || KK ? ' 물으신 조건에 맞는 거래는 0건이에요.' : ''} ${TLr.refCap(rg.name, R.head)}`; R.lines = (R.lines || []).map(x => `${TLr.refCap(rg.name)} · ${x}`); R.use = [TLr.refUse(d0, rg.name), R.use].filter(Boolean).join(' · '); } }
       if (!R.rows.length) return { ok: false, why: 'nomatch', value: { head: R.head, total: R.total, note: dong ? `${dong} 안에는 ${a.period ? '물어보신 기간에' : '최근 1년'} 비교할 거래가 없었어요. 구 전체로 넓혀 볼 수 있어요.` : a.period ? '물어보신 기간에는 신고된 거래가 없었어요(구마다 최근 신고 목록 범위 안). 기간을 넓혀 볼 수 있어요.' : '' } };
       /* 비슷한 다른 종류 단추(대표 12/16 21:33 — 오피스텔·빌라 구분을 모르는 분께 '빌라도 찾아드릴까요?'): 그 종류 자료 파일이 실제로 있을 때만 · 처음 보는 사람용 한 줄 차이 */
       let quick, kindNote;
@@ -935,12 +936,17 @@
       /* 좁히기 단추(asst-style PICK 한 곳 — 대표 12/26 22:54): 꼬마빌딩은 그 지역 탐색 범위로 가격대 3개 + 목적 3개, 상가·토지·오피스텔은 유형별 단추 */
       { const AS = root.JDJ_ASTYLE || req('./asst-style.js'), pk = KK ? 'building' : /^(shop|land|offi)$/.test(a.kind) ? a.kind : '';
         if (AS && AS.quickFor && pk) { const qs = AS.quickFor(pk, KK && R.kkoma ? { lo: R.kkoma.pMin, hi: R.kkoma.pMax } : {}); quick = (quick || []).concat(qs).slice(0, 7); } }
-      return { ok: true, tbl: nrTbl || undefined, places: NR.placeOf && Array.isArray(R.rows) ? R.rows.map(r => NR.placeOf(R.kind || a.kind, r, R.per8)) : undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, KK && R.kkoma ? { kkoma: `꼬마빌딩 탐색 범위: 금액 ${R.kkoma.said} · 규모 ${R.kkoma.gSaid}. 첫 답은 '우선 ${R.kkoma.pMax ? `${NR.won(R.kkoma.pMin)}~${NR.won(R.kkoma.pMax)}` : '이 지역'} 꼬마빌딩을 대상으로 최근 실거래가·대지 3.3㎡당 가격·입지·노후도·개발 가능성을 비교해 검토할 만한 건물을 보여 드릴게요'처럼 시작하고 범위와 이유를 밝히세요(꼬마빌딩의 정의가 아니라 탐색 범위). 끝에 가격대·목적(임대수익·자산가치 상승 가능성·신축·리모델링)을 고르면 다시 맞춰 드린다고 한 줄 — 화면에 단추가 붙어요` } : {}, a.metric === 'value' ? { opinion: "'투자 검토 후보'로 부르고 종합 점수·투자 추천 순위라고 하지 마세요. 순서 기준(대지 3.3㎡당 낮은 순)을 밝히고, 줄의 현황·확인할 점을 이유로 쓰며 판단은 '참고 의견:'으로. 거래된 건물은 지금 매물이 아님" } : {}, R.use || notSise || sortSay || yieldNote ? { use: [sortSay, yieldNote, R.use, notSise].filter(Boolean).join(' · ') } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
+      return { ok: true, tbl: nrTbl || undefined, places: NR.placeOf && Array.isArray(R.rows) ? R.rows.map(r => NR.placeOf(R.kind || a.kind, r, R.per8)) : undefined, value: Object.assign({ head: R.head, rows: R.lines, total: R.total, basis: pre + narrowed + R.basis }, refN ? { ref_area: refN.area } : {}, KK && R.kkoma ? { kkoma: `꼬마빌딩 탐색 범위: 금액 ${R.kkoma.said} · 규모 ${R.kkoma.gSaid}. 첫 답은 '우선 ${R.kkoma.pMax ? `${NR.won(R.kkoma.pMin)}~${NR.won(R.kkoma.pMax)}` : '이 지역'} 꼬마빌딩을 대상으로 최근 실거래가·대지 3.3㎡당 가격·입지·노후도·개발 가능성을 비교해 검토할 만한 건물을 보여 드릴게요'처럼 시작하고 범위와 이유를 밝히세요(꼬마빌딩의 정의가 아니라 탐색 범위). 끝에 가격대·목적(임대수익·자산가치 상승 가능성·신축·리모델링)을 고르면 다시 맞춰 드린다고 한 줄 — 화면에 단추가 붙어요` } : {}, a.metric === 'value' ? { opinion: "'투자 검토 후보'로 부르고 종합 점수·투자 추천 순위라고 하지 마세요. 순서 기준(대지 3.3㎡당 낮은 순)을 밝히고, 줄의 현황·확인할 점을 이유로 쓰며 판단은 '참고 의견:'으로. 거래된 건물은 지금 매물이 아님" } : {}, R.use || notSise || sortSay || yieldNote ? { use: [sortSay, yieldNote, R.use, notSise].filter(Boolean).join(' · ') } : {}, kindNote ? { kindNote } : {}, R.notes ? { noteHead: R.noteHead, notes: R.notes } : {}), basis: [pre + narrowed + R.basis], asOf: R.asOf, src: [{ t: R.src, url: 'https://rt.molit.go.kr/' }], quick: quick && quick.length ? quick : undefined };
     } };
   /** 아파트 밖 모든 종류의 실제 계약 순위(deal-rank) — 시·도 전체도 일부 구만 보지 않고 모든 시·군·구를 읽음 */
   /** 넓혀 센 뒤의 동 이름('애월읍 하귀1리' → '애월읍') — trade-list dongName 한 곳 */
   const riSay = R => { const TL = root.JDJ_TLIST || req('./trade-list.js'), t = R && TL && TL.dongSay ? TL.dongSay({ wide: R.dongWide, part: R.dongPart }, R.dong) : ''; return t ? t + '. ' : ''; };
   const TLdn = (R, dong) => { const TL = root.JDJ_TLIST || req('./trade-list.js'); return TL && TL.dongName ? TL.dongName({ wide: (R && R.dongWide) || [] }, dong) : String(dong); };
+  /** 순위 도구가 물은 동에서 계약을 못 찾았을 때: 그 동의 사실 + 넓은 지역 순위에 '참고' 이름을 붙임(표·줄·쓰는 법 모두) */
+  const dongFactsOf = (k, region, code, dong, sub, E) => { const V = HYM(); return V && V.dongFacts ? V.dongFacts(k, { region, code, dong, sub }, E).catch(() => null) : Promise.resolve(null); };
+  function asRef(Z, F, dong, area, cond) { const TL = root.JDJ_TLIST || req('./trade-list.js'), cap = t => t && Object.assign({}, t, { cap: TL.refCap(area, t.cap), ref: area }), v = Z.value;
+    v.ref_area = area; v.rows = (v.rows || []).map(x => `${TL.refCap(area)} · ${x}`); v.head = `${F.say}${cond ? ' 물으신 조건에 맞는 계약은 0건이에요.' : ''} ${TL.refCap(area, v.head)}`; v.use = TL.refUse(dong, area) + (v.use ? '. ' + v.use.replace(/첫 문장에/g, '참고 값에는') : ''); if (v.rep) v.rep = Object.assign({}, v.rep, { head: TL.refCap(area, v.rep.head) });
+    if (Z.tbl) Z.tbl = cap(Z.tbl); if (Z.tbl2) Z.tbl2 = cap(Z.tbl2); delete v.first; return Z; }
   async function nrActual(a, E, c) {
     const DR = root.JDJ_DEALRANK || req('./deal-rank.js'), { ix, rg, pre } = c, K = DR && DR.KIND[a.kind]; let dong = c.dong; if (!K) return { ok: false, why: DR ? 'bad' : 'nodata' };
     const metric = a.metric || 'hi', today = drToday(E), NR = root.JDJ_NONRES || req('./asst-nonres.js'), key = /^(m\d{1,2}|ty|ly|lly|pm|y\d{4}|ym\d{6})$/.test(String(a.period || '')) ? a.period : a.period && NR && NR.periodKey ? NR.periodKey(String(a.period)) : '', P0 = DR.periodOf(key, today), gu = x => ((ix.sgg || {})[x] || {}).name || '';
@@ -948,7 +954,10 @@
     const ask = (p, d) => DR.collect(Object.assign({ kind: a.kind, of: a.house_type, metric, codes: c.codes, n: Math.min(10, +a.n || +a.limit || 5), off: +a.offset || 0, rep: metric !== 'vol' && a.kind !== 'land', dong: d, jimok: a.kind === 'land' ? a.jimok || '' : '', pMin: +a.price_min || 0, pMax: +a.price_max || 0, gMax: +a.gfa_max || 0, near: a.near === 'y', today, dataTo: drTo(ix), getJ: drGetJ(E), getBin: E.getBin }, p));
     const hT = K.lease ? { apt: '아파트 ', villa: '빌라 ', offi: '오피스텔 ', house: '단독·다가구 ' }[a.house_type] || '' : '';
     let dRef = null; const lost = R => !R.deals && !R.sure; let PL = await DR.plan(x => ask(x, dong), P0, metric === 'vol', gu), { R, per, wide } = PL;
-    if (!R.deals && !R.stale && !lost(R) && !PL.yearRef && dong && rg.kind === 'sgg') { const PW = await DR.plan(x => ask(x, ''), P0, metric === 'vol', gu); if (PW.R.deals) { dRef = await DR.beforeRef(x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x), dong), gu, dong); PL = PW; R = PW.R; per = PW.per; wide = `${dong}에는 ${P0 ? per.label : '최근 1년'} 계약이 0건이라 ${rg.name} 전체로 넓혔어요 · ${PW.wide}`; dong = ''; } }   // 동에는 없다고 먼저 밝힘
+    let RF = null; const dong0 = dong;   // 물은 동에 1년 안 계약이 없음 → 그 동의 사실 + '참고: 시·군·구 전체' 순위
+    if (!R.deals && !R.stale && !lost(R) && !PL.yearRef && dong && rg.kind === 'sgg' && c.codes.length === 1) { const fk = K.lease ? { apt: 'rent', offi: 'orent', house: 'hrent' }[a.house_type] || 'vrent' : K.src[0][0] === 'silv' ? 'presale' : K.src[0][0], F = await dongFactsOf(fk, rg.name, c.codes[0], dong, a.kind === 'land' ? a.jimok : '', E);
+      if (F && !F.known) return (root.JDJ_TLIST || req('./trade-list.js')).dongAsk(rg.name, dong);
+      if (F) { const PW = await DR.plan(x => ask(x, ''), P0, metric === 'vol', gu); if (PW.R.deals) { dRef = await DR.beforeRef(x => ask(Object.assign({ metric: metric === 'vol' ? 'hi' : metric }, x), dong), gu, dong); PL = PW; R = PW.R; per = PW.per; wide = PW.wide; RF = F; dong = ''; } } }
     if (R.dongWide && R.dongWide.length && dong) dong = TLdn(R, dong);
     const where = `${rg.name}${dong ? ' ' + String(dong).split(',').join('·') : ''}${a.kind === 'land' && a.jimok ? ` 지목 '${a.jimok}'` : ''}${+a.price_min ? ` ${won(a.price_min)} 이상` : ''}${+a.price_max ? ` ${won(a.price_max)} 이하` : ''}${+a.gfa_max ? ` 면적 ${a.gfa_max}㎡ 미만` : ''}`;
     if (R.ahead) return { ok: false, why: 'nodata', value: { head: `${where} ${hT}${K.t}: 물어보신 기간(${DR.dot(R.from)}부터)의 자료가 아직 없어요. 지금 자료는 ${DR.dot(R.end)} 계약까지예요 — 0건이라고 말하지 마세요` } };
@@ -957,7 +966,7 @@
     if (!R.deals || (!R.rows.length && !R.vol.length)) return { ok: false, why: 'nomatch', value: { deals: R.deals, old: ref || undefined, year_ref: PL.yearRef, head: `${where} ${hT}${K.t}: ${per.label}(${DR.dot(R.from)}~${DR.dot(R.to)}) ${R.deals ? '이 순위 뒤에는 더 없어요' : (PL.yearRef ? `거래가 없어요(0건). 마지막 거래는 ${PL.zero.replace(/^.*마지막 거래는 /, '')}` : R.stale ? `거래가 없어요(0건)${R.y0 ? '. 최근 1년에도 없어요' : ''}. 마지막 거래는 ${DR.dot(R.last0)}이에요` : `조건에 맞는 계약이 0건이에요${R.y0 ? '(최근 1년에도 0건)' : ''}`)}`, notes: DR.notes(R, gu), note: dong ? `${dong}을(를) 빼고 ${rg.name} 전체로 넓혀 볼 수 있어요` : '기간이나 금액을 넓혀 볼 수 있어요' } };
     await DR.canon(R, drGetJ(E)); const Z = DR.answer(R, where, per.label, gu); Z.value.head = pre + riSay(R) + wide + Z.value.head; if (PL.first) { Z.value.first = PL.first; Z.value.use = PL.first.use + '. ' + Z.value.use; }
     if (dRef) Z.value.old = dRef;
-    if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값
+    if (a.kind === 'land' && metric !== 'vol') { const B = await TOOLS.nonres_rank.run(Object.assign({}, a, { _rep: 1, near: undefined }, RF ? { dong: '' } : {}), E).catch(() => null);   // 땅 대표 시세 = 지도 땅 카드와 같은 동별 가운데값
       if (B && B.ok && B.tbl) { Z.tbl2 = Object.assign({}, B.tbl, { cap: `${rg.name} 땅 대표 시세 순위 — ${B.tbl.cap}` }); Z.places_more = (Z.places_more || []).concat(B.places || []); Z.value.rep = { head: Z.tbl2.cap, rows: B.value.rows, use: "'대표 시세 순위'라는 이름으로 따로 말하세요" }; } }
     /* 비슷한 다른 종류·좁히기 단추 */
     let quick; if (a.kind === 'offi' || a.kind === 'villa') { const TLq = root.JDJ_TLIST || req('./trade-list.js'), sk = a.kind === 'offi' ? 'villa' : 'offi', ix1 = c.codes.length === 1 ? await TLq.loadIdx(sk, c.codes[0], { tx: sk, getJ: drGetJ(E) }) : null, sib = !ix1 || (ix1.j && Object.values(ix1.j.y || {}).some(n => n > 0));   // 거래가 한 건도 없는 종류는 권하지 않음
@@ -966,6 +975,7 @@
     const AS = root.JDJ_ASTYLE || req('./asst-style.js'); if (AS && AS.quickFor && /^(shop|land|offi)$/.test(a.kind)) quick = (quick || []).concat(AS.quickFor(a.kind, {})).slice(0, 7);
     Z.value.not_sise = '이 줄들은 순위에 든 계약이에요 — 이 범위를 그 지역 시세라고 말하지 마세요. 시세를 물으면 area_trades(상가·건물은 comm_price)로 답하세요';
     if (a.kind === 'building') Z.basis.push('건물 한 동을 통째로 산 거래만 봤어요. 거래된 건물은 지금 나와 있는 매물이 아니에요.');
+    if (RF) asRef(Z, RF, dong0, rg.name, !!(+a.price_min || +a.price_max || +a.gfa_max || P0));
     return Object.assign({ ok: true, quick }, Z);
   }
   /* 빌라 갭투자·같은 빌라 매매·전세 비교(12/14 실제 시험 — '같은 집 매매·전세 둘 다 확인된 사례는 없어요'로 잘못 답함): villa/{구}.json 건물 카드의 jr(평형별 전세가율)·jl(전세)·tr(매매)를 그대로 보여 줌 — assets/villa-gap.js */
@@ -1363,9 +1373,13 @@
       let G0 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: mo || undefined, sub }, E).catch(() => null), note = '';
       /* 그 동에 최근 신고된 거래가 없으면 시·군·구 전체로(12/23 매트릭스: '세종 나성동 빌라 최근 거래'가 '목록을 찾지 못했어요') — 동 거래가 없다고 밝힘 */
       if (G0 && G0.areaNone) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} ${alabel} 공개 실거래가 없어요(같은 곳 다른 면적 거래 ${G0.areaNone.other}건은 있어요)`, area_none: alabel, msg: `사용자가 말한 면적(${alabel}) 거래가 없어요 — 없다고 밝히고, 다른 면적 거래 값을 이 면적 값처럼 말하지 마세요. 면적을 넓혀 볼지 물어보세요` } };
-      /* 물은 동에서 거래를 못 찾으면 시·군·구 전체 숫자를 대신 내지 않음(1/2) — 시·군·구 목록은 읽히는데 그 동만 없는지(거래·이름)와 목록을 못 읽은 것만 가름 */
-      if ((!G0 || !G0.length) && a.dong) { const Gw = await H.tradesFor(k, { region: a.region, months: mo || undefined, sub }, E).catch(() => null), got = !!(Gw && Gw.length);
-        return { ok: false, why: 'nomatch', value: { dong_none: a.dong, head: got ? `${a.region} 공개 실거래 목록에서 '${a.dong}' 거래를 찾지 못했어요. ${a.region} 전체 값은 ${a.dong} 값이 아니라서 대신 보여 드리지 않았어요` : `${a.region} ${a.dong} 공개 실거래 목록을 찾지 못했어요`, msg: `'${a.dong}' 거래를 찾지 못했다고 먼저 밝히고, 숫자를 내지 마세요(다른 지역·시·군·구 전체 값을 이 동 값처럼 말하지 않기). ${a.region} 전체를 볼지 물어보세요` } }; }
+      /* 물은 동에 거래가 없으면: 그 동의 사실(0건·마지막 거래) → '참고: ○○ 전체' 표(대표 12/24 공통 원칙 · trade-list refCap 한 곳). 이름을 못 알아들으면 숫자 없이 되묻기 */
+      const TLr = root.JDJ_TLIST || req('./trade-list.js'), refOf = async m => { const Gw = await H.tradesFor(k, { region: a.region, months: m || undefined, sub }, E).catch(() => null), g = Gw && Gw.find(x => x && Array.isArray(x.months)); return g ? TLr.refTable(g, a.region) : null; };
+      if ((!G0 || !G0.length) && a.dong) { const F = await H0.dongFacts(k, { region: a.region, dong: a.dong, sub }, E).catch(() => null);
+        if (!F) return { ok: false, why: 'nodata', value: { head: `${a.region} ${a.dong} 공개 실거래 목록을 지금 불러오지 못했어요 — 거래가 없다는 뜻이 아니에요` } };
+        if (!F.known) return TLr.dongAsk(a.region, a.dong);
+        const W = await refOf(mo), T0 = [F.zero].concat(W ? [W] : []), tx = g => [g.cap].concat(g.rows.slice(0, 6).map(r => r.map(x => String(x).replace(/\n/g, ' ')).join(' · ')), g.note ? [g.note] : []).join('\n');
+        return { ok: true, value: Object.assign({ head: F.say, rows: T0.map(tx), use: W ? TLr.refUse(a.dong, a.region) : `${a.dong} 거래가 0건이라는 사실을 먼저 말하세요` }, W ? { ref_area: a.region } : {}), tradeTables: T0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] }; }
       const riN = G0 && G0.ri ? G0.ri + '. ' : '';
       if (!G0 || !G0.length) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 공개 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       if (G0.stale) note += G0.stale;   // 오래된 마지막 거래를 '최근'이라고 부르지 않게
@@ -1376,9 +1390,11 @@
       if (!mo) { const s0 = G0.find(g => g && Array.isArray(g.months)), i3 = s0 ? s0.months.indexOf(3) : -1, n3 = i3 >= 0 && s0.rows[i3] ? +String(s0.rows[i3][1] || '').replace(/,/g, '').replace(/건[\s\S]*$/, '') : NaN;
         const pick = Number.isFinite(n3) ? (n3 >= 5 ? 3 : 12) : 0;
         if (pick) { const G1 = await H.tradesFor(k, { region: a.region, dong: a.dong, months: pick, sub }, E).catch(() => null); if (G1 && G1.length) { G0 = G1; a = Object.assign({}, a, { months: pick }); rule3 = pick === 3 ? '기간을 말하지 않아 지도와 같은 기준으로 최근 3개월(거래 5건 이상)을 맨 위에 두었어요 — 첫 문장 대표값도 이 줄로' : '최근 3개월 거래가 5건 미만이라 지도와 같은 기준으로 최근 1년을 맨 위에 두었어요 — 첫 문장 대표값도 이 줄로'; } } }
-      /* 동 안 그 기간 거래가 0건이면 그 동의 0건 표 그대로 + 0건이 답이라고 밝힘(1/2 — 시·군·구 전체 값으로 바꾸지 않음. AI 가 다른 종류로 다시 부르지 않게 12/27 qa0408) */
-      if (a.dong) { const s1 = G0.find(g => g && Array.isArray(g.months)), c1 = s1 && s1.rows && s1.rows[0];
-        if (c1 && /^0건/.test(String(c1[1] || ''))) note += `${a.dong}에는 ${String(c1[0] || '').replace(/\n/g, ' ')} 신고된 거래가 0건이에요(0건이 답이에요 — 다른 종류나 ${a.region} 전체 값으로 바꿔 말하지 마세요). `; }
+      /* 그 동의 표는 그대로 두고, 물은 기간이나 최근 3개월이 0건이면 사실을 먼저 밝히고 '참고: ○○ 전체' 표를 아래에 따로 */
+      let refA = '';
+      if (a.dong) { const s1 = G0.find(g => g && Array.isArray(g.months)), c1 = s1 && s1.rows && s1.rows[0], i3 = s1 ? s1.months.indexOf(3) : -1, z = c => !!c && /^0건/.test(String(c[1] || ''));
+        if (z(c1)) note += `${a.dong}에는 ${String(c1[0] || '').replace(/\n/g, ' ')} 신고된 거래가 0건이에요(0건이 답이에요 — 다른 종류 값으로 바꿔 말하지 마세요). `;
+        if (z(c1) || (i3 >= 0 && z(s1.rows[i3]))) { const W = await refOf(a.months || mo); if (W) { const q = { ri: G0.ri, lastRow: G0.lastRow, stale: G0.stale, last: G0.last }; G0 = Object.assign(G0.concat([W]), q); refA = a.region; } } }
       /* 'N평대·면적대 아파트 시세'(대표 12/29 21:56 '여기 근처에 아파트 40평대 시세' — 지역 중간값 한 줄뿐이라 성의 없던 답): 그 면적대로 최근 1년 거래된 단지마다 가장 최근 거래·건수·가운데값 표 */
       let djT = null;
       if (a.kind === 'apt' && a.deal !== 'rent' && AR0) { const RW = await (PB ? H : H0).tradesFor(k, { region: a.region, dong: a.dong, months: 12, raw: 1 }, E).catch(() => null); djT = bandDanji(RW, alabel, !!a.dong, py10, AQ.bounds(AR0));
@@ -1401,7 +1417,7 @@
       const yy = st0 && st0.yoy && st0.yoy.say ? st0.yoy.say : '';   // '1년 전과 비교' 질문에 쓸 값(표에는 없음)
       /* 기준 줄 = 맨 위 기간 줄과 같은 이름·날짜(공통 규칙 14-1-2 · P0 s041 12/27 — 표는 '최근 3개월 2026.08.24~11.23'인데 기준 줄은 다른 도구의 '최근 1년 2025.12.01~'로 한 답에 기간이 둘): '최근 3개월 2026.08.24~2026.11.23 계약' */
       const asOf1 = (() => { const c = st0 && st0.rows && st0.rows[0] ? String(st0.rows[0][0] || '') : '', m = /^(.+?)\n(\d{4}\.\d{2}\.\d{2})~((?:\d{4}\.)?\d{2}\.\d{2})/.exec(c); return m ? `${m[1].trim()} ${m[2]}~${m[3].length === 5 ? m[2].slice(0, 5) + m[3] : m[3]} 계약` : ''; })();
-      return { ok: true, value: Object.assign({ head: riN + note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, pyU ? { pyeong_unsure: pyU } : {}, djT ? { by_danji: djT.say, by_danji_use: '시세 질문이면 첫 문단에 이 지역 대표값(기간·건수), 그다음 단지별로 가장 최근 거래가 높은 곳·낮은 곳·거래가 많은 곳을 이 값 그대로 2~4곳 짚고, 같은 면적대인데 값이 다른 이유로 볼 수 있는 것(평형·3.3㎡당 값 차이)을 이 자료 안에서만 말하세요. 단지 표는 화면이 붙이니 표를 다시 쓰지 마세요. 끝에 관심 단지를 고르면 층별 최근 거래를 볼 수 있다고 제안하세요' } : {}, a.deal === 'rent' ? { rent_note: '전세·월세 대표값은 신규 계약 기준이에요 — 답에 "신규 계약 기준"을 밝히고, 갱신 포함 값(표의 참고 칸)은 "갱신 포함 ○○(참고)"로 따로 말하세요(두 값을 한 값처럼 잇지 않기)' } : {}, rule3 ? { period_rule: rule3 } : {}, yy ? { yoy: yy } : {}, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], ...(asOf1 ? { asOf: asOf1 } : {}), src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
+      return { ok: true, value: Object.assign({ head: riN + note + (G0[0].cap || '최근 실거래'), rows: G0.map(txt) }, pyU ? { pyeong_unsure: pyU } : {}, refA ? { ref_area: refA, use: TLr.refUse(a.dong, refA) } : {}, djT ? { by_danji: djT.say, by_danji_use: '시세 질문이면 첫 문단에 이 지역 대표값(기간·건수), 그다음 단지별로 가장 최근 거래가 높은 곳·낮은 곳·거래가 많은 곳을 이 값 그대로 2~4곳 짚고, 같은 면적대인데 값이 다른 이유로 볼 수 있는 것(평형·3.3㎡당 값 차이)을 이 자료 안에서만 말하세요. 단지 표는 화면이 붙이니 표를 다시 쓰지 마세요. 끝에 관심 단지를 고르면 층별 최근 거래를 볼 수 있다고 제안하세요' } : {}, a.deal === 'rent' ? { rent_note: '전세·월세 대표값은 신규 계약 기준이에요 — 답에 "신규 계약 기준"을 밝히고, 갱신 포함 값(표의 참고 칸)은 "갱신 포함 ○○(참고)"로 따로 말하세요(두 값을 한 값처럼 잇지 않기)' } : {}, rule3 ? { period_rule: rule3 } : {}, yy ? { yoy: yy } : {}, per ? { periodOrder: `기간 표는 ${per} 순(화면은 첫 기간만 펼치고 나머지는 [다른 기간 보기]에 접어 둠, 아래에 기간 고르기 단추). 답 글에서도 이 순서로, 첫 기간 숫자를 먼저 말하고 다른 기간을 모두 늘어놓지 마세요. 기간을 고르는 질문은 화면 단추가 하니 글로 다시 묻지 마세요.` } : {}), tradeTables: G0, basis: ['국토교통부 실거래 신고(해제 거래 제외) — 집예보 검색 화면(trades/)과 같은 자료'], ...(asOf1 ? { asOf: asOf1 } : {}), src: [{ t: '국토교통부 실거래가 공개시스템', url: 'https://rt.molit.go.kr/' }] };
     } };
   TOOLS.area_trades.args.show = { type: 'enum', opts: ['y', 'n'], desc: '확인용으로만 부르면 n(표 안 붙임)' };   // 어느 표를 붙일지 AI 가 고름(asst-tables · 12/28 #919)
   /* 단독·다가구 수익률 어림(대표 12/24 22:05) — assets/house-yield.js(화면과 같은 함수)
@@ -1490,7 +1506,10 @@
     async run(a, E) {
       if (a.kind === 'house') return houseLease(a, E);
       const H = HYM(); if (!H || !H.leaseStats) return { ok: false, why: 'nodata' };
-      const r = await H.leaseStats(a.kind, a, E).catch(() => null);
+      const r = await H.leaseStats(a.kind, a, E).catch(() => null), TLr = root.JDJ_TLIST || req('./trade-list.js');
+      if (r && r.unknown) return TLr.dongAsk(a.region, a.dong);
+      if (r && r.ref) { const rw = (r.by === 'yield' ? r.rows : r.mode === 'rank' ? r.list.map((x, i) => `${i + 1}. ${x.name} — 전세가율 ${x.ratio}% (매매 ${won(x.sale)} ${x.n}건 · 전세 ${won(x.jeonse)} ${x.jn}건)`) : r.tbl.rows.map(x => x.filter(Boolean).join(' — '))).map(x => `${TLr.refCap(r.ref)} · ${x}`);   // 물은 동은 계산할 짝이 없음: 사실 먼저, 넓은 값은 참고 이름을 줄마다
+        return { ok: true, value: { head: r.facts, rows: [r.tbl.cap].concat(rw), ref_area: r.ref, use: TLr.refUse(a.dong, r.ref) }, basis: [r.basis], src: [{ t: '국토교통부 실거래가 공개시스템(매매·전월세)', url: 'https://rt.molit.go.kr/' }], tbl: r.tbl }; }
       if (!r) return { ok: false, why: 'nomatch', value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''} 실거래 목록을 찾지 못했어요(시·군·구 하나로 알려 주세요)` } };
       if (r.empty) return { ok: true, value: { head: `${a.region}${a.dong ? ' ' + a.dong : ''}에서 최근 1년 매매·전월세가 함께 충분히 신고된 곳이 없어 계산하지 않았어요`, rows: [] }, basis: [r.basis] };
       const src = [{ t: '국토교통부 실거래가 공개시스템(매매·전월세)', url: 'https://rt.molit.go.kr/' }];

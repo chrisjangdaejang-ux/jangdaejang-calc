@@ -36,8 +36,8 @@
       if (RG.med > 0) out.push({ t: `${nm0} 거래가 가운데값`, v: won(RG.med), s: `${sp}${gapT}${RG.med_n > 0 ? ` · ${(+RG.med_n).toLocaleString('ko-KR')}건` : ''}`, kind, basis: '' });
       (RG.top || []).forEach((x, i) => { if (x && x.amt > 0) out.push({ t: `${i + 1}번째 거래 ${clean(`${x.dong || ''} ${x.name && !/\*/.test(x.name) ? x.name : ''}`)} 거래가`, v: won(x.amt), s: `${clean(x.date)} 계약`, kind, basis: '' }); }); }
     for (const g of T) {
-      if (!g || !Array.isArray(g.months) || !Array.isArray(g.rows) || !Array.isArray(g.head)) continue;
-      const kind = clean(S(g.cap).replace(/\s*기간별.*$/, ''));
+      if (!g || !Array.isArray(g.months || g.refMonths) || !Array.isArray(g.rows) || !Array.isArray(g.head)) continue;
+      const pre = g.ref ? `참고: ${g.ref} 전체 ` : '', kind = clean(S(g.cap).replace(/\s*기간별.*$/, ''));
       for (const [i, row] of g.rows.entries()) {
         if (!Array.isArray(row)) continue;
         const part = (/(\d{4}\.\d{2}\.\d{2})부터 센 값/.exec(S(row[1])) || [])[1], lab = line1(row[0]) + (part ? ` 가운데 ${part}부터 센` : ''), sp = part ? fullSpan(`${part}~${(/~\s*([\d.]+)/.exec(S(row[0])) || [])[1] || ''}`) : fullSpan(S(row[0]).split('\n')[1] || ''), cnt = (/([\d,]+)건/.exec(S(row[1])) || [])[1];
@@ -45,9 +45,9 @@
         for (let j = 2; j < row.length; j++) {
           const v = line1(row[j]); if (!v || v === '-' || !/\d/.test(v)) continue;
           const h = S(g.head[j] || ''), isUnit = /3\.3㎡당|평당/.test(h), nb = cellCount(g, row, i, j, h, isUnit);
-          out.push({ t: `${lab} ${isUnit ? unitName(h) + ' 가운데값' : clean(h).replace(/중간값/, '가운데값')}`, v, s: `${sp}${nb ? ` · ${nb}건` : ''}`, kind, basis: isUnit ? unitName(h) : '' });
+          out.push({ t: `${pre}${lab} ${isUnit ? unitName(h) + ' 가운데값' : clean(h).replace(/중간값/, '가운데값')}`, v, s: `${sp}${nb ? ` · ${nb}건` : ''}`, kind, basis: isUnit ? unitName(h) : '' });
         }
-        if (cnt) out.push({ t: `${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
+        if (cnt) out.push({ t: `${pre}${lab} 거래 수`, v: `${cnt}건`, s: sp, kind, basis: '' });
       }
     }
     /* 단지별 표(면적대 시세): 단지마다 자기 번호 — 없으면 AI 가 단지 이름 뒤에 지역 가운데값 번호를 씀('래미안청담로이뷰 28억 5,000만 원' = 청담동 전체 값, 12/30 실제 AI) */
@@ -218,7 +218,9 @@
   /** 도구 결과 → 사실 묶음([] 이면 사실표 없음) */
   function factsOf(tool, r) {
     const f = BUILD[tool], rp0 = r && r.ok && r.value && r.value.region_rep && Array.isArray(r.value.region_rep.facts); if ((!f && !rp0) || !r || (!r.ok && !(r.value && Array.isArray(r.value.cases)))) return [];   // 되묻기(need)에 붙인 경우별 계산(cases)도 묶음
+    if (r.value && r.value.ref_area && Array.isArray(r.value.rows)) r = Object.assign({}, r, { value: Object.assign({}, r.value, { rows: r.value.rows.map(x => S(x).replace(/^참고: .*? 전체 · (?=\d+\. )/, '')) }) });
     let out = []; try { out = f ? f(r) || [] : []; } catch (e) { out = []; }
+    if (r.value && r.value.ref_area && tool !== 'area_trades') out = out.map(x => Object.assign({}, x, { t: `참고: ${r.value.ref_area} 전체 ${x.t}` }));   // 물은 동에 거래가 없어 붙인 넓은 지역 값 — 이름에 늘 '참고'
     /* 지역 대표값(assistant-v2 region_rep.facts — 순위·흐름 결과에 붙인 같은 지역·종류 맨 위 기간 줄): 그 결과의 묶음 앞에(8회차 c0-1) */
     const rp = r && r.value && r.value.region_rep; if (rp && Array.isArray(rp.facts)) out = rp.facts.filter(x => x && x.t && x.v).concat(out);
     /* 기간 끝 날에 해 붙이기(P0 s041 12/27 — region_lease '2026.08.24~11.23 계약'이 그대로 답에 들어가 기준일 2026.11.23 을 못 읽음 · 대표 규칙: 기간은 실제 날짜) */

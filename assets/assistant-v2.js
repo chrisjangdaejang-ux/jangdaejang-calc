@@ -840,6 +840,7 @@
            숫자는 이 결과(total·rows 첫 줄)에서만 — 규칙이 숫자를 만들지 않음 */
         if (r && r.ok && r.value && /^(region_rank|nonres_rank)$/.test(name) && Array.isArray(r.value.rows) && r.value.rows.length) r.value.lead = `첫 문단(핵심 답)에 이 결과의 숫자를 2개 이상 넣으세요 — 이 기간·범위 전체 거래 수${+r.value.total > 0 ? `(total ${+r.value.total}건)` : ''}와 1위의 금액·계약일(rows 첫 줄 그대로). "아래 표와 같아요"처럼 표만 가리키고 숫자 없이 시작하지 마세요. 기간은 asOf 의 이름·날짜 그대로(달 단위로 바꾸지 않음)`;
         if (r && r.ok && r.value && name === 'area_trades' && Array.isArray(r.value.rows) && r.value.rows.length) r.value.lead = `첫 문단(핵심 답)에 맨 위 기간 줄의 숫자(거래 수·거래가 가운데값 — 기간 이름·날짜와 함께)를 넣으세요. 0건이면 "이 기간 ○○ 거래는 0건"이라고 숫자로 밝히고 대신 볼 자료를 말하세요. "확인되지 않아요·제시할 수 없어요"로 시작하지 마세요`;
+        if (r && r.ok && r.value && r.value.ref_area) r.value.lead = r.value.use;   // 물은 동의 사실이 첫 문단, 넓은 지역 값은 '참고'로만(대표 12/24 원칙)
         /* 한계 한 줄·첫 문단 숫자(4회차 대화 품질 '한계' 28턴 중 거래량·시세 통계 12 · '첫 문단 결론 숫자' 분양 소식 3): 통계형 결과에 답 끝 한계 문장, 분양 소식에 첫 문단 건수 안내 */
         if (r && r.ok && r.value && /^(trade_volume|market_lookup|public_stats|region_stats|region_lease)$/.test(name) && !r.value.limit_say) r.value.limit_say = '답 끝에 한계를 한 줄로(예: "다만 신고가 늦게 들어오는 최근 달은 건수가 늘 수 있고, 거래 건수·가운데값은 지역 전체 신고 거래 기준이라 개별 집값 오르내림과는 달라요")';
         if (r && r.ok && r.value && name === 'supply_info' && !r.value.lead) r.value.lead = '첫 문단에 이 결과의 숫자(분양·청약 공고 건수, 입주 예정 세대 수 — 없으면 "0건"이라고)를 넣고, 없으면 대신 볼 자료(가까운 지역·다른 종류)를 말하세요';
